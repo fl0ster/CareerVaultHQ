@@ -41,7 +41,8 @@ REACHED_OFFER = (OFFER_STATUS, ACCEPTED_STATUS, DECLINED_STATUS)
 
 @dataclass(frozen=True)
 class Outcomes:
-    """How many applications reached each stage and where the others stopped."""
+    """How many applications reached each stage up to interviewing and where the others
+    stopped; past that, ``interview_outcomes`` splits them by round."""
 
     total: int
     applied: int
@@ -52,12 +53,6 @@ class Outcomes:
     applied_rejected: int
     """Rejected without an interview."""
     applied_closed: int
-    offered: int
-    interview_rejected: int
-    """Rejected after interviewing, without an offer."""
-    interview_closed: int
-    accepted: int
-    declined: int
 
 
 def _held_state_flags():
@@ -102,11 +97,6 @@ def application_outcomes(session: Session) -> Outcomes:
             _count_where(f.interview == 1),
             _count_where(f.applied == 1, f.interview == 0, f.rejected == 1),
             _count_where(f.applied == 1, f.interview == 0, f.rejected == 0, f.closed == 1),
-            _count_where(f.offer == 1),
-            _count_where(f.interview == 1, f.offer == 0, f.rejected == 1),
-            _count_where(f.interview == 1, f.offer == 0, f.rejected == 0, f.closed == 1),
-            _count_where(f.accepted == 1),
-            _count_where(f.offer == 1, f.accepted == 0, f.declined == 1),
         )
     ).one()
     return Outcomes(application_count(session), *row)
