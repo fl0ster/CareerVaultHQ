@@ -695,6 +695,12 @@ class Application(Base):
     ``{"headline_role"?: str, "summary"?: str, "roles"?: {"<work_history id>": "main" | "early" | "drop"},
     "contexts"?: {"<work_history id>": str}, "techs"?: {"<work_history id>": [str]}}``
     (applied by ``app.tasks.cv.generate``); ``None``: no edits."""
+    career_growth: Mapped[dict | None] = mapped_column(JSON)
+    """The LLM's career-growth assessment of the offered role against the work history, made by
+    ``app.tasks.career_growth`` when the application reaches ``OFFER``:
+    ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "work_history_id": str,
+    "score": 1-10, "verdict": str, "recommendation": str, "error": str, "generated_at": iso}``
+    (the result fields are set once ``done``); ``None``: never assessed."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

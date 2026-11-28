@@ -1,58 +1,291 @@
-/* Offers page: cards in two columns (one on narrow screens), the decision at the bottom. */
+/* Offers page: one full-width card per offer, laid out like an interview card: the job and
+   the decision up top, then the facts to compare offers by. */
 .offer-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
+}
 
-  @media (max-width: 800px) {
+/* The decision pills, as tall as the interview cards' status control in the same spot. */
+.offer-card .iv-card-head-actions {
+  .accept-offer {
+    padding: 8px 16px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .decline-offer {
+    padding: 7px 15px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+}
+
+/* Facts: two columns of tiles; wide ones (career growth, stack, note) span both. */
+.offer-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+
+  @media (max-width: 480px) {
     grid-template-columns: 1fr;
   }
 }
 
-.offer-card-start {
+.offer-fact {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-}
-
-/* Pushed to the bottom so the decisions of cards side by side line up. */
-.offer-card-decision {
-  margin-top: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 12px;
-  padding: 12px 14px;
-  background: var(--success-bg);
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
 
-  .accept-offer {
-    padding: 7px 16px;
+  &.wide {
+    grid-column: 1 / -1;
   }
-  .decline-offer {
-    padding: 6px 15px;
-  }
-  .decline-offer:not(:hover) {
-    background: var(--surface);
+
+  dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-h);
+    overflow-wrap: anywhere;
+
+    .muted {
+      font-weight: 500;
+    }
   }
 }
 
-.offer-card-prompt {
+.offer-fact-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--success-fg);
+  color: var(--text);
 }
 
-.offer-card-buttons {
-  display: flex;
+/* "Highest", "Best match": where this offer leads the others. */
+.offer-lead {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--sun-bg);
+  color: var(--sun-fg);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.offer-fact-sub {
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Career growth: the score, its verdict and a 10-step meter, then the recommendation. */
+.offer-growth {
   gap: 8px;
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+
+  .offer-fact-label {
+    color: var(--accent);
+  }
+
+  &.stale .offer-growth-score,
+  &.stale .offer-growth-text {
+    opacity: 0.55;
+  }
+
+  dd {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+.offer-growth-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.offer-growth-number {
+  font-family: var(--heading);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.offer-growth-of {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.offer-growth-verdict {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.offer-growth-meter {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: auto;
+
+  span {
+    width: 10px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--surface);
+    border: 1px solid var(--accent-border);
+  }
+  span.on {
+    background: var(--accent-fill);
+    border-color: var(--accent-fill);
+  }
+}
+
+.offer-growth-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-h);
+}
+
+.offer-growth-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  vertical-align: 1px;
+}
+
+.offer-growth-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.offer-growth-skeleton {
+  display: block;
+  height: 10px;
+  width: 60%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--surface) 0%, var(--accent-border) 50%, var(--surface) 100%);
+  background-size: 200% 100%;
+  animation: offer-shimmer 1.4s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes offer-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.offer-growth-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.offer-growth-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-bg);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+}
+
+/* Tech stack: how much of it the work history covers, then what would be new. */
+.offer-stack-meter {
+  display: block;
+  height: 6px;
+  margin: 6px 0 2px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent-fill);
+  }
+}
+
+.offer-stack-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.offer-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--lavender-bg);
+  color: var(--lavender-fg);
+  font-weight: 600;
+}
+
+.offer-note {
+  display: block;
+  font-weight: 500;
+  font-style: italic;
+  white-space: pre-line;
 }

@@ -188,9 +188,10 @@ export function useApplicationList({
     return () => window.removeEventListener(APPLICATIONS_CHANGED, reload)
   }, [reload])
 
-  // Keep polling while a CV is being generated, or a moved role tailored for one.
+  // Keep polling while a CV is being generated, a moved role tailored for one, or an offer
+  // assessed by the worker.
   const pending =
-    (applications?.some((a) => a.cv && isInProgress(a.cv)) ?? false) ||
+    (applications?.some((a) => (a.cv && isInProgress(a.cv)) || a.career_growth?.status === 'queued') ?? false) ||
     (selected?.cv != null && isInProgress(selected.cv)) ||
     isTailoring(selected?.cv_overrides)
   useEffect(() => {

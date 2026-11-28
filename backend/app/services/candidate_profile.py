@@ -62,18 +62,30 @@ def _month(value: date | None) -> str | None:
     return value.strftime("%b %Y") if value else None
 
 
+def started_positions(session: Session) -> list[WorkHistoryEntry]:
+    """The positions that make up the work experience, newest first: pending positions
+    (starting in the future) are left out until they start, and so are education and
+    certificates."""
+    return list(
+        session.scalars(
+            select(WorkHistoryEntry)
+            .where(WorkHistoryEntry.kind == WorkHistoryEntry.KIND_JOB, WorkHistoryEntry.date_start <= date.today())
+            .order_by(WorkHistoryEntry.date_start.desc(), WorkHistoryEntry.id.desc())
+        ).all()
+    )
+
+
 def _work_history_payload(session: Session) -> list[dict]:
-    """The work history in the shape of ``GET /api/work-history/json``, newest first. Pending
-    positions (starting in the future) are left out until they start, and so are education
-    and certificates (the profile describes the work experience). A position's context and
-    technologies are the user's own, or those built from its work journal while the user's are
-    blank (``effective_context`` / ``effective_tech``). ``transition`` is included
-    only when set, so a work history without promotions keeps the hash it always had."""
-    entries = session.scalars(
-        select(WorkHistoryEntry)
-        .where(WorkHistoryEntry.kind == WorkHistoryEntry.KIND_JOB, WorkHistoryEntry.date_start <= date.today())
-        .order_by(WorkHistoryEntry.date_start.desc(), WorkHistoryEntry.id.desc())
-    ).all()
+    """The work history (``started_positions``) in the shape of ``GET /api/work-history/json``."""
+    return work_history_payload(started_positions(session))
+
+
+def work_history_payload(entries: list[WorkHistoryEntry]) -> list[dict]:
+    """``entries`` (see ``started_positions``) in the shape of ``GET /api/work-history/json``.
+    A position's context and technologies are the user's own, or those built from its work
+    journal while the user's are blank (``effective_context`` / ``effective_tech``).
+    ``transition`` is included only when set, so a work history without promotions keeps the
+    hash it always had."""
     payload = []
     for e in entries:
         item = {
