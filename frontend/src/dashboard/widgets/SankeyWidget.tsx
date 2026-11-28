@@ -16,8 +16,8 @@ const nodeTip = (n: LaidNode): Omit<Tip, 'x' | 'y'> => ({
   detail: `${n.value.toLocaleString()}${n.share ? ` · ${n.share} of the stage before` : ''}`,
 })
 
-/** Where every scored job ended up: each band is a group of jobs moving from one stage to
- * the next or stopping (not relevant, rejected, still waiting, ...). */
+/** Where every relevant job ended up: each band is a group of jobs moving from one stage
+ * (applied, interview round 1, 2, ...) to the next or stopping (rejected, still waiting, ...). */
 export default function SankeyWidget({ flow }: { flow: Flow }) {
   const layout = useMemo(() => layoutSankey(flow), [flow])
   const wrap = useRef<HTMLDivElement>(null)
@@ -42,13 +42,13 @@ export default function SankeyWidget({ flow }: { flow: Flow }) {
   return (
     <Widget title="Where your job search goes" span="full" href="#/applications" linkLabel="Applications">
       {flow.links.length === 0 ? (
-        <EmptyState variant="inline">The flow appears once jobs have been scored.</EmptyState>
+        <EmptyState variant="inline">The flow appears once there are relevant jobs.</EmptyState>
       ) : (
         <div className="sankey" ref={wrap} onPointerLeave={hide}>
           <svg
             viewBox={`-4 -4 ${SANKEY.width + 8} ${layout.height + 8}`}
             role="img"
-            aria-label="Job search flow from scored jobs to offers; the same numbers follow as a table."
+            aria-label="Job search flow from relevant jobs through each interview round to outcomes; the same numbers follow as a table."
           >
             <g className="sankey-links">
               {layout.links.map((l) => (

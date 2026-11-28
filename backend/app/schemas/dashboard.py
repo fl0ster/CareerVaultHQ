@@ -14,7 +14,8 @@ class FlowNode(BaseModel):
     id: str
     label: str
     column: int
-    """0 = scored jobs; each stage of the search one column further right."""
+    """0 = relevant jobs; each stage of the search (applied, interview round 1, 2, ...) one
+    column further right."""
     kind: FlowKind
     """``stage``: the search continues from it; the others are where flows end — ``drop``
     (filtered out, passed on, closed), ``rejected``, ``pending`` (still waiting) or
@@ -28,7 +29,7 @@ class FlowLink(BaseModel):
 
 
 class Flow(BaseModel):
-    """Sankey graph of the search: every scored job flows from left to right until it stops.
+    """Sankey graph of the search: every relevant job flows from left to right until it stops.
     Nodes and links without anything flowing through them are left out."""
 
     nodes: list[FlowNode]

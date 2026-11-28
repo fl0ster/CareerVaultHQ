@@ -758,7 +758,7 @@ export default function ApplicationDetail({
   const final = isFinalStatus(status)
   // As in the interview card: while rounds are planned the next one is the current step (ringed);
   // otherwise the latest recorded state is.
-  const upcoming = !final && application.planned_events.length > 0
+  const upcoming = !final && application.planned_events.length > 0 && status?.key === INTERVIEW_STATUS
   // Every round held (none left planned) and the latest state is one of them: time to record how
   // the interviews ended.
   const roundsDone =
@@ -888,7 +888,7 @@ export default function ApplicationDetail({
               application={application}
               event={event}
               index={held.length + i}
-              current={upcoming && i === 0 && status?.key === INTERVIEW_STATUS}
+              current={upcoming && i === 0}
               onChange={onChange}
             />
           ))}
