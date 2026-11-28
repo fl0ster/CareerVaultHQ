@@ -88,8 +88,10 @@ export function CompanyTagBadge({ companyId, tag, name, onOpenCompany }: Props) 
     : null
   const tagTitle = info ? info.label : 'No tag'
 
+  // Clicks anywhere on the pill (name, stats, dividers, error) stay here instead of reaching an
+  // enclosing row button.
   return (
-    <>
+    <span className="company-tag-wrap" onClick={(e) => e.stopPropagation()}>
       <PickerPill
         className={`badge company-tag ${info ? `tag-${info.key}` : 'none'}`}
         options={OPTIONS}
@@ -103,6 +105,6 @@ export function CompanyTagBadge({ companyId, tag, name, onOpenCompany }: Props) 
         <span className="visually-hidden">{tagTitle}</span>
       </PickerPill>
       {error && <span className="error company-tag-error"> Not saved</span>}
-    </>
+    </span>
   )
 }
