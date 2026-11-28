@@ -21,7 +21,8 @@
   (``planned_events``, never the current state; ``0`` drops them) whose title, duration,
   schedule and note can be edited like any event. Recording ``INTERVIEW`` fills the first
   planned round; ``PATCH .../events/{id}`` with ``{"planned": false}`` holds a specific one.
-  Deleting a planned round drops it; deleting a held one makes it planned again. Planned
+  Deleting a planned round drops it; deleting a held one makes it planned again.
+  ``PUT .../planned-order`` with ``{"event_ids": [...]}`` reorders the planned rounds. Planned
   rounds stay (not held) while the application is ``OFFER``/``REJECTED``/``CLOSED`` but cannot be held
   then (``409``).
 * ``POST /api/applications/{id}/accept`` with ``{"start_date": "2026-01-05"}`` accepts the
@@ -97,6 +98,7 @@ from app.services.applications import (
     reject_initial_only,
     reject_offer_decision,
     reject_out_of_order,
+    reorder_plan,
     set_cv_edits,
     set_interview_rounds,
     set_job_decision,
@@ -632,6 +634,31 @@ def update_application(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{held} interview round(s) already held")
         interview = _status_or_422(session, INTERVIEW_STATUS)
         set_interview_rounds(session, application, payload.interview_rounds, interview)
+    session.commit()
+    return _reload_out(session, application_id, request, queue)
+
+
+class PlannedOrder(BaseModel):
+    event_ids: list[int]
+    """Every planned round's id, in the new round order."""
+
+
+@router.put("/{application_id}/planned-order", response_model=ApplicationOut)
+def reorder_planned_rounds(
+    application_id: int,
+    payload: PlannedOrder,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+) -> ApplicationOut:
+    """Reorder the planned interview rounds (``422`` unless ``event_ids`` lists each of them
+    once; ``409`` once the application is final)."""
+    application = _get_or_404(session, application_id)
+    _reject_if_final(application)
+    try:
+        reorder_plan(application, payload.event_ids)
+    except EventRejected as exc:
+        raise _http_error(exc) from exc
     session.commit()
     return _reload_out(session, application_id, request, queue)
 

@@ -280,6 +280,11 @@ export const applicationsApi = {
     fetch(`${API}/${id}`, json('PATCH', { interview_rounds: rounds }))
       .then((r) => parse<Application>(r))
       .then(changed),
+  /** Puts the planned rounds in the order of `eventIds` (every planned round's id, once). */
+  reorderPlanned: (id: number, eventIds: number[]) =>
+    fetch(`${API}/${id}/planned-order`, json('PUT', { event_ids: eventIds }))
+      .then((r) => parse<Application>(r))
+      .then(changed),
   remove: (id: number) => fetch(`${API}/${id}`, { method: 'DELETE' }).then((r) => parse<void>(r)).then(changed),
   regenerateCv: (id: number) => fetch(`${API}/${id}/cv`, { method: 'POST' }).then((r) => parse<Application>(r)),
   addEvent: (id: number, event: EventInput) =>
