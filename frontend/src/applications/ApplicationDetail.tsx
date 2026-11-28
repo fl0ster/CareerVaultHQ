@@ -1,5 +1,5 @@
-import { type ReactNode, useState } from 'react'
-import { Check, ExternalLink, Flag, Pencil, Trash2, Undo2 } from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
+import { Check, ExternalLink, Flag, GripVertical, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { describeError, overrideCount } from '../cv/api.ts'
 import '../cv/cv.css'
 import '../interviews/interviews.css'
@@ -28,7 +28,6 @@ import {
   heldRounds,
   historyEvents,
   isAutoEvent,
-  roundLabel,
   serverDate,
   toLocalInput,
 } from './api.ts'
@@ -223,6 +222,53 @@ function RoundName({
   )
 }
 
+/** Confirmation asked before a held round goes back to the planned rounds. */
+const undoRoundQuestion = (event: ApplicationEvent) =>
+  `Mark ${event.title ? `the "${event.title}"` : 'this'} round as not held? It goes back to the planned rounds.`
+
+/** The current round's controls: a rounded rectangle running down from under its dot, with
+ * "mark as held" (check) and "undo the latest held round" (revert). Only the current step has
+ * it, so it is always visible what can be changed and where. A missing handler disables its
+ * button. */
+function RoundPanel({
+  holdLabel,
+  revertLabel,
+  onHold,
+  onRevert,
+  busy,
+}: {
+  holdLabel: string
+  revertLabel: string
+  onHold?: () => void
+  onRevert?: () => void
+  busy: boolean
+}) {
+  return (
+    <span className="app-round-panel" role="group" aria-label="Round status">
+      <button
+        type="button"
+        className="app-round-panel-btn hold"
+        onClick={onHold}
+        disabled={busy || !onHold}
+        title={holdLabel}
+        aria-label={holdLabel}
+      >
+        <Check size={14} strokeWidth={3} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="app-round-panel-btn revert"
+        onClick={onRevert}
+        disabled={busy || !onRevert}
+        title={revertLabel}
+        aria-label={revertLabel}
+      >
+        <Undo2 size={14} strokeWidth={2.5} aria-hidden="true" />
+      </button>
+    </span>
+  )
+}
+
 /** A recorded state: a filled, checked dot in the state's colour, its name and date beside it
  * and the note under it. The latest one (the application's current state) is ringed. */
 function EventRow({
@@ -231,11 +277,14 @@ function EventRow({
   name,
   roundName,
   current,
+  panel,
   statuses,
   onChange,
 }: {
   application: Application
   event: ApplicationEvent
+  /** The last held round once every round is held: shows the round panel (revert only). */
+  panel?: boolean
   /** "Applied", "Technical"… */
   name: string
   /** For a held round, its default name ("Round 2"): the name is then renamed in place. */
@@ -295,7 +344,7 @@ function EventRow({
 
   const remove = async () => {
     const question = isHeldRound
-      ? `Mark ${event.title ? `the "${event.title}"` : 'this'} round as not held? It goes back to the planned rounds.`
+      ? undoRoundQuestion(event)
       : event.status.key === ACCEPTED_STATUS
         ? `Undo accepting the offer? The application goes back to "Offer" and the position it added to My Career is deleted.`
         : event.status.key === DECLINED_STATUS
@@ -310,8 +359,18 @@ function EventRow({
 
   const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}`
   const dot = (
-    <span className="iv-step-dot" aria-hidden="true">
-      <Check size={12} strokeWidth={3} />
+    <span className="app-step-rail">
+      <span className="iv-step-dot" aria-hidden="true">
+        <Check size={12} strokeWidth={3} />
+      </span>
+      {panel && !editing && (
+        <RoundPanel
+          holdLabel="Every round is held: record the outcome below"
+          revertLabel={`Undo ${name}: back to the planned rounds`}
+          onRevert={() => void remove()}
+          busy={busy}
+        />
+      )}
     </span>
   )
 
@@ -390,9 +449,10 @@ function EventRow({
             <IconButton label="Edit" onClick={startEdit} disabled={busy}>
               <Pencil size={14} aria-hidden="true" />
             </IconButton>
-            {!locked && (
-              <IconButton label={isHeldRound ? 'Mark as not held' : 'Remove'} onClick={remove} disabled={busy} danger>
-                {isHeldRound ? <Undo2 size={14} aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
+            {/* A held round is undone only from the current step's panel. */}
+            {!locked && !isHeldRound && (
+              <IconButton label="Remove" onClick={remove} disabled={busy} danger>
+                <Trash2 size={14} aria-hidden="true" />
               </IconButton>
             )}
           </span>
@@ -405,6 +465,22 @@ function EventRow({
   )
 }
 
+/** A planned round's part in reordering the planned rounds (state kept by the parent). */
+type RoundDrag = {
+  /** Some planned round is being dragged. */
+  active: boolean
+  /** This round is the one being dragged. */
+  dragging: boolean
+  /** Where the dragged round would land, relative to this one. */
+  dropAt: 'before' | 'after' | null
+  onDragStart: () => void
+  onDragOver: (after: boolean) => void
+  onDrop: () => void
+  onDragEnd: () => void
+  /** Moves this round one place up (-1) or down (1). */
+  onMove: (delta: -1 | 1) => void
+}
+
 /** A planned interview round: a dashed, numbered dot, edited inline (each field saves when it
  * is left; the parent remounts it when the stored values change). */
 function PlannedEventRow({
@@ -412,6 +488,8 @@ function PlannedEventRow({
   event,
   index,
   current,
+  lastHeld,
+  drag,
   onChange,
 }: {
   application: Application
@@ -419,10 +497,17 @@ function PlannedEventRow({
   /** Position among all rounds (0-based). */
   index: number
   /** The next round to be held (never once the application is final): ringed, as in the
-   * interview card's stepper, and the only round whose dot marks it as held. */
+   * interview card's stepper, and the only round with the round panel. */
   current: boolean
+  /** The latest held round, which the current round's panel can undo. */
+  lastHeld?: ApplicationEvent
+  /** Reordering among the planned rounds (left out when there is nothing to reorder). */
+  drag?: RoundDrag
   onChange: (application: Application) => void
 }) {
+  // The row is only draggable while the pointer is down on its handle, so its fields keep
+  // their own mouse behaviour (selecting text...).
+  const [armed, setArmed] = useState(false)
   const [note, setNote] = useState(event.note)
   const [when, setWhen] = useState(event.occurred_at ? toLocalInput(event.occurred_at) : '')
   const { busy, error, run } = useAction()
@@ -444,33 +529,77 @@ function PlannedEventRow({
     if (when !== stored && !tooEarly(when, min)) void save({ occurred_at: when ? fromLocalInput(when) : null })
   }
 
-  const remove = async () => {
-    if (!window.confirm(`Remove ${roundLabel(event, index)} from the plan (one round fewer)?`)) return
-    const updated = await run(() => applicationsApi.removeEvent(application.id, event.id))
+  const revert = async () => {
+    if (!lastHeld || !window.confirm(undoRoundQuestion(lastHeld))) return
+    const updated = await run(() => applicationsApi.removeEvent(application.id, lastHeld.id))
     if (updated) onChange(updated)
   }
 
+  const dropClass = drag?.dropAt ? ` drop-${drag.dropAt}` : ''
   return (
-    <li className={`iv-step is-upcoming app-planned${final ? ' not-held' : ''}${current ? ' is-current' : ''}`}>
-      {/* Only the next round to be held can be checked: rounds are held in order. */}
-      {!current ? (
+    <li
+      className={`iv-step is-upcoming app-planned${final ? ' not-held' : ''}${current ? ' is-current has-panel' : ''}${drag?.dragging ? ' dragging' : ''}${dropClass}`}
+      draggable={!!drag && armed}
+      onDragStart={(e) => {
+        if (!drag) return
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', String(event.id))
+        drag.onDragStart()
+      }}
+      onDragOver={(e) => {
+        if (!drag?.active) return
+        e.preventDefault()
+        const box = e.currentTarget.getBoundingClientRect()
+        drag.onDragOver(e.clientY > box.top + box.height / 2)
+      }}
+      onDrop={(e) => {
+        if (!drag?.active) return
+        e.preventDefault()
+        drag.onDrop()
+      }}
+      onDragEnd={() => {
+        setArmed(false)
+        drag?.onDragEnd()
+      }}
+    >
+      <span className="app-step-rail">
+        {/* Left of the dot, in the timeline's gutter. */}
+        {drag && (
+          <button
+            type="button"
+            className="app-drag-handle"
+            data-round-handle={event.id}
+            onPointerDown={() => setArmed(true)}
+            onPointerUp={() => setArmed(false)}
+            onKeyDown={(e) => {
+              const delta = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+              if (!delta) return
+              e.preventDefault()
+              drag.onMove(delta)
+            }}
+            disabled={busy}
+            title="Drag to reorder (or use ↑ / ↓)"
+            aria-label={`Reorder round ${index + 1}: drag, or press up or down arrow`}
+          >
+            <GripVertical size={14} aria-hidden="true" />
+          </button>
+        )}
         <span className="iv-step-dot" aria-hidden="true">
           {index + 1}
         </span>
-      ) : (
-        // The dot itself marks the round as held: its number turns into a check on hover.
-        <button
-          type="button"
-          className="iv-step-dot app-dot-btn"
-          onClick={() => void save({ planned: false })}
-          disabled={busy}
-          title="Mark as held"
-          aria-label={`Mark round ${index + 1} as held`}
-        >
-          <span className="app-dot-num">{index + 1}</span>
-          <Check className="app-dot-check" size={12} strokeWidth={3} aria-hidden="true" />
-        </button>
-      )}
+        {/* Rounds are held in order: only the next one has the panel. */}
+        {current && (
+          <RoundPanel
+            holdLabel={`Mark round ${index + 1} as held`}
+            revertLabel={
+              lastHeld ? `Undo round ${index}: back to the planned rounds` : 'No held round to undo'
+            }
+            onHold={() => void save({ planned: false })}
+            onRevert={lastHeld ? () => void revert() : undefined}
+            busy={busy}
+          />
+        )}
+      </span>
       <div className="app-step-body">
         <div className="app-step-head">
           <span className="iv-step-name">
@@ -479,13 +608,8 @@ function PlannedEventRow({
               defaultName={defaultName}
               onSave={(title) => void save({ title })}
               disabled={busy}
-            />{' '}
-            <span className="app-round-label">· {final ? 'not held' : 'planned'}</span>
-          </span>
-          <span className="app-step-actions">
-            <IconButton label="Remove this round from the plan" onClick={remove} disabled={busy} danger>
-              <Trash2 size={14} aria-hidden="true" />
-            </IconButton>
+            />
+            {final && <span className="app-round-label">· not held</span>}
           </span>
         </div>
         <div className="app-form-row app-round-fields">
@@ -767,6 +891,61 @@ export default function ApplicationDetail({
     application.planned_events.length === 0 &&
     history[history.length - 1] === held[held.length - 1]
 
+  // Reordering the planned rounds: the dragged round and where it would land.
+  const [dragId, setDragId] = useState<number | null>(null)
+  const [dropAt, setDropAt] = useState<{ id: number; after: boolean } | null>(null)
+  const reordering = useAction()
+  const timeline = useRef<HTMLOListElement>(null)
+  const plannedIds = application.planned_events.map((e) => e.id)
+  const canReorder = !final && plannedIds.length > 1
+
+  /** Saves `ids` as the new order of the planned rounds; `focus` is the position whose handle
+   * gets the focus back afterwards (the rows remount with their moved contents). */
+  const reorder = async (ids: number[], focus?: number) => {
+    if (ids.every((id, i) => id === plannedIds[i])) return
+    const updated = await reordering.run(() => applicationsApi.reorderPlanned(application.id, ids))
+    if (!updated) return
+    onChange(updated)
+    if (focus !== undefined) {
+      // The slots keep their ids (contents move between them), so the handle at `focus` is the
+      // moved round's.
+      requestAnimationFrame(() =>
+        timeline.current?.querySelector<HTMLElement>(`[data-round-handle="${plannedIds[focus]}"]`)?.focus(),
+      )
+    }
+  }
+  const endDrag = () => {
+    setDragId(null)
+    setDropAt(null)
+  }
+  const roundDrag = (id: number, i: number): RoundDrag | undefined =>
+    canReorder
+      ? {
+          active: dragId !== null,
+          dragging: dragId === id,
+          dropAt: dropAt && dropAt.id === id && dragId !== id ? (dropAt.after ? 'after' : 'before') : null,
+          onDragStart: () => setDragId(id),
+          onDragOver: (after) => setDropAt((d) => (d?.id === id && d.after === after ? d : { id, after })),
+          onDrop: () => {
+            const from = dragId
+            const target = dropAt
+            endDrag()
+            if (from === null || !target || target.id === from) return
+            const ids = plannedIds.filter((x) => x !== from)
+            ids.splice(ids.indexOf(target.id) + (target.after ? 1 : 0), 0, from)
+            void reorder(ids)
+          },
+          onDragEnd: endDrag,
+          onMove: (delta) => {
+            const to = i + delta
+            if (to < 0 || to >= plannedIds.length) return
+            const ids = [...plannedIds]
+            ;[ids[i], ids[to]] = [ids[to], ids[i]]
+            void reorder(ids, to)
+          },
+        }
+      : undefined
+
   /** "Technical" (or "Round 2" when unnamed) for a held round, the state's label otherwise. */
   const eventName = (event: ApplicationEvent) => {
     const round = held.indexOf(event)
@@ -868,7 +1047,10 @@ export default function ApplicationDetail({
             <option key={t} value={t} />
           ))}
         </datalist>
-        <ol className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}`}>
+        <ol
+          ref={timeline}
+          className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}`}
+        >
           {history.map((event, i) => (
             <EventRow
               key={`${event.id}:${event.occurred_at}:${event.note}:${event.status.key}:${event.title}:${event.duration_minutes}`}
@@ -877,6 +1059,7 @@ export default function ApplicationDetail({
               name={eventName(event)}
               roundName={held.includes(event) ? `Round ${held.indexOf(event) + 1}` : undefined}
               current={!upcoming && i === history.length - 1}
+              panel={roundsDone && i === history.length - 1}
               statuses={statuses}
               onChange={onChange}
             />
@@ -884,16 +1067,19 @@ export default function ApplicationDetail({
           {application.planned_events.map((event, i) => (
             <PlannedEventRow
               // Remounted (fresh field drafts) whenever the stored round changes.
-              key={`${event.id}:${event.title}:${event.note}:${event.occurred_at}`}
+              key={`${event.id}:${event.title}:${event.note}:${event.occurred_at}:${event.duration_minutes}`}
               application={application}
               event={event}
               index={held.length + i}
               current={upcoming && i === 0}
+              lastHeld={held[held.length - 1]}
+              drag={roundDrag(event.id, i)}
               onChange={onChange}
             />
           ))}
           {roundsDone && <OutcomeRow application={application} statuses={statuses} onChange={onChange} />}
         </ol>
+        {reordering.error && <p className="error">{reordering.error}</p>}
         {status?.key === OFFER_STATUS ? (
           <OfferBox
             key={application.start_date ?? ''}
