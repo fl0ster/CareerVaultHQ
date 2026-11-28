@@ -563,6 +563,27 @@ function PlannedEventRow({
       }}
     >
       <span className="app-step-rail">
+        {/* Left of the dot, in the timeline's gutter. */}
+        {drag && (
+          <button
+            type="button"
+            className="app-drag-handle"
+            data-round-handle={event.id}
+            onPointerDown={() => setArmed(true)}
+            onPointerUp={() => setArmed(false)}
+            onKeyDown={(e) => {
+              const delta = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+              if (!delta) return
+              e.preventDefault()
+              drag.onMove(delta)
+            }}
+            disabled={busy}
+            title="Drag to reorder (or use ↑ / ↓)"
+            aria-label={`Reorder round ${index + 1}: drag, or press up or down arrow`}
+          >
+            <GripVertical size={14} aria-hidden="true" />
+          </button>
+        )}
         <span className="iv-step-dot" aria-hidden="true">
           {index + 1}
         </span>
@@ -581,34 +602,14 @@ function PlannedEventRow({
       </span>
       <div className="app-step-body">
         <div className="app-step-head">
-          {drag && (
-            <button
-              type="button"
-              className="app-drag-handle"
-              data-round-handle={event.id}
-              onPointerDown={() => setArmed(true)}
-              onPointerUp={() => setArmed(false)}
-              onKeyDown={(e) => {
-                const delta = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
-                if (!delta) return
-                e.preventDefault()
-                drag.onMove(delta)
-              }}
-              disabled={busy}
-              title="Drag to reorder (or use ↑ / ↓)"
-              aria-label={`Reorder round ${index + 1}: drag, or press up or down arrow`}
-            >
-              <GripVertical size={14} aria-hidden="true" />
-            </button>
-          )}
           <span className="iv-step-name">
             <RoundName
               title={event.title}
               defaultName={defaultName}
               onSave={(title) => void save({ title })}
               disabled={busy}
-            />{' '}
-            <span className="app-round-label">· {final ? 'not held' : 'planned'}</span>
+            />
+            {final && <span className="app-round-label">· not held</span>}
           </span>
         </div>
         <div className="app-form-row app-round-fields">
@@ -1048,7 +1049,7 @@ export default function ApplicationDetail({
         </datalist>
         <ol
           ref={timeline}
-          className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}`}
+          className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}${canReorder ? ' has-handles' : ''}`}
         >
           {history.map((event, i) => (
             <EventRow

@@ -645,20 +645,40 @@
   }
 }
 
-/* The current round's controls: a capsule running down from the dot (which sits on its top
-   end) with "mark as held" and "undo the latest held round". */
+/* The current step's highlight ring, as a flat colour (the translucent ring over the page),
+   shared by the ring and the round panel so the two read as one shape. */
+.app-timeline {
+  --ring-width: 3px;
+  --ring-flat: color-mix(in srgb, var(--warn-solid) 50%, var(--surface));
+  --panel-fg: var(--text-h);
+
+  .iv-step.is-current:not(.is-held) .iv-step-dot {
+    box-shadow: 0 0 0 var(--ring-width) var(--ring-flat);
+  }
+  /* A held current round: ringed in its own colour after a gap (see above), so the panel
+     takes that solid colour. */
+  .iv-step.is-current.is-held {
+    --ring-width: 5px;
+    --ring-flat: var(--iv-done);
+    --panel-fg: var(--on-strong);
+  }
+}
+
+/* The current round's controls: the dot's ring stretched down into a capsule (the dot sits on
+   its top end) with "mark as held" and "undo the latest held round". */
 .app-round-panel {
+  --ring-outer: calc(var(--iv-dot) + 2 * var(--ring-width));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: calc(var(--iv-dot) + 6px);
-  margin-top: calc(var(--iv-dot) / -2);
-  padding: calc(var(--iv-dot) / 2 + 5px) 0 2px;
+  width: var(--ring-outer);
+  /* The capsule's rounded top end lies exactly under the ring. */
+  margin-top: calc(var(--ring-outer) / -2 - var(--iv-dot) / 2);
+  padding: calc(var(--ring-outer) + 2px) 0 3px;
   box-sizing: border-box;
-  border: 1px solid var(--warn-border);
-  border-radius: calc(var(--iv-dot) / 2 + 3px);
-  background: var(--warn-bg);
+  border-radius: calc(var(--ring-outer) / 2);
+  background: var(--ring-flat);
 }
 
 .app-detail button.app-round-panel-btn {
@@ -673,37 +693,39 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--warn-fg);
+  color: var(--panel-fg);
   cursor: pointer;
   transition:
     background 0.12s,
     color 0.12s;
 
-  &.hold:hover:not(:disabled),
-  &.hold:focus-visible {
-    background: var(--warn-solid);
-    color: var(--on-strong);
-  }
-  &.revert:hover:not(:disabled),
-  &.revert:focus-visible {
-    background: var(--surface);
-    color: var(--text-h);
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: color-mix(in srgb, var(--panel-fg) 18%, transparent);
   }
   &:disabled {
-    opacity: 0.35;
+    opacity: 0.4;
     cursor: default;
   }
 }
 
-/* Planned rounds are reordered by dragging their handle (or with ↑ / ↓ on it). */
+/* Room left of the dots for the planned rounds' drag handles. */
+.app-timeline.has-handles {
+  padding-left: 26px;
+}
+
+/* Planned rounds are reordered by dragging their handle (or with ↑ / ↓ on it), left of the dot. */
 .app-detail button.app-drag-handle {
-  display: inline-grid;
+  position: absolute;
+  top: 0;
+  right: calc(100% + 4px);
+  display: grid;
   place-items: center;
   width: 18px;
-  height: 24px;
+  height: var(--iv-dot);
   min-width: 0;
   min-height: 0;
-  margin: 0 -4px 0 -6px;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 4px;
