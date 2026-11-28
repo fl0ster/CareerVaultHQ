@@ -234,10 +234,12 @@ def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
-ROUND_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [
+OFFER_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [
     ("accepted", "Accepted", "accepted"),
-    ("offer", "Weighing offer", "pending"),
-    ("declined", "Declined offer", "drop"),
+    ("offer", "Deciding", "pending"),
+    ("declined", "Declined", "drop"),
+]
+ROUND_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [
     ("waiting", "In process", "pending"),
     ("rejected", "Rejected", "rejected"),
     ("closed", "Closed", "drop"),
@@ -246,7 +248,8 @@ ROUND_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [
 
 def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, RoundOutcome], int]) -> Flow:
     """The Sankey graph from relevant jobs through applying and each interview round to where
-    every application stopped. The relevant count is made consistent with the application
+    every application stopped. Offers from every round meet in one Offer node after the last
+    round, which then splits into accepted, deciding and declined. The relevant count is made consistent with the application
     counts (each node passes on at most what reaches it), e.g. for an application whose job
     lost its evaluation."""
     relevant = max(relevant, o.total + inbox)
@@ -269,12 +272,18 @@ def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, R
         (1, "applied", "applied:closed", "Closed", "drop", o.applied_closed),
     ]
     last_round = max((r for r, _ in rounds), default=0)
+    offer_column = last_round + 1  # the column of the last round, which feeds the Offer node
     for r in range(1, last_round + 1):
         source = f"round:{r}"
         deeper = sum(n for (held, _), n in rounds.items() if held > r)
+        offered = sum(rounds.get((r, outcome), 0) for outcome, _, _ in OFFER_OUTCOMES)
         steps.append((r + 1, source, f"round:{r + 1}", f"Round {r + 1}", "stage", deeper))
+        steps.append((offer_column, source, "offer", "Offer", "stage", offered))
         for outcome, label, kind in ROUND_OUTCOMES:
             steps.append((r + 1, source, f"{source}:{outcome}", label, kind, rounds.get((r, outcome), 0)))
+    for outcome, label, kind in OFFER_OUTCOMES:
+        count = sum(n for (_, o_), n in rounds.items() if o_ == outcome)
+        steps.append((offer_column + 1, "offer", f"offer:{outcome}", label, kind, count))
 
     nodes: dict[str, FlowNode] = {}
     links: list[FlowLink] = []

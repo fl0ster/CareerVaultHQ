@@ -66,7 +66,8 @@ def test_funnel_counts_stages_reached(client, db_session):
         ("applied", "applied:waiting"): 1,
         ("applied", "applied:rejected"): 1,
         ("round:1", "round:1:waiting"): 1,
-        ("round:1", "round:1:accepted"): 1,
+        ("round:1", "offer"): 1,
+        ("offer", "offer:accepted"): 1,
     }
     # Every node passes on what reaches it.
     totals = inflow(stats)
@@ -128,7 +129,8 @@ def test_flow_splits_every_way_an_application_can_stop(client, db_session):
         ("applied", "applied:closed"): 1,
         ("round:1", "round:1:rejected"): 1,
         ("round:1", "round:1:closed"): 1,
-        ("round:1", "round:1:declined"): 1,
+        ("round:1", "offer"): 1,
+        ("offer", "offer:declined"): 1,
     }
     assert (stats["applied"], stats["responded"], stats["active"]) == (4, 3, 0)
 
@@ -146,22 +148,26 @@ def test_flow_splits_interviews_by_rounds_held(client, db_session):
     application(1, 2, "REJECTED")
     application(2, 3, "OFFER")
     application(3, 3)
+    application(4, 1, "OFFER")
 
     stats = client.get(URL).json()
     assert links(stats) == {
-        ("relevant", "applied"): 4,
-        ("applied", "round:1"): 4,
+        ("relevant", "applied"): 5,
+        ("applied", "round:1"): 5,
         ("round:1", "round:2"): 3,
+        ("round:1", "offer"): 1,
         ("round:1", "round:1:rejected"): 1,
         ("round:2", "round:3"): 2,
         ("round:2", "round:2:rejected"): 1,
-        ("round:3", "round:3:offer"): 1,
+        ("round:3", "offer"): 1,
         ("round:3", "round:3:waiting"): 1,
+        # Offers from every round meet in one node after the last round.
+        ("offer", "offer:offer"): 2,
     }
     columns = {n["id"]: n["column"] for n in stats["flow"]["nodes"]}
-    assert (columns["round:1"], columns["round:3"], columns["round:3:offer"]) == (2, 4, 5)
+    assert (columns["round:1"], columns["round:3"], columns["offer"], columns["offer:offer"]) == (2, 4, 5, 6)
     labels = {n["id"]: n["label"] for n in stats["flow"]["nodes"]}
-    assert (labels["round:2"], labels["round:3:offer"]) == ("Round 2", "Weighing offer")
+    assert (labels["round:2"], labels["offer"], labels["offer:offer"]) == ("Round 2", "Offer", "Deciding")
 
 
 def test_weekly_applied_buckets_by_first_applied_date(client, db_session):
