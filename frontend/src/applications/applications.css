@@ -709,17 +709,11 @@
   }
 }
 
-/* Room left of the dots for the planned rounds' drag handles, kept even without handles so the
-   timeline doesn't shift when they come and go. */
-.app-timeline {
-  padding-left: 34px;
-}
-
 /* Planned rounds are reordered by dragging their handle (or with ↑ / ↓ on it), left of the dot. */
 .app-detail button.app-drag-handle {
   position: absolute;
   top: 0;
-  right: calc(100% + 4px);
+  right: calc(100% + 2px);
   display: grid;
   place-items: center;
   width: 18px;

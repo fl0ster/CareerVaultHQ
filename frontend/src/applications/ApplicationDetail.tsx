@@ -957,8 +957,6 @@ export default function ApplicationDetail({
     <div className="app-detail">
       <aside className="app-aside">
         <ApplicationCv application={application} onChange={onChange} />
-        <Salary application={application} onChange={onChange} />
-        <WorkMode application={application} onChange={onChange} />
         <section className="app-section app-rounds" aria-labelledby={`app-rounds-${application.id}`}>
           <h3 id={`app-rounds-${application.id}`}>Interview rounds</h3>
           <InterviewPlan
@@ -967,6 +965,8 @@ export default function ApplicationDetail({
             onChange={onChange}
           />
         </section>
+        <Salary application={application} onChange={onChange} />
+        <WorkMode application={application} onChange={onChange} />
         {technologies.length > 0 && (
           <section className="app-section app-tech" aria-label="Technologies">
             <h3>Technologies</h3>

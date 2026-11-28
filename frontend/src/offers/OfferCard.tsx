@@ -108,8 +108,6 @@ export default function OfferCard({
       </header>
 
       <dl className="offer-facts">
-        <CareerGrowth application={a} leads={leads.has('growth')} onChange={onChange} />
-
         <Fact icon={<Banknote size={13} aria-hidden="true" />} label="Salary" lead={leads.has('pay') && 'Highest'}>
           {salary || <span className="muted">Not stated</span>}
         </Fact>
@@ -146,6 +144,7 @@ export default function OfferCard({
             <span className="offer-note">{offer.note}</span>
           </Fact>
         )}
+        <CareerGrowth application={a} leads={leads.has('growth')} onChange={onChange} />
       </dl>
     </article>
   )
