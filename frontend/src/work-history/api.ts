@@ -160,8 +160,10 @@ export type JournalMonth = {
   accomplishments: string[]
   tech: string[]
   generated_at: string | null
-  /** The notes changed since the summary was generated (or it never was). */
+  /** The notes changed since the summary was generated (or it never was): the next refresh regenerates it. */
   stale: boolean
+  /** No summary of the current notes passed the truthfulness check; tried again once the month's notes change. */
+  failed: boolean
 }
 
 export type Journal = {

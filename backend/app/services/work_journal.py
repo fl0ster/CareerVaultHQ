@@ -7,7 +7,9 @@ requested after the notes changed, never on a schedule; in the RQ worker, see
 
 * one ``WorkJournalMonth`` per month with notes: a short summary, the accomplishments and
   the technologies used that month. A month is *stale* when its notes no longer hash to the
-  ``source_hash`` it was built from;
+  ``source_hash`` it was built from. A summary that fails the truthfulness check is not
+  retried until that month's notes change: ``journal_failed_months`` remembers the notes it
+  failed for;
 * the position's ``journal_context`` (a CV-style description built from the monthly
   summaries) and ``journal_tech`` (the summaries' technologies, most frequent first). They are
   stale when the summaries no longer hash to ``journal_hash``. A description that fails the
@@ -156,10 +158,23 @@ def notes_by_month(notes: Iterable[WorkJournalEntry]) -> dict[date, list[WorkJou
     return by_month
 
 
+def failed_months(role: WorkHistoryEntry) -> dict[date, str]:
+    """Month -> hash of the notes whose summary failed the truthfulness check."""
+    return {date.fromisoformat(m): h for m, h in (role.journal_failed_months or {}).items()}
+
+
 def stale_months(role: WorkHistoryEntry) -> list[date]:
-    """Months whose summary is missing or was built from other notes, oldest first."""
+    """Months whose summary is missing or was built from other notes, oldest first; a month
+    whose current notes already failed the truthfulness check is not stale (it waits for them
+    to change)."""
     built = {m.month: m.source_hash for m in role.journal_months}
-    return sorted(m for m, notes in notes_by_month(role.journal_entries).items() if built.get(m) != notes_hash(notes))
+    failed = failed_months(role)
+    stale = []
+    for month, notes in notes_by_month(role.journal_entries).items():
+        current = notes_hash(notes)
+        if built.get(month) != current and failed.get(month) != current:
+            stale.append(month)
+    return sorted(stale)
 
 
 def is_stale(role: WorkHistoryEntry) -> bool:
@@ -321,11 +336,12 @@ def refresh_journal(session: Session, role: WorkHistoryEntry, service: OpenRoute
     for month, row in built.items():
         if month not in by_month:
             role.journal_months.remove(row)
+    failed = {m: h for m, h in failed_months(role).items() if m in by_month}
     for month in sorted(by_month):
         notes = by_month[month]
         source_hash = notes_hash(notes)
         row = built.get(month)
-        if row is not None and row.source_hash == source_hash:
+        if (row is not None and row.source_hash == source_hash) or failed.get(month) == source_hash:
             continue
         try:
             data = summarise_month(service, role, month, notes)
@@ -336,17 +352,23 @@ def refresh_journal(session: Session, role: WorkHistoryEntry, service: OpenRoute
             warnings.append(f"{month_label(month)} could not be summarised right now ({exc}).")
             continue
         if data is None:
+            # Not retried until this month's notes change.
+            failed[month] = source_hash
             warnings.append(
                 f"No summary of {month_label(month)} passed the truthfulness check; "
-                + ("the previous one is kept." if row is not None else "it will be retried next time.")
+                + ("the previous one is kept" if row is not None else "it stays unsummarised")
+                + " until that month's notes change."
             )
             continue
+        failed.pop(month, None)
         if row is None:
             row = WorkJournalMonth(month=month, source_hash=source_hash)
             role.journal_months.append(row)
         row.summary, row.accomplishments, row.tech = data["summary"], data["accomplishments"], data["tech"]
         row.source_hash = source_hash
         row.generated_at = datetime.now(UTC)
+    # A new dict: the JSON column does not track changes made in place.
+    role.journal_failed_months = {m.isoformat(): h for m, h in sorted(failed.items())} or None
 
     months = list(role.journal_months)
     target_hash = months_hash(months)

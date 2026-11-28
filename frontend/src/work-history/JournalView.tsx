@@ -147,7 +147,19 @@ function Month({
             )}
             <Pills names={month.tech} label={`Technologies in ${monthTitle(month.month)}`} />
             {month.stale && !refreshing && <p className="journal-hint muted">Notes changed since this summary.</p>}
+            {month.failed && (
+              <p className="journal-hint muted">
+                <ShieldAlert size={13} aria-hidden="true" /> The summary of your latest notes did not pass the
+                truthfulness check, so the previous one is kept. It will be tried again once you add or edit a note
+                this month.
+              </p>
+            )}
           </>
+        ) : month.failed ? (
+          <p className="journal-hint muted">
+            <ShieldAlert size={13} aria-hidden="true" /> No summary of these notes passed the truthfulness check. It
+            will be tried again once you add or edit a note this month.
+          </p>
         ) : (
           <p className="muted">{refreshing ? 'Summarising…' : 'Not summarised yet.'}</p>
         )}

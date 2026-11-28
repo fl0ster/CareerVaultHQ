@@ -128,7 +128,7 @@ def test_unchanged_summaries_keep_the_description(db_session, llm):
     assert _kinds(llm) == ["month", "faithful"]
 
 
-def test_an_unfaithful_summary_is_retried_then_the_previous_one_kept(db_session, llm):
+def test_an_unfaithful_summary_keeps_the_previous_one_until_the_notes_change(db_session, llm):
     role = _role(db_session)
     _note(db_session, role, date(2026, 11, 2), "Python work.")
     work_journal.refresh_journal(db_session, role, llm["service"])
@@ -141,9 +141,94 @@ def test_an_unfaithful_summary_is_retried_then_the_previous_one_kept(db_session,
     warnings = work_journal.refresh_journal(db_session, role, llm["service"])
 
     assert _kinds(llm) == ["month", "faithful", "month", "faithful"]
-    assert len(warnings) == 1 and "truthfulness" in warnings[0] and "previous one is kept" in warnings[0]
+    assert warnings == [
+        "No summary of November 2026 passed the truthfulness check; "
+        "the previous one is kept until that month's notes change."
+    ]
     assert role.journal_months[0].summary == previous
+
+    # Nothing changed since the failure: not stale, and a refresh makes no call.
+    assert not work_journal.is_stale(role)
+    llm["calls"].clear()
+    assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
+    assert llm["calls"] == []
+
+    # A new note in that month: tried again, and a faithful summary clears the failure.
+    _note(db_session, role, date(2026, 11, 9), "Fixed a Python bug.")
+    assert work_journal.stale_months(role) == [date(2026, 11, 1)]
+    llm["month"] = MONTH_REPLY | {"summary": "Fixed a bug in Python."}
+    assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
+    assert role.journal_months[0].summary == "Fixed a bug in Python."
+    assert role.journal_failed_months is None
+
+
+def test_a_first_summary_that_fails_is_not_retried_until_the_notes_change(db_session, llm):
+    role = _role(db_session)
+    note = _note(db_session, role, date(2026, 11, 2), "Python work.")
+    llm["faithful"] = [0.1, 0.1]
+    warnings = work_journal.refresh_journal(db_session, role, llm["service"])
+
+    assert warnings == [
+        "No summary of November 2026 passed the truthfulness check; it stays unsummarised until that month's notes change."
+    ]
+    assert role.journal_months == []
+    assert role.journal_failed_months == {"2026-11-01": work_journal.notes_hash([note])}
+    assert not work_journal.is_stale(role)
+    llm["calls"].clear()
+    assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
+    assert llm["calls"] == []
+
+    # Editing the note is a change: tried again.
+    note.body = "Python work on the importer."
+    db_session.commit()
     assert work_journal.is_stale(role)
+    assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
+    assert role.journal_months[0].summary == MONTH_REPLY["summary"]
+    assert role.journal_failed_months is None
+
+
+def test_a_failed_month_does_not_hold_back_the_others(db_session, llm):
+    role = _role(db_session)
+    _note(db_session, role, date(2026, 10, 2), "Python work.")
+    llm["faithful"] = [0.1, 0.1]
+    work_journal.refresh_journal(db_session, role, llm["service"])
+    assert role.journal_months == []
+
+    _note(db_session, role, date(2026, 11, 2), "More Python work.")
+    assert work_journal.stale_months(role) == [date(2026, 11, 1)]
+    llm["calls"].clear()
+    assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
+    # Only November is summarised; October keeps waiting for its notes to change.
+    assert _kinds(llm) == ["month", "faithful", "context", "faithful"]
+    assert [m.month for m in role.journal_months] == [date(2026, 11, 1)]
+    assert list(role.journal_failed_months) == ["2026-10-01"]
+
+
+def test_a_failing_model_is_retried_next_time(db_session, llm):
+    role = _role(db_session)
+    _note(db_session, role, date(2026, 11, 2), "Python work.")
+    llm["status"] = 500
+    work_journal.refresh_journal(db_session, role, llm["service"])
+    # Not a truthfulness failure: nothing is remembered and the month is still stale.
+    assert role.journal_failed_months is None
+    assert work_journal.is_stale(role)
+
+    llm["status"] = 200
+    assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
+    assert role.journal_months[0].summary == MONTH_REPLY["summary"]
+
+
+def test_deleting_the_notes_of_a_failed_month_forgets_the_failure(db_session, llm):
+    role = _role(db_session)
+    failed = _note(db_session, role, date(2026, 10, 2), "Python work.")
+    llm["faithful"] = [0.1, 0.1]
+    work_journal.refresh_journal(db_session, role, llm["service"])
+    assert role.journal_failed_months is not None
+
+    db_session.delete(failed)
+    _note(db_session, role, date(2026, 11, 2), "More Python work.")
+    work_journal.refresh_journal(db_session, role, llm["service"])
+    assert role.journal_failed_months is None
 
 
 def test_an_unfaithful_retry_that_passes_is_used(db_session, llm):
@@ -192,6 +277,7 @@ def test_the_description_check_is_more_lenient_than_the_month_check(db_session, 
     work_journal.refresh_journal(db_session, role, llm["service"])
     assert role.journal_months == []
 
+    _note(db_session, role, date(2026, 11, 3), "More Python work.")
     llm["faithful"] = [0.9, between]
     assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
     assert role.journal_context == CONTEXT_REPLY

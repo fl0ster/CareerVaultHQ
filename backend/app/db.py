@@ -71,6 +71,7 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "journal_hash": "VARCHAR(64)",
         "journal_failed_hash": "VARCHAR(64)",
         "journal_warnings": "JSON",
+        "journal_failed_months": "JSON",
     },
     "application_events": {
         "source": "VARCHAR(16) NOT NULL DEFAULT 'manual'",
