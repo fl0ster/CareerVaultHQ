@@ -1,16 +1,12 @@
-/* Offers page: cards in two columns (one on narrow screens). Each card is laid out like an
-   interview card: the job and the decision up top, then the facts to compare offers by. */
+/* Offers page: one full-width card per offer, laid out like an interview card: the job and
+   the decision up top, then the facts to compare offers by. */
 .offer-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-
-  @media (max-width: 800px) {
-    grid-template-columns: 1fr;
-  }
+  grid-template-columns: 1fr;
 }
 
 /* The decision pills, as tall as the interview cards' status control in the same spot. */
@@ -27,7 +23,7 @@
   }
 }
 
-/* Facts: two columns of tiles; wide ones (career growth, process, stack, note) span both. */
+/* Facts: two columns of tiles; wide ones (career growth, stack, note) span both. */
 .offer-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -78,7 +74,7 @@
   color: var(--text);
 }
 
-/* "Highest", "Soonest", "Best match": where this offer leads the others. */
+/* "Highest", "Best match": where this offer leads the others. */
 .offer-lead {
   margin-left: auto;
   padding: 1px 8px;

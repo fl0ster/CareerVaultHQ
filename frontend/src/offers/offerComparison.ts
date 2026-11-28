@@ -1,7 +1,7 @@
 import type { Application, Salary, SalaryPeriod } from '../applications/api.ts'
 
 /** A fact on which one offer leads the others. */
-export type Lead = 'pay' | 'growth' | 'stack' | 'start'
+export type Lead = 'pay' | 'growth' | 'stack'
 
 /** Working hours / days / weeks per month, to put every salary on a monthly scale. */
 const PER_MONTH: Record<SalaryPeriod, number> = {
@@ -44,8 +44,8 @@ function leader(values: [number, number][], better: (a: number, b: number) => bo
 /**
  * Which offer leads on what, for a "Best" tag on its fact: the highest monthly pay (only when
  * every stated salary is in one currency, and gross/net does not differ), the highest
- * career-growth score (current assessments only), the largest share of known technologies
- * and the earliest agreed start. Only with two offers or more, and never on a tie.
+ * career-growth score (current assessments only) and the largest share of known
+ * technologies. Only with two offers or more, and never on a tie.
  */
 export function compareOffers(applications: Application[]): Map<number, Set<Lead>> {
   const leads = new Map<number, Set<Lead>>()
@@ -76,14 +76,6 @@ export function compareOffers(applications: Application[]): Map<number, Set<Lead
     return ratio == null ? [] : [[a.id, ratio]]
   })
   mark(leader(stack, higher), 'stack')
-
-  const starts = applications.flatMap((a): [number, number][] =>
-    a.start_date ? [[a.id, new Date(`${a.start_date}T00:00:00`).getTime()]] : [],
-  )
-  mark(
-    leader(starts, (a, b) => a < b),
-    'start',
-  )
 
   return leads
 }

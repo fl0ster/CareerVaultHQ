@@ -1,21 +1,16 @@
 import type { ReactNode } from 'react'
-import { Banknote, CalendarDays, Hourglass, Layers, MapPin, Route } from 'lucide-react'
+import { Banknote, Layers, MapPin } from 'lucide-react'
 import {
   type Application,
   type ApplicationStatus,
-  APPLIED_STATUS,
   OFFER_STATUS,
   WORK_MODES,
-  formatDay,
   formatSalary,
-  heldRounds,
   offerEvent,
-  serverDate,
 } from '../applications/api.ts'
 import ApplicationStatusControl from '../applications/ApplicationStatusControl.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from '../applications/OfferActions.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
-import { formatShortDay, relativeDay } from '../interviews/interviewRounds.ts'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import CareerGrowth from './CareerGrowth.tsx'
@@ -33,16 +28,6 @@ type Props = {
   onChange: (updated: Application) => void
   onError: (message: string) => void
 }
-
-const DAY_MS = 86_400_000
-
-/** Whole days between two dates (calendar days in local time). */
-const daysBetween = (from: Date, to: Date) =>
-  Math.round(
-    (Date.UTC(to.getFullYear(), to.getMonth(), to.getDate()) -
-      Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) /
-      DAY_MS,
-  )
 
 /** One fact of the offer: an icon and label over its value, with a tag when it leads. */
 function Fact({
@@ -87,10 +72,6 @@ export default function OfferCard({
   const salary = formatSalary(salaryOf(a))
   const mode = WORK_MODES.find((m) => m.key === (a.work_mode_override ?? a.parsed_work_mode))?.label
   const offer = offerEvent(a)
-  const offeredAt = offer ? serverDate(offer.occurred_at) : null
-  const rounds = heldRounds(a).length
-  const applied = a.events.find((e) => e.status.key === APPLIED_STATUS)
-  const processDays = offeredAt ? daysBetween(serverDate(applied?.occurred_at ?? a.created_at), offeredAt) : null
   const tech = a.technologies
   const techTotal = tech ? tech.matched.length + tech.missing.length : 0
 
@@ -134,27 +115,6 @@ export default function OfferCard({
         </Fact>
         <Fact icon={<MapPin size={13} aria-hidden="true" />} label="Work mode">
           {mode ?? <span className="muted">Not stated</span>}
-        </Fact>
-        <Fact icon={<CalendarDays size={13} aria-hidden="true" />} label="Start" lead={leads.has('start') && 'Soonest'}>
-          {a.start_date ? formatDay(a.start_date) : <span className="muted">Not agreed yet</span>}
-        </Fact>
-        <Fact icon={<Hourglass size={13} aria-hidden="true" />} label="Offer received">
-          {offeredAt ? (
-            <>
-              {formatShortDay(offeredAt)} <span className="offer-fact-sub">{relativeDay(offeredAt)}</span>
-            </>
-          ) : (
-            <span className="muted">Unknown</span>
-          )}
-        </Fact>
-        <Fact icon={<Route size={13} aria-hidden="true" />} label="Process" wide>
-          {rounds > 0 ? `${rounds} interview round${rounds === 1 ? '' : 's'}` : 'No interview rounds'}
-          {processDays != null && processDays >= 0 && (
-            <span className="offer-fact-sub">
-              {' · '}
-              {processDays === 0 ? 'offer the same day' : `${processDays} day${processDays === 1 ? '' : 's'} from applying to offer`}
-            </span>
-          )}
         </Fact>
         {tech && techTotal > 0 && (
           <Fact
