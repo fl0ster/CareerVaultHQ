@@ -57,6 +57,7 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "salary_override": "JSON",
         "work_mode_override": "VARCHAR(16)",
         "cv_overrides": "JSON",
+        "career_growth": "JSON",
     },
     "generated_cvs": {
         "overrides": "JSON",

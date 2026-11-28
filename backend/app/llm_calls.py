@@ -143,6 +143,17 @@ JOB_SCORE_EXPLANATION = ChatCall(
     used_in="app.services.score_explanation",
 )
 
+OFFER_CAREER_GROWTH = ChatCall(
+    key="offer_career_growth",
+    source="tasks.career_growth",
+    model=DEFAULT_CHAT_MODEL,
+    purpose=(
+        "Score (1-10) and recommend whether an offered role is a sensible career move compared with the work "
+        "history (run in the worker when an application reaches the offer stage)."
+    ),
+    used_in="app.tasks.career_growth",
+)
+
 # --- Work history ---------------------------------------------------------------------------
 
 WORK_HISTORY_PREFILL = ChatCall(
@@ -302,6 +313,7 @@ ALL_CALLS: tuple[LlmCall, ...] = (
     PARSE_TECHNOLOGIES,
     JOB_EVALUATION,
     JOB_SCORE_EXPLANATION,
+    OFFER_CAREER_GROWTH,
     WORK_HISTORY_PREFILL,
     JOURNAL_MONTH_SUMMARY,
     JOURNAL_ROLE_CONTEXT,

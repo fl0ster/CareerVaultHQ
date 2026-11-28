@@ -35,6 +35,13 @@
   offer of an application in ``OFFER`` (``409`` otherwise): it records the final state
   ``DECLINED``. Like ``ACCEPTED`` it cannot be added or switched to/from any other way
   (``422``); removing it reopens the offer.
+* Career growth: when an application reaches ``OFFER`` (created in it, or a state added,
+  changed or removed so that it is current) the worker assesses the offered role against the
+  work history (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
+  with a 1-10 score, a verdict and a recommendation (or ``failed``). It is ``outdated`` once
+  the work history changes; ``POST /api/applications/{id}/career-growth`` queues it again.
+* ``technologies``: the job's technologies split into those the work history uses and those
+  it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again.
 * Salary and work mode: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
   found (``job_parse_results``); ``PATCH /api/applications/{id}`` with ``salary_override``
@@ -47,6 +54,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
@@ -105,9 +113,14 @@ from app.services.applications import (
     unapply,
     undo_accept,
 )
-from app.services.candidate_profile import current_profile_ids
+from app.services.candidate_profile import _work_history_payload, current_profile_ids, work_history_id
 from app.services.evaluations import newest_evaluations
 from app.services.relevance import relevance
+from app.services.technologies import match_technologies
+from app.tasks.career_growth import DONE as CAREER_DONE
+from app.tasks.career_growth import FAILED as CAREER_FAILED
+from app.tasks.career_growth import QUEUED as CAREER_QUEUED
+from app.tasks.career_growth import enqueue_career_growth, is_offer, is_outdated, reconcile_career_growth
 from app.tasks.parse.enrich import enqueue_enrichment
 from app.tasks.work_history import enqueue_prefill
 
@@ -223,6 +236,30 @@ class SalaryOut(BaseModel):
     """The text the salary was parsed from (parsed salaries only)."""
 
 
+class TechnologyMatchOut(BaseModel):
+    matched: list[str]
+    """The job's technologies the work history uses."""
+    missing: list[str]
+    """The job's technologies absent from the work history."""
+
+
+class CareerGrowthOut(BaseModel):
+    """The LLM's assessment of the offered role as a career move (``app.tasks.career_growth``)."""
+
+    status: Literal["queued", "done", "failed"]
+    score: int | None = None
+    """1 (a step back) to 10 (a strong step up)."""
+    verdict: str | None = None
+    """``Strong step up`` / ``Step up`` / ``Sideways`` / ``Step back``."""
+    recommendation: str | None = None
+    """A short recommendation addressed to the user."""
+    error: str | None = None
+    """Why the last assessment failed (``failed`` only)."""
+    generated_at: datetime | None = None
+    outdated: bool = False
+    """The result was made against an earlier work history."""
+
+
 class ApplicationOut(BaseModel):
     id: int
     notes: str
@@ -253,6 +290,12 @@ class ApplicationOut(BaseModel):
     """Work mode entered for this application, replacing ``parsed_work_mode``."""
     cv_overrides: CvOverrides | None = None
     """The user's edits to how this application's CV is generated (used by the next one)."""
+    technologies: TechnologyMatchOut | None = None
+    """The job's technologies split by whether the work history uses them; ``None`` when they
+    were not extracted (yet)."""
+    career_growth: CareerGrowthOut | None = None
+    """The career-growth assessment of the offered role, queued automatically when the
+    application reaches ``OFFER``; ``None`` when never assessed."""
 
 
 class ApplicationPage(BaseModel):
@@ -418,16 +461,59 @@ def _scores(session: Session, applications: list[Application]) -> dict[int, Appl
     return scores
 
 
+@dataclass(frozen=True, slots=True)
+class _HistoryContext:
+    """What the work history contributes to every application: computed once per request."""
+
+    tech: list[list[str]]
+    """Technologies of every position (``effective_tech``), for the job's technology match."""
+    work_history_id: str | None
+    """Hash of the work history (``candidate_profile.work_history_id``), to tell whether a
+    career-growth assessment is outdated."""
+
+
+def _history_context(session: Session) -> _HistoryContext:
+    # Positions that started already, like the profile's work history (an accepted offer's
+    # pending position does not count as experience yet).
+    entries = session.scalars(
+        select(WorkHistoryEntry).where(
+            WorkHistoryEntry.kind == WorkHistoryEntry.KIND_JOB, WorkHistoryEntry.date_start <= date.today()
+        )
+    ).all()
+    return _HistoryContext(
+        tech=[e.effective_tech for e in entries],
+        work_history_id=work_history_id(_work_history_payload(session)),
+    )
+
+
+def _career_growth_out(assessment: dict | None, current_work_history_id: str | None) -> CareerGrowthOut | None:
+    if not assessment or assessment.get("status") not in (CAREER_QUEUED, CAREER_DONE, CAREER_FAILED):
+        return None
+    return CareerGrowthOut(
+        status=assessment["status"],
+        score=assessment.get("score"),
+        verdict=assessment.get("verdict"),
+        recommendation=assessment.get("recommendation"),
+        error=assessment.get("error") if assessment["status"] == CAREER_FAILED else None,
+        generated_at=assessment.get("generated_at"),
+        outdated=assessment.get("score") is not None and is_outdated(assessment, current_work_history_id),
+    )
+
+
 def _to_out(
     application: Application,
     request: Request,
     session: Session,
     queue: Queue,
     scores: dict[int, ApplicationEvaluationOut] | None = None,
+    history: _HistoryContext | None = None,
 ) -> ApplicationOut:
-    """``scores`` (see ``_scores``) lets a list compute every score in one go."""
+    """``scores`` (see ``_scores``) and ``history`` (see ``_history_context``) let a list
+    compute them once for every application."""
     if scores is None:
         scores = _scores(session, [application])
+    if history is None:
+        history = _history_context(session)
     parsed = application.job_parse_result
     job = parsed.job
     current = application.current_event
@@ -438,6 +524,8 @@ def _to_out(
             reconcile_cv(session, queue, cv_row)
             cv = cv_out(cv_row, request)
     reconcile_tailoring(session, queue, application)
+    reconcile_career_growth(session, queue, application)
+    match = match_technologies(parsed.technologies, history.tech) if parsed.technologies is not None else None
     return ApplicationOut(
         id=application.id,
         notes=application.notes or "",
@@ -465,12 +553,21 @@ def _to_out(
         parsed_work_mode=parsed.work_mode,
         work_mode_override=application.work_mode_override,
         cv_overrides=CvOverrides.model_validate(application.cv_overrides) if application.cv_overrides else None,
+        technologies=TechnologyMatchOut(matched=match.matched, missing=match.missing) if match is not None else None,
+        career_growth=_career_growth_out(application.career_growth, history.work_history_id),
     )
 
 
 def _reload_out(session: Session, application_id: int, request: Request, queue: Queue) -> ApplicationOut:
     session.expire_all()
     return _to_out(_get_or_404(session, application_id), request, session, queue)
+
+
+def _assess_if_offer(session: Session, queue: Queue, settings: Settings, application_id: int) -> None:
+    """After a committed change of states: queue the career-growth assessment when the
+    application is (now) in ``OFFER`` and has none for the current work history yet."""
+    session.expire_all()
+    enqueue_career_growth(session, queue, _get_or_404(session, application_id), settings)
 
 
 # --------------------------------------------------------------------------- statuses
@@ -550,6 +647,7 @@ def create_application(
     cv = enqueue_cv(session, queue, settings, evaluation.job_parse_result)
     application.generated_cv_id = cv.id
     session.commit()
+    _assess_if_offer(session, queue, settings, application.id)
     return _reload_out(session, application.id, request, queue)
 
 
@@ -585,8 +683,9 @@ def list_applications(
         applications = [a for a in applications if _matches(a, needle)]
     page = applications[offset : offset + limit]
     scores = _scores(session, page)
+    history = _history_context(session)
     return ApplicationPage(
-        items=[_to_out(a, request, session, queue, scores) for a in page],
+        items=[_to_out(a, request, session, queue, scores, history) for a in page],
         total=len(applications),
         offset=offset,
         limit=limit,
@@ -705,6 +804,31 @@ def regenerate_cv(
     return _reload_out(session, application_id, request, queue)
 
 
+@router.post("/{application_id}/career-growth", response_model=ApplicationOut, status_code=status.HTTP_202_ACCEPTED)
+def reassess_career_growth(
+    application_id: int,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApplicationOut:
+    """Queue the career-growth assessment again (it is queued automatically when the
+    application reaches ``OFFER``; this retries a failed or outdated one). ``202`` with
+    ``career_growth`` ``queued``; asking again while one is queued changes nothing.
+
+    ``409`` when the application is not in ``OFFER`` or the work history is empty, ``503``
+    without an OpenRouter key."""
+    application = _get_or_404(session, application_id)
+    if not is_offer(application):
+        raise HTTPException(status.HTTP_409_CONFLICT, "only an offer can be assessed")
+    if work_history_id(_work_history_payload(session)) is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
+    if not settings.openrouter_api_key:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
+    enqueue_career_growth(session, queue, application, settings, force=True)
+    return _reload_out(session, application_id, request, queue)
+
+
 class TailorRole(BaseModel):
     work_history_id: int
     placement: Literal["main", "early"]
@@ -754,15 +878,17 @@ def add_event(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Record a state change; it becomes the current state unless ``occurred_at`` puts it
-    before a later one."""
+    before a later one. Reaching ``OFFER`` queues the career-growth assessment."""
     application = _get_or_404(session, application_id)
     try:
         record_event(session, application, payload.status, note=payload.note, occurred_at=payload.occurred_at)
     except EventRejected as exc:
         raise _http_error(exc) from exc
     session.commit()
+    _assess_if_offer(session, queue, settings, application_id)
     return _reload_out(session, application_id, request, queue)
 
 
@@ -774,6 +900,7 @@ def update_event(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Change a recorded state's note, date, status, title or duration, or (``planned:
     false``) mark a planned round as held; omitted fields are kept."""
@@ -808,6 +935,7 @@ def update_event(
         event.occurred_at = held_at(application, event)
         event.planned = False
     session.commit()
+    _assess_if_offer(session, queue, settings, application_id)
     return _reload_out(session, application_id, request, queue)
 
 
@@ -818,6 +946,7 @@ def delete_event(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Remove a state; a held interview round becomes a planned one again instead. Removing
     ``APPLIED`` takes the application back to ``SHORTLISTED`` (``unapply``: held rounds
@@ -840,4 +969,5 @@ def delete_event(
             undo_accept(session, application)
         session.delete(event)
     session.commit()
+    _assess_if_offer(session, queue, settings, application_id)
     return _reload_out(session, application_id, request, queue)

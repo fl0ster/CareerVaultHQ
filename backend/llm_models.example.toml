@@ -40,6 +40,11 @@
 # kind: chat | used in: app.services.score_explanation
 # job_score_explanation = "openai/gpt-4o-mini"
 
+# Score (1-10) and recommend whether an offered role is a sensible career move compared with the
+# work history (run in the worker when an application reaches the offer stage).
+# kind: chat | used in: app.tasks.career_growth
+# offer_career_growth = "openai/gpt-4o-mini"
+
 # Prefill a new work history entry (description, technologies) from the accepted job's
 # description.
 # kind: chat | used in: app.tasks.work_history.prefill
