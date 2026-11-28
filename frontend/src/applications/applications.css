@@ -28,6 +28,9 @@
   &:hover:not(:disabled) {
     border-color: transparent;
   }
+  &:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .app-badges {
