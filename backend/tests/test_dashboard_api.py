@@ -64,7 +64,7 @@ def test_funnel_counts_stages_reached(client, db_session):
         ("relevant", "relevant:waiting"): 1,
         ("applied", "round:1"): 2,
         ("applied", "applied:waiting"): 1,
-        ("applied", "applied:rejected"): 1,
+        ("applied", "rejected"): 1,
         ("round:1", "round:1:waiting"): 1,
         ("round:1", "offer"): 1,
         ("offer", "offer:accepted"): 1,
@@ -126,9 +126,9 @@ def test_flow_splits_every_way_an_application_can_stop(client, db_session):
         ("relevant", "applied"): 4,
         ("relevant", "relevant:drop"): 1,
         ("applied", "round:1"): 3,
-        ("applied", "applied:closed"): 1,
-        ("round:1", "round:1:rejected"): 1,
-        ("round:1", "round:1:closed"): 1,
+        ("applied", "closed"): 1,
+        ("round:1", "rejected"): 1,
+        ("round:1", "closed"): 1,
         ("round:1", "offer"): 1,
         ("offer", "offer:declined"): 1,
     }
@@ -156,16 +156,23 @@ def test_flow_splits_interviews_by_rounds_held(client, db_session):
         ("applied", "round:1"): 5,
         ("round:1", "round:2"): 3,
         ("round:1", "offer"): 1,
-        ("round:1", "round:1:rejected"): 1,
+        ("round:1", "rejected"): 1,
         ("round:2", "round:3"): 2,
-        ("round:2", "round:2:rejected"): 1,
+        # Rejections after any round meet in one node in the last column.
+        ("round:2", "rejected"): 1,
         ("round:3", "offer"): 1,
         ("round:3", "round:3:waiting"): 1,
         # Offers from every round meet in one node after the last round.
         ("offer", "offer:offer"): 2,
     }
     columns = {n["id"]: n["column"] for n in stats["flow"]["nodes"]}
-    assert (columns["round:1"], columns["round:3"], columns["offer"], columns["offer:offer"]) == (2, 4, 5, 6)
+    assert (columns["round:1"], columns["round:3"], columns["offer"], columns["offer:offer"], columns["rejected"]) == (
+        2,
+        4,
+        5,
+        6,
+        6,
+    )
     labels = {n["id"]: n["label"] for n in stats["flow"]["nodes"]}
     assert (labels["round:2"], labels["offer"], labels["offer:offer"]) == ("Round 2", "Offer", "Deciding")
 

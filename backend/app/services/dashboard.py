@@ -239,8 +239,7 @@ OFFER_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [
     ("offer", "Deciding", "pending"),
     ("declined", "Declined", "drop"),
 ]
-ROUND_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [
-    ("waiting", "In process", "pending"),
+ENDS: list[tuple[RoundOutcome, str, FlowKind]] = [
     ("rejected", "Rejected", "rejected"),
     ("closed", "Closed", "drop"),
 ]
@@ -249,9 +248,10 @@ ROUND_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [
 def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, RoundOutcome], int]) -> Flow:
     """The Sankey graph from relevant jobs through applying and each interview round to where
     every application stopped. Offers from every round meet in one Offer node after the last
-    round, which then splits into accepted, deciding and declined. The relevant count is made consistent with the application
-    counts (each node passes on at most what reaches it), e.g. for an application whose job
-    lost its evaluation."""
+    round, which splits into accepted, deciding and declined; rejections and closures after
+    applying meet in one Rejected and one Closed node in the last column. The relevant count
+    is made consistent with the application counts (each node passes on at most what reaches
+    it), e.g. for an application whose job lost its evaluation."""
     relevant = max(relevant, o.total + inbox)
     not_applied_open = inbox + o.total - o.applied - o.not_applied_closed
     # (column of the source, source, target, target label, target kind, count)
@@ -268,22 +268,27 @@ def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, R
             "pending",
             o.applied - o.interviewed - o.applied_rejected - o.applied_closed,
         ),
-        (1, "applied", "applied:rejected", "Rejected", "rejected", o.applied_rejected),
-        (1, "applied", "applied:closed", "Closed", "drop", o.applied_closed),
     ]
+    total = {outcome: sum(n for (_, o_), n in rounds.items() if o_ == outcome) for outcome, _, _ in OFFER_OUTCOMES}
     last_round = max((r for r, _ in rounds), default=0)
-    offer_column = last_round + 1  # the column of the last round, which feeds the Offer node
+    # Steps name the column of their source: the last round's column feeds Offer, and the
+    # shared ends sit in the last column (Offer's outcomes, or right after the last round).
+    offer_source = last_round + 1
+    end_source = offer_source + 1 if sum(total.values()) else offer_source
+    for outcome, label, kind in ENDS:
+        after_applying = o.applied_rejected if outcome == "rejected" else o.applied_closed
+        steps.append((end_source, "applied", outcome, label, kind, after_applying))
     for r in range(1, last_round + 1):
         source = f"round:{r}"
         deeper = sum(n for (held, _), n in rounds.items() if held > r)
         offered = sum(rounds.get((r, outcome), 0) for outcome, _, _ in OFFER_OUTCOMES)
         steps.append((r + 1, source, f"round:{r + 1}", f"Round {r + 1}", "stage", deeper))
-        steps.append((offer_column, source, "offer", "Offer", "stage", offered))
-        for outcome, label, kind in ROUND_OUTCOMES:
-            steps.append((r + 1, source, f"{source}:{outcome}", label, kind, rounds.get((r, outcome), 0)))
+        steps.append((offer_source, source, "offer", "Offer", "stage", offered))
+        steps.append((r + 1, source, f"{source}:waiting", "In process", "pending", rounds.get((r, "waiting"), 0)))
+        for outcome, label, kind in ENDS:
+            steps.append((end_source, source, outcome, label, kind, rounds.get((r, outcome), 0)))
     for outcome, label, kind in OFFER_OUTCOMES:
-        count = sum(n for (_, o_), n in rounds.items() if o_ == outcome)
-        steps.append((offer_column + 1, "offer", f"offer:{outcome}", label, kind, count))
+        steps.append((offer_source + 1, "offer", f"offer:{outcome}", label, kind, total[outcome]))
 
     nodes: dict[str, FlowNode] = {}
     links: list[FlowLink] = []
