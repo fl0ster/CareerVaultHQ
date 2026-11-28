@@ -1049,7 +1049,7 @@ export default function ApplicationDetail({
         </datalist>
         <ol
           ref={timeline}
-          className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}${canReorder ? ' has-handles' : ''}`}
+          className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}`}
         >
           {history.map((event, i) => (
             <EventRow

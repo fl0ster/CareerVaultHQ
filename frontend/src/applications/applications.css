@@ -709,8 +709,9 @@
   }
 }
 
-/* Room left of the dots for the planned rounds' drag handles. */
-.app-timeline.has-handles {
+/* Room left of the dots for the planned rounds' drag handles, kept even without handles so the
+   timeline doesn't shift when they come and go. */
+.app-timeline {
   padding-left: 26px;
 }
 
