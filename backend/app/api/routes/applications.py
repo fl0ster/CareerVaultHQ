@@ -113,7 +113,12 @@ from app.services.applications import (
     unapply,
     undo_accept,
 )
-from app.services.candidate_profile import _work_history_payload, current_profile_ids, work_history_id
+from app.services.candidate_profile import (
+    current_profile_ids,
+    started_positions,
+    work_history_id,
+    work_history_payload,
+)
 from app.services.evaluations import newest_evaluations
 from app.services.relevance import relevance
 from app.services.technologies import match_technologies
@@ -473,16 +478,12 @@ class _HistoryContext:
 
 
 def _history_context(session: Session) -> _HistoryContext:
-    # Positions that started already, like the profile's work history (an accepted offer's
-    # pending position does not count as experience yet).
-    entries = session.scalars(
-        select(WorkHistoryEntry).where(
-            WorkHistoryEntry.kind == WorkHistoryEntry.KIND_JOB, WorkHistoryEntry.date_start <= date.today()
-        )
-    ).all()
+    # One query for both: the positions that started already, like the profile's work
+    # history (an accepted offer's pending position does not count as experience yet).
+    entries = started_positions(session)
     return _HistoryContext(
         tech=[e.effective_tech for e in entries],
-        work_history_id=work_history_id(_work_history_payload(session)),
+        work_history_id=work_history_id(work_history_payload(entries)),
     )
 
 
@@ -821,7 +822,7 @@ def reassess_career_growth(
     application = _get_or_404(session, application_id)
     if not is_offer(application):
         raise HTTPException(status.HTTP_409_CONFLICT, "only an offer can be assessed")
-    if work_history_id(_work_history_payload(session)) is None:
+    if not started_positions(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
     if not settings.openrouter_api_key:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
