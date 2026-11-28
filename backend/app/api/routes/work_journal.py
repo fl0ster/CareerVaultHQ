@@ -53,7 +53,11 @@ class JournalMonthOut(BaseModel):
     tech: list[str]
     generated_at: datetime | None
     stale: bool
-    """The notes changed since the summary was generated (or it never was)."""
+    """The notes changed since the summary was generated (or it never was): the next refresh
+    regenerates it."""
+    failed: bool
+    """No summary of the current notes passed the truthfulness check (any previous summary is
+    kept); it is tried again once the month's notes change."""
 
 
 class JournalOut(BaseModel):
@@ -134,9 +138,12 @@ def _check_day(role: WorkHistoryEntry, day: date) -> None:
 def _journal(role: WorkHistoryEntry, refreshing: bool) -> JournalOut:
     by_month = work_journal.notes_by_month(role.journal_entries)
     built = {m.month: m for m in role.journal_months}
+    failed = work_journal.failed_months(role)
     months = []
     for month in sorted(by_month, reverse=True):
         row = built.get(month)
+        current = work_journal.notes_hash(by_month[month])
+        month_failed = failed.get(month) == current
         months.append(
             JournalMonthOut(
                 month=month,
@@ -144,7 +151,8 @@ def _journal(role: WorkHistoryEntry, refreshing: bool) -> JournalOut:
                 accomplishments=list(row.accomplishments or []) if row is not None else [],
                 tech=list(row.tech or []) if row is not None else [],
                 generated_at=row.generated_at if row is not None else None,
-                stale=row is None or row.source_hash != work_journal.notes_hash(by_month[month]),
+                stale=(row is None or row.source_hash != current) and not month_failed,
+                failed=month_failed,
             )
         )
     return JournalOut(
