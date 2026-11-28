@@ -174,7 +174,23 @@ def test_flow_splits_interviews_by_rounds_held(client, db_session):
         6,
     )
     labels = {n["id"]: n["label"] for n in stats["flow"]["nodes"]}
-    assert (labels["round:2"], labels["offer"], labels["offer:offer"]) == ("Round 2", "Offer", "Deciding")
+    assert (labels["round:2"], labels["offer"], labels["offer:offer"]) == ("2nd Round", "Offer", "Deciding")
+
+
+def test_round_labels_are_ordinals():
+    from app.services.dashboard import _round_label
+
+    assert [_round_label(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22)] == [
+        "1st Round",
+        "2nd Round",
+        "3rd Round",
+        "4th Round",
+        "11th Round",
+        "12th Round",
+        "13th Round",
+        "21st Round",
+        "22nd Round",
+    ]
 
 
 def test_weekly_applied_buckets_by_first_applied_date(client, db_session):

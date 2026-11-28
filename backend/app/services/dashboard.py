@@ -245,6 +245,12 @@ ENDS: list[tuple[RoundOutcome, str, FlowKind]] = [
 ]
 
 
+def _round_label(n: int) -> str:
+    """``1st Round``, ``2nd Round``, ...: an ordinal, so the count after the label reads apart."""
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix} Round"
+
+
 def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, RoundOutcome], int]) -> Flow:
     """The Sankey graph from relevant jobs through applying and each interview round to where
     every application stopped. Offers from every round meet in one Offer node after the last
@@ -259,7 +265,7 @@ def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, R
         (0, "relevant", "applied", "Applied", "stage", o.applied),
         (0, "relevant", "relevant:waiting", "Not applied yet", "pending", not_applied_open),
         (0, "relevant", "relevant:drop", "Passed on", "drop", relevant - o.applied - not_applied_open),
-        (1, "applied", "round:1", "Round 1", "stage", o.interviewed),
+        (1, "applied", "round:1", _round_label(1), "stage", o.interviewed),
         (
             1,
             "applied",
@@ -282,7 +288,7 @@ def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, R
         source = f"round:{r}"
         deeper = sum(n for (held, _), n in rounds.items() if held > r)
         offered = sum(rounds.get((r, outcome), 0) for outcome, _, _ in OFFER_OUTCOMES)
-        steps.append((r + 1, source, f"round:{r + 1}", f"Round {r + 1}", "stage", deeper))
+        steps.append((r + 1, source, f"round:{r + 1}", _round_label(r + 1), "stage", deeper))
         steps.append((offer_source, source, "offer", "Offer", "stage", offered))
         steps.append((r + 1, source, f"{source}:waiting", "In process", "pending", rounds.get((r, "waiting"), 0)))
         for outcome, label, kind in ENDS:
