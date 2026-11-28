@@ -888,7 +888,7 @@ export default function ApplicationDetail({
               application={application}
               event={event}
               index={held.length + i}
-              current={upcoming && i === 0}
+              current={upcoming && i === 0 && status?.key === INTERVIEW_STATUS}
               onChange={onChange}
             />
           ))}
