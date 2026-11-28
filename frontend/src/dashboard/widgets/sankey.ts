@@ -12,7 +12,7 @@ export const SANKEY = {
   minSlot: 18,
   /** Thinnest band drawn, so tiny flows next to big ones stay visible. */
   minBand: 2,
-  /** Height the widest column (everything scored) is scaled to. */
+  /** Height the widest column (every relevant job) is scaled to. */
   plotHeight: 260,
 } as const
 
