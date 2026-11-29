@@ -26,7 +26,7 @@ function tipPosition(anchor: DOMRect, width: number): CSSProperties {
 }
 
 /** Segments on each side of the threshold. */
-const SEGMENTS = 5
+const SEGMENTS = 3
 /** Gauge geometry in viewBox units (keep the viewBox in sync): hub centre, ring radii and
  * the needle length. */
 const CX = 22
