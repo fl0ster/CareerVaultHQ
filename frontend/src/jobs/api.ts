@@ -187,7 +187,10 @@ export const jobsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ decision }),
     }).then((r) => parse<EvaluatedJobDetail>(r)),
-  get: (id: number, signal?: AbortSignal) => fetch(`${API}/${id}`, { signal }).then((r) => parse<EvaluatedJobDetail>(r)),
+  /** Forget the decision (undo). An application made from the job is not touched. */
+  clearDecision: (id: number) =>
+    fetch(`${API}/${id}/decision`, { method: 'DELETE' }).then((r) => parse<EvaluatedJobDetail>(r)),
+  get:(id: number, signal?: AbortSignal) => fetch(`${API}/${id}`, { signal }).then((r) => parse<EvaluatedJobDetail>(r)),
   /** Enqueue scoring the job against the latest profile; poll `get` until it is not outdated.
    * A 409 (already scored against the latest profile) resolves too: there is nothing to wait for. */
   rescore: (id: number) =>

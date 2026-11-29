@@ -28,6 +28,13 @@ def set_job_decision(session: Session, job_parse_result_id: int, decision: str) 
     return row
 
 
+def clear_job_decision(session: Session, job_parse_result_id: int) -> None:
+    """Forget the user's decision about a parsed job (no-op when there is none). Not committed."""
+    row = session.scalar(select(JobDecision).where(JobDecision.job_parse_result_id == job_parse_result_id))
+    if row is not None:
+        session.delete(row)
+
+
 def ensure_statuses(session: Session) -> None:
     """Create the default ``ApplicationStatus`` rows that do not exist yet (idempotent;
     existing rows, including edited labels and custom statuses, are left alone)."""

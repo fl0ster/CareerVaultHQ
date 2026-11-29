@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.api.routes.jobs import relevance
 from app.models import (
+    Application,
     CandidateProfile,
     Company,
     Job,
@@ -202,6 +203,32 @@ def test_decisions_move_jobs_from_inbox_to_feed(client, db_session):
     bad = client.put(f"/api/jobs/{top[2]['id']}/decision", json={"decision": "maybe"})
     assert bad.status_code == 422
     assert client.put("/api/jobs/999/decision", json={"decision": "rejected"}).status_code == 404
+
+
+def test_clearing_a_decision_puts_the_job_back_in_the_inbox(client, db_session):
+    seed_evaluated(db_session, 10)
+    top = client.get("/api/jobs/inbox").json()["items"]
+
+    client.put(f"/api/jobs/{top[0]['id']}/decision", json={"decision": "rejected"})
+    # What POST /api/applications records: the application plus an "accepted" decision.
+    parsed = db_session.scalar(select(JobParseResult).where(JobParseResult.job_id == top[1]["id"]))
+    application = Application(job_parse_result=parsed)
+    db_session.add(application)
+    db_session.commit()
+    client.put(f"/api/jobs/{top[1]['id']}/decision", json={"decision": "accepted"})
+    assert client.get("/api/jobs/inbox").json()["count"] == 1
+
+    cleared = client.delete(f"/api/jobs/{top[0]['id']}/decision")
+    assert cleared.status_code == 200 and cleared.json()["decision"] is None
+    # Undoing an accept: the application goes first, then the decision.
+    assert client.delete(f"/api/applications/{application.id}").status_code == 204
+    assert client.delete(f"/api/jobs/{top[1]['id']}/decision").status_code == 200
+
+    inbox = client.get("/api/jobs/inbox").json()
+    assert {i["id"] for i in inbox["items"]} == {j["id"] for j in top}
+    # Idempotent, and 404 for an unknown job.
+    assert client.delete(f"/api/jobs/{top[0]['id']}/decision").status_code == 200
+    assert client.delete("/api/jobs/999/decision").status_code == 404
 
 
 def test_feed_keyset_pagination_and_polling(client, db_session):
