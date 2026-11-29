@@ -445,6 +445,11 @@
   margin-bottom: 14px;
 }
 
+/* Bigger hit area than a plain small button: it is the main way out of a panel. */
+button.detail-back {
+  padding: 9px 18px 9px 14px;
+}
+
 .detail-card {
   padding: 24px 28px;
   background: var(--surface);
