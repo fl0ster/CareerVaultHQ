@@ -18,7 +18,7 @@ const jobLine = (application: Application) =>
 /** Accepts the offer; the first acceptance ever also asks for support ("Buy me a coffee"). */
 async function acceptOffer(application: Application, startDate: string): Promise<Application> {
   const accepted = await applicationsApi.accept(application.id, startDate)
-  noteOfferAccepted()
+  void noteOfferAccepted()
   return accepted
 }
 

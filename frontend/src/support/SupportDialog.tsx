@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Coffee } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
-import { closeSupport, useSupport } from './store.ts'
+import { closeSupport, loadSupport, useSupport } from './store.ts'
 import './support.css'
 
 /**
@@ -10,6 +10,9 @@ import './support.css'
  */
 export default function SupportDialog() {
   const { open } = useSupport()
+  useEffect(() => {
+    void loadSupport()
+  }, [])
   if (!open) return null
   return <SupportPopup reason={open} />
 }

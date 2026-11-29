@@ -1,39 +1,43 @@
 import { createStore, useStore } from '../shell/store.ts'
 
-const KEY = 'cv-support-unlocked'
 /** Lets the confetti of the acceptance play before the popup covers it. */
 const AFTER_ACCEPT_MS = 1400
 
-function readUnlocked(): boolean {
-  try {
-    return window.localStorage.getItem(KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 type Support = {
-  /** The first offer has been accepted: the menu offers "Buy me a coffee" from now on. */
+  /** An offer has been accepted (kept on the server): the menu offers "Buy me a coffee". */
   unlocked: boolean
   /** Why the popup is open, or null while it is closed. */
   open: 'accepted' | 'menu' | null
 }
 
-const store = createStore<Support>({ unlocked: readUnlocked(), open: null })
+const store = createStore<Support>({ unlocked: false, open: null })
 
 export const useSupport = () => useStore(store)
 
 export const openSupport = () => store.set((s) => ({ ...s, open: 'menu' }))
 export const closeSupport = () => store.set((s) => ({ ...s, open: null }))
 
-/** Called after an offer is accepted: the very first time, asks for support once. */
-export function noteOfferAccepted() {
-  if (store.get().unlocked) return
+/** Reads whether the menu should offer support; called once when the app starts. */
+export async function loadSupport() {
   try {
-    window.localStorage.setItem(KEY, '1')
+    const res = await fetch('/api/support')
+    if (!res.ok) return
+    const { unlocked } = (await res.json()) as { unlocked: boolean }
+    if (unlocked) store.set((s) => ({ ...s, unlocked }))
   } catch {
-    // Storage unavailable: unlocked for this session only.
+    // Backend unreachable: the menu entry simply stays hidden for now.
   }
-  store.set((s) => ({ ...s, unlocked: true }))
-  window.setTimeout(() => store.set((s) => ({ ...s, open: s.open ?? 'accepted' })), AFTER_ACCEPT_MS)
+}
+
+/** Called after an offer is accepted: the server answers `show` only for the very first one. */
+export async function noteOfferAccepted() {
+  try {
+    const res = await fetch('/api/support/offer-accepted', { method: 'POST' })
+    if (!res.ok) return
+    const { show } = (await res.json()) as { show: boolean }
+    store.set((s) => ({ ...s, unlocked: true }))
+    if (show) window.setTimeout(() => store.set((s) => ({ ...s, open: s.open ?? 'accepted' })), AFTER_ACCEPT_MS)
+  } catch {
+    // Not worth bothering the user about: the offer itself was accepted.
+  }
 }

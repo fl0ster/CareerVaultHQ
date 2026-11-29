@@ -19,6 +19,7 @@ from app.api.routes import (
     queue_status,
     scrape,
     sources,
+    support,
     work_history,
     work_journal,
 )
@@ -44,3 +45,4 @@ api_router.include_router(applications.router, prefix="/applications", tags=["ap
 api_router.include_router(gmail_monitor.router, prefix="/gmail-monitor", tags=["gmail-monitor"])
 api_router.include_router(nav.router, prefix="/nav", tags=["nav"])
 api_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
+api_router.include_router(support.router, prefix="/support", tags=["support"])
