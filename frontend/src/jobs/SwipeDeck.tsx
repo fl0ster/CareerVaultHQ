@@ -25,6 +25,8 @@ type Props = {
   errors: Map<number, string>
   canUndo: boolean
   undoing: boolean
+  /** False while the deck is hidden (a job is open over the list): keyboard shortcuts are off. */
+  active: boolean
   onDecide: (job: EvaluatedJob, decision: JobDecision) => Promise<boolean>
   onUndo: () => void
   onSelect: (job: EvaluatedJob) => void
@@ -41,6 +43,7 @@ export default function SwipeDeck({
   errors,
   canUndo,
   undoing,
+  active,
   onDecide,
   onUndo,
   onSelect,
@@ -81,13 +84,15 @@ export default function SwipeDeck({
   }
 
   // Keep the latest handlers for the window listener without re-binding it every render.
-  const keys = useRef({ decide, onUndo, canUndo, undoing })
+  const keys = useRef({ decide, onUndo, canUndo, undoing, active })
   useEffect(() => {
-    keys.current = { decide, onUndo, canUndo, undoing }
+    keys.current = { decide, onUndo, canUndo, undoing, active }
   })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The deck stays mounted (hidden) under an open job: its keys must not act on it unseen.
+      if (!keys.current.active) return
       const target = e.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"], dialog')) return
       if (e.altKey || e.ctrlKey) return

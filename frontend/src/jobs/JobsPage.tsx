@@ -748,6 +748,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                     errors={rowErrors}
                     canUndo={history.length > 0}
                     undoing={undoing}
+                    active={!detailOpen}
                     onDecide={decide}
                     onUndo={undo}
                     onSelect={(j) => onOpen(j.id)}
