@@ -28,6 +28,9 @@
   &:hover:not(:disabled) {
     border-color: transparent;
   }
+  &:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .app-badges {
@@ -40,31 +43,33 @@
 }
 
 .app-status {
+  /* Stages: applied feather and interview sun (the site's own colours), then data tones for the
+     outcomes: offer teal, rejected coral. The interview stepper and round dots use the same. */
   &.applied {
-    background: var(--info-bg);
-    color: var(--info-fg);
+    background: var(--accent-bg);
+    color: var(--accent);
   }
   &.interview {
-    background: var(--warn-bg);
-    color: var(--warn-fg);
+    background: var(--sun-bg);
+    color: var(--sun-fg);
   }
   &.offer {
-    background: var(--success-bg);
-    color: var(--success-fg);
+    background: var(--data-teal-bg);
+    color: var(--data-teal-fg);
   }
   &.accepted {
-    background: var(--success-strong);
-    color: var(--on-strong);
+    background: var(--data-teal-solid);
+    color: var(--on-data-solid);
   }
   &.rejected {
-    background: var(--danger-bg);
-    color: var(--danger-fg);
+    background: var(--data-coral-bg);
+    color: var(--data-coral-fg);
   }
   /* The candidate turned the offer down: an offer, but closed. */
   &.declined {
     background: var(--neutral-bg);
-    color: var(--success-fg);
-    box-shadow: inset 0 0 0 1px var(--success-solid);
+    color: var(--data-teal-fg);
+    box-shadow: inset 0 0 0 1px var(--data-teal-solid);
   }
   &.closed {
     background: var(--neutral-bg);
@@ -488,7 +493,7 @@
   .iv-step.is-current.is-held .iv-step-dot {
     border: none;
     background: var(--iv-done);
-    color: var(--on-strong);
+    color: var(--iv-on-done);
     box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--iv-done);
   }
   .iv-step.is-current .iv-step-name {
@@ -500,21 +505,28 @@
   }
 }
 
-/* Each state's colour (dot and the line down to the next state). */
+/* Each state's colour (dot and the line down to the next state) and the ink of its check mark:
+   the same stage colours as the status pill. Each step sets both, so the stepper-level ink
+   (which follows the application's final status) never lands on another state's dot. */
 .app-timeline .iv-step {
-  --iv-done: var(--accent);
+  --iv-done: var(--accent-fill);
+  --iv-on-done: var(--on-accent-fill);
 
   &.tone-interview {
-    --iv-done: var(--warn-solid);
+    --iv-done: var(--sun);
+    --iv-on-done: var(--on-sun);
   }
   &:is(.tone-offer, .tone-accepted) {
-    --iv-done: var(--success-solid);
+    --iv-done: var(--data-teal-solid);
+    --iv-on-done: var(--on-data-solid);
   }
   &.tone-rejected {
-    --iv-done: var(--danger-solid);
+    --iv-done: var(--data-coral-solid);
+    --iv-on-done: var(--on-data-solid);
   }
   &:is(.tone-closed, .tone-declined) {
     --iv-done: var(--neutral-solid);
+    --iv-on-done: var(--on-strong);
   }
 }
 
@@ -627,63 +639,127 @@
   font: inherit;
 }
 
-/* A planned round's dot is the "mark as held" button: on hover it fills in the interview colour
-   and its number turns into a check. */
-.app-detail button.app-dot-btn {
-  margin: 0;
-  padding: 0;
+/* The step's first column: its dot and, on the current round, the round panel under it. Above
+   the line down to the next step, which the panel covers. */
+.app-step-rail {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  .iv-step-dot {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* The current step's highlight ring, as a flat colour (the translucent ring over the page),
+   shared by the ring and the round panel so the two read as one shape. */
+.app-timeline {
+  --ring-width: 3px;
+  --ring-flat: color-mix(in srgb, var(--warn-solid) 50%, var(--surface));
+  --panel-fg: var(--text-h);
+
+  .iv-step.is-current:not(.is-held) .iv-step-dot {
+    box-shadow: 0 0 0 var(--ring-width) var(--ring-flat);
+  }
+  /* A held current round: ringed in its own colour after a gap (see above), so the panel
+     takes that solid colour. */
+  .iv-step.is-current.is-held {
+    --ring-width: 5px;
+    --ring-flat: var(--iv-done);
+    --panel-fg: var(--on-strong);
+  }
+}
+
+/* The current round's controls: the dot's ring stretched down into a capsule (the dot sits on
+   its top end) with "mark as held" and "undo the latest held round". */
+.app-round-panel {
+  --ring-outer: calc(var(--iv-dot) + 2 * var(--ring-width));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: var(--ring-outer);
+  /* The capsule's rounded top end lies exactly under the ring. */
+  margin-top: calc(var(--ring-outer) / -2 - var(--iv-dot) / 2);
+  padding: calc(var(--ring-outer) + 2px) 0 3px;
+  box-sizing: border-box;
+  border-radius: calc(var(--ring-outer) / 2);
+  background: var(--ring-flat);
+}
+
+.app-detail button.app-round-panel-btn {
+  display: grid;
+  place-items: center;
+  width: var(--iv-dot);
+  height: var(--iv-dot);
   min-width: 0;
   min-height: 0;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--panel-fg);
   cursor: pointer;
   transition:
     background 0.12s,
-    border-color 0.12s,
     color 0.12s;
 
-  /* The number and the check share the dot; only one shows at a time. */
-  .app-dot-num,
-  .app-dot-check {
-    grid-area: 1 / 1;
-    transition: opacity 0.15s;
-  }
-  .app-dot-check {
-    opacity: 0;
-  }
-
-  /* Hovering anywhere on the round hints that the dot checks it: a translucent check in place
-     of the number. */
-  .app-planned:hover &:not(:disabled, :hover, :focus-visible) {
-    border-color: var(--warn-solid);
-    color: var(--warn-fg);
-
-    .app-dot-num {
-      opacity: 0;
-    }
-    .app-dot-check {
-      opacity: 0.5;
-    }
-  }
-
-  /* On the dot itself: filled, with a solid check. */
   &:hover:not(:disabled),
   &:focus-visible {
-    border: 2px solid var(--warn-solid);
-    background: var(--warn-solid);
-    color: var(--on-strong);
-
-    .app-dot-num {
-      opacity: 0;
-    }
-    .app-dot-check {
-      opacity: 1;
-    }
+    background: color-mix(in srgb, var(--panel-fg) 18%, transparent);
   }
   &:disabled {
-    cursor: progress;
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+/* Planned rounds are reordered by dragging their handle (or with ↑ / ↓ on it), left of the dot. */
+.app-detail button.app-drag-handle {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 2px);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: var(--iv-dot);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  opacity: 0.6;
+  cursor: grab;
+  touch-action: none;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    opacity: 1;
+    background: var(--neutral-bg);
+    color: var(--text-h);
+  }
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.app-timeline .app-planned {
+  &.dragging {
+    opacity: 0.4;
+  }
+  /* Where the dragged round would land. */
+  &.drop-before {
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  &.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
 }
 
@@ -826,13 +902,13 @@
   box-sizing: border-box;
 
   &.held {
-    background: var(--warn-solid);
+    background: var(--sun);
   }
   &.planned {
-    border: 1.5px dashed var(--border);
+    border: 1.5px dashed var(--border-strong);
   }
   &.next {
-    border-color: var(--warn-solid);
+    border-color: var(--sun);
   }
 }
 
@@ -848,12 +924,12 @@
 }
 
 .interview-progress:is(.offer, .accepted) .interview-progress-seg.held {
-  background: var(--success-solid);
+  background: var(--data-teal-solid);
 }
 
 .interview-progress.declined .interview-progress-seg {
   &.held {
-    background: var(--success-solid);
+    background: var(--data-teal-solid);
     opacity: 0.55;
   }
   &.planned {
@@ -872,7 +948,7 @@
 
 .interview-progress.rejected {
   .interview-progress-seg.held {
-    background: var(--danger-solid);
+    background: var(--data-coral-solid);
   }
   .interview-progress-seg.planned {
     opacity: 0.4;
@@ -1199,7 +1275,7 @@
   vertical-align: bottom;
 }
 
-/* Accepting an offer: a solid green pill (a role="button" span, so it can sit in a row button). */
+/* Accepting an offer: a solid teal pill, the offer's colour (a role="button" span, so it can sit in a row button). */
 .accept-offer {
   display: inline-flex;
   align-items: center;
@@ -1210,14 +1286,15 @@
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
-  color: var(--on-strong);
-  background: var(--success-strong);
+  color: var(--on-data-solid);
+  background: var(--data-teal-solid);
   cursor: pointer;
   user-select: none;
   transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
 
   &:hover {
-    background: var(--success-strong-hover);
+    /* Darker in Sunrise, lighter in Sunset. */
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
   }
   &:focus-visible {
     outline: none;
@@ -1248,9 +1325,9 @@
     box-shadow var(--t-fast) ease;
 
   &:hover {
-    color: var(--danger-fg);
-    border-color: var(--danger-solid);
-    background: var(--danger-bg);
+    color: var(--data-coral-fg);
+    border-color: var(--data-coral-solid);
+    background: var(--data-coral-bg);
   }
   &:focus-visible {
     outline: none;
@@ -1369,21 +1446,23 @@
   margin-top: 20px;
 }
 button.decline-dialog-submit {
-  color: var(--on-strong);
-  background: var(--danger-fg);
-  border-color: var(--danger-fg);
+  color: var(--on-data-solid);
+  background: var(--data-coral-solid);
+  border-color: var(--data-coral-solid);
 
   &:hover:not(:disabled) {
-    filter: brightness(1.1);
+    background: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
   }
 }
 button.accept-dialog-submit {
-  color: var(--on-strong);
-  background: var(--success-strong);
+  color: var(--on-data-solid);
+  background: var(--data-teal-solid);
+  border-color: var(--data-teal-solid);
 
   &:hover:not(:disabled) {
-    background: var(--success-strong-hover);
-    border-color: var(--success-strong-hover);
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
   }
 }
 

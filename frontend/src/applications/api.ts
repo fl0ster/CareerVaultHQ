@@ -95,6 +95,37 @@ export type Application = {
   work_mode_override: WorkMode | null
   /** The user's edits to how this application's CV is generated (used by the next one). */
   cv_overrides: CvOverrides | null
+  /** The job's technologies split by whether the work history uses them; null when they were
+   * not extracted (yet). */
+  technologies: TechnologyMatch | null
+  /** The LLM's assessment of the offered role as a career move, queued automatically when the
+   * application reaches OFFER; null when never assessed. */
+  career_growth: CareerGrowth | null
+}
+
+export type TechnologyMatch = {
+  matched: string[]
+  missing: string[]
+}
+
+export type CareerGrowth = {
+  status: 'queued' | 'done' | 'failed'
+  /** 1 (a step back) to 10 (a strong step up). */
+  score: number | null
+  /** "Strong step up", "Step up", "Sideways", "Step back" or
+   *  "Overemployment opportunity" (a good second role held simultaneously). */
+  verdict: string | null
+  recommendation: string | null
+  /** Why the last assessment failed. */
+  error: string | null
+  generated_at: string | null
+  /** The result was made against an earlier work history. */
+  outdated: boolean
+}
+
+/** The state that made the application an offer (its latest OFFER event), if any. */
+export function offerEvent(application: Application): ApplicationEvent | undefined {
+  return application.events.findLast((e) => e.status.key === OFFER_STATUS)
 }
 
 export type SalaryPeriod = 'hour' | 'day' | 'week' | 'month' | 'year'
@@ -261,6 +292,10 @@ export const applicationsApi = {
     fetch(`${API}/${id}/cv/tailor`, json('POST', { work_history_id: workHistoryId, placement })).then((r) =>
       parse<Application>(r),
     ),
+  /** Queues the career-growth assessment of an offer again (it is queued automatically when the
+   * application reaches OFFER; this retries a failed or outdated one). */
+  reassessCareerGrowth: (id: number) =>
+    fetch(`${API}/${id}/career-growth`, { method: 'POST' }).then((r) => parse<Application>(r)),
   setStartDate: (id: number, startDate: string | null) =>
     fetch(`${API}/${id}`, json('PATCH', { start_date: startDate })).then((r) => parse<Application>(r)),
   /** Accepts the offer: the application becomes `ACCEPTED` and the position is added to My
@@ -278,6 +313,11 @@ export const applicationsApi = {
   /** Sets the number of interview rounds (held + planned); 0 drops the planned ones. */
   setInterviewRounds: (id: number, rounds: number) =>
     fetch(`${API}/${id}`, json('PATCH', { interview_rounds: rounds }))
+      .then((r) => parse<Application>(r))
+      .then(changed),
+  /** Puts the planned rounds in the order of `eventIds` (every planned round's id, once). */
+  reorderPlanned: (id: number, eventIds: number[]) =>
+    fetch(`${API}/${id}/planned-order`, json('PUT', { event_ids: eventIds }))
       .then((r) => parse<Application>(r))
       .then(changed),
   remove: (id: number) => fetch(`${API}/${id}`, { method: 'DELETE' }).then((r) => parse<void>(r)).then(changed),

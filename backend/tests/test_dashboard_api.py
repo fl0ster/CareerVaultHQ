@@ -15,8 +15,8 @@ def inflow(stats):
     totals: dict[str, int] = {}
     for (source, target), value in links(stats).items():
         totals[target] = totals.get(target, 0) + value
-        if source == "scored":
-            totals["scored"] = totals.get("scored", 0) + value
+        if source == "relevant":
+            totals["relevant"] = totals.get("relevant", 0) + value
     return totals
 
 
@@ -32,14 +32,13 @@ def test_empty_database(client):
 def test_scored_jobs_use_the_newest_evaluation(client, db_session):
     seed_evaluated(db_session, 10)  # nine scored, three at or above the 0.6 threshold
     stats = client.get(URL).json()
-    assert links(stats) == {("scored", "relevant"): 3, ("scored", "scored:drop"): 6, ("relevant", "relevant:waiting"): 3}
+    # Scored but not relevant jobs are left out of the flow.
+    assert links(stats) == {("relevant", "relevant:waiting"): 3}
     assert stats["jobs_inbox"] == 3
-    nodes = {n["id"]: (n["column"], n["kind"]) for n in stats["flow"]["nodes"]}
+    nodes = {n["id"]: (n["label"], n["column"], n["kind"]) for n in stats["flow"]["nodes"]}
     assert nodes == {
-        "scored": (0, "stage"),
-        "relevant": (1, "stage"),
-        "relevant:waiting": (2, "pending"),
-        "scored:drop": (1, "drop"),
+        "relevant": ("Relevant", 0, "stage"),
+        "relevant:waiting": ("Not applied yet", 1, "pending"),
     }
 
 
@@ -61,20 +60,18 @@ def test_funnel_counts_stages_reached(client, db_session):
 
     stats = client.get(URL).json()
     assert links(stats) == {
-        ("scored", "relevant"): 5,
-        ("relevant", "shortlisted"): 5,
-        ("shortlisted", "applied"): 4,
-        ("shortlisted", "shortlisted:waiting"): 1,
-        ("applied", "interview"): 2,
+        ("relevant", "applied"): 4,
+        ("relevant", "relevant:waiting"): 1,
+        ("applied", "round:1"): 2,
         ("applied", "applied:waiting"): 1,
-        ("applied", "applied:rejected"): 1,
-        ("interview", "offer"): 1,
-        ("interview", "interview:waiting"): 1,
+        ("applied", "rejected"): 1,
+        ("round:1", "round:1:waiting"): 1,
+        ("round:1", "offer"): 1,
         ("offer", "offer:accepted"): 1,
     }
     # Every node passes on what reaches it.
     totals = inflow(stats)
-    for node in ("relevant", "shortlisted", "applied", "interview"):
+    for node in ("relevant", "applied", "round:1"):
         assert sum(v for (s, _), v in links(stats).items() if s == node) == totals[node]
     # Shortlisted, applied and interviewing are still open.
     assert (stats["active"], stats["interviews"], stats["offers"]) == (3, 1, 0)
@@ -126,18 +123,74 @@ def test_flow_splits_every_way_an_application_can_stop(client, db_session):
 
     stats = client.get(URL).json()
     assert links(stats) == {
-        ("scored", "relevant"): 5,
-        ("relevant", "shortlisted"): 5,
-        ("shortlisted", "applied"): 4,
-        ("shortlisted", "shortlisted:closed"): 1,
-        ("applied", "interview"): 3,
-        ("applied", "applied:closed"): 1,
-        ("interview", "offer"): 1,
-        ("interview", "interview:rejected"): 1,
-        ("interview", "interview:closed"): 1,
+        ("relevant", "applied"): 4,
+        ("relevant", "relevant:drop"): 1,
+        ("applied", "round:1"): 3,
+        ("applied", "closed"): 1,
+        ("round:1", "rejected"): 1,
+        ("round:1", "closed"): 1,
+        ("round:1", "offer"): 1,
         ("offer", "offer:declined"): 1,
     }
     assert (stats["applied"], stats["responded"], stats["active"]) == (4, 3, 0)
+
+
+def test_flow_splits_interviews_by_rounds_held(client, db_session):
+    seed_cv_inputs(client, db_session)
+
+    def application(i, rounds, *after):
+        app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session, i).id}).json()["id"]
+        # The first INTERVIEW enters the stage; each one after it is a held round.
+        for key in ("APPLIED", "INTERVIEW", *["INTERVIEW"] * rounds, *after):
+            assert client.post(f"{BASE}/{app_id}/events", json={"status": key}).status_code == 201
+
+    application(0, 1, "REJECTED")
+    application(1, 2, "REJECTED")
+    application(2, 3, "OFFER")
+    application(3, 3)
+    application(4, 1, "OFFER")
+
+    stats = client.get(URL).json()
+    assert links(stats) == {
+        ("relevant", "applied"): 5,
+        ("applied", "round:1"): 5,
+        ("round:1", "round:2"): 3,
+        ("round:1", "offer"): 1,
+        ("round:1", "rejected"): 1,
+        ("round:2", "round:3"): 2,
+        # Rejections after any round meet in one node in the last column.
+        ("round:2", "rejected"): 1,
+        ("round:3", "offer"): 1,
+        ("round:3", "round:3:waiting"): 1,
+        # Offers from every round meet in one node after the last round.
+        ("offer", "offer:offer"): 2,
+    }
+    columns = {n["id"]: n["column"] for n in stats["flow"]["nodes"]}
+    assert (columns["round:1"], columns["round:3"], columns["offer"], columns["offer:offer"], columns["rejected"]) == (
+        2,
+        4,
+        5,
+        6,
+        6,
+    )
+    labels = {n["id"]: n["label"] for n in stats["flow"]["nodes"]}
+    assert (labels["round:2"], labels["offer"], labels["offer:offer"]) == ("2nd Round", "Offer", "Deciding")
+
+
+def test_round_labels_are_ordinals():
+    from app.services.dashboard import _round_label
+
+    assert [_round_label(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22)] == [
+        "1st Round",
+        "2nd Round",
+        "3rd Round",
+        "4th Round",
+        "11th Round",
+        "12th Round",
+        "13th Round",
+        "21st Round",
+        "22nd Round",
+    ]
 
 
 def test_weekly_applied_buckets_by_first_applied_date(client, db_session):

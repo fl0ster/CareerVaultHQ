@@ -19,9 +19,12 @@ import { linkedTransition, tenures } from './tenure.ts'
  * of the next are a single "promotion" / "move" event.
  */
 
-export const TONES = ['accent', 'info', 'success', 'warn'] as const
-/** Positions rotate through `TONES`; education and certificates have a tone of their own. */
-export const KIND_TONES = { education: 'lavender', certificate: 'peach' } as const
+/**
+ * The timeline has data tones of its own, distinct from the site's chrome colours but chosen to
+ * sit beside them: positions alternate teal and orchid, education is sun yellow and certificates coral.
+ */
+export const TONES = ['teal', 'orchid'] as const
+export const KIND_TONES = { education: 'sun', certificate: 'coral' } as const
 export type Tone = (typeof TONES)[number] | (typeof KIND_TONES)[keyof typeof KIND_TONES]
 
 export type Bar = {

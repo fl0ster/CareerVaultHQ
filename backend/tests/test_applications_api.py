@@ -538,6 +538,29 @@ def test_final_state_keeps_planned_rounds_but_blocks_them(client, db_session):
     assert client.patch(f"{url}/events/{planned}", json={"planned": False}).status_code == 409
 
 
+def test_planned_rounds_can_be_reordered(client, db_session):
+    app_id = _new_application(client, db_session, "APPLIED", "INTERVIEW")
+    url = f"{BASE}/{app_id}"
+    ids = [e["id"] for e in client.patch(url, json={"interview_rounds": 3}).json()["planned_events"]]
+    for i, title in zip(ids, ["Screen", "Technical", "Final"], strict=True):
+        client.patch(f"{url}/events/{i}", json={"title": title, "note": f"{title} note", "duration_minutes": 30})
+    client.patch(f"{url}/events/{ids[1]}", json={"occurred_at": "2030-01-02T10:00:00Z", "duration_minutes": 90})
+
+    res = client.put(f"{url}/planned-order", json={"event_ids": [ids[2], ids[0], ids[1]]})
+    assert res.status_code == 200
+    planned = res.json()["planned_events"]
+    assert [e["title"] for e in planned] == ["Final", "Screen", "Technical"]
+    assert [e["note"] for e in planned] == ["Final note", "Screen note", "Technical note"]
+    assert [e["duration_minutes"] for e in planned] == [30, 30, 90]
+    assert planned[0]["occurred_at"] is None and planned[2]["occurred_at"].startswith("2030-01-02")
+
+    assert client.put(f"{url}/planned-order", json={"event_ids": ids[:2]}).status_code == 422
+    assert client.put(f"{url}/planned-order", json={"event_ids": [ids[0], ids[0], ids[1]]}).status_code == 422
+
+    client.post(f"{url}/events", json={"status": "REJECTED"})
+    assert client.put(f"{url}/planned-order", json={"event_ids": ids}).status_code == 409
+
+
 def test_manual_events_are_marked_manual(client, db_session):
     evaluation = seed_evaluation(db_session)
     seed_cv_inputs(client, db_session)

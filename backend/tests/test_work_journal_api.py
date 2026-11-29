@@ -20,9 +20,9 @@ TODAY = date.today()
 @pytest.fixture
 def llm(client, monkeypatch):
     """An API key for the routes and a mocked OpenRouter for the worker task: every generated
-    text is faithful unless ``state["status"]`` fails the calls. ``state["calls"]`` has the
-    kinds of the calls made."""
-    state = {"calls": [], "status": 200}
+    text scores ``state["noul"]`` on the truthfulness check (faithful by default) unless
+    ``state["status"]`` fails the calls. ``state["calls"]`` has the kinds of the calls made."""
+    state = {"calls": [], "status": 200, "noul": 0.9}
 
     def handle(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
@@ -31,7 +31,7 @@ def llm(client, monkeypatch):
         if request.url.path.endswith("/decisions"):
             state["calls"].append("faithful")
             return httpx.Response(
-                200, json={"id": "d", "model": "jev", "answers": {"is_faithful": {"type": "noul", "noul": 0.9}}}
+                200, json={"id": "d", "model": "jev", "answers": {"is_faithful": {"type": "noul", "noul": state["noul"]}}}
             )
         if "work-journal notes" in body["messages"][-1]["content"]:
             state["calls"].append("month")
@@ -184,6 +184,38 @@ def test_the_warnings_of_the_last_refresh_are_kept(client, llm, fake_queue):
     assert client.post(f"{url}/refresh").json()["warnings"] == []
     _run_refresh(fake_queue, role["id"])
     assert client.get(url).json()["warnings"] == []
+
+
+def test_a_month_that_failed_the_truthfulness_check_is_not_requeued_until_its_notes_change(client, llm, fake_queue):
+    role = _role(client)
+    url = f"{BASE}/{role['id']}/journal"
+    client.post(url, json={"body": "Shipped the API in Python."})
+    llm["noul"] = 0.1
+    client.post(f"{url}/refresh")
+    _run_refresh(fake_queue, role["id"])
+
+    journal = client.get(url).json()
+    month = journal["months"][0]
+    assert month["failed"] and not month["stale"] and month["summary"] is None
+    assert not journal["stale"] and not journal["refreshing"]
+    assert len(journal["warnings"]) == 1 and "until that month's notes change" in journal["warnings"][0]
+
+    # Opening the journal again: nothing is queued and the warning stays.
+    llm["calls"].clear()
+    again = client.post(f"{url}/refresh").json()
+    assert not again["refreshing"] and again["warnings"] == journal["warnings"]
+    assert fake_queue.job_ids == [] and llm["calls"] == []
+
+    # A new note in that month: stale again, queued, and summarised once it passes.
+    client.post(url, json={"body": "Fixed the API's pagination."})
+    month = client.get(url).json()["months"][0]
+    assert month["stale"] and not month["failed"]
+    llm["noul"] = 0.9
+    assert client.post(f"{url}/refresh").json()["refreshing"]
+    _run_refresh(fake_queue, role["id"])
+    journal = client.get(url).json()
+    assert journal["months"][0]["summary"] == "Shipped the API." and not journal["months"][0]["failed"]
+    assert journal["warnings"] == []
 
 
 def test_refresh_without_an_api_key_is_503(client, fake_queue):

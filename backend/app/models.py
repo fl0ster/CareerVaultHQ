@@ -340,6 +340,9 @@ class WorkHistoryEntry(Base):
     journal_failed_hash: Mapped[str | None] = mapped_column(String(64))
     """Hash of the monthly summaries whose description failed the truthfulness check: it is not
     retried until the summaries change."""
+    journal_failed_months: Mapped[dict[str, str] | None] = mapped_column(JSON)
+    """Month (ISO date of its first day) -> hash of that month's notes whose summary failed the
+    truthfulness check: the month is not retried until its notes change."""
 
     application: Mapped[Application | None] = relationship(back_populates="work_entry")
     journal_entries: Mapped[list[WorkJournalEntry]] = relationship(
@@ -692,6 +695,12 @@ class Application(Base):
     ``{"headline_role"?: str, "summary"?: str, "roles"?: {"<work_history id>": "main" | "early" | "drop"},
     "contexts"?: {"<work_history id>": str}, "techs"?: {"<work_history id>": [str]}}``
     (applied by ``app.tasks.cv.generate``); ``None``: no edits."""
+    career_growth: Mapped[dict | None] = mapped_column(JSON)
+    """The LLM's career-growth assessment of the offered role against the work history, made by
+    ``app.tasks.career_growth`` when the application reaches ``OFFER``:
+    ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "work_history_id": str,
+    "score": 1-10, "verdict": str, "recommendation": str, "error": str, "generated_at": iso}``
+    (the result fields are set once ``done``); ``None``: never assessed."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
