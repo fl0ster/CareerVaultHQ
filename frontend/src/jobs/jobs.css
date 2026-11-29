@@ -842,7 +842,8 @@ button.detail-back {
   margin-left: 4px;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--accent-bg);
+  background: var(--sun);
+  color: var(--on-sun);
   font-variant-numeric: tabular-nums;
 }
 
