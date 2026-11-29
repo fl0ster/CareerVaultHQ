@@ -38,6 +38,8 @@ import WorkMode from './WorkMode.tsx'
 import StatusBadge from './StatusBadge.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from './OfferActions.tsx'
 import { pageHref } from '../shell/nav.ts'
+import '../offers/offers.css'
+import CareerGrowth from '../offers/CareerGrowth.tsx'
 
 type Props = {
   application: Application
@@ -874,7 +876,10 @@ export default function ApplicationDetail({
   onChange,
   onAccepted,
 }: Props) {
-  const [pane, setPane] = useState<'history' | 'cv' | 'notes' | 'description'>('history')
+  const [paneChoice, setPane] = useState<'history' | 'recommendation' | 'cv' | 'notes' | 'description'>('history')
+  const isOffer = application.status?.key === OFFER_STATUS
+  // The Recommendation tab exists only at the offer stage; leaving it falls back to the history.
+  const pane = paneChoice === 'recommendation' && !isOffer ? 'history' : paneChoice
   const [cvSeen, setCvSeen] = useState(false)
   const held = heldRounds(application)
   const history = historyEvents(application)
@@ -986,6 +991,16 @@ export default function ApplicationDetail({
           >
             Status history
           </button>
+          {isOffer && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pane === 'recommendation'}
+              onClick={() => setPane('recommendation')}
+            >
+              Recommendation
+            </button>
+          )}
           <button
             type="button"
             role="tab"
@@ -1029,6 +1044,13 @@ export default function ApplicationDetail({
         <div hidden={pane !== 'notes'} role="tabpanel">
           <NotesPane application={application} onChange={onChange} />
         </div>
+        {pane === 'recommendation' && (
+          <div className="app-recommendation" role="tabpanel">
+            <dl className="offer-facts">
+              <CareerGrowth application={application} leads={false} onChange={onChange} />
+            </dl>
+          </div>
+        )}
         {pane === 'description' && (
           <div className="job-desc app-description" role="tabpanel">
             {description === undefined ? (

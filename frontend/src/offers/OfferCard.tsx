@@ -21,6 +21,8 @@ type Props = {
   statuses: ApplicationStatus[]
   /** What this offer leads the other offers on. */
   leads: ReadonlySet<Lead>
+  /** Show the career-growth recommendation: only worth it beside other offers to weigh. */
+  showGrowth: boolean
   onOpen: (id: number) => void
   onOpenCompany: (id: number) => void
   onAccepted: (updated: Application) => void
@@ -61,6 +63,7 @@ export default function OfferCard({
   application: a,
   statuses,
   leads,
+  showGrowth,
   onOpen,
   onOpenCompany,
   onAccepted,
@@ -144,7 +147,7 @@ export default function OfferCard({
             <span className="offer-note">{offer.note}</span>
           </Fact>
         )}
-        <CareerGrowth application={a} leads={leads.has('growth')} onChange={onChange} />
+        {showGrowth && <CareerGrowth application={a} leads={leads.has('growth')} onChange={onChange} />}
       </dl>
     </article>
   )

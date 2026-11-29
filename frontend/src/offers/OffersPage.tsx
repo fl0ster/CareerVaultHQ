@@ -15,10 +15,11 @@ const NO_LEADS: ReadonlySet<Lead> = new Set()
 export default function OffersPage({ detailId, version, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
   const list = useApplicationList({ status: OFFER_STATUS, detailId, version, onBack, onCrumbsChange })
   const { applications, setApplications } = list
-  const leads = useMemo(
-    () => compareOffers((applications ?? []).filter((a) => a.status?.key === OFFER_STATUS)),
-    [applications],
-  )
+  const offers = useMemo(() => (applications ?? []).filter((a) => a.status?.key === OFFER_STATUS), [applications])
+  const leads = useMemo(() => compareOffers(offers), [offers])
+  // The recommendation helps weigh offers against each other; with a single offer it lives
+  // only in the application's Recommendation tab.
+  const showGrowth = offers.length > 1
 
   /** An offer was accepted from a card: it leaves the offers, and the page moves on to the
    * position it became in My Career. */
@@ -48,6 +49,7 @@ export default function OffersPage({ detailId, version, onOpen, onBack, onCrumbs
                 application={a}
                 statuses={list.statuses}
                 leads={leads.get(a.id) ?? NO_LEADS}
+                showGrowth={showGrowth}
                 onOpen={onOpen}
                 onOpenCompany={onOpenCompany}
                 onAccepted={accepted}
