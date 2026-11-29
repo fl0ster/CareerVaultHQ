@@ -261,6 +261,8 @@ label {
 
 /* Visible to screen readers only */
 .sr-only {
+  /* Block, so a visually hidden <table> keeps the 1px box too (tables ignore height and overflow). */
+  display: block;
   position: absolute;
   width: 1px;
   height: 1px;
