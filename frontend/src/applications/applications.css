@@ -493,7 +493,7 @@
   .iv-step.is-current.is-held .iv-step-dot {
     border: none;
     background: var(--iv-done);
-    color: var(--on-strong);
+    color: var(--iv-on-done);
     box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--iv-done);
   }
   .iv-step.is-current .iv-step-name {
@@ -505,21 +505,28 @@
   }
 }
 
-/* Each state's colour (dot and the line down to the next state). */
+/* Each state's colour (dot and the line down to the next state) and the ink of its check mark:
+   the same stage colours as the status pill. Each step sets both, so the stepper-level ink
+   (which follows the application's final status) never lands on another state's dot. */
 .app-timeline .iv-step {
-  --iv-done: var(--accent);
+  --iv-done: var(--accent-fill);
+  --iv-on-done: var(--on-accent-fill);
 
   &.tone-interview {
-    --iv-done: var(--warn-solid);
+    --iv-done: var(--sun);
+    --iv-on-done: var(--on-sun);
   }
   &:is(.tone-offer, .tone-accepted) {
-    --iv-done: var(--success-solid);
+    --iv-done: var(--data-teal-solid);
+    --iv-on-done: var(--on-data-solid);
   }
   &.tone-rejected {
-    --iv-done: var(--danger-solid);
+    --iv-done: var(--data-coral-solid);
+    --iv-on-done: var(--on-data-solid);
   }
   &:is(.tone-closed, .tone-declined) {
     --iv-done: var(--neutral-solid);
+    --iv-on-done: var(--on-strong);
   }
 }
 
