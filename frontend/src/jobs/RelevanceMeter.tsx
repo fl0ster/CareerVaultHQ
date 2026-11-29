@@ -25,6 +25,39 @@ function tipPosition(anchor: DOMRect, width: number): CSSProperties {
     : { left, top: anchor.bottom + TIP_GAP }
 }
 
+/** Segments on each side of the threshold. */
+const SEGMENTS = 3
+/** Gauge geometry in viewBox units (keep the viewBox in sync): hub centre, ring radii and
+ * the needle length. */
+const CX = 22
+const CY = 21
+const R_OUT = 19
+const R_IN = 11.5
+const R_NEEDLE = 15
+/** Gap between neighbouring segments, and either side of the threshold, in degrees. */
+const SEG_GAP = 6
+const THRESHOLD_GAP = 4
+
+const point = (r: number, deg: number) => {
+  const a = (deg * Math.PI) / 180
+  return `${(CX + r * Math.cos(a)).toFixed(2)} ${(CY - r * Math.sin(a)).toFixed(2)}`
+}
+
+/** Annular sector from angle `from` clockwise to `to` (degrees, 0 = right, 180 = left). */
+const sector = (from: number, to: number) =>
+  `M${point(R_OUT, from)}A${R_OUT} ${R_OUT} 0 0 1 ${point(R_OUT, to)}` +
+  `L${point(R_IN, to)}A${R_IN} ${R_IN} 0 0 0 ${point(R_IN, from)}Z`
+
+/** The segments per side (below, above), each ordered outward from the threshold. */
+const SEGMENT_PATHS = [-1, 1].map((side) =>
+  Array.from({ length: SEGMENTS }, (_, i) => {
+    const span = (90 - THRESHOLD_GAP) / SEGMENTS
+    const near = THRESHOLD_GAP + i * span + (i ? SEG_GAP / 2 : 0)
+    const far = THRESHOLD_GAP + (i + 1) * span - (i < SEGMENTS - 1 ? SEG_GAP / 2 : 0)
+    return side > 0 ? sector(90 - near, 90 - far) : sector(90 + far, 90 + near)
+  }),
+)
+
 type Props = {
   relevance: number
   /** Scored against an earlier work history: drawn faded and hatched, and clickable to
@@ -61,8 +94,10 @@ type Tip = { style: CSSProperties; pinned: boolean }
  * needs a new one. */
 type Explanation = { relevance: number; text: string }
 
-/** Diverging bar for a relevance in [-1, 1]: it grows right of the centre line above
- * the threshold and left of it below. No numbers; the exact value is in the tooltip.
+/** Small segmented half-gauge for a relevance in [-1, 1]: the threshold is the top of the
+ * arc, segments light up from it rightwards above the threshold and leftwards below, and a
+ * needle points at the exact value. Any score off the threshold lights at least one segment,
+ * so a near-threshold score still reads at a glance. No numbers; those are in the tooltip.
  * An outdated score is drawn faded over a hatched track; clicking it re-scores the job.
  * Clicking a current score shows a short LLM-written explanation of it. */
 export default function RelevanceMeter({
@@ -113,8 +148,10 @@ export default function RelevanceMeter({
   }, [tipOpen, tipPinned])
 
   const value = Math.max(-1, Math.min(1, relevance))
-  const width = `${Math.abs(value) * 50}%`
   const above = value > 0
+  /** Segments lit on the score's side: at least one for any score off the threshold. */
+  const lit = value === 0 ? 0 : Math.max(1, Math.ceil(Math.abs(value) * SEGMENTS - 1e-9))
+  const litSide = above ? 1 : 0
   const label = above ? 'Above the relevance threshold' : value < 0 ? 'Below the relevance threshold' : 'At the relevance threshold'
   const score = `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
 
@@ -141,7 +178,27 @@ export default function RelevanceMeter({
       aria-label={outdated ? `${label}, scored against an earlier work history` : label}
       title={rescoreMode || explainMode ? undefined : outdated ? `${score}, scored against an earlier work history` : score}
     >
-      <span className="relevance-fill" style={above ? { left: '50%', width } : { right: '50%', width }} />
+      <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
+        {SEGMENT_PATHS.map((side, sideIndex) =>
+          side.map((d, i) => {
+            const on = sideIndex === litSide && i < lit
+            return (
+              <path
+                key={`${sideIndex}-${i}`}
+                d={d}
+                className={on ? 'relevance-seg on' : 'relevance-seg'}
+                style={on ? ({ '--seg': i } as CSSProperties) : undefined}
+              />
+            )
+          }),
+        )}
+        <path
+          className="relevance-needle"
+          d={`M${CX - 1.7} ${CY}L${CX} ${CY - R_NEEDLE}L${CX + 1.7} ${CY}Z`}
+          style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
+        />
+        <circle className="relevance-hub" cx={CX} cy={CY} r={2.6} />
+      </svg>
     </span>
   )
   if (jobId === undefined || !(rescoreMode || explainMode)) return meter
