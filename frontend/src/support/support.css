@@ -1,0 +1,38 @@
+.support-dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 28px 28px 24px;
+  text-align: center;
+
+  h2 {
+    margin: 10px 0 8px;
+    font-size: 22px;
+  }
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
+}
+
+.support-magpie {
+  display: block;
+  margin: 0 auto;
+}
+
+.support-buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.support-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.support-dialog .support-later {
+  margin-top: 14px;
+  font-size: 12.5px;
+}

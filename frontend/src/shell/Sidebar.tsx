@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ChevronDown, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { ChevronDown, Coffee, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
 import ProfileCard from './ProfileCard.tsx'
+import { openSupport, useSupport } from '../support/store.ts'
 import {
   DASHBOARD_PAGE,
   NAV_SECTIONS,
@@ -93,8 +94,8 @@ function PageLink({
           title={badge.title}
           key={badge.count}
         >
-          {badge.magpie && <Magpie head size={19} />}
           {badge.count}
+          {badge.magpie && <Magpie head size={22} />}
           {badge.magpie && <span className="sr-only"> {badge.title}</span>}
         </span>
       )}
@@ -120,6 +121,8 @@ export default function Sidebar({
   const activeGroup = pageGroup === 'settings' ? null : pageGroup
   const onSettings = isSettingsPage(active)
   const SettingsIcon = SETTINGS.icon
+  // "Buy me a coffee" joins the menu once the first offer has been accepted.
+  const { unlocked: supportUnlocked } = useSupport()
 
   // My profile opens on click, and by itself when it holds the current page.
   const [open, setOpen] = useState<GroupId[]>(activeGroup ? [activeGroup] : [])
@@ -222,6 +225,20 @@ export default function Sidebar({
               <span className="nav-label">{SETTINGS.label}</span>
             </a>
           </li>
+          {supportUnlocked && (
+            <li>
+              <button
+                type="button"
+                className="nav-item"
+                aria-haspopup="dialog"
+                title={collapsed ? 'Buy me a coffee' : undefined}
+                onClick={openSupport}
+              >
+                <Coffee className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span className="nav-label">Buy me a coffee</span>
+              </button>
+            </li>
+          )}
         </ul>
       </nav>
 
