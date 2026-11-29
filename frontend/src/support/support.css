@@ -13,9 +13,20 @@
   }
 }
 
-.support-magpie {
-  display: block;
+/* The full magpie always stands on its feather stage, so it reads on Sunset's dark surface too. */
+.support-stage {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
   margin: 0 auto;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
+
+  .magpie {
+    margin-top: 8px;
+  }
 }
 
 .support-buttons {

@@ -14,6 +14,7 @@ import { processingStore } from './processingStore.ts'
 import JobView from './JobView.tsx'
 import RelevanceMeter from './RelevanceMeter.tsx'
 import AddJobComposer from './AddJobComposer.tsx'
+import SwipeDeck from './SwipeDeck.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
@@ -26,6 +27,7 @@ import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import { useStuck } from '../shell/useStuck.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
+import { useStoredState } from '../shell/useStoredState.ts'
 
 const PAGE_SIZE = 50
 /** Rows per request while polling for newly scored jobs (the API maximum). */
@@ -39,6 +41,12 @@ const PROCESSING_POLL_MS = 2_500
 
 /** Feed order: newest job first (stable across re-scores). */
 const byIdDesc = (a: EvaluatedJob, b: EvaluatedJob) => b.id - a.id
+
+/** How the inbox is shown: a list with buttons, or one card at a time to swipe. */
+const INBOX_MODES = ['list', 'swipe'] as const
+
+/** A decision made on this page, kept so it can be undone ("Back" in swipe mode). */
+type Decided = { job: EvaluatedJob; decision: JobDecision; applicationId: number | null }
 
 /** Section a re-scored job stays in until the next full reload, whatever its new score. */
 type Section = 'inbox' | 'feed'
@@ -87,8 +95,7 @@ function JobRow({
   onOpenCompany: (companyId: number) => void
 }) {
   const classes = ['job-item', 'clickable-row']
-  if (inbox) classes.push('match')
-  else if (!isRelevant(job.evaluation)) classes.push('dimmed')
+  if (!inbox && !isRelevant(job.evaluation)) classes.push('dimmed')
   if (!inbox && job.decision === 'rejected') classes.push('rejected')
   if (job.application_id != null) classes.push('applied')
 
@@ -195,6 +202,10 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const [resultsHasMore, setResultsHasMore] = useState(false)
   const [resultsLoading, setResultsLoading] = useState(false)
   const sentinel = useRef<HTMLDivElement>(null)
+  const [inboxMode, setInboxMode] = useStoredState('cv-jobs-inbox-mode', INBOX_MODES, 'list')
+  /** Decisions made here, newest last. */
+  const [history, setHistory] = useState<Decided[]>([])
+  const [undoing, setUndoing] = useState(false)
 
   // Mirrors of state for async callbacks so they never read stale values.
   const loadingRef = useRef(false)
@@ -491,7 +502,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       return next
     })
 
-  const decide = async (job: EvaluatedJob, decision: JobDecision) => {
+  /** Accept (create an application) or reject an inbox job; resolves to whether it worked. */
+  const decide = async (job: EvaluatedJob, decision: JobDecision): Promise<boolean> => {
     setRowBusy(job.id, true)
     setRowError(job.id, null)
     mutationRef.current += 1
@@ -499,15 +511,53 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       if (decision === 'accepted') {
         const created = await applicationsApi.create({ job_evaluation_id: job.evaluation.id })
         leaveInbox({ ...job, application_id: created.id, decision: 'accepted' })
+        setHistory((prev) => [...prev, { job, decision, applicationId: created.id }])
         notifyApplicationsChanged()
       } else {
         await jobsApi.decide(job.id, 'rejected')
         leaveInbox({ ...job, decision: 'rejected' })
+        setHistory((prev) => [...prev, { job, decision, applicationId: null }])
       }
+      return true
     } catch (e) {
       setRowError(job.id, describeError(e))
+      return false
     } finally {
       setRowBusy(job.id, false)
+    }
+  }
+
+  /** Undo the newest decision made here: delete the application it created (if any), forget
+   * the decision and put the job back on top of the inbox. */
+  const undo = async () => {
+    const last = history[history.length - 1]
+    if (!last || undoing) return
+    setUndoing(true)
+    setError(null)
+    mutationRef.current += 1
+    try {
+      if (last.applicationId != null) {
+        await applicationsApi.remove(last.applicationId)
+        // The application is gone: if clearing the decision fails below, a retry must not try
+        // to delete it again (that 404s and would never reach clearDecision).
+        setHistory((prev) =>
+          prev.map((entry) => (entry === last ? { ...entry, applicationId: null } : entry)),
+        )
+      }
+      await jobsApi.clearDecision(last.job.id)
+      setHistory((prev) => prev.slice(0, -1))
+      const restored: EvaluatedJob = { ...last.job, decision: null, application_id: null }
+      pinnedRef.current.delete(restored.id)
+      inboxRef.current = [restored, ...inboxRef.current.filter((j) => j.id !== restored.id)]
+      setInbox(inboxRef.current)
+      setFeed((prev) => prev.filter((j) => j.id !== restored.id))
+      setResults((prev) => prev?.map((j) => (j.id === restored.id ? restored : j)) ?? prev)
+      notifyJobsChanged()
+      // applicationsApi.remove already announced the deleted application.
+    } catch (e) {
+      setError(`Could not undo: ${describeError(e)}`)
+    } finally {
+      setUndoing(false)
     }
   }
 
@@ -586,6 +636,22 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const empty =
     profileId !== undefined && inbox.length === 0 && feed.length === 0 && !hasMore && shownProcessing.length === 0
 
+  // The inbox gets its own section; swipe mode keeps it while a decision can still be undone.
+  const showInbox = !searching && (inbox.length > 0 || (inboxMode === 'swipe' && history.length > 0))
+  const renderRow = (job: EvaluatedJob, inInbox: boolean) => (
+    <JobRow
+      key={job.id}
+      job={job}
+      inbox={inInbox}
+      busy={busy.has(job.id)}
+      error={rowErrors.get(job.id) ?? null}
+      onSelect={(j) => onOpen(j.id)}
+      onDecide={decide}
+      onRescored={rescored}
+      onOpenCompany={setCompanyId}
+    />
+  )
+
   return (
     <>
       {detailOpen &&
@@ -654,58 +720,84 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
               : 'No evaluated jobs yet. New jobs appear here automatically once they are scraped and scored.'}
           </EmptyState>
         ) : (
-          <ul className="job-list">
-            {shownProcessing.map((p) => (
-              <li
-                key={`processing-${p.jobId}`}
-                className={p.error ? 'job-item processing failed' : 'job-item processing'}
-                aria-busy={!p.error}
-              >
-                <div className="job-row-wrap">
-                  <div className="job-row">
-                    <div className="job-main">
-                      <span className="job-title">{p.title}</span>
-                      <div className="job-meta">
-                        {p.company && <span className="job-company">{p.company}</span>}
-                        <span>manual</span>
-                        <span>{p.error ? 'could not be processed' : 'processing…'}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="job-side">
-                    {p.error ? (
+          <>
+            {showInbox && (
+              <section className="job-inbox" aria-labelledby="job-inbox-heading">
+                <div className="job-inbox-head">
+                  <h2 id="job-inbox-heading" className="job-inbox-title">
+                    To decide <span className="job-inbox-count">{inbox.length}</span>
+                  </h2>
+                  <div className="segmented" role="group" aria-label="Show jobs to decide as">
+                    {INBOX_MODES.map((m) => (
                       <button
+                        key={m}
                         type="button"
-                        className="small secondary"
-                        onClick={() => setProcessing((prev) => prev.filter((x) => x.jobId !== p.jobId))}
+                        className={inboxMode === m ? 'tab active' : 'tab'}
+                        aria-pressed={inboxMode === m}
+                        onClick={() => setInboxMode(m)}
                       >
-                        Dismiss
+                        {m === 'list' ? 'List' : 'Swipe'}
                       </button>
-                    ) : (
-                      <span className="relevance pending" title="Being parsed and scored" />
-                    )}
+                    ))}
                   </div>
                 </div>
-                {p.error && <p className="error">{p.error}</p>}
-              </li>
-            ))}
-            {ordered.map((job, index) => {
-              const inInbox = searching ? inboxIds.has(job.id) : index < inbox.length
-              return (
-                <JobRow
-                  key={job.id}
-                  job={job}
-                  inbox={inInbox}
-                  busy={busy.has(job.id)}
-                  error={rowErrors.get(job.id) ?? null}
-                  onSelect={(j) => onOpen(j.id)}
-                  onDecide={decide}
-                  onRescored={rescored}
-                  onOpenCompany={setCompanyId}
-                />
-              )
-            })}
-          </ul>
+                {inboxMode === 'swipe' ? (
+                  <SwipeDeck
+                    jobs={inbox}
+                    busy={busy}
+                    errors={rowErrors}
+                    canUndo={history.length > 0}
+                    undoing={undoing}
+                    active={!detailOpen}
+                    onDecide={decide}
+                    onUndo={undo}
+                    onSelect={(j) => onOpen(j.id)}
+                    onRescored={rescored}
+                    onOpenCompany={setCompanyId}
+                  />
+                ) : (
+                  <ul className="job-list">{inbox.map((job) => renderRow(job, true))}</ul>
+                )}
+              </section>
+            )}
+            <ul className="job-list">
+              {shownProcessing.map((p) => (
+                <li
+                  key={`processing-${p.jobId}`}
+                  className={p.error ? 'job-item processing failed' : 'job-item processing'}
+                  aria-busy={!p.error}
+                >
+                  <div className="job-row-wrap">
+                    <div className="job-row">
+                      <div className="job-main">
+                        <span className="job-title">{p.title}</span>
+                        <div className="job-meta">
+                          {p.company && <span className="job-company">{p.company}</span>}
+                          <span>manual</span>
+                          <span>{p.error ? 'could not be processed' : 'processing…'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="job-side">
+                      {p.error ? (
+                        <button
+                          type="button"
+                          className="small secondary"
+                          onClick={() => setProcessing((prev) => prev.filter((x) => x.jobId !== p.jobId))}
+                        >
+                          Dismiss
+                        </button>
+                      ) : (
+                        <span className="relevance pending" title="Being parsed and scored" />
+                      )}
+                    </div>
+                  </div>
+                  {p.error && <p className="error">{p.error}</p>}
+                </li>
+              ))}
+              {(searching ? ordered : feed).map((job) => renderRow(job, searching && inboxIds.has(job.id)))}
+            </ul>
+          </>
         )}
 
         <div ref={sentinel} className="sentinel">

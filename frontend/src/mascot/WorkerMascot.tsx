@@ -66,7 +66,6 @@ export default function WorkerMascot() {
   const busy = currentId !== null || pendingCount > 0
   const hasStatus = status != null
   const hadWork = useRef(false)
-  const [hops, setHops] = useState(0)
   const [celebrating, setCelebrating] = useState(false)
   const [prevBusyKey, setPrevBusyKey] = useState(`${currentId}|${pendingCount}`)
   const busyKey = `${currentId}|${pendingCount}`
@@ -84,7 +83,6 @@ export default function WorkerMascot() {
     if (!hadWork.current || !hasStatus || error) return
     const timer = setTimeout(() => {
       hadWork.current = false
-      setHops((n) => n + 1)
       setCelebrating(true)
     }, CELEBRATE_DELAY_MS)
     return () => clearTimeout(timer)
@@ -149,15 +147,12 @@ export default function WorkerMascot() {
         </span>
         <span className="worker-avatar-wrap">
           <span className="worker-avatar">
-            <span
-              key={hops}
-              className={celebrating ? 'celebrate' : undefined}
-              onAnimationEnd={(e) => {
-                if (e.animationName === 'mg-hop') setCelebrating(false)
-              }}
-            >
-              <Magpie mood={mood} size={40} />
-            </span>
+            <Magpie
+              mood={mood}
+              size={40}
+              celebrate={celebrating}
+              onCelebrateEnd={() => setCelebrating(false)}
+            />
           </span>
           {pendingCount > 0 && (
             <span className="worker-count" key={pendingCount}>
@@ -170,8 +165,8 @@ export default function WorkerMascot() {
       {open && (
         <div className="worker-panel" role="dialog" aria-label="Background jobs">
           <div className="worker-panel-head">
-            <span className={`worker-stage${celebrating ? ' celebrate' : ''}`}>
-              <Magpie mood={mood} size={72} />
+            <span className="worker-stage">
+              <Magpie mood={mood} size={72} celebrate={celebrating} />
             </span>
             <div>
               <h2>{title}</h2>

@@ -23,7 +23,9 @@ The Jobs tab uses two views of the same evaluations:
   miss it.
 
 ``PUT /api/jobs/{job_id}/decision`` records ``accepted`` / ``rejected`` (creating an
-application through ``POST /api/applications`` records ``accepted`` by itself).
+application through ``POST /api/applications`` records ``accepted`` by itself);
+``DELETE /api/jobs/{job_id}/decision`` forgets it (undo), so a relevant job without an
+application is back in the inbox.
 
 A job keeps the score of an older candidate profile until it is re-scored; such an
 evaluation is flagged ``outdated`` (the profile was built from an earlier work history) and
@@ -61,7 +63,7 @@ from app.models import (
     ScrapeSource,
 )
 from app.queue import get_queue
-from app.services.applications import set_job_decision
+from app.services.applications import clear_job_decision, set_job_decision
 from app.services.candidate_profile import current_profile_ids
 from app.services.evaluations import newest_evaluations
 from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured, OpenRouterService, get_openrouter
@@ -573,6 +575,22 @@ def decide_job(
     if parsed is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown or unparsed job")
     set_job_decision(session, parsed.id, payload.decision)
+    session.commit()
+    return get_job(job_id, session, settings)
+
+
+@router.delete("/{job_id}/decision", response_model=EvaluatedJobDetail)
+def clear_decision(
+    job_id: int,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> EvaluatedJobDetail:
+    """Forget the user's decision about a parsed job (undo). Idempotent; an application made
+    from the job is not touched, so delete that first to put the job back in the inbox."""
+    parsed = session.scalar(select(JobParseResult).where(JobParseResult.job_id == job_id))
+    if parsed is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown or unparsed job")
+    clear_job_decision(session, parsed.id)
     session.commit()
     return get_job(job_id, session, settings)
 
