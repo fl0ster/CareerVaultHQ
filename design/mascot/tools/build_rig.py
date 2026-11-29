@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 from pathlib import Path
 
@@ -38,6 +39,12 @@ RIG = REPO / "frontend" / "src" / "mascot" / "rig"
 PUBLIC = REPO / "frontend" / "public"
 
 SUN = (246, 184, 41)  # --sun
+# The working props: an earthworm and the dirt it comes out of. Warm and earthy,
+# so they read against the feather stage in both themes and against the white belly.
+WORM = (236, 124, 146)
+WORM_RING = (212, 96, 120)
+DIRT = (128, 88, 58)
+DIRT_DARK = (78, 50, 34)
 
 parts = json.loads((PARTS / "parts.json").read_text())
 S = parts["_meta"]["out_scale"]  # source px -> skeleton units
@@ -46,6 +53,10 @@ ORIGIN = (440.0, 798.0)  # source px of the skeleton root: on the ground, betwee
 # The fixed frame every animation fits in (source px). The player fits this box
 # into the canvas, so the bird never rescales between moods.
 FRAME = (90.0, 100.0, 910.0, 820.0)
+
+HOLE = (292.0, 772.0)  # source px of the worm hole's centre
+GRIP = (206.0, 281.0)  # source px, between the beak halves: where the worm is held
+WORM_SEGS = 4
 
 
 def P(sx: float, sy: float) -> tuple[float, float]:
@@ -72,7 +83,13 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "leg-back": ("bird", tuple(parts["leg-back"]["hip"])),
     "shadow": ("root", (470, 800)),
     # Props hang off the root so they stay put while the bird hops.
-    "paper": ("root", (160, 505)),
+    # The worm hole, just in front of the toes and inside the stage disc's circle.
+    "dirt": ("root", HOLE),
+    # Worm segments, bottom to top. Each is keyed to its place on the worm's curve
+    # and points up its local y axis.
+    **{f"worm{i + 1}": ("root", HOLE) for i in range(WORM_SEGS)},
+    "crumb1": ("root", HOLE),
+    "crumb2": ("root", HOLE),
     "env1": ("root", (700, 215)),
     "env2": ("root", (820, 330)),
     "drop": ("head", (490, 222)),
@@ -90,13 +107,19 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("leg-back", "leg-back", "leg-back", ["leg-back"]),
     ("leg-front", "leg-front", "leg-front", ["leg-front"]),
     ("body", "body", "body", ["body"]),
+    # The worm runs from inside the hole to under the beak: the hole is drawn behind
+    # it and the mound's front lip in front, so it comes out of the ground.
+    ("dirt", "dirt", None, ["dirt"]),
+    *[(f"worm{i + 1}", f"worm{i + 1}", None, ["worm"]) for i in range(WORM_SEGS)],
+    ("dirt-lip", "dirt", None, ["dirt-lip"]),
+    ("crumb1", "crumb1", None, ["crumb"]),
+    ("crumb2", "crumb2", None, ["crumb"]),
     ("head", "head", "head", ["head"]),
     ("eye", "eye", "eye", ["eye", "eye-happy"]),
     ("pupil", "pupil", "pupil", ["pupil"]),
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
-    ("paper", "paper", None, ["paper"]),
     ("drop", "drop", None, ["drop"]),
     ("spark1", "spark1", None, ["sparkle"]),
     ("spark2", "spark2", None, ["sparkle"]),
@@ -118,6 +141,90 @@ def make_shadow() -> None:
     rgba.putalpha(im.point(lambda v: v * 30 // 255))  # ~12% ink
     rgba.save(PARTS / "shadow.png", optimize=True)
     parts["shadow"] = {"x": 0.0, "y": 0.0, "w": im.width, "h": im.height, "prop": True}
+
+
+# Worm and dirt, in source px. The worm is WORM_SEGS overlapping round-ended segments
+# laid along a curve, so it can sag and wriggle when slack and pull straight when taut.
+WORM_W = 54
+WORM_SEG = 92  # one segment's length, end centre to end centre, unstretched
+WORM_SUNK = 30  # how far the worm's base reaches down into the hole, below its centre
+DIRT_W, DIRT_H = 168, 70
+HOLE_W, HOLE_H = 76, 26
+HOLE_DY = 22  # hole centre below the mound's top
+CRUMB = 18
+
+
+def _flat(mask: Image.Image, color: tuple[int, int, int]) -> Image.Image:
+    rgba = Image.new("RGBA", mask.size, (*color, 0))
+    rgba.putalpha(mask)
+    return rgba
+
+
+def _save_prop(name: str, im: Image.Image, ss: int, **extra) -> None:
+    im = im.resize((round(im.width / ss), round(im.height / ss)), Image.Resampling.LANCZOS)
+    im.save(PARTS / f"{name}.png", optimize=True)
+    parts[name] = {"x": 0.0, "y": 0.0, "w": im.width, "h": im.height, "prop": True, **extra}
+
+
+def make_worm() -> None:
+    """One worm segment: a fat pink capsule, vertical, with two darker rings.
+    The segments overlap end over end, so the joins are hidden in the round ends."""
+    ss = 4
+    k = S * ss
+    w, h = round(WORM_W * k), round((WORM_SEG + WORM_W) * k)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=w // 2, fill=255)
+    im = _flat(mask, WORM)
+    rings = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(rings)
+    band = round(6 * k)
+    for y in (WORM_W / 2 + WORM_SEG * 0.3, WORM_W / 2 + WORM_SEG * 0.72):
+        d.rectangle((0, round(y * k), w, round(y * k) + band), fill=255)
+    rings = Image.composite(rings, Image.new("L", (w, h), 0), mask)
+    im.alpha_composite(_flat(rings, WORM_RING))
+    _save_prop("worm", im, ss)
+
+
+def make_dirt() -> None:
+    """A mound of dirt with a dark hole in its top, and the mound's front lip alone.
+
+    The lip is drawn in front of the worm and the full mound behind it, so the worm
+    disappears at the hole's front rim. Both images share one size and origin.
+    """
+    ss = 4
+    k = S * ss
+    w, h = round(DIRT_W * k), round(DIRT_H * k)
+    dome = Image.new("L", (w, h), 0)
+    # A low dome: the top half of an ellipse, flat on the ground.
+    ImageDraw.Draw(dome).ellipse((0, 0, w - 1, 2 * h - 1), fill=255)
+    hx0, hx1 = (DIRT_W - HOLE_W) / 2 * k, (DIRT_W + HOLE_W) / 2 * k
+    hy0, hy1 = (HOLE_DY - HOLE_H / 2) * k, (HOLE_DY + HOLE_H / 2) * k
+    hole = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(hole).ellipse((hx0, hy0, hx1, hy1), fill=255)
+    full = _flat(dome, DIRT)
+    full.alpha_composite(_flat(hole, DIRT_DARK))
+    # A few lumps of darker soil on the mound's face.
+    lumps = Image.new("L", (w, h), 0)
+    ld = ImageDraw.Draw(lumps)
+    for cx, cy, r in ((40, 50, 7), (122, 46, 6), (84, 58, 5)):
+        ld.ellipse(((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k), fill=255)
+    full.alpha_composite(_flat(lumps, DIRT_DARK))
+    # The lip: everything below the hole's centre line that is not the hole itself.
+    cut = Image.new("L", (w, h), 0)
+    cd = ImageDraw.Draw(cut)
+    cd.rectangle((0, HOLE_DY * k, w, h), fill=255)
+    cd.ellipse((hx0, hy0, hx1, hy1), fill=0)
+    lip = full.copy()
+    lip.putalpha(Image.composite(full.getchannel("A"), Image.new("L", (w, h), 0), cut))
+    # The hole's centre sits on the bone: offset the images (source px, y down).
+    dy = DIRT_H / 2 - HOLE_DY
+    _save_prop("dirt", full, ss, offset=(0.0, dy))
+    _save_prop("dirt-lip", lip, ss, offset=(0.0, dy))
+
+    c = round(CRUMB * k)
+    crumb = Image.new("L", (c, c), 0)
+    ImageDraw.Draw(crumb).ellipse((0, 0, c - 1, c - 1), fill=255)
+    _save_prop("crumb", _flat(crumb, DIRT), ss)
 
 
 # --------------------------------------------------------------------------- atlas
@@ -174,6 +281,14 @@ def attachment(name: str, bone: str) -> dict:
         rot = PROP_ROTATION.get(name, 0.0)
         if rot:
             a["rotation"] = rot
+        if name == "worm":
+            # The lower end's centre on the bone, the upper end's WORM_SEG up its y axis.
+            a["y"] = round(WORM_SEG * S / 2, 2)
+        elif "offset" in p:
+            ox, oy = p["offset"]
+            if ox:
+                a["x"] = round(ox * S, 2)
+            a["y"] = round(-oy * S, 2)
         return a
     # Placed where the part sits in the master art.
     cx = p["x"] + p["w"] / S / 2
@@ -240,6 +355,85 @@ def keys2(frames: list[tuple], fx: str = "x", fy: str = "y") -> list[dict]:
     return out
 
 
+def sample(keys: list[dict], t: float, fields: tuple[str, ...]) -> list[float]:
+    """A timeline's values at time t, solved the way the player does (spine/pose.ts)."""
+    vals = lambda k: [k[f] for f in fields]  # noqa: E731
+    if t <= keys[0]["time"] or len(keys) == 1:
+        return vals(keys[0])
+    if t >= keys[-1]["time"]:
+        return vals(keys[-1])
+    i = 0
+    while keys[i + 1]["time"] <= t:
+        i += 1
+    a, b = keys[i], keys[i + 1]
+    t0, t1 = a["time"], b["time"]
+    c = a.get("curve")
+    out = []
+    for j, f in enumerate(fields):
+        v0, v1 = a[f], b[f]
+        if c == "stepped":
+            out.append(v0)
+        elif c is None:
+            out.append(v0 + (v1 - v0) * (t - t0) / (t1 - t0))
+        else:
+            cx1, cy1, cx2, cy2 = c[j * 4 : j * 4 + 4]
+            lo, hi = 0.0, 1.0
+            for _ in range(30):
+                s = (lo + hi) / 2
+                u = 1 - s
+                x = u**3 * t0 + 3 * u * u * s * cx1 + 3 * u * s * s * cx2 + s**3 * t1
+                lo, hi = (s, hi) if x < t else (lo, s)
+            s = (lo + hi) / 2
+            u = 1 - s
+            out.append(u**3 * v0 + 3 * u * u * s * cy1 + 3 * u * s * s * cy2 + s**3 * v1)
+    return out
+
+
+def world_point(bones: dict, t: float, bone: str, src: tuple[float, float]) -> tuple[float, float]:
+    """Skeleton position of a source pixel carried by `bone`, under an animation's
+    rotate and translate timelines at time t (no scale on the chain)."""
+    chain = []
+    b: str | None = bone
+    while b:
+        chain.append(b)
+        b = BONES[b][0]
+    a_, b_, c_, d_, x_, y_ = 1.0, 0.0, 0.0, 1.0, 0.0, 0.0
+    for name in reversed(chain):
+        parent, w = BONES[name]
+        pw = BONES[parent][1] if parent else w  # the root sits at the skeleton origin
+        lx, ly = (w[0] - pw[0]) * S, (pw[1] - w[1]) * S
+        tl = bones.get(name, {})
+        if "translate" in tl:
+            dx, dy = sample(tl["translate"], t, ("x", "y"))
+            lx, ly = lx + dx, ly + dy
+        r = math.radians(sample(tl["rotate"], t, ("value",))[0] if "rotate" in tl else 0.0)
+        cs, sn = math.cos(r), math.sin(r)
+        a_, b_, c_, d_, x_, y_ = (
+            a_ * cs + b_ * sn,
+            -a_ * sn + b_ * cs,
+            c_ * cs + d_ * sn,
+            -c_ * sn + d_ * cs,
+            a_ * lx + b_ * ly + x_,
+            c_ * lx + d_ * ly + y_,
+        )
+    w = BONES[bone][1]
+    lx, ly = (src[0] - w[0]) * S, (w[1] - src[1]) * S
+    return (a_ * lx + b_ * ly + x_, c_ * lx + d_ * ly + y_)
+
+
+Point = tuple[float, float]
+
+
+def cubic(pts: tuple[Point, Point, Point, Point], u: float) -> Point:
+    """A point on a cubic bezier (p0, c1, c2, p3) at parameter u."""
+    p0, c1, c2, p3 = pts
+    v = 1 - u
+    return (
+        v**3 * p0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u**3 * p3[0],
+        v**3 * p0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u**3 * p3[1],
+    )
+
+
 def show(slot_att: dict[str, str | None], t: float = 0.0) -> dict:
     return {s: {"attachment": [{"time": t, "name": a}]} for s, a in slot_att.items()}
 
@@ -289,35 +483,187 @@ def anim_blink() -> dict:
     }
 
 
+WORKING_TUG = 0.8  # a frame of `working` with the worm pulled taut (the reduced-motion still)
+
+
 def anim_working() -> dict:
-    """Pecks at its notes: lean in, two quick taps per beat."""
-    d = 1.2
-    tap = [(0, 2), (0.12, 7, "out"), (0.3, 2), (0.6, 2), (0.72, 7, "out"), (0.9, 2), (d, 2)]
-    return {
-        "slots": show({"paper": "paper"}),
-        "bones": {
-            "body": {
-                "rotate": keys1(
-                    [
-                        (0, 9),
-                        (0.12, 12, "out"),
-                        (0.3, 9),
-                        (0.6, 9),
-                        (0.72, 12, "out"),
-                        (0.9, 9),
-                        (d, 9),
-                    ]
-                )
-            },
-            "head": {"rotate": keys1(tap)},
-            "pupil": {"translate": keys2([(0, -2, -2), (d, -2, -2)])},
-            "tail": {"rotate": keys1([(0, -2), (0.3, 2), (0.6, -2), (0.9, 2), (d, -2)])},
-            "paper": {
-                "rotate": keys1(
-                    [(0, 0), (0.12, -3, "out"), (0.4, 0), (0.72, -3, "out"), (1.0, 0), (d, 0)]
-                ),
-            },
+    """Pulls a worm out of the ground: bends down and bites, yanks back so the worm
+    stretches taut, gives a little as the worm resists, yanks again harder, then
+    dips back down for a new grip. The worm is keyed from the beak, so it always
+    stays in it."""
+    d = 2.2
+    # Bend down (0), bite (0.3), yank (0.7), hold, give (1.1), yank harder (1.55), hold, dip.
+    body = [
+        (0, 18),
+        (0.22, 20),
+        (0.34, 20, "out"),
+        (0.7, -6),
+        (0.9, -4),
+        (1.1, 6),
+        (1.2, 6, "out"),
+        (1.55, -9),
+        (1.8, -7),
+        (d, 18),
+    ]
+    head = [
+        (0, 46),
+        (0.22, 52),
+        (0.34, 52, "out"),
+        (0.7, 26),
+        (0.9, 28),
+        (1.1, 40),
+        (1.2, 40, "out"),
+        (1.55, 22),
+        (1.8, 24),
+        (d, 46),
+    ]
+    # Crouch while bent over, straighten for the yank (skeleton units).
+    crouch = [
+        (0, 0, -9),
+        (0.34, 0, -10, "out"),
+        (0.7, 0, 0),
+        (1.1, 0, -5),
+        (1.2, 0, -5, "out"),
+        (1.55, 0, 0),
+        (1.8, 0, 0),
+        (d, 0, -9),
+    ]
+    bones: dict = {
+        "body": {"rotate": keys1(body), "translate": keys2(crouch)},
+        "head": {"rotate": keys1(head)},
+        # Open to grab, snap shut on the bite, open again for the next grip.
+        "jaw": {
+            "rotate": keys1([(0, 14), (0.22, 14), (0.3, 0, "out"), (1.9, 0), (2.1, 14), (d, 14)])
         },
+        "pupil": {"translate": keys2([(0, -2.5, -2.5), (d, -2.5, -2.5)])},
+        # Wings flare and the tail flicks with each yank: effort.
+        "wing": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (0.36, 0),
+                    (0.62, 6, "out"),
+                    (0.95, 2),
+                    (1.25, 1),
+                    (1.5, 7, "out"),
+                    (1.85, 2),
+                    (d, 0),
+                ]
+            )
+        },
+        "tail": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (0.36, 0),
+                    (0.7, -3, "out"),
+                    (1.1, 0),
+                    (1.55, -3, "out"),
+                    (1.85, 0),
+                    (d, 0),
+                ]
+            )
+        },
+        # The mound heaves as the worm is dragged up through it.
+        "dirt": {
+            "scale": keys2(
+                [
+                    (0, 1, 1),
+                    (0.36, 1, 1),
+                    (0.6, 1.06, 1.14, "out"),
+                    (0.95, 1, 1),
+                    (1.3, 1, 1),
+                    (1.5, 1.08, 1.18, "out"),
+                    (1.9, 1, 1),
+                    (d, 1, 1),
+                ]
+            )
+        },
+    }
+
+    def crumb(t0: float, dx: float) -> dict:
+        """A clod flicked out of the hole by a yank: up, over, gone."""
+        return {
+            "translate": keys2(
+                [
+                    (0, 0, 0),
+                    (t0, 0, 0, "out"),
+                    (t0 + 0.18, dx * 0.6, 30, "in"),
+                    (t0 + 0.42, dx, 8),
+                    (d, dx, 8),
+                ]
+            ),
+            "scale": keys2(
+                [
+                    (0, 0, 0),
+                    (t0, 0, 0, "stepped"),
+                    (t0 + 0.01, 1, 1),
+                    (t0 + 0.3, 1, 1, "in"),
+                    (t0 + 0.42, 0, 0),
+                    (d, 0, 0),
+                ]
+            ),
+        }
+
+    bones["crumb1"] = crumb(0.42, -26)
+    bones["crumb2"] = crumb(1.3, 22)
+
+    # The worm: from inside the hole to the grip in the beak, sampled at 30fps from
+    # the bird's own timelines so it never leaves the beak. When the beak is closer
+    # than the worm is long, the slack bows out as an arc that wriggles; when it is
+    # further, the worm pulls straight, stretches and thins.
+    hole = P(*HOLE)
+    seg = WORM_SEG * S
+    length = WORM_SEGS * seg
+    # The tip end stops short of the grip, so its round end sits inside the beak.
+    tuck = -0.4 * WORM_W * S
+    keyed: list[dict[str, list]] = [
+        {"translate": [], "rotate": [], "scale": []} for _ in range(WORM_SEGS)
+    ]
+    n = round(d * 30)
+    for i in range(n + 1):
+        t = d * i / n
+        gx, gy = world_point(bones, t, "head", GRIP)
+        cx, cy = gx - hole[0], gy - hole[1]
+        dist = math.hypot(cx, cy)
+        ux, uy = cx / dist, cy / dist
+        p0 = (hole[0] - ux * WORM_SUNK * S, hole[1] - uy * WORM_SUNK * S)
+        p3 = (gx + ux * tuck, gy + uy * tuck)
+        chord = math.hypot(p3[0] - p0[0], p3[1] - p0[1])
+        # Height of an arc of this length over this chord, then the cubic's control
+        # offsets for it, bowing away from the bird, wriggling three times a loop.
+        sag = math.sqrt(3 * chord * max(0.0, length - chord) / 8)
+        wob = 0.35 * math.sin(2 * math.pi * 3 * t / d)
+        o1, o2 = 4 / 3 * sag * (1 + wob), 4 / 3 * sag * (1 - wob)
+        nx, ny = -uy, ux
+        c1 = (p0[0] + (p3[0] - p0[0]) / 3 + nx * o1, p0[1] + (p3[1] - p0[1]) / 3 + ny * o1)
+        c2 = (p0[0] + 2 * (p3[0] - p0[0]) / 3 + nx * o2, p0[1] + 2 * (p3[1] - p0[1]) / 3 + ny * o2)
+
+        curve_pts = (p0, c1, c2, p3)
+        thin = min(1.0, max(0.7, (length / chord) ** 0.5))
+        tt = round(t, 4)
+        for j in range(WORM_SEGS):
+            a, b = cubic(curve_pts, j / WORM_SEGS), cubic(curve_pts, (j + 1) / WORM_SEGS)
+            vx, vy = b[0] - a[0], b[1] - a[1]
+            k = keyed[j]
+            k["translate"].append(
+                (tt, round(a[0] - hole[0], 2), round(a[1] - hole[1], 2), "linear")
+            )
+            k["rotate"].append((tt, round(math.degrees(math.atan2(-vx, vy)), 2), "linear"))
+            k["scale"].append((tt, round(thin, 3), round(math.hypot(vx, vy) / seg, 3), "linear"))
+    for j, k in enumerate(keyed):
+        bones[f"worm{j + 1}"] = {
+            "translate": keys2(k["translate"]),
+            "rotate": keys1(k["rotate"]),
+            "scale": keys2(k["scale"]),
+        }
+
+    worm = {f"worm{j + 1}": "worm" for j in range(WORM_SEGS)}
+    return {
+        "slots": show(
+            {"dirt": "dirt", "dirt-lip": "dirt-lip", **worm, "crumb1": "crumb", "crumb2": "crumb"}
+        ),
+        "bones": bones,
     }
 
 
@@ -555,6 +901,8 @@ def brand_images() -> None:
 def main() -> None:
     RIG.mkdir(parents=True, exist_ok=True)
     make_shadow()
+    make_worm()
+    make_dirt()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)

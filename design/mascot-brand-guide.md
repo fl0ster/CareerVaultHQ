@@ -125,7 +125,7 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 | Animation | App state | Length | What happens | Stage |
 |---|---|---|---|---|
 | `idle` | queue empty | 4.0s loop | slow breath, a glance up, a tail flick | `stage` |
-| `working` | a job is running | 1.2s loop | leans over a sheet of paper and pecks twice per beat | `stage` |
+| `working` | a job is running | 2.2s loop | pulls a worm out of a dirt mound: bends down and bites, yanks back so the worm stretches taut, gives a little, yanks again harder, then dips for a new grip | `stage` |
 | `queued` | jobs are waiting | 2.6s loop | sits back watching two floating envelopes | `stage-warn` |
 | `error` | the worker can't be reached | 3.2s loop | shiver, squinted eye, drooping head, sweat drop | `stage-danger` |
 | `loading` | first status not yet in | 2.4s loop | looks one way, then the other | `stage` |
@@ -140,7 +140,7 @@ Rules:
   - every bird renders one still frame of its mood (for error, the frame with the drop showing);
   - `celebrate` is skipped and reports done straight away;
   - CSS peeks on the mark collapse to 1ms through the global rule in `index.css`.
-- Motion is always character motion: breathing, pecking, looking. The bird never moves around the layout or leaves its stage.
+- Motion is always character motion: breathing, tugging, looking. The bird never moves around the layout or leaves its stage.
 
 ## 6. Do's and don'ts
 
@@ -152,7 +152,7 @@ Rules:
 
 **Don't:**
 - Recolour, tint, outline, add a drop shadow to, stretch, rotate, crop the head of, or mirror the bird.
-- Add speech bubbles, accessories, text or props beyond the rig's own (paper, envelopes, drop, sparkles).
+- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, envelopes, drop, sparkles).
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
 - Animate the bird with CSS transforms on its parts. All rig motion lives in the Spine animations.
@@ -176,6 +176,8 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
 
   It writes `_check-assembled.png` and `_check-exploded.png` for a visual check.
 - **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
+  - It also draws the `working` props procedurally: the shadow, a worm segment, the dirt mound (and its front lip, drawn in front of the worm so it comes out of the hole) and a clod.
+  - The worm is four overlapping segments. Their keys are computed from the bird's own timelines (forward kinematics on the beak, sampled at 30fps), so the worm never leaves the beak: it bows and wriggles when slack and pulls straight, stretching thinner, when taut. Change the bird's `working` keys and the worm follows on the next build.
 - **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
   - `?view=strips`: frame-by-frame filmstrips;
   - `?view=live`: every mood looping, with a celebrate button;

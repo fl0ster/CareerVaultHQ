@@ -31,7 +31,7 @@ const BLINKS: Record<Mood, boolean> = {
 }
 
 /** The frame shown for each mood when motion is reduced. */
-const STILL_AT: Record<Mood, number> = { idle: 0, working: 0, queued: 0, error: 1.2, loading: 0 }
+const STILL_AT: Record<Mood, number> = { idle: 0, working: 0.8, queued: 0, error: 1.2, loading: 0 }
 
 const reducedQuery = '(prefers-reduced-motion: reduce)'
 function subscribeReduced(cb: () => void) {
