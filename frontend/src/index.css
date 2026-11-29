@@ -70,6 +70,8 @@
   --data-coral-bg: #fde1db;
   --data-coral-fg: #a2402f;
   --data-coral-solid: #ef8a74;
+  /* Dark ink on any -solid data tone, in both themes. */
+  --on-data-solid: #10302b;
   --on-strong: #ffffff;
 
   /* Overlays. The world is flat: depth comes from tone steps, never from shadows. */

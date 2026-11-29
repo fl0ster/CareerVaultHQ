@@ -43,31 +43,32 @@
 }
 
 .app-status {
+  /* Data tones (see index.css), distinct from the feather / violet / sun chrome. */
   &.applied {
-    background: var(--info-bg);
-    color: var(--info-fg);
+    background: var(--data-orchid-bg);
+    color: var(--data-orchid-fg);
   }
   &.interview {
-    background: var(--warn-bg);
-    color: var(--warn-fg);
+    background: var(--data-gold-bg);
+    color: var(--data-gold-fg);
   }
   &.offer {
-    background: var(--success-bg);
-    color: var(--success-fg);
+    background: var(--data-teal-bg);
+    color: var(--data-teal-fg);
   }
   &.accepted {
-    background: var(--success-strong);
-    color: var(--on-strong);
+    background: var(--data-teal-solid);
+    color: var(--on-data-solid);
   }
   &.rejected {
-    background: var(--danger-bg);
-    color: var(--danger-fg);
+    background: var(--data-coral-bg);
+    color: var(--data-coral-fg);
   }
   /* The candidate turned the offer down: an offer, but closed. */
   &.declined {
     background: var(--neutral-bg);
-    color: var(--success-fg);
-    box-shadow: inset 0 0 0 1px var(--success-solid);
+    color: var(--data-teal-fg);
+    box-shadow: inset 0 0 0 1px var(--data-teal-solid);
   }
   &.closed {
     background: var(--neutral-bg);
