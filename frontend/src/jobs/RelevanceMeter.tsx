@@ -34,29 +34,43 @@ const CY = 21
 const R_OUT = 19
 const R_IN = 11.5
 const R_NEEDLE = 15
-/** Gap between neighbouring segments, and either side of the threshold, in degrees. */
-const SEG_GAP = 6
-const THRESHOLD_GAP = 4
+/** Width of the straight gap between neighbouring segments (and at the threshold), in
+ * viewBox units: the same at the inner and outer edge, so segments read as divided by lines. */
+const GAP = 1.6
 
 const point = (r: number, deg: number) => {
   const a = (deg * Math.PI) / 180
   return `${(CX + r * Math.cos(a)).toFixed(2)} ${(CY - r * Math.sin(a)).toFixed(2)}`
 }
 
-/** Annular sector from angle `from` clockwise to `to` (degrees, 0 = right, 180 = left). */
-const sector = (from: number, to: number) =>
-  `M${point(R_OUT, from)}A${R_OUT} ${R_OUT} 0 0 1 ${point(R_OUT, to)}` +
-  `L${point(R_IN, to)}A${R_IN} ${R_IN} 0 0 0 ${point(R_IN, from)}Z`
+/** Angle (degrees) that half a gap takes up at radius `r`. */
+const halfGap = (r: number) => (Math.asin(GAP / 2 / r) * 180) / Math.PI
+
+/** Annular sector between the dividers at angles `from` and `to` (degrees, 0 = right,
+ * 180 = left, from > to), each edge set back by half a gap of constant width. */
+const sector = (from: number, to: number) => {
+  const o = halfGap(R_OUT)
+  const i = halfGap(R_IN)
+  return (
+    `M${point(R_OUT, from - o)}A${R_OUT} ${R_OUT} 0 0 1 ${point(R_OUT, to + o)}` +
+    `L${point(R_IN, to + i)}A${R_IN} ${R_IN} 0 0 0 ${point(R_IN, from - i)}Z`
+  )
+}
 
 /** The segments per side (below, above), each ordered outward from the threshold. */
 const SEGMENT_PATHS = [-1, 1].map((side) =>
   Array.from({ length: SEGMENTS }, (_, i) => {
-    const span = (90 - THRESHOLD_GAP) / SEGMENTS
-    const near = THRESHOLD_GAP + i * span + (i ? SEG_GAP / 2 : 0)
-    const far = THRESHOLD_GAP + (i + 1) * span - (i < SEGMENTS - 1 ? SEG_GAP / 2 : 0)
+    const span = 90 / SEGMENTS
+    const near = i * span
+    const far = (i + 1) * span
     return side > 0 ? sector(90 - near, 90 - far) : sector(90 + far, 90 + near)
   }),
 )
+
+/** The needle and its round hub as one shape: a taper to the tip over a half circle. */
+const HUB = 2.2
+const NEEDLE_PATH =
+  `M${CX - HUB} ${CY}L${CX} ${CY - R_NEEDLE}L${CX + HUB} ${CY}` + `A${HUB} ${HUB} 0 0 1 ${CX - HUB} ${CY}Z`
 
 type Props = {
   relevance: number
@@ -194,10 +208,9 @@ export default function RelevanceMeter({
         )}
         <path
           className="relevance-needle"
-          d={`M${CX - 1.7} ${CY}L${CX} ${CY - R_NEEDLE}L${CX + 1.7} ${CY}Z`}
+          d={NEEDLE_PATH}
           style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
         />
-        <circle className="relevance-hub" cx={CX} cy={CY} r={2.6} />
       </svg>
     </span>
   )

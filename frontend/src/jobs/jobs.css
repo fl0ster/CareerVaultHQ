@@ -143,30 +143,20 @@
   }
   .relevance-seg {
     fill: var(--seg-off);
-    stroke: var(--seg-off);
-    stroke-width: 1.2;
-    stroke-linejoin: round;
   }
   .relevance-seg.on {
     fill: var(--seg-on);
-    stroke: var(--seg-on);
   }
   .relevance-needle {
     fill: var(--text-h);
     transform-box: view-box;
     transform-origin: 22px 21px; /* the hub: CX, CY in RelevanceMeter.tsx */
   }
-  .relevance-hub {
-    fill: var(--text-h);
-    stroke: var(--surface);
-    stroke-width: 1.4;
-  }
 }
 
 @keyframes relevance-seg-in {
   from {
     fill: var(--seg-off);
-    stroke: var(--seg-off);
   }
 }
 
@@ -175,8 +165,7 @@
   .relevance-seg.on {
     opacity: 0.4;
   }
-  .relevance-needle,
-  .relevance-hub {
+  .relevance-needle {
     opacity: 0.5;
   }
 }
