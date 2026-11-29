@@ -112,7 +112,8 @@ export type CareerGrowth = {
   status: 'queued' | 'done' | 'failed'
   /** 1 (a step back) to 10 (a strong step up). */
   score: number | null
-  /** "Strong step up", "Step up", "Sideways" or "Step back". */
+  /** "Strong step up", "Step up", "Sideways", "Step back" or
+   *  "Overemployment opportunity" (a good second role held simultaneously). */
   verdict: string | null
   recommendation: string | null
   /** Why the last assessment failed. */

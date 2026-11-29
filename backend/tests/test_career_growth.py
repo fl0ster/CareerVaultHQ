@@ -217,3 +217,19 @@ def test_parse_reply_accepts_fenced_json_and_whole_floats():
     reply = '```json\n{"score": 7.0, "verdict": "Step up", "recommendation": "Recommended: yes."}\n```'
     assert parse_reply(reply) == {"score": 7, "verdict": "Step up", "recommendation": "Recommended: yes."}
     assert parse_reply('{"score": true, "verdict": "Step up", "recommendation": "x"}') is None
+
+
+def test_parse_reply_accepts_the_overemployment_verdict():
+    reply = '{"score": 4, "verdict": "overemployment opportunity", "recommendation": "Recommended as a second role: x."}'
+    assert parse_reply(reply) == {
+        "score": 4,
+        "verdict": "Overemployment opportunity",
+        "recommendation": "Recommended as a second role: x.",
+    }
+
+
+def test_the_prompt_asks_about_a_secondary_role(with_key, db_session, fake_queue, llm):
+    app_id = _offer(with_key, db_session)
+    _run(db_session, app_id, llm, fake_queue)
+    assert '"Overemployment opportunity"' in llm["prompts"][-1]
+    assert "Recommended as a second" in llm["prompts"][-1]

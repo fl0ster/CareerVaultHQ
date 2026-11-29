@@ -6,6 +6,8 @@ When an application reaches ``OFFER`` (``app.api.routes.applications`` calls
 the queue. The task gives the chat model the work history (the same export the candidate
 profile is built from) and the job posting, and asks whether taking the role is a sensible
 move: does it make the CV stronger, does it offer growth, or is it sideways or a step back.
+A role that is no step up but could be held as a second job alongside the current one
+(remote, async, a familiar stack, low ramp-up) is reported as an overemployment opportunity.
 The answer is a 1-10 score, a short verdict and a recommendation addressed to the user.
 
 The assessment is tied to the work history it was made against (``work_history_id``, the
@@ -46,7 +48,8 @@ ASSESS_TIMEOUT = 300
 MAX_DESCRIPTION_CHARS = 12_000
 """Longer job descriptions are cut: the responsibilities are almost always near the top."""
 MAX_RECOMMENDATION_CHARS = 800
-VERDICTS = ("Strong step up", "Step up", "Sideways", "Step back")
+OVEREMPLOYMENT = "Overemployment opportunity"
+VERDICTS = ("Strong step up", "Step up", "Sideways", "Step back", OVEREMPLOYMENT)
 
 SYSTEM = (
     "You are a career advisor. You assess whether accepting a job offer is a sensible career "
@@ -54,18 +57,29 @@ SYSTEM = (
     "make their CV stronger (more seniority, wider scope or ownership, a stronger employer or "
     "domain, in-demand technologies) and whether it offers growth (new responsibilities, skills "
     "or technologies they have not used yet), or whether it is a sideways move or a step back. "
-    "Ignore salary, benefits and location. Answer with a single JSON object and nothing else."
+    "Also consider whether the role is a good candidate for overemployment: a secondary role "
+    "held simultaneously with the candidate's current job (fully remote, asynchronous, few "
+    "meetings, no exclusivity or on-call demands, a stack and domain they already know so it "
+    "needs little ramp-up). Ignore salary and benefits; consider location only as far as "
+    "remote work matters for holding a second role. Answer with a single JSON object and "
+    "nothing else."
 )
 PROMPT = """\
 Assess the offered role against the candidate's work history and answer with a JSON object
 {{"score": ..., "verdict": ..., "recommendation": ...}} where
 - "score" is an integer from 1 to 10: 1-3 a step back, 4-5 a sideways move, 6-7 a step up,
   8-10 a strong step up for the candidate's career,
-- "verdict" is exactly one of {verdicts},
+- "verdict" is exactly one of {verdicts}. Use "{overemployment}" instead of "Sideways" or
+  "Step back" when the role adds little to the CV but is a good candidate for a secondary
+  role held simultaneously with the candidate's current job: fully remote, asynchronous or
+  flexible hours, few meetings, no exclusivity, on-call or relocation demands, and a stack
+  and domain the candidate already knows well so it needs little ramp-up. The score still
+  rates the role as a career move,
 - "recommendation" is 2-3 short sentences (at most 70 words) addressed to the candidate as
   "you". Write it as a recommendation, not as a personal opinion: start with
   "Recommended:" or "Not recommended:" (or "Recommended with caution:"), never write "I",
-  "I think" or "in my opinion". Name the concrete facts it rests on: what the role adds to the
+  "I think" or "in my opinion" (for "{overemployment}" start with "Recommended as a second
+  role:" or "Recommended with caution as a second role:"). Name the concrete facts it rests on: what the role adds to the
   CV or the growth it offers compared with the work history, and what it does not. Plain text,
   no lists or markdown.
 
@@ -88,6 +102,7 @@ def build_prompt(work_history: list[dict], application: Application) -> str:
     technologies = ", ".join(t.get("name", "") for t in parsed.technologies or [] if t.get("name"))
     return PROMPT.format(
         verdicts=", ".join(f'"{v}"' for v in VERDICTS),
+        overemployment=OVEREMPLOYMENT,
         work_history=json.dumps(work_history, indent=2, ensure_ascii=False),
         title=parsed.title or "(unknown)",
         company=parsed.company.name if parsed.company is not None else "(unknown)",
