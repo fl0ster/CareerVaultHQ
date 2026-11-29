@@ -538,6 +538,11 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     try {
       if (last.applicationId != null) {
         await applicationsApi.remove(last.applicationId)
+        // The application is gone: if clearing the decision fails below, a retry must not try
+        // to delete it again (that 404s and would never reach clearDecision).
+        setHistory((prev) =>
+          prev.map((entry) => (entry === last ? { ...entry, applicationId: null } : entry)),
+        )
       }
       await jobsApi.clearDecision(last.job.id)
       setHistory((prev) => prev.slice(0, -1))
