@@ -188,9 +188,6 @@ export default function SwipeDeck({
 
   return (
     <div className="swipe-deck">
-      <p className="swipe-count" aria-live="polite">
-        {jobs.length} left · ← dismiss · → apply
-      </p>
       <div className="swipe-stack" style={{ ['--depth' as string]: under.length }}>
         {under
           .map((job, i) => (

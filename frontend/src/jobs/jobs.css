@@ -143,42 +143,26 @@
   }
   .relevance-seg {
     fill: var(--seg-off);
-    stroke: var(--seg-off);
-    stroke-width: 1.2;
-    stroke-linejoin: round;
   }
   .relevance-seg.on {
     fill: var(--seg-on);
-    stroke: var(--seg-on);
   }
   .relevance-needle {
     fill: var(--text-h);
     transform-box: view-box;
     transform-origin: 22px 21px; /* the hub: CX, CY in RelevanceMeter.tsx */
   }
-  .relevance-hub {
-    fill: var(--text-h);
-    stroke: var(--surface);
-    stroke-width: 1.4;
-  }
 }
 
 @keyframes relevance-seg-in {
   from {
     fill: var(--seg-off);
-    stroke: var(--seg-off);
   }
 }
 
-/* Scored against an earlier work history: the same flat gauge, its lit segments faded. */
-.relevance.outdated {
-  .relevance-seg.on {
-    opacity: 0.4;
-  }
-  .relevance-needle,
-  .relevance-hub {
-    opacity: 0.5;
-  }
+/* Scored against an earlier work history: the needle takes the unlit segment colour. */
+.relevance.outdated .relevance-needle {
+  fill: var(--seg-off);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -536,15 +520,27 @@ button.detail-back {
 }
 
 .job-decide {
-  display: flex;
-  gap: 6px;
+  /* One pill split in two: accept on the left, reject on the right. */
+  display: inline-flex;
+  border-radius: 999px;
+  overflow: hidden;
 
   .decide {
-    width: 32px;
-    height: 28px;
-    padding: 0;
+    width: auto;
+    height: 30px;
+    padding: 0 14px;
     font-size: 15px;
     line-height: 1;
+    border-radius: 0;
+  }
+  .decide + .decide {
+    margin-left: -1px;
+  }
+  .accept {
+    border-radius: 999px 0 0 999px;
+  }
+  .reject {
+    border-radius: 0 999px 999px 0;
   }
   .accept {
     background: var(--success-strong);
@@ -830,7 +826,8 @@ button.detail-back {
   margin-left: 4px;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--accent-bg);
+  background: var(--sun);
+  color: var(--on-sun);
   font-variant-numeric: tabular-nums;
 }
 
@@ -841,12 +838,6 @@ button.detail-back {
   align-items: center;
   gap: 14px;
   padding: 8px 0 4px;
-}
-
-.swipe-count {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--text);
 }
 
 /* The cards under the top one peek out below it, each a step lower and narrower. */
