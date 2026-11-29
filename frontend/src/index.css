@@ -79,15 +79,8 @@
   --shadow-lg: none;
   --focus-ring: 0 0 0 3px rgba(58, 79, 200, 0.3);
 
-  /* Mascot */
-  --mag-ink: #1f2142;
-  --mag-ink-2: #2d305e;
-  --mag-white: #fffdfa;
-  --mag-sheen: #3557d6;
-  --mag-sheen-2: #7d5ce8;
-  --mag-cheek: #f7aaa0;
-  --mag-feet: #8a86a3;
-  /* The magpie's disc: pale feather, so the black-and-white bird and its blue sheen both read */
+  /* The magpie's disc: pale feather, so the black-and-white bird and its blue wing both read.
+     The bird's own colours live in its art (design/mascot-brand-guide.md). */
   --stage: #e6e9fc;
   --stage-warn: #fdf0c9;
   --stage-danger: #fbe1e6;
@@ -187,13 +180,6 @@
     --hover-tint: rgba(245, 241, 255, 0.065);
     --backdrop: rgba(8, 6, 24, 0.62);
     --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
-    --mag-ink: #0f1030;
-    --mag-ink-2: #23265a;
-    --mag-white: #fbf8ff;
-    --mag-sheen: #4669ec;
-    --mag-sheen-2: #8a66f5;
-    --mag-cheek: #ffaea1;
-    --mag-feet: #8b86a8;
     --stage: #b4c1ff;
     --stage-warn: #4a4128;
     --stage-danger: #4a2c47;
@@ -257,13 +243,6 @@
   --hover-tint: rgba(245, 241, 255, 0.065);
   --backdrop: rgba(8, 6, 24, 0.62);
   --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
-  --mag-ink: #0f1030;
-  --mag-ink-2: #23265a;
-  --mag-white: #fbf8ff;
-  --mag-sheen: #4669ec;
-  --mag-sheen-2: #8a66f5;
-  --mag-cheek: #ffaea1;
-  --mag-feet: #8b86a8;
   --stage: #b4c1ff;
   --stage-warn: #4a4128;
   --stage-danger: #4a2c47;

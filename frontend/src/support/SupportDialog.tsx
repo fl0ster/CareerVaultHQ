@@ -36,7 +36,10 @@ function SupportPopup({ reason }: { reason: 'accepted' | 'menu' }) {
         if (e.target === ref.current) closeSupport()
       }}
     >
-      <Magpie size={72} className="support-magpie" />
+      {/* An accepted offer is a real win: the magpie hops once when the dialog opens. */}
+      <span className="support-stage" aria-hidden="true">
+        <Magpie size={80} celebrate={reason === 'accepted'} />
+      </span>
       {thanked ? (
         <>
           <h2 id="support-title">Thank you!</h2>

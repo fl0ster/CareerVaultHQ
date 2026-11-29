@@ -1,0 +1,388 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pillow>=10", "numpy>=1.26", "scipy>=1.11"]
+# ///
+"""Cut the magpie's rig parts out of the generated master art.
+
+    uv run design/mascot/tools/cut_parts.py
+
+Inputs (``design/mascot/source/``):
+  * ``magpie-master.png``: the approved concept (D1). Flat art in four colours:
+    lilac background, black, white and dark blue.
+  * ``props-sheet.png``: four props on chroma green.
+
+Outputs (``design/mascot/parts/``):
+  * one transparent PNG per part, rendered at ``OUT_SCALE`` of the source;
+  * ``parts.json``: each part's top-left corner in *source* pixels, plus its
+    size. ``build_rig.py`` places attachments from it.
+  * ``_check-assembled.png`` / ``_check-exploded.png``: visual sanity sheets.
+
+How it works: the master is upsampled ``SS`` times and every pixel is
+classified to the nearest palette colour. Parts are boolean masks over those
+labels. Rig-only geometry (head disc, beak cut, wing/tail seam, hidden fill
+under the wing, tail and leg extensions) is computed from the constants
+below. Each mask is box-downsampled for anti-aliasing and re-filled with the
+pure palette colours, so every part is perfectly flat and seams vanish where
+parts overlap.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage as ndi
+from scipy.spatial import ConvexHull
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "source" / "magpie-master.png"
+PROPS = ROOT / "source" / "props-sheet.png"
+OUT = ROOT / "parts"
+
+SS = 2  # analysis supersampling of the 1024px master
+OUT_SCALE = 0.5  # parts are written at half the source resolution
+DOWN = int(SS / OUT_SCALE)  # box factor from analysis grid to output grid
+
+# Brand palette: the pure fills the parts are re-coloured with.
+BLACK = (22, 22, 26)  # #16161a
+WHITE = (255, 253, 249)  # #fffdf9
+BLUE = (18, 51, 142)  # #12338e
+# Colours sampled from the master, used only for classification.
+CLASSIFY = np.array([[241, 234, 247], [22, 22, 26], [254, 252, 249], [18, 51, 142]], np.float32)
+BG, K, W, B = range(4)
+
+# Rig geometry, in source pixels (y down).
+HEAD_C = (372.0, 292.0)  # least-squares fit of the crown arc
+HEAD_R = 120.0
+HEAD_YMAX = 388.0  # the head piece stops above the chest
+BEAK_X = 268.0  # vertical cut between beak and head
+SEAM = ((585.0, 616.0), (775.0, 629.0))  # wing above, tail below
+TAIL_EXTEND = 90.0  # tail is swept this far back under the body
+LEG_EXTEND = 26.0  # leg tops are swept up under the belly
+EYE_HAPPY = {"r": 15.0, "w": 6.0}  # procedural happy-eye arc
+
+
+def load_labels() -> tuple[np.ndarray, int, int]:
+    im = Image.open(SRC).convert("RGB")
+    up = im.resize((im.width * SS, im.height * SS), Image.Resampling.BICUBIC)
+    a = np.asarray(up, np.float32)
+    d = ((a[:, :, None, :] - CLASSIFY[None, None]) ** 2).sum(-1)
+    lab = d.argmin(-1).astype(np.uint8)
+    # Anti-aliased transition pixels (black->white greys, edge tints) classify
+    # as stray background or blue specks. Keep only the real regions and give
+    # every other pixel the label of its nearest real region.
+    # The background is opened first: a hairline of blue/white transition
+    # pixels classifies as background and would otherwise join the outer
+    # background where the wing meets the silhouette.
+    bg = largest(ndi.binary_opening(lab == BG, iterations=SS))
+    valid = bg | largest(lab == B)
+    for k in (K, W):
+        lab_k, n = ndi.label(lab == k)
+        sizes = ndi.sum(np.ones_like(lab_k), lab_k, range(1, n + 1))
+        valid |= np.isin(lab_k, 1 + np.flatnonzero(sizes >= 100 * SS * SS))
+    iy, ix = ndi.distance_transform_edt(~valid, return_distances=False, return_indices=True)
+    return lab[iy, ix], im.width, im.height
+
+
+def largest(mask: np.ndarray) -> np.ndarray:
+    lab, n = ndi.label(mask)
+    sizes = ndi.sum(np.ones_like(lab), lab, range(1, n + 1))
+    return lab == 1 + int(np.argmax(sizes))
+
+
+def comps(mask: np.ndarray) -> list[tuple[np.ndarray, tuple[float, float], int]]:
+    """Connected components as (mask, centroid-in-source-px, area), largest first."""
+    lab, n = ndi.label(mask)
+    out = []
+    for i in range(1, n + 1):
+        m = lab == i
+        area = int(m.sum())
+        if area < 40 * SS * SS:
+            continue
+        cy, cx = ndi.center_of_mass(m)
+        out.append((m, (cx / SS, cy / SS), area))
+    return sorted(out, key=lambda c: -c[2])
+
+
+def near(c: tuple[float, float], x: float, y: float, tol: float = 40) -> bool:
+    return abs(c[0] - x) < tol and abs(c[1] - y) < tol
+
+
+def sweep(mask: np.ndarray, dx: float, dy: float, dist: float) -> np.ndarray:
+    """Union of the mask shifted along (dx, dy) for every step up to ``dist`` source px."""
+    out = mask.copy()
+    n = int(dist * SS)
+    norm = (dx * dx + dy * dy) ** 0.5
+    ux, uy = dx / norm, dy / norm
+    for k in range(1, n + 1):
+        out |= ndi.shift(mask, (uy * k, ux * k), order=0, mode="constant", cval=False)
+    return out
+
+
+def render(
+    layers: list[tuple[np.ndarray, tuple[int, int, int]]],
+    name: str,
+    parts: dict,
+    down: int = DOWN,
+) -> None:
+    """Downsample disjoint colour layers into one premultiplied-correct RGBA part.
+
+    ``down`` is the box factor from the analysis grid; the default gives
+    ``OUT_SCALE``, ``SS`` gives the source's own resolution.
+    """
+    DOWN = down  # noqa: N806
+    union = np.zeros_like(layers[0][0])
+    for m, _ in layers:
+        union |= m
+    ys, xs = np.where(union)
+    pad = 2 * DOWN
+    y0 = max(0, (ys.min() - pad) // DOWN * DOWN)
+    x0 = max(0, (xs.min() - pad) // DOWN * DOWN)
+    y1 = min(union.shape[0], -(-(ys.max() + pad) // DOWN) * DOWN)
+    x1 = min(union.shape[1], -(-(xs.max() + pad) // DOWN) * DOWN)
+    h, w = (y1 - y0) // DOWN, (x1 - x0) // DOWN
+    acc_rgb = np.zeros((h, w, 3), np.float32)
+    acc_a = np.zeros((h, w), np.float32)
+    taken = np.zeros_like(union)
+    for m, col in layers:
+        m = m & ~taken  # layers listed first win
+        taken |= m
+        cov = m[y0:y1, x0:x1].reshape(h, DOWN, w, DOWN).mean((1, 3))
+        acc_rgb += cov[..., None] * np.array(col, np.float32)
+        acc_a += cov
+    rgb = np.where(acc_a[..., None] > 0, acc_rgb / np.maximum(acc_a, 1e-6)[..., None], 0)
+    rgba = np.dstack([rgb, np.clip(acc_a, 0, 1) * 255]).round().astype(np.uint8)
+    Image.fromarray(rgba, "RGBA").save(OUT / f"{name}.png", optimize=True)
+    parts[name] = {"x": x0 / SS, "y": y0 / SS, "w": w, "h": h}
+
+
+def disc(shape: tuple[int, int], cx: float, cy: float, r: float) -> np.ndarray:
+    yy, xx = np.mgrid[: shape[0], : shape[1]]
+    return (xx / SS - cx) ** 2 + (yy / SS - cy) ** 2 <= r * r
+
+
+def cut_magpie(parts: dict) -> None:
+    lab, w, h = load_labels()
+    shape = lab.shape
+    yy, xx = np.mgrid[: shape[0], : shape[1]]
+    sx, sy = xx / SS, yy / SS
+
+    black = comps(lab == K)
+    white = comps(lab == W)
+    blue = comps(lab == B)[0][0]
+
+    main = black[0][0]
+    pupil = next(m for m, c, _ in black if near(c, 345, 255, 25))
+    legs = sorted([(m, c) for m, c, _ in black if c[1] > 650], key=lambda t: t[1][0])
+    eye_ring = next(m for m, c, _ in white if near(c, 348, 255, 25))
+    shoulder = next(m for m, c, _ in white if near(c, 500, 385, 60))
+    belly = next(m for m, c, _ in white if near(c, 450, 560, 80))
+    eye = ndi.binary_fill_holes(eye_ring | pupil)
+
+    # Wing vs tail: a straight seam the art already hints at.
+    (ax, ay), (bx, by) = SEAM
+    seam_y = ay + (sx - ax) * (by - ay) / (bx - ax)
+    tail_vis = blue & (sy > seam_y) & (sx > ax)
+    wing_blue = blue & ~tail_vis
+
+    beak = main & (sx < BEAK_X)
+    head_disc = disc(shape, *HEAD_C, HEAD_R)
+    head = (main | eye) & ~beak & head_disc & (sy < HEAD_YMAX)
+
+    # Body: everything black and the belly, with the eye area filled black and
+    # the region hidden under the wing filled in so flaps never show a hole.
+    body_vis = (main & ~beak) | eye | belly
+    covered = wing_blue | shoulder
+    region = body_vis | covered
+    outline = region & ~ndi.binary_erosion(region)
+    hull_pts = np.c_[xx[outline], yy[outline]]
+    hull = ConvexHull(hull_pts)
+    poly = Image.new("L", (shape[1], shape[0]), 0)
+    ImageDraw.Draw(poly).polygon([tuple(hull_pts[i]) for i in hull.vertices], fill=1)
+    hull_mask = np.asarray(poly, bool)
+    # Only fill under the wing, and never past the body's own back edge.
+    hidden = hull_mask & covered & ~body_vis & (sx < 600)
+    # Each hidden pixel takes the colour of the nearest visible body pixel, so
+    # the black back and the white belly meet halfway under the wing.
+    iy, ix = ndi.distance_transform_edt(~body_vis, return_distances=False, return_indices=True)
+    hidden_white = hidden & belly[iy, ix]
+    hidden_black = hidden & ~hidden_white
+    body_black = (main & ~beak) | eye | hidden_black
+    body_white = belly | hidden_white
+
+    # Tail: the visible strip continued straight back along its own axis, as
+    # wide as its root, so it reads as one feather even when the wing lifts.
+    ty, tx = np.where(tail_vis)
+    pts = np.c_[tx, ty].astype(np.float64) / SS
+    centre = pts.mean(0)
+    evals, evecs = np.linalg.eigh(np.cov(pts.T))
+    axis = evecs[:, evals.argmax()]
+    if axis[0] < 0:  # point down the tail (toward its tip)
+        axis = -axis
+    normal = np.array([-axis[1], axis[0]])
+    u = (pts - centre) @ axis
+    v = (pts - centre) @ normal
+    root = u < u.min() + 40
+    v_lo, v_hi = np.percentile(v[root], [2, 98])
+    gu = (sx - centre[0]) * axis[0] + (sy - centre[1]) * axis[1]
+    gv = (sx - centre[0]) * normal[0] + (sy - centre[1]) * normal[1]
+    strip = (gv >= v_lo) & (gv <= v_hi) & (gu >= u.min() - TAIL_EXTEND) & (gu <= u.min() + 40)
+    # Clip to what hides it at rest (body, wing) plus the gap between the body's
+    # back edge and the wing that only opens when the wing lifts.
+    tail = tail_vis | (strip & (hull_mask | covered))
+
+    render([(body_white, WHITE), (body_black, BLACK)], "body", parts)
+    render([(head, BLACK)], "head", parts)
+    render([(tail, BLUE)], "tail", parts)
+    render([(shoulder, WHITE), (wing_blue, BLUE)], "wing", parts)
+    render([(eye, WHITE)], "eye", parts)
+    render([(pupil, BLACK)], "pupil", parts)
+
+    # Beak split along tip -> base-middle so the lower half can open.
+    by_, bx_ = np.where(beak)
+    tip = (bx_.min() / SS, by_[bx_.argmin()] / SS)
+    base_ys = by_[bx_ >= bx_.max() - SS] / SS
+    base = (BEAK_X, (base_ys.min() + base_ys.max()) / 2)
+    length = float(np.hypot(base[0] - tip[0], base[1] - tip[1]))
+    side = ((sx - tip[0]) * (base[1] - tip[1]) - (sy - tip[1]) * (base[0] - tip[0])) / length
+    # The upper half overlaps the lower by 1.5px so the closed beak shows no seam.
+    render([(beak & (side >= -1.5), BLACK)], "beak-upper", parts)
+    render([(beak & (side < 0), BLACK)], "beak-lower", parts)
+    parts["_beak"] = {"tip": tip, "base": base}
+
+    for (m, _), name in zip(legs, ("leg-front", "leg-back"), strict=True):
+        ly, lx = np.where(m)
+        top = ly.min()
+        # Leg axis from the shin only (the upper 60%), pointing up.
+        shin = ly < top + 0.6 * (ly.max() - top)
+        evals, evecs = np.linalg.eigh(np.cov(np.c_[lx[shin], ly[shin]].T))
+        ax_ = evecs[:, evals.argmax()]
+        if ax_[1] > 0:
+            ax_ = -ax_
+        top_band = m & (yy < top + 10 * SS)
+        body_near = ndi.binary_dilation(body_white | body_black, iterations=4 * SS)
+        ext = sweep(top_band, ax_[0], ax_[1], LEG_EXTEND) & body_near
+        render([(m | ext, BLACK)], name, parts)
+        tx_ = lx[ly < top + 6 * SS].mean() / SS
+        parts[name]["hip"] = (float(tx_), float(top / SS))
+
+    # Happy eye: a white arc (an upturned U) in the eye's place.
+    ex, ey = parts["eye"]["x"], parts["eye"]["y"]
+    ecx, ecy = ex + parts["eye"]["w"] / OUT_SCALE / 2, ey + parts["eye"]["h"] / OUT_SCALE / 2
+    img = Image.new("L", (shape[1], shape[0]), 0)
+    d = ImageDraw.Draw(img)
+    r, sw = EYE_HAPPY["r"] * SS, EYE_HAPPY["w"] * SS
+    cx, cy = ecx * SS, (ecy + 6) * SS
+    d.arc((cx - r, cy - r, cx + r, cy + r), 200, 340, fill=1, width=int(sw))
+    for ang in (200, 340):
+        rr = r - sw / 2
+        px = cx + rr * np.cos(np.radians(ang))
+        py = cy + rr * np.sin(np.radians(ang))
+        d.ellipse((px - sw / 2, py - sw / 2, px + sw / 2, py + sw / 2), fill=1)
+    render([(np.asarray(img, bool), WHITE)], "eye-happy", parts)
+
+    # Head mark: the round head disc plus the beak, for the brand mark and favicon.
+    above = head_disc | beak
+    render(
+        [
+            (eye & ~pupil & above, WHITE),
+            (pupil & above, BLACK),
+            # Shoulder and wing are filled black: at 16-32px they only read as noise.
+            ((main | head | shoulder | wing_blue) & above, BLACK),
+        ],
+        "mark",
+        parts,
+        down=SS,
+    )
+    parts["mark"]["scale"] = 1.0
+    parts["_meta"] = {
+        "source": SRC.name,
+        "source_size": [w, h],
+        "out_scale": OUT_SCALE,
+        "head_center": HEAD_C,
+        "head_radius": HEAD_R,
+        "eye_center": (ecx, ecy),
+    }
+
+
+def cut_props(parts: dict) -> None:
+    """Key the chroma-green props sheet and size each prop to the bird."""
+    a = np.asarray(Image.open(PROPS).convert("RGB"), np.float32)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    alpha = np.clip(1 - (g - np.maximum(r, b)) / 255.0, 0, 1)
+    alpha[alpha < 0.04] = 0
+    green = np.array([0, 255, 0], np.float32)
+    fg = (a - (1 - alpha[..., None]) * green) / np.maximum(alpha[..., None], 1e-3)
+    fg = np.clip(fg, 0, 255)
+    found = comps(alpha > 0.5)
+    # Target sizes are the longest side, in source pixels of the master.
+    targets = {"paper": 175, "envelope": 150, "drop": 72, "sparkle": 84}
+    quad = {(0, 0): "paper", (1, 0): "envelope", (0, 1): "drop", (1, 1): "sparkle"}
+    for m, c, _ in found[:4]:
+        name = quad[(int(c[0] * SS > a.shape[1] / 2), int(c[1] * SS > a.shape[0] / 2))]
+        m = ndi.binary_dilation(m, iterations=4)
+        ys, xs = np.where(m)
+        crop = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
+        rgba = np.dstack([fg[crop], alpha[crop] * 255 * m[crop]]).astype(np.uint8)
+        im = Image.fromarray(rgba, "RGBA")
+        # Premultiply before resizing so edges keep their colour.
+        pm = np.asarray(im, np.float32)
+        pm[..., :3] *= pm[..., 3:4] / 255
+        k = targets[name] * OUT_SCALE / max(im.size)
+        size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+        small = np.asarray(
+            Image.fromarray(pm.round().astype(np.uint8), "RGBA").resize(
+                size, Image.Resampling.LANCZOS
+            ),
+            np.float32,
+        )
+        al = small[..., 3:4]
+        small[..., :3] = np.where(al > 0, small[..., :3] * 255 / np.maximum(al, 1), 0)
+        Image.fromarray(np.clip(small, 0, 255).round().astype(np.uint8), "RGBA").save(
+            OUT / f"{name}.png", optimize=True
+        )
+        parts[name] = {"x": 0.0, "y": 0.0, "w": size[0], "h": size[1], "prop": True}
+
+
+def check_sheets(parts: dict) -> None:
+    """Reassemble the parts in setup pose and lay them out exploded."""
+    meta = parts["_meta"]
+    sw, sh = meta["source_size"]
+    canvas = Image.new("RGBA", (int(sw * OUT_SCALE), int(sh * OUT_SCALE)), (241, 234, 247, 255))
+    order = ["tail", "leg-back", "leg-front", "body", "head", "eye", "pupil"]
+    order += ["beak-upper", "beak-lower", "wing"]
+    for n in order:
+        p = parts[n]
+        im = Image.open(OUT / f"{n}.png")
+        canvas.alpha_composite(im, (round(p["x"] * OUT_SCALE), round(p["y"] * OUT_SCALE)))
+    canvas.save(OUT / "_check-assembled.png")
+
+    names = [n for n in parts if not n.startswith("_")]
+    cell = 200
+    sheet = Image.new("RGBA", (cell * 6, cell * (len(names) // 6 + 1)), (200, 200, 200, 255))
+    d = ImageDraw.Draw(sheet)
+    for i, n in enumerate(names):
+        im = Image.open(OUT / f"{n}.png")
+        im.thumbnail((cell - 20, cell - 30))
+        ox, oy = (i % 6) * cell, (i // 6) * cell
+        sheet.alpha_composite(im, (ox + 10, oy + 20))
+        d.text((ox + 6, oy + 4), n, fill=(0, 0, 0, 255))
+    sheet.save(OUT / "_check-exploded.png")
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for f in OUT.glob("*.png"):
+        f.unlink()
+    parts: dict = {}
+    cut_magpie(parts)
+    cut_props(parts)
+    (OUT / "parts.json").write_text(json.dumps(parts, indent=2, default=float) + "\n")
+    check_sheets(parts)
+    print(f"wrote {len([n for n in parts if not n.startswith('_')])} parts to {OUT}")
+
+
+if __name__ == "__main__":
+    main()
