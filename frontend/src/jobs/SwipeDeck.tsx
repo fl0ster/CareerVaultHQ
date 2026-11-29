@@ -4,11 +4,17 @@ import { type EvaluatedJob, type EvaluatedJobDetail, type JobDecision } from './
 import RelevanceMeter from './RelevanceMeter.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import EmptyState from '../mascot/EmptyState.tsx'
+import { CardOpenButton } from '../shell/OpenChevron.tsx'
+import { openOnClick } from '../shell/openOnClick.ts'
 
 /** Drag distance (px) past which letting go decides the card. */
 const THRESHOLD = 120
 /** Release speed (px/ms) that decides the card even when it was not dragged far. */
 const FLICK_SPEED = 0.6
+/** Pointer travel (px) below which a press counts as a click (opens the job), not a drag. */
+const CLICK_SLOP = 6
+/** Cards drawn under the top one, so the inbox reads as a deck. */
+const DECK_DEPTH = 2
 /** Fly-out duration in ms; matches `.swipe-card.leaving` in jobs.css. */
 const FLY_MS = 220
 
@@ -42,11 +48,13 @@ export default function SwipeDeck({
   onOpenCompany,
 }: Props) {
   const top = jobs[0] ?? null
-  const next = jobs[1] ?? null
+  const under = jobs.slice(1, 1 + DECK_DEPTH)
   const [dx, setDx] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [leaving, setLeaving] = useState<JobDecision | null>(null)
   const drag = useRef<{ x: number; t: number; lastX: number; lastT: number } | null>(null)
+  /** Set when the last press moved the card, so its click does not open the job. */
+  const dragged = useRef(false)
   const locked = top == null || busy.has(top.id) || leaving != null || undoing
 
   // A new top card (decided, undone, or the inbox refreshed) starts centred.
@@ -101,6 +109,7 @@ export default function SwipeDeck({
     if ((e.target as HTMLElement).closest('button, a, [data-no-drag]')) return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { x: e.clientX, t: e.timeStamp, lastX: e.clientX, lastT: e.timeStamp }
+    dragged.current = false
     setDragging(true)
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -108,6 +117,7 @@ export default function SwipeDeck({
     if (!d) return
     d.lastX = e.clientX
     d.lastT = e.timeStamp
+    if (Math.abs(e.clientX - d.x) > CLICK_SLOP) dragged.current = true
     setDx(e.clientX - d.x)
   }
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -176,15 +186,15 @@ export default function SwipeDeck({
       <p className="swipe-count" aria-live="polite">
         {jobs.length} left · ← dismiss · → apply
       </p>
-      <div className="swipe-stack">
-        {next && (
-          <div className="swipe-card under" aria-hidden="true">
-            <span className="job-title">{next.title ?? next.link}</span>
-          </div>
-        )}
+      <div className="swipe-stack" style={{ ['--depth' as string]: under.length }}>
+        {under
+          .map((job, i) => (
+            <div key={job.id} className="swipe-card under" style={{ ['--i' as string]: i + 1 }} aria-hidden="true" />
+          ))
+          .reverse()}
         <div
           key={top.id}
-          className={['swipe-card', dragging ? 'dragging' : '', leaving ? 'leaving' : '', hint ?? '']
+          className={['swipe-card', 'top', 'clickable-card', dragging ? 'dragging' : '', leaving ? 'leaving' : '', hint ?? '']
             .filter(Boolean)
             .join(' ')}
           style={{
@@ -195,6 +205,13 @@ export default function SwipeDeck({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onClick={(e) => {
+            if (dragged.current) {
+              dragged.current = false
+              return
+            }
+            openOnClick(() => onSelect(top))(e)
+          }}
           aria-busy={busy.has(top.id)}
         >
           <span className="swipe-stamp accept" aria-hidden="true">
@@ -203,7 +220,10 @@ export default function SwipeDeck({
           <span className="swipe-stamp reject" aria-hidden="true">
             Pass
           </span>
-          <div className="swipe-head" data-no-drag>
+          <div className="swipe-open" data-no-drag>
+            <CardOpenButton label={`Open ${top.title ?? 'this job'}`} onOpen={() => onSelect(top)} />
+          </div>
+          <div className="swipe-meter" data-no-drag data-no-open>
             <RelevanceMeter
               relevance={top.evaluation.relevance}
               outdated={top.evaluation.outdated}
@@ -212,8 +232,8 @@ export default function SwipeDeck({
               onRescored={onRescored}
             />
           </div>
-          <h3 className="job-title swipe-title">{top.title ?? top.link}</h3>
-          <div className="job-meta">
+          <h3 className="job-title item-title swipe-title">{top.title ?? top.link}</h3>
+          <div className="job-meta swipe-meta">
             {top.company && (
               <span className="job-company" data-no-drag>
                 {top.company_id != null ? (
@@ -231,9 +251,6 @@ export default function SwipeDeck({
             <span>{top.source}</span>
             <span>evaluated {new Date(top.evaluation.created_at).toLocaleDateString()}</span>
           </div>
-          <button type="button" className="secondary small swipe-open" onClick={() => onSelect(top)}>
-            Open details
-          </button>
           {error && <p className="error">{error}</p>}
         </div>
       </div>

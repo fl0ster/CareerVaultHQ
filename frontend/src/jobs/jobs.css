@@ -175,14 +175,9 @@
   }
 }
 
-/* Scored against an earlier work history: the same gauge, faded, its track dashed. */
+/* Scored against an earlier work history: the same flat gauge, its lit segments faded. */
 .relevance.outdated {
-  .relevance-seg {
-    fill: transparent;
-    stroke-dasharray: 2 1.6;
-  }
   .relevance-seg.on {
-    fill: var(--seg-on);
     opacity: 0.4;
   }
   .relevance-needle,
@@ -859,24 +854,53 @@ button.detail-back {
   color: var(--text);
 }
 
+/* The cards under the top one peek out below it, each a step lower and narrower. */
 .swipe-stack {
+  --step: 12px;
   position: relative;
   width: min(100%, 520px);
+  padding-bottom: calc(var(--depth, 0) * var(--step));
 }
 
 .swipe-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 200px;
-  padding: 22px 24px 20px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--accent-bg);
+}
+
+.swipe-card.under {
+  position: absolute;
+  inset: 0 0 calc(var(--depth, 0) * var(--step));
+  z-index: 0;
+  border-color: var(--border-strong);
+  /* Each layer down is a little less tinted, so the edges read as separate cards. */
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--accent-bg) calc(100% - var(--i) * 35%), transparent),
+      color-mix(in srgb, var(--accent-bg) calc(100% - var(--i) * 35%), transparent)
+    ),
+    var(--surface);
+  transform: translateY(calc(var(--i) * var(--step))) scale(calc(1 - var(--i) * 0.05));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.swipe-card.top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 220px;
+  padding: 28px 56px;
+  text-align: center;
+  /* The accent tint is translucent in dark mode: lay it over an opaque surface. */
+  background:
+    linear-gradient(var(--accent-bg), var(--accent-bg)),
+    var(--surface);
   touch-action: pan-y;
   user-select: none;
-  cursor: grab;
   transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 
   &.dragging {
@@ -895,50 +919,51 @@ button.detail-back {
   &.reject {
     border-color: var(--danger-fg);
   }
-
-  &.under {
-    position: absolute;
-    inset: 0;
-    min-height: 0;
-    transform: translateY(8px) scale(0.96);
-    background: var(--surface);
-    opacity: 0.7;
-    cursor: default;
-    transition: none;
-    overflow: hidden;
-    pointer-events: none;
-
-    .job-title {
-      opacity: 0;
-    }
+  &:hover:not(.dragging):not(:has(:is([data-no-open], [data-no-drag]):hover)) .item-title {
+    color: var(--accent);
   }
 
   > .error {
-    margin: 0;
+    margin: 4px 0 0;
   }
 }
 
-.swipe-head {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
+.swipe-open {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+}
+
+/* A bigger gauge, centred above the title. */
+.swipe-meter {
+  margin-bottom: 6px;
+
+  .relevance {
+    padding: 4px 6px;
+    border-radius: 12px;
+  }
+  .relevance-gauge {
+    width: 104px;
+    height: 54px;
+  }
 }
 
 .swipe-title {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1.3;
 }
 
-.swipe-open {
-  align-self: flex-start;
-  margin-top: auto;
+.swipe-meta {
+  justify-content: center;
+  align-items: center;
 }
 
 /* "Apply" / "Pass" stamps fade in with how far the card leans. */
 .swipe-stamp {
   position: absolute;
-  top: 18px;
+  top: 50%;
+  margin-top: -14px;
   padding: 3px 10px;
   border: 2px solid currentColor;
   border-radius: 8px;
@@ -950,14 +975,14 @@ button.detail-back {
   pointer-events: none;
 
   &.accept {
-    right: 18px;
+    left: 14px;
     color: var(--success-strong);
-    transform: rotate(8deg);
+    transform: rotate(-10deg);
   }
   &.reject {
-    left: 18px;
+    right: 14px;
     color: var(--danger-fg);
-    transform: rotate(-8deg);
+    transform: rotate(10deg);
   }
 }
 .swipe-card.accept .swipe-stamp.accept,
