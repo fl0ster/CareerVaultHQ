@@ -536,15 +536,27 @@ button.detail-back {
 }
 
 .job-decide {
-  display: flex;
-  gap: 6px;
+  /* One pill split in two: accept on the left, reject on the right. */
+  display: inline-flex;
+  border-radius: 999px;
+  overflow: hidden;
 
   .decide {
-    width: 32px;
-    height: 28px;
-    padding: 0;
+    width: auto;
+    height: 30px;
+    padding: 0 14px;
     font-size: 15px;
     line-height: 1;
+    border-radius: 0;
+  }
+  .decide + .decide {
+    margin-left: -1px;
+  }
+  .accept {
+    border-radius: 999px 0 0 999px;
+  }
+  .reject {
+    border-radius: 0 999px 999px 0;
   }
   .accept {
     background: var(--success-strong);
