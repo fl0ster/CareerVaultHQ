@@ -485,14 +485,14 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 /* Something for you (new jobs, an overdue journal): the magpie peeks out of a sun counter. */
 .nav-pill.finds {
   gap: 2px;
-  padding: 0 8px 0 3px;
+  padding: 0 0 0 8px;
+  overflow: hidden;
   background: var(--sun);
   color: var(--on-sun);
 
   .magpie {
     flex: none;
-    margin-top: -3px;
-    transform-origin: 70% 85%;
+    transform-origin: 50% 85%;
     animation: magpie-peek 620ms var(--ease-spring) 120ms both;
   }
 }
