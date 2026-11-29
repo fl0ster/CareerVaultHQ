@@ -129,7 +129,7 @@
    light rightwards (green, above) or leftwards (ink, below) and a needle marks the value. */
 .relevance {
   --seg-off: var(--border-strong);
-  --seg-on: var(--text);
+  --seg-on: color-mix(in srgb, var(--text) 40%, var(--border-strong));
   flex: none;
   display: inline-flex;
   vertical-align: middle;
@@ -155,8 +155,6 @@
   .relevance-seg.on {
     fill: var(--seg-on);
     stroke: var(--seg-on);
-    animation: relevance-seg-in 0.28s ease-out backwards;
-    animation-delay: calc(var(--seg) * 45ms);
   }
   .relevance-needle {
     fill: var(--text-h);
