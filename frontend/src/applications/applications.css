@@ -43,14 +43,15 @@
 }
 
 .app-status {
-  /* Data tones (see index.css), distinct from the feather / violet / sun chrome. */
+  /* Stages: applied feather and interview sun (the site's own colours), then data tones for the
+     outcomes: offer teal, rejected coral. The interview stepper and round dots use the same. */
   &.applied {
-    background: var(--data-orchid-bg);
-    color: var(--data-orchid-fg);
+    background: var(--accent-bg);
+    color: var(--accent);
   }
   &.interview {
-    background: var(--data-gold-bg);
-    color: var(--data-gold-fg);
+    background: var(--sun-bg);
+    color: var(--sun-fg);
   }
   &.offer {
     background: var(--data-teal-bg);
@@ -894,13 +895,13 @@
   box-sizing: border-box;
 
   &.held {
-    background: var(--warn-solid);
+    background: var(--sun);
   }
   &.planned {
-    border: 1.5px dashed var(--border);
+    border: 1.5px dashed var(--border-strong);
   }
   &.next {
-    border-color: var(--warn-solid);
+    border-color: var(--sun);
   }
 }
 
@@ -916,12 +917,12 @@
 }
 
 .interview-progress:is(.offer, .accepted) .interview-progress-seg.held {
-  background: var(--success-solid);
+  background: var(--data-teal-solid);
 }
 
 .interview-progress.declined .interview-progress-seg {
   &.held {
-    background: var(--success-solid);
+    background: var(--data-teal-solid);
     opacity: 0.55;
   }
   &.planned {
@@ -940,7 +941,7 @@
 
 .interview-progress.rejected {
   .interview-progress-seg.held {
-    background: var(--danger-solid);
+    background: var(--data-coral-solid);
   }
   .interview-progress-seg.planned {
     opacity: 0.4;
@@ -1267,7 +1268,7 @@
   vertical-align: bottom;
 }
 
-/* Accepting an offer: a solid green pill (a role="button" span, so it can sit in a row button). */
+/* Accepting an offer: a solid teal pill, the offer's colour (a role="button" span, so it can sit in a row button). */
 .accept-offer {
   display: inline-flex;
   align-items: center;
@@ -1278,14 +1279,15 @@
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
-  color: var(--on-strong);
-  background: var(--success-strong);
+  color: var(--on-data-solid);
+  background: var(--data-teal-solid);
   cursor: pointer;
   user-select: none;
   transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
 
   &:hover {
-    background: var(--success-strong-hover);
+    /* Darker in Sunrise, lighter in Sunset. */
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
   }
   &:focus-visible {
     outline: none;
@@ -1316,9 +1318,9 @@
     box-shadow var(--t-fast) ease;
 
   &:hover {
-    color: var(--danger-fg);
-    border-color: var(--danger-solid);
-    background: var(--danger-bg);
+    color: var(--data-coral-fg);
+    border-color: var(--data-coral-solid);
+    background: var(--data-coral-bg);
   }
   &:focus-visible {
     outline: none;
@@ -1437,21 +1439,23 @@
   margin-top: 20px;
 }
 button.decline-dialog-submit {
-  color: var(--on-strong);
-  background: var(--danger-fg);
-  border-color: var(--danger-fg);
+  color: var(--on-data-solid);
+  background: var(--data-coral-solid);
+  border-color: var(--data-coral-solid);
 
   &:hover:not(:disabled) {
-    filter: brightness(1.1);
+    background: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
   }
 }
 button.accept-dialog-submit {
-  color: var(--on-strong);
-  background: var(--success-strong);
+  color: var(--on-data-solid);
+  background: var(--data-teal-solid);
+  border-color: var(--data-teal-solid);
 
   &:hover:not(:disabled) {
-    background: var(--success-strong-hover);
-    border-color: var(--success-strong-hover);
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
   }
 }
 

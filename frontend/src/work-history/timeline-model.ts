@@ -21,10 +21,10 @@ import { linkedTransition, tenures } from './tenure.ts'
 
 /**
  * The timeline has data tones of its own, distinct from the site's chrome colours but chosen to
- * sit beside them: positions alternate teal and orchid, education is gold and certificates coral.
+ * sit beside them: positions alternate teal and orchid, education is sun yellow and certificates coral.
  */
 export const TONES = ['teal', 'orchid'] as const
-export const KIND_TONES = { education: 'gold', certificate: 'coral' } as const
+export const KIND_TONES = { education: 'sun', certificate: 'coral' } as const
 export type Tone = (typeof TONES)[number] | (typeof KIND_TONES)[keyof typeof KIND_TONES]
 
 export type Bar = {

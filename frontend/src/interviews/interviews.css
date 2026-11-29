@@ -235,7 +235,9 @@
 
 /* Vertical stepper: a dot per round joined by a line, the label beside it. */
 .iv-stepper {
-  --iv-done: var(--warn-solid);
+  /* Same stage colours as the status pill: interview sun, then teal / coral / neutral outcomes. */
+  --iv-done: var(--sun);
+  --iv-on-done: var(--on-sun);
   --iv-dot: 24px;
   list-style: none;
   margin: 0;
@@ -244,13 +246,16 @@
   flex-direction: column;
 
   &:is(.offer, .accepted) {
-    --iv-done: var(--success-solid);
+    --iv-done: var(--data-teal-solid);
+    --iv-on-done: var(--on-data-solid);
   }
   &.rejected {
-    --iv-done: var(--danger-solid);
+    --iv-done: var(--data-coral-solid);
+    --iv-on-done: var(--on-data-solid);
   }
   &:is(.closed, .declined) {
     --iv-done: var(--neutral-solid);
+    --iv-on-done: var(--on-strong);
   }
 }
 
@@ -293,18 +298,18 @@
   .iv-step.is-held & {
     border: none;
     background: var(--iv-done);
-    color: var(--on-strong);
+    color: var(--iv-on-done);
   }
   .iv-step.is-current & {
-    border: 2px solid var(--warn-fg);
-    background: var(--warn-bg);
-    color: var(--warn-fg);
-    box-shadow: 0 0 0 3px var(--warn-border);
+    border: 2px solid var(--sun);
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sun) 35%, transparent);
   }
   /* The last round, held: filled and checked, still ringed as current. */
   .iv-step.is-current.is-done:last-child & {
     background: var(--iv-done);
-    color: var(--on-strong);
+    color: var(--iv-on-done);
   }
 }
 

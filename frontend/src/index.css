@@ -64,14 +64,11 @@
   --data-orchid-bg: #f6e0f2;
   --data-orchid-fg: #8b3479;
   --data-orchid-solid: #d27abf;
-  --data-gold-bg: #f8ebc4;
-  --data-gold-fg: #765706;
-  --data-gold-solid: #d9a520;
   --data-coral-bg: #fde1db;
   --data-coral-fg: #a2402f;
   --data-coral-solid: #ef8a74;
   /* Dark ink on any -solid data tone, in both themes. */
-  --on-data-solid: #10302b;
+  --on-data-solid: #1a1830;
   --on-strong: #ffffff;
 
   /* Overlays. The world is flat: depth comes from tone steps, never from shadows. */
@@ -184,9 +181,6 @@
     --data-orchid-bg: rgba(230, 140, 210, 0.17);
     --data-orchid-fg: #f4b6e6;
     --data-orchid-solid: #e08cd0;
-    --data-gold-bg: rgba(230, 185, 70, 0.15);
-    --data-gold-fg: #f3d58a;
-    --data-gold-solid: #e2b64a;
     --data-coral-bg: rgba(255, 140, 115, 0.16);
     --data-coral-fg: #ffb9a8;
     --data-coral-solid: #f39580;
@@ -257,9 +251,6 @@
   --data-orchid-bg: rgba(230, 140, 210, 0.17);
   --data-orchid-fg: #f4b6e6;
   --data-orchid-solid: #e08cd0;
-  --data-gold-bg: rgba(230, 185, 70, 0.15);
-  --data-gold-fg: #f3d58a;
-  --data-gold-solid: #e2b64a;
   --data-coral-bg: rgba(255, 140, 115, 0.16);
   --data-coral-fg: #ffb9a8;
   --data-coral-solid: #f39580;

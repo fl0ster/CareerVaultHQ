@@ -11,8 +11,8 @@
 }
 
 .tag-favourite {
-  --tag-bg: var(--data-gold-bg);
-  --tag-fg: var(--data-gold-fg);
+  --tag-bg: var(--sun-bg);
+  --tag-fg: var(--sun-fg);
 }
 .tag-interested {
   --tag-bg: var(--data-teal-bg);

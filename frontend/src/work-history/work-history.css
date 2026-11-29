@@ -8,13 +8,13 @@
 .wh-view {
   .tone-teal { --tone-bg: var(--data-teal-bg); --tone-fg: var(--data-teal-fg); }
   .tone-orchid { --tone-bg: var(--data-orchid-bg); --tone-fg: var(--data-orchid-fg); }
-  .tone-gold { --tone-bg: var(--data-gold-bg); --tone-fg: var(--data-gold-fg); }
+  .tone-sun { --tone-bg: var(--sun-bg); --tone-fg: var(--sun-fg); }
   .tone-coral { --tone-bg: var(--data-coral-bg); --tone-fg: var(--data-coral-fg); }
 }
 
 /* Kinds of career events: each has a colour of its own (positions rotate through tones). */
 .kind-job { --kind-bg: var(--data-teal-bg); --kind-fg: var(--data-teal-fg); }
-.kind-education { --kind-bg: var(--data-gold-bg); --kind-fg: var(--data-gold-fg); }
+.kind-education { --kind-bg: var(--sun-bg); --kind-fg: var(--sun-fg); }
 .kind-certificate { --kind-bg: var(--data-coral-bg); --kind-fg: var(--data-coral-fg); }
 
 /* Thin stripe with the kind's icon on education and certificate rows (like applied jobs). */
