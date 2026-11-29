@@ -20,11 +20,11 @@ import { linkedTransition, tenures } from './tenure.ts'
  */
 
 /**
- * Positions alternate feather blue and ink violet (the site's own two grounds); education is
- * lavender and certificates sun, so every tone stays inside the Pica palette.
+ * The timeline has data tones of its own, distinct from the site's chrome colours but chosen to
+ * sit beside them: positions alternate teal and orchid, education is gold and certificates coral.
  */
-export const TONES = ['accent', 'ink'] as const
-export const KIND_TONES = { education: 'lavender', certificate: 'sun' } as const
+export const TONES = ['teal', 'orchid'] as const
+export const KIND_TONES = { education: 'gold', certificate: 'coral' } as const
 export type Tone = (typeof TONES)[number] | (typeof KIND_TONES)[keyof typeof KIND_TONES]
 
 export type Bar = {

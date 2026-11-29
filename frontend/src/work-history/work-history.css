@@ -6,19 +6,16 @@
 }
 
 .wh-view {
-  .tone-accent { --tone-bg: var(--accent-bg); --tone-fg: var(--accent); }
-  .tone-ink {
-    --tone-bg: color-mix(in srgb, var(--text-h) 9%, var(--surface));
-    --tone-fg: color-mix(in srgb, var(--text-h) 82%, var(--text));
-  }
-  .tone-lavender { --tone-bg: var(--lavender-bg); --tone-fg: var(--lavender-fg); }
-  .tone-sun { --tone-bg: var(--sun-bg); --tone-fg: var(--sun-fg); }
+  .tone-teal { --tone-bg: var(--tl-teal-bg); --tone-fg: var(--tl-teal-fg); }
+  .tone-orchid { --tone-bg: var(--tl-orchid-bg); --tone-fg: var(--tl-orchid-fg); }
+  .tone-gold { --tone-bg: var(--tl-gold-bg); --tone-fg: var(--tl-gold-fg); }
+  .tone-coral { --tone-bg: var(--tl-coral-bg); --tone-fg: var(--tl-coral-fg); }
 }
 
 /* Kinds of career events: each has a colour of its own (positions rotate through tones). */
-.kind-job { --kind-bg: var(--accent-bg); --kind-fg: var(--accent); }
-.kind-education { --kind-bg: var(--lavender-bg); --kind-fg: var(--lavender-fg); }
-.kind-certificate { --kind-bg: var(--sun-bg); --kind-fg: var(--sun-fg); }
+.kind-job { --kind-bg: var(--tl-teal-bg); --kind-fg: var(--tl-teal-fg); }
+.kind-education { --kind-bg: var(--tl-gold-bg); --kind-fg: var(--tl-gold-fg); }
+.kind-certificate { --kind-bg: var(--tl-coral-bg); --kind-fg: var(--tl-coral-fg); }
 
 /* Thin stripe with the kind's icon on education and certificate rows (like applied jobs). */
 .wh-kind-strip {
@@ -842,11 +839,11 @@
   z-index: 4;
   transition: box-shadow 0.15s;
 
-  &.start { background: var(--accent); }
+  &.start { background: var(--tl-teal-solid); }
   &.end { background: var(--neutral-solid); }
-  &.switch { background: linear-gradient(90deg, var(--neutral-solid) 50%, var(--accent) 50%); }
-  &.point { background: var(--sun); border-radius: 3px; }
-  &.mixed { background: linear-gradient(90deg, var(--sun) 50%, var(--accent) 50%); }
+  &.switch { background: linear-gradient(90deg, var(--neutral-solid) 50%, var(--tl-teal-solid) 50%); }
+  &.point { background: var(--tl-coral-solid); border-radius: 3px; }
+  &.mixed { background: linear-gradient(90deg, var(--tl-coral-solid) 50%, var(--tl-teal-solid) 50%); }
 
   &.active,
   &:hover,
@@ -1256,8 +1253,8 @@
 }
 
 .wh-tl-event {
-  &.promotion { background: var(--accent); }
-  &.move { background: var(--info-fg); }
+  &.promotion { background: var(--tl-teal-solid); }
+  &.move { background: var(--tl-orchid-solid); }
 }
 
 @media (prefers-reduced-motion: reduce) {
