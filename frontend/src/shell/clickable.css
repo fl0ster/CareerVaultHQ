@@ -35,7 +35,7 @@
 }
 
 .clickable-row:hover:not(:has(:is([data-no-open], form):hover)) {
-  /* An inset shadow, so the row's own background (an inbox match, the active role) shows through. */
+  /* An inset shadow, so the row's own background (the active role, a dimmed job) shows through. */
   box-shadow: inset 0 0 0 100vmax var(--item-hover, var(--hover-tint));
 
   .item-title {

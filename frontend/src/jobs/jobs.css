@@ -91,11 +91,6 @@
   padding-right: 44px;
 }
 
-.job-item.match {
-  z-index: 1;
-  background: var(--accent-bg);
-}
-
 .job-title {
   font-weight: 600;
   color: var(--text-h);
@@ -872,13 +867,7 @@ button.detail-back {
   inset: 0 0 calc(var(--depth, 0) * var(--step));
   z-index: 0;
   border-color: var(--border-strong);
-  /* Each layer down is a little less tinted, so the edges read as separate cards. */
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--accent-bg) calc(100% - var(--i) * 35%), transparent),
-      color-mix(in srgb, var(--accent-bg) calc(100% - var(--i) * 35%), transparent)
-    ),
-    var(--surface);
+  background: var(--bg);
   transform: translateY(calc(var(--i) * var(--step))) scale(calc(1 - var(--i) * 0.05));
   transform-origin: 50% 100%;
   pointer-events: none;
@@ -895,10 +884,7 @@ button.detail-back {
   min-height: 220px;
   padding: 28px 56px;
   text-align: center;
-  /* The accent tint is translucent in dark mode: lay it over an opaque surface. */
-  background:
-    linear-gradient(var(--accent-bg), var(--accent-bg)),
-    var(--surface);
+  background: var(--bg);
   touch-action: pan-y;
   user-select: none;
   transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
