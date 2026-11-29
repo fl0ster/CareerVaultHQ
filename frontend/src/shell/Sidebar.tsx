@@ -93,8 +93,8 @@ function PageLink({
           title={badge.title}
           key={badge.count}
         >
-          {badge.magpie && <Magpie head size={19} />}
           {badge.count}
+          {badge.magpie && <Magpie head size={22} />}
           {badge.magpie && <span className="sr-only"> {badge.title}</span>}
         </span>
       )}
