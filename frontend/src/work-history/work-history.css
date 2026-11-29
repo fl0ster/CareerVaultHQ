@@ -7,17 +7,18 @@
 
 .wh-view {
   .tone-accent { --tone-bg: var(--accent-bg); --tone-fg: var(--accent); }
-  .tone-info { --tone-bg: var(--info-bg); --tone-fg: var(--info-fg); }
-  .tone-success { --tone-bg: var(--success-bg); --tone-fg: var(--success-fg); }
+  .tone-ink {
+    --tone-bg: color-mix(in srgb, var(--text-h) 9%, var(--surface));
+    --tone-fg: color-mix(in srgb, var(--text-h) 82%, var(--text));
+  }
   .tone-lavender { --tone-bg: var(--lavender-bg); --tone-fg: var(--lavender-fg); }
-  .tone-peach { --tone-bg: var(--peach-bg); --tone-fg: var(--peach-fg); }
-  .tone-warn { --tone-bg: var(--warn-bg); --tone-fg: var(--warn-fg); }
+  .tone-sun { --tone-bg: var(--sun-bg); --tone-fg: var(--sun-fg); }
 }
 
 /* Kinds of career events: each has a colour of its own (positions rotate through tones). */
 .kind-job { --kind-bg: var(--accent-bg); --kind-fg: var(--accent); }
 .kind-education { --kind-bg: var(--lavender-bg); --kind-fg: var(--lavender-fg); }
-.kind-certificate { --kind-bg: var(--peach-bg); --kind-fg: var(--peach-fg); }
+.kind-certificate { --kind-bg: var(--sun-bg); --kind-fg: var(--sun-fg); }
 
 /* Thin stripe with the kind's icon on education and certificate rows (like applied jobs). */
 .wh-kind-strip {
@@ -477,12 +478,12 @@
   z-index: 10;
   margin: 0 0 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--surface);
   overflow: hidden;
 
   &.stuck {
-    border-radius: 0 0 10px 10px;
+    border-radius: 0 0 var(--r-md) var(--r-md);
   }
 }
 
@@ -578,18 +579,18 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: repeating-linear-gradient(
     135deg,
     transparent 0 6px,
-    var(--danger-bg) 6px 8px
+    var(--neutral-bg) 6px 8px
   );
-  border: 1px dashed var(--danger-solid);
+  border: 1px dashed var(--neutral-solid);
 
   span {
     padding-bottom: 4px;
     font-size: 11px;
-    color: var(--danger-fg);
+    color: var(--neutral-fg);
     white-space: nowrap;
   }
 }
@@ -604,7 +605,7 @@
 
 .wh-tl-today {
   position: absolute;
-  border-left: 2px dashed var(--accent);
+  border-left: 2px dashed var(--border-strong);
   pointer-events: none;
 
   span {
@@ -613,7 +614,7 @@
     left: 4px;
     font-size: 11px;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--text);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -622,7 +623,7 @@
 .wh-tl-pointer {
   position: absolute;
   margin-left: -1px;
-  border-left: 2px solid var(--text-h);
+  border-left: 2px solid var(--accent);
   pointer-events: none;
   z-index: 5;
 
@@ -632,9 +633,9 @@
     left: 0;
     transform: translateX(-50%);
     padding: 1px 6px;
-    border-radius: 4px;
-    background: var(--text-h);
-    color: var(--surface);
+    border-radius: 999px;
+    background: var(--accent-fill);
+    color: var(--on-accent-fill);
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
@@ -647,8 +648,8 @@
   display: block;
   padding: 0;
   margin: 0;
-  border: 1px solid color-mix(in srgb, var(--tone-fg) 55%, transparent);
-  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--tone-fg) 35%, transparent);
+  border-radius: var(--r-sm);
   background: var(--tone-bg);
   color: var(--tone-fg);
   text-align: left;
@@ -659,7 +660,7 @@
 
   &.ongoing {
     border-right: 0;
-    border-radius: 6px 0 0 6px;
+    border-radius: var(--r-sm) 0 0 var(--r-sm);
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), rgba(0, 0, 0, 0.35));
   }
 
@@ -668,7 +669,7 @@
     border-style: dashed;
     border-left-style: solid;
     border-right: 0;
-    border-radius: 6px 0 0 6px;
+    border-radius: var(--r-sm) 0 0 var(--r-sm);
     background: color-mix(in srgb, var(--tone-bg) 45%, transparent);
     overflow: visible;
   }
@@ -680,7 +681,7 @@
   }
 
   &.selected {
-    box-shadow: 0 0 0 2px var(--tone-fg);
+    box-shadow: 0 0 0 2px var(--accent);
     z-index: 3;
   }
 
@@ -703,7 +704,7 @@
   &.kind-certificate {
     border-style: dotted;
     border-left-style: solid;
-    border-radius: 999px 6px 6px 999px;
+    border-radius: 999px var(--r-sm) var(--r-sm) 999px;
   }
 }
 
@@ -742,7 +743,7 @@
   &.selected {
     z-index: 3;
 
-    .wh-tl-mark-gem { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--tone-fg); }
+    .wh-tl-mark-gem { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent); }
   }
 
   &.dim {
@@ -833,7 +834,7 @@
   height: 12px;
   padding: 0;
   margin: 0 0 0 -6px;
-  border: 2px solid var(--surface);
+  border: 2px solid var(--canvas);
   border-radius: 50%;
   background: var(--neutral-solid);
   box-shadow: 0 0 0 1px var(--border-strong);
@@ -841,11 +842,11 @@
   z-index: 4;
   transition: box-shadow 0.15s;
 
-  &.start { background: var(--success-strong); }
-  &.end { background: var(--danger-solid); }
-  &.switch { background: linear-gradient(90deg, var(--danger-solid) 50%, var(--success-strong) 50%); }
-  &.point { background: var(--peach-fg); border-radius: 3px; }
-  &.mixed { background: linear-gradient(90deg, var(--peach-fg) 50%, var(--success-strong) 50%); }
+  &.start { background: var(--accent); }
+  &.end { background: var(--neutral-solid); }
+  &.switch { background: linear-gradient(90deg, var(--neutral-solid) 50%, var(--accent) 50%); }
+  &.point { background: var(--sun); border-radius: 3px; }
+  &.mixed { background: linear-gradient(90deg, var(--sun) 50%, var(--accent) 50%); }
 
   &.active,
   &:hover,
@@ -870,11 +871,10 @@
   flex-direction: column;
   gap: 4px;
   padding: 8px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: var(--r-sm);
+  background: var(--tip-bg);
   font-size: 12px;
-  color: var(--text);
+  color: var(--tip-fg);
   white-space: nowrap;
   text-align: left;
   pointer-events: none;
@@ -885,11 +885,11 @@
   &.left { left: -4px; transform: none; }
   &.right { left: auto; right: -4px; transform: none; }
 
-  strong { color: var(--text-h); }
+  strong { color: var(--tip-strong); }
   em {
     margin-left: 8px;
     font-style: normal;
-    color: var(--text);
+    color: var(--tip-fg);
     opacity: 0.8;
   }
 }
@@ -1235,7 +1235,7 @@
   width: 18px;
   height: 18px;
   margin: -9px 0 0 -9px;
-  border: 2px solid var(--surface);
+  border: 2px solid var(--canvas);
   border-radius: 50%;
   background: var(--tone-fg);
   color: var(--surface);
@@ -1250,7 +1250,7 @@
 .wh-tl-tenure {
   position: absolute;
   border: 1.5px dashed var(--tone-fg);
-  border-radius: 9px;
+  border-radius: calc(var(--r-sm) + 3px);
   pointer-events: none;
   opacity: 0.7;
 }
