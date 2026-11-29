@@ -257,7 +257,8 @@ class CareerGrowthOut(BaseModel):
     score: int | None = None
     """1 (a step back) to 10 (a strong step up)."""
     verdict: str | None = None
-    """``Strong step up`` / ``Step up`` / ``Sideways`` / ``Step back``."""
+    """``Strong step up`` / ``Step up`` / ``Sideways`` / ``Step back`` /
+    ``Overemployment opportunity`` (no step up, but a good second role held simultaneously)."""
     recommendation: str | None = None
     """A short recommendation addressed to the user."""
     error: str | None = None
