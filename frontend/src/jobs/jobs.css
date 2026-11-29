@@ -160,14 +160,9 @@
   }
 }
 
-/* Scored against an earlier work history: the same flat gauge, its lit segments faded. */
-.relevance.outdated {
-  .relevance-seg.on {
-    opacity: 0.4;
-  }
-  .relevance-needle {
-    opacity: 0.5;
-  }
+/* Scored against an earlier work history: the needle takes the unlit segment colour. */
+.relevance.outdated .relevance-needle {
+  fill: var(--seg-off);
 }
 
 @media (prefers-reduced-motion: reduce) {
