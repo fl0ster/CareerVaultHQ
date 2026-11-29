@@ -5,7 +5,6 @@ import { pageHref } from '../shell/nav.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { formatDay } from '../applications/api.ts'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
-import ApplicationSteps from './ApplicationSteps.tsx'
 import { nextRoleDraft } from './draft.ts'
 import { isPoint, KINDS } from './kinds.ts'
 import { linkedTransition, TRANSITIONS } from './tenure.ts'
@@ -303,7 +302,11 @@ export default function EntryDetail({
             <div className="wh-meta">
               <EntryPeriod entry={entry} bar={bar} />
               {entry.location && <span>{entry.location}</span>}
-              {entry.application_id != null && <span className="wh-origin">From an accepted offer</span>}
+              {entry.application_id != null && (
+                <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
+                  From an accepted offer
+                </a>
+              )}
               {previous && <TransitionChip entry={entry} previous={previous} />}
               {entry.kind === 'job' && (entry.journal_count > 0 || (entry.date_end === null && !entry.pending)) && (
                 <a className="wh-journal-link" href={pageHref('employment', entry.id)}>
@@ -356,8 +359,6 @@ export default function EntryDetail({
                 </p>
               )
             )}
-
-            {entry.application_id != null && <ApplicationSteps applicationId={entry.application_id} />}
           </>
         )}
       </div>

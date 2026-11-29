@@ -324,6 +324,14 @@
   font-weight: 600;
 }
 
+a.wh-origin {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .wh-prefill {
   display: flex;
   align-items: center;
@@ -340,53 +348,6 @@
   &.failed {
     color: var(--danger-fg);
   }
-}
-
-/* The recruitment steps of the application an entry came from. */
-.wh-steps {
-  margin-top: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 13px;
-
-  header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 8px;
-  }
-
-  h4 {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-h);
-  }
-}
-
-.wh-steps-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-  }
-}
-
-.wh-steps-note {
-  flex-basis: 100%;
-  margin: 0 0 0 4px;
-  white-space: pre-wrap;
-  color: var(--text);
 }
 
 .wh-form {
