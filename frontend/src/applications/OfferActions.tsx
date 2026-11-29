@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { describeError } from '../cv/api.ts'
+import { noteOfferAccepted } from '../support/store.ts'
 import { type Application, applicationsApi, formatDay } from './api.ts'
 
 /** Today as a `YYYY-MM-DD` date input value (local time). */
@@ -13,6 +14,13 @@ function today(): string {
 /** "Title at Company", or empty without either. */
 const jobLine = (application: Application) =>
   [application.job.title, application.job.company].filter(Boolean).join(' at ')
+
+/** Accepts the offer; the first acceptance ever also asks for support ("Buy me a coffee"). */
+async function acceptOffer(application: Application, startDate: string): Promise<Application> {
+  const accepted = await applicationsApi.accept(application.id, startDate)
+  void noteOfferAccepted()
+  return accepted
+}
 
 /** A modal form answering an offer. Rendered in `document.body`, so it can be opened from
  * inside a list row's button. */
@@ -93,7 +101,7 @@ export function AcceptOfferDialog({ application, onAccepted, onClose }: DialogPr
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!startDate) return
-    void run(async () => onAccepted(await applicationsApi.accept(application.id, startDate)))
+    void run(async () => onAccepted(await acceptOffer(application, startDate)))
   }
 
   const future = startDate !== '' && startDate > today()
@@ -227,7 +235,7 @@ export function AcceptOfferButton({ application, onAccepted, onError, label = 'A
     }
     setBusy(true)
     try {
-      onAccepted(await applicationsApi.accept(application.id, application.start_date))
+      onAccepted(await acceptOffer(application, application.start_date))
     } catch (e) {
       onError?.(`Could not accept the offer: ${describeError(e)}`)
       setBusy(false)
