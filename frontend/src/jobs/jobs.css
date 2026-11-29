@@ -80,6 +80,10 @@
   &:hover:not(:disabled) {
     border-color: transparent;
   }
+  /* No press-scale on the row: the whole list item is the click target. */
+  &:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* Room for the open chevron at the far right (shell/clickable.css). */
