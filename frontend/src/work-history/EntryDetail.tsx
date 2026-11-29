@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, BookOpen, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import '../jobs/jobs.css'
 import { pageHref } from '../shell/nav.ts'
@@ -210,26 +210,6 @@ export default function EntryDetail({
         <button type="button" className="secondary small detail-back" onClick={onBack}>
           <ArrowLeft size={15} aria-hidden="true" /> Back to career
         </button>
-        <span className="wh-detail-step">
-          <button
-            type="button"
-            className="secondary small"
-            disabled={!older}
-            onClick={() => older && onOpen(older.id)}
-            title={older ? `Older: ${older.role}` : undefined}
-          >
-            <ChevronLeft size={15} aria-hidden="true" /> Older
-          </button>
-          <button
-            type="button"
-            className="secondary small"
-            disabled={!newer}
-            onClick={() => newer && onOpen(newer.id)}
-            title={newer ? `Newer: ${newer.role}` : undefined}
-          >
-            Newer <ChevronRight size={15} aria-hidden="true" />
-          </button>
-        </span>
       </nav>
 
       <div className="detail-card wh-detail-card">
