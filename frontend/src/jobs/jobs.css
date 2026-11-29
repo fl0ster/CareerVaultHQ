@@ -856,12 +856,6 @@ button.detail-back {
   padding: 8px 0 4px;
 }
 
-.swipe-count {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--text);
-}
-
 /* The cards under the top one peek out below it, each a step lower and narrower. */
 .swipe-stack {
   --step: 12px;
