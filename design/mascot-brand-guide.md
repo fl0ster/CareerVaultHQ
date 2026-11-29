@@ -1,0 +1,203 @@
+# Pica mascot brand guide: the magpie
+
+This guide covers how the magpie is drawn, where it may appear, how big it may be, what it may stand on and how it moves. It is binding for the app UI, docs, the README and anything else that carries the Pica brand. DESIGN.md defines the wider design system, and this document is the detailed reference for the mascot.
+
+![Character sheet](mascot/sheets/character.png)
+
+## 1. The character
+
+A magpie collects things worth keeping and spots anything shiny. Pica does the same with a career history and with new job finds. The bird is:
+
+- **Minimal.** It is about six flat shapes (head and body, belly, shoulder flash, wing, tail and stick legs) plus one eye. There are no outlines, gradients, textures or feather detail.
+- **Bird-like, not chibi.** It has real magpie proportions: a round head, a pointed beak that breaks the head's outline, a long straight tail and thin legs.
+- **Friendly.** The eye is white with a black pupil, and the bird looks slightly upward or at the thing it is working on.
+- **Always facing left** in its standing pose. In the app this points it toward the content and the counter it watches.
+
+The design came from four rounds of image generation, logged in `mascot/prompts.md`:
+1. A kawaii style brief built from transit-card-mascot traits: a chubby body, dot eyes and flat colour.
+2. A black body, a protruding beak and white eyes.
+3. Black, white and dark blue only, with ruffled feathers and a more bird-like shape.
+4. A simplified, geometric version, which became the chosen concept **D1**.
+
+The magpie is an original character. Never prompt for, copy or reference another brand's mascot by name.
+
+### Palette (fixed)
+
+| Role | Hex | Where |
+|---|---|---|
+| Magpie black | `#16161a` | head, back, chest, beak, legs |
+| Magpie white | `#fffdf9` | belly, shoulder flash, eye |
+| Magpie blue | `#12338e` | wing and tail |
+| Sun (props only) | `#f6b829` | celebration sparkles |
+| Feather periwinkle (props only) | `#8fa8ff` | sweat drop |
+
+The art is raster and its colours are fixed. It does **not** follow the theme, so never tint, recolour, invert or filter it. Theme contrast comes from what the bird stands on (section 4).
+
+## 2. Assets
+
+| Asset | File | Kind |
+|---|---|---|
+| Full bird (rig) | `frontend/src/mascot/rig/magpie.json`, `.atlas` and `.png` | Spine 4.2 cutout rig, animated |
+| Head mark | `frontend/src/mascot/rig/magpie-mark.png` | static PNG, round head plus beak |
+| Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | head on a sun disc |
+| Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
+| Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
+
+In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the PNGs directly:
+- `<Magpie mood="idle" size={64} />` gives the full animated bird.
+- `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
+- `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot hop.
+
+## 3. Usage levels
+
+There are three levels, and every appearance of the magpie belongs to exactly one of them.
+
+![Usage levels, Sunrise](mascot/sheets/usage-light.png)
+![Usage levels, Sunset](mascot/sheets/usage-dark.png)
+
+### Level 1: Mark (the head)
+
+The head means **"something is here for you"**. It is static and never animated by the rig. A short CSS peek-in or hover tilt on the whole image is allowed.
+
+| Use | Size | Background |
+|---|---|---|
+| Favicon / touch icon | 16, 32, 64, 180 | sun disc (baked in) |
+| Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
+| "Jobs to review" stat tile | 30px | sun tile, top-right corner |
+| Inline empty state | 20px | 28px `stage` disc |
+
+- Put it only beside a count of **new** things, or in a one-line empty state. It never decorates headings, buttons or menus.
+- The minimum height is 16px. Above 32px, use a Level 2 or 3 bird instead of scaling up the mark.
+
+### Level 2: Signature (the full bird, animated)
+
+The bird is the app's **status character**. Its mood always means something.
+
+| Use | Bird | Stage disc |
+|---|---|---|
+| Worker pill (top bar) | 40px | 42px |
+| Worker panel header | 72px | 84px |
+| Page empty state | 64px | 84px |
+
+- It always stands on a stage disc, 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
+- The animated bird's minimum size is **40px**. Below that, use the mark.
+- Use the page empty state only for genuinely empty collections. Never use it for a missing field or as decoration.
+
+### Level 3: Illustration (large, still or celebrating)
+
+Level 3 covers dialogs and documentation, where the bird is the subject.
+
+| Use | Bird | Stage disc |
+|---|---|---|
+| Support dialog | 80px | 96px |
+| README / docs / onboarding (future) | 96 to 200px | about 1.15× |
+
+- It is crisp up to **200px** CSS on 2× screens, because the atlas is drawn at half the source resolution. For bigger art, raise `OUT_SCALE` in `cut_parts.py` and rebuild.
+- It may celebrate **once** on a real win, such as the first accepted offer. Otherwise it idles.
+
+## 4. Backgrounds
+
+![Allowed and forbidden backgrounds](mascot/sheets/backgrounds.png)
+
+**Allowed:**
+- The **full bird** stands only on the feather stage family:
+  - `--stage`: idle, working, loading;
+  - `--stage-warn`: queued;
+  - `--stage-danger`: error.
+  
+  In Sunset, `--stage` is a brighter periwinkle, which is what keeps the black bird readable on the dark ink-violet UI.
+- The **head mark** stands on `--sun` (pills, tile, favicon) or on a small `--stage` disc (inline empty state).
+
+**Forbidden:**
+- The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage. Black on ink violet disappears.
+- `--accent-fill` or any feather-blue fill. It fights the wing and breaks the Two Lights rule.
+- Black or near-black grounds.
+- Gradients, photos, patterns or illustrations behind the bird.
+- The full bird on sun. Sun belongs to the head and means "new".
+- More than one magpie inside one component.
+
+**Clear space:** keep at least 1/8 of the bird's size free on every side of the stage disc. Nothing may overlap the bird except the worker job count badge on the pill.
+
+## 5. Moods and motion
+
+![Every animation, frame by frame](mascot/sheets/moods.png)
+
+| Animation | App state | Length | What happens | Stage |
+|---|---|---|---|---|
+| `idle` | queue empty | 4.0s loop | slow breath, a glance up, a tail flick | `stage` |
+| `working` | a job is running | 1.2s loop | leans over a sheet of paper and pecks twice per beat | `stage` |
+| `queued` | jobs are waiting | 2.6s loop | sits back watching two floating envelopes | `stage-warn` |
+| `error` | the worker can't be reached | 3.2s loop | shiver, squinted eye, drooping head, sweat drop | `stage-danger` |
+| `loading` | first status not yet in | 2.4s loop | looks one way, then the other | `stage` |
+| `celebrate` | queue drained / first accepted offer | 1.1s once | crouch, hop with a double flap, happy eyes, open beak, sparkles | as the mood |
+| `blink` | overlay on idle, working, queued and loading | every 4.6s | the eye squashes shut for 0.2s | |
+
+Rules:
+- **One mood at a time.** A mood change crossfades over 0.25s. Never cut between moods.
+- **Celebrate only on a real completion.** The worker celebrates after the queue has stayed empty for 2s following real work. The support dialog celebrates once for an accepted offer. Never loop it, and never trigger it on page load or a click.
+- **At most two animated birds on screen.** In practice that is the worker pill plus one page-level bird. All birds share one `requestAnimationFrame` loop, and birds that are scrolled away or in a hidden tab don't tick.
+- **Reduced motion** (`prefers-reduced-motion: reduce`):
+  - every bird renders one still frame of its mood (for error, the frame with the drop showing);
+  - `celebrate` is skipped and reports done straight away;
+  - CSS peeks on the mark collapse to 1ms through the global rule in `index.css`.
+- Motion is always character motion: breathing, pecking, looking. The bird never moves around the layout or leaves its stage.
+
+## 6. Do's and don'ts
+
+**Do:**
+- Use `<Magpie>` for every appearance, at the sizes in section 3.
+- Put the full bird on a stage disc, and switch the disc's colour with the worker mood.
+- Keep the bird facing left. Place it on the right of a counter so it looks at the number.
+- Let the mood carry the meaning, and keep the copy next to it plain.
+
+**Don't:**
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, crop the head of, or mirror the bird.
+- Add speech bubbles, accessories, text or props beyond the rig's own (paper, envelopes, drop, sparkles).
+- Use the head on anything that isn't new or empty, or the full bird on sun.
+- Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
+- Animate the bird with CSS transforms on its parts. All rig motion lives in the Spine animations.
+
+## 7. How the rig is made, and how to change it
+
+The pipeline is deterministic: the same inputs give the same files.
+
+```
+prompts.md ──(image model)──▶ source/magpie-master.png, source/props-sheet.png
+             uv run design/mascot/tools/cut_parts.py  ──▶ design/mascot/parts/*.png + parts.json
+             uv run design/mascot/tools/build_rig.py  ──▶ frontend/src/mascot/rig/* , public favicons,
+                                                         design/mascot/spine/ (Spine Editor bundle)
+```
+
+- **`cut_parts.py`** classifies the flat master art by colour and cuts the rig parts:
+  - body, head disc, beak (split for the open beak), eye, pupil, wing, tail and both legs;
+  - hidden fills under the wing and tail extensions, so moving parts never show holes;
+  - the happy-eye arc, drawn procedurally;
+  - the props, keyed from chroma green.
+
+  It writes `_check-assembled.png` and `_check-exploded.png` for a visual check.
+- **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
+- **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
+  - `?view=strips`: frame-by-frame filmstrips;
+  - `?view=live`: every mood looping, with a celebrate button;
+  - `?view=usage` and `?view=backgrounds`: what the sheets in this guide were rendered from.
+
+  Add `&theme=dark` for Sunset.
+- **Player:** `frontend/src/mascot/spine/` is a small in-house Canvas2D player with no dependencies.
+  - It supports bones, region attachments, and rotate/translate/scale/attachment/rgba (alpha) timelines with linear, stepped and bezier curves.
+  - It throws on anything else (meshes, IK, shear, rotated atlas regions), so an unsupported rig fails loudly.
+  - The official Spine runtimes are not used. Their licence requires a Spine Editor licence and doesn't fit this repo's GPLv3.
+- **Spine Editor:** in the Editor, use *Import Data* on `design/mascot/spine/magpie.json`. Images resolve from `./images/`.
+  - If you edit the rig in the Editor, export JSON 4.2 plus the atlas, with no rotation, no whitespace stripping and no meshes, into `frontend/src/mascot/rig/`.
+  - Then stop running `build_rig.py`, or port your changes back into it, because it overwrites those files.
+
+### Changing the art
+
+1. Generate new art from a prompt in the same style and log the prompt and model in `mascot/prompts.md`.
+2. Replace `source/magpie-master.png`.
+3. If the art's geometry moved, re-measure the geometry constants at the top of `cut_parts.py`:
+   - `HEAD_C` / `HEAD_R`: the head circle;
+   - `BEAK_X`: the beak cut;
+   - `SEAM`: the wing/tail seam.
+4. Rebuild with both scripts.
+5. Check the `_check-*` images and the preview, at 40px and at 200px.
+6. Re-render the sheets in `design/mascot/sheets/` from the preview views with 2× screenshots.

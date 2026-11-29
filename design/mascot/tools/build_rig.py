@@ -1,0 +1,609 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pillow>=10"]
+# ///
+"""Build the magpie's Spine 4.2 rig (skeleton JSON + atlas) and brand images.
+
+    uv run design/mascot/tools/build_rig.py
+
+Reads ``design/mascot/parts/`` (written by ``cut_parts.py``) and writes:
+
+* ``frontend/src/mascot/rig/magpie.json``: Spine 4.2 skeleton, skin and animations
+* ``frontend/src/mascot/rig/magpie.atlas`` + ``magpie.png``: Spine atlas, one page
+* ``frontend/src/mascot/rig/magpie-mark.png`` + ``mark.ts``: static head mark and its ratio
+* ``frontend/public/favicon.png`` / ``apple-touch-icon.png``: head on a sun disc
+* ``design/mascot/spine/``: a copy of the skeleton, atlas and images for the Spine Editor
+  (Import Data -> magpie.json)
+
+Everything here is the single source of truth for the rig: bone layout, draw
+order and every animation are written in code below, so a rebuild is
+deterministic and reviewable. Coordinates are authored in *source* pixels of
+``magpie-master.png`` (y down) and converted to skeleton units (atlas pixels,
+y up) by ``P()``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+REPO = Path(__file__).resolve().parents[3]
+PARTS = REPO / "design" / "mascot" / "parts"
+SPINE_COPY = REPO / "design" / "mascot" / "spine"
+RIG = REPO / "frontend" / "src" / "mascot" / "rig"
+PUBLIC = REPO / "frontend" / "public"
+
+SUN = (246, 184, 41)  # --sun
+
+parts = json.loads((PARTS / "parts.json").read_text())
+S = parts["_meta"]["out_scale"]  # source px -> skeleton units
+ORIGIN = (440.0, 798.0)  # source px of the skeleton root: on the ground, between the feet
+
+# The fixed frame every animation fits in (source px). The player fits this box
+# into the canvas, so the bird never rescales between moods.
+FRAME = (90.0, 100.0, 910.0, 820.0)
+
+
+def P(sx: float, sy: float) -> tuple[float, float]:
+    """Source pixel -> skeleton coordinates (y up)."""
+    return (round((sx - ORIGIN[0]) * S, 2), round((ORIGIN[1] - sy) * S, 2))
+
+
+# --------------------------------------------------------------------------- bones
+# name: (parent, world position in source px). Setup pose has no rotation/scale,
+# so a bone's local position is simply world - parent world.
+BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
+    "root": (None, ORIGIN),
+    "bird": ("root", ORIGIN),  # hop and crouch
+    "body": ("bird", (450, 650)),  # hips: lean, breathe, ruffle
+    "head": ("body", (372, 292)),  # the head disc's own centre, so it turns seamlessly
+    "eye": ("head", (348, 256)),
+    "pupil": ("eye", (345, 255)),
+    "jaw": ("head", (268, 274)),  # lower beak, hinged at its base
+    "wing": ("body", (410, 372)),  # shoulder
+    # Hinged at the wing tip, where the tail's outer edge meets the wing, so a
+    # flick never shows a step there; the root's other end swings under the body.
+    "tail": ("body", (770, 628)),
+    "leg-front": ("bird", tuple(parts["leg-front"]["hip"])),
+    "leg-back": ("bird", tuple(parts["leg-back"]["hip"])),
+    "shadow": ("root", (470, 800)),
+    # Props hang off the root so they stay put while the bird hops.
+    "paper": ("root", (160, 505)),
+    "env1": ("root", (700, 215)),
+    "env2": ("root", (820, 330)),
+    "drop": ("head", (490, 222)),
+    "spark1": ("root", (215, 165)),
+    "spark2": ("root", (560, 150)),
+    "spark3": ("root", (140, 370)),
+}
+
+# Draw order, back to front: slot -> (bone, setup attachment or None, attachments).
+SLOTS: list[tuple[str, str, str | None, list[str]]] = [
+    ("shadow", "shadow", "shadow", ["shadow"]),
+    ("env1", "env1", None, ["envelope"]),
+    ("env2", "env2", None, ["envelope"]),
+    ("tail", "tail", "tail", ["tail"]),
+    ("leg-back", "leg-back", "leg-back", ["leg-back"]),
+    ("leg-front", "leg-front", "leg-front", ["leg-front"]),
+    ("body", "body", "body", ["body"]),
+    ("head", "head", "head", ["head"]),
+    ("eye", "eye", "eye", ["eye", "eye-happy"]),
+    ("pupil", "pupil", "pupil", ["pupil"]),
+    ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
+    ("beak-upper", "head", "beak-upper", ["beak-upper"]),
+    ("wing", "wing", "wing", ["wing"]),
+    ("paper", "paper", None, ["paper"]),
+    ("drop", "drop", None, ["drop"]),
+    ("spark1", "spark1", None, ["sparkle"]),
+    ("spark2", "spark2", None, ["sparkle"]),
+    ("spark3", "spark3", None, ["sparkle"]),
+]
+
+# Props are centred on their bone; their setup rotation (degrees) gives them a
+# hand-placed tilt.
+PROP_ROTATION = {"paper": 6.0, "envelope": -8.0, "drop": 0.0, "sparkle": 0.0}
+
+
+def make_shadow() -> None:
+    """A soft flat ground shadow, drawn in the same flat style as the art."""
+    w, h, ss = 240, 26, 4
+    im = Image.new("L", (int(w * S * ss), int(h * S * ss)), 0)
+    ImageDraw.Draw(im).ellipse((0, 0, im.width - 1, im.height - 1), fill=255)
+    im = im.resize((int(w * S), int(h * S)), Image.Resampling.BOX)
+    rgba = Image.new("RGBA", im.size, (22, 22, 26, 0))
+    rgba.putalpha(im.point(lambda v: v * 30 // 255))  # ~12% ink
+    rgba.save(PARTS / "shadow.png", optimize=True)
+    parts["shadow"] = {"x": 0.0, "y": 0.0, "w": im.width, "h": im.height, "prop": True}
+
+
+# --------------------------------------------------------------------------- atlas
+def pack_atlas(names: list[str]) -> tuple[Image.Image, dict[str, tuple[int, int, int, int]]]:
+    """Shelf-pack the part images (tallest first) into one page."""
+    pad, width = 2, 512
+    imgs = {n: Image.open(PARTS / f"{n}.png") for n in names}
+    order = sorted(names, key=lambda n: (-imgs[n].height, n))
+    x = y = shelf = pad
+    rects: dict[str, tuple[int, int, int, int]] = {}
+    for n in order:
+        im = imgs[n]
+        if x + im.width + pad > width:
+            x, y, shelf = pad, y + shelf + pad, 0
+        rects[n] = (x, y, im.width, im.height)
+        x += im.width + pad
+        shelf = max(shelf, im.height)
+    height = y + shelf + pad
+    page = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    for n, (rx, ry, _, _) in rects.items():
+        page.alpha_composite(imgs[n], (rx, ry))
+    return page, rects
+
+
+def atlas_text(page: Image.Image, rects: dict[str, tuple[int, int, int, int]]) -> str:
+    lines = ["magpie.png", f"size:{page.width},{page.height}", "filter:Linear,Linear"]
+    for n in sorted(rects):
+        x, y, w, h = rects[n]
+        lines += [n, f"bounds:{x},{y},{w},{h}"]
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------- skeleton
+def bone_json() -> list[dict]:
+    out = []
+    for name, (parent, world) in BONES.items():
+        b: dict = {"name": name}
+        if parent:
+            b["parent"] = parent
+            pw = BONES[parent][1]
+            x, y = (world[0] - pw[0]) * S, (pw[1] - world[1]) * S
+            if round(x, 2):
+                b["x"] = round(x, 2)
+            if round(y, 2):
+                b["y"] = round(y, 2)
+        out.append(b)
+    return out
+
+
+def attachment(name: str, bone: str) -> dict:
+    p = parts[name]
+    a: dict = {"width": p["w"], "height": p["h"]}
+    if p.get("prop"):
+        rot = PROP_ROTATION.get(name, 0.0)
+        if rot:
+            a["rotation"] = rot
+        return a
+    # Placed where the part sits in the master art.
+    cx = p["x"] + p["w"] / S / 2
+    cy = p["y"] + p["h"] / S / 2
+    bx, by = BONES[bone][1]
+    a["x"] = round((cx - bx) * S, 2)
+    a["y"] = round((by - cy) * S, 2)
+    return a
+
+
+# --------------------------------------------------------------------------- curves
+# Cubic bezier easings, as (x1, y1, x2, y2) on the unit square.
+EASE = {
+    "inout": (0.45, 0.0, 0.55, 1.0),
+    "out": (0.16, 1.0, 0.3, 1.0),  # --ease-out
+    "in": (0.55, 0.0, 0.9, 0.4),
+    "spring": (0.34, 1.4, 0.64, 1.0),  # --ease-spring
+}
+
+
+def curve(t0: float, v0: float, t1: float, v1: float, ease: str) -> list[float]:
+    """Spine 4 bezier: control points in absolute time/value units."""
+    x1, y1, x2, y2 = EASE[ease]
+    dt, dv = t1 - t0, v1 - v0
+    return [
+        round(t0 + x1 * dt, 4),
+        round(v0 + y1 * dv, 4),
+        round(t0 + x2 * dt, 4),
+        round(v0 + y2 * dv, 4),
+    ]
+
+
+def keys1(frames: list[tuple], field: str = "value") -> list[dict]:
+    """[(time, value, ease?), ...] -> a one-value Spine timeline (rotate)."""
+    out = []
+    for i, f in enumerate(frames):
+        t, v = f[0], f[1]
+        k: dict = {"time": round(t, 4), field: v}
+        ease = f[2] if len(f) > 2 else "inout"
+        if i + 1 < len(frames):
+            nt, nv = frames[i + 1][0], frames[i + 1][1]
+            if ease == "stepped":
+                k["curve"] = "stepped"
+            elif ease != "linear":
+                k["curve"] = curve(t, v, nt, nv, ease)
+        out.append(k)
+    return out
+
+
+def keys2(frames: list[tuple], fx: str = "x", fy: str = "y") -> list[dict]:
+    """[(time, x, y, ease?), ...] -> a two-value timeline (translate, scale)."""
+    out = []
+    for i, f in enumerate(frames):
+        t, x, y = f[0], f[1], f[2]
+        k: dict = {"time": round(t, 4), fx: x, fy: y}
+        ease = f[3] if len(f) > 3 else "inout"
+        if i + 1 < len(frames):
+            nt, nx, ny = frames[i + 1][0], frames[i + 1][1], frames[i + 1][2]
+            if ease == "stepped":
+                k["curve"] = "stepped"
+            elif ease != "linear":
+                k["curve"] = curve(t, x, nt, nx, ease) + curve(t, y, nt, ny, ease)
+        out.append(k)
+    return out
+
+
+def show(slot_att: dict[str, str | None], t: float = 0.0) -> dict:
+    return {s: {"attachment": [{"time": t, "name": a}]} for s, a in slot_att.items()}
+
+
+# --------------------------------------------------------------------------- animations
+def anim_idle() -> dict:
+    """Slow breath, a glance up, an occasional tail flick."""
+    d = 4.0
+    return {
+        "bones": {
+            "body": {
+                "scale": keys2([(0, 1, 1), (2.0, 0.99, 1.025), (d, 1, 1)]),
+            },
+            "head": {
+                "rotate": keys1([(0, 0), (0.9, 0), (1.3, -4), (2.0, -4), (2.4, 0), (d, 0)]),
+            },
+            "pupil": {
+                "translate": keys2(
+                    [(0, 0, 0), (0.9, 0, 0), (1.3, 1, 1.5), (2.0, 1, 1.5), (2.4, 0, 0), (d, 0, 0)]
+                ),
+            },
+            "tail": {
+                "rotate": keys1(
+                    [(0, 0), (2.8, 0, "out"), (2.95, 9, "inout"), (3.15, -3), (3.45, 0), (d, 0)]
+                ),
+            },
+        }
+    }
+
+
+def anim_blink() -> dict:
+    """Overlay track: a quick blink every few seconds (eye squashes to a line)."""
+    return {
+        "bones": {
+            "eye": {
+                "scale": keys2(
+                    [
+                        (0, 1, 1),
+                        (3.9, 1, 1, "in"),
+                        (3.98, 1, 0.12, "out"),
+                        (4.12, 1, 1),
+                        (4.6, 1, 1),
+                    ]
+                ),
+            }
+        }
+    }
+
+
+def anim_working() -> dict:
+    """Pecks at its notes: lean in, two quick taps per beat."""
+    d = 1.2
+    tap = [(0, 2), (0.12, 7, "out"), (0.3, 2), (0.6, 2), (0.72, 7, "out"), (0.9, 2), (d, 2)]
+    return {
+        "slots": show({"paper": "paper"}),
+        "bones": {
+            "body": {
+                "rotate": keys1(
+                    [
+                        (0, 9),
+                        (0.12, 12, "out"),
+                        (0.3, 9),
+                        (0.6, 9),
+                        (0.72, 12, "out"),
+                        (0.9, 9),
+                        (d, 9),
+                    ]
+                )
+            },
+            "head": {"rotate": keys1(tap)},
+            "pupil": {"translate": keys2([(0, -2, -2), (d, -2, -2)])},
+            "tail": {"rotate": keys1([(0, -2), (0.3, 2), (0.6, -2), (0.9, 2), (d, -2)])},
+            "paper": {
+                "rotate": keys1(
+                    [(0, 0), (0.12, -3, "out"), (0.4, 0), (0.72, -3, "out"), (1.0, 0), (d, 0)]
+                ),
+            },
+        },
+    }
+
+
+def anim_queued() -> dict:
+    """Sits back and watches the letters waiting to go."""
+    d = 2.6
+    return {
+        "slots": show({"env1": "envelope", "env2": "envelope"}),
+        "bones": {
+            "body": {"rotate": keys1([(0, -3), (1.3, -4), (d, -3)])},
+            "head": {"rotate": keys1([(0, -6), (1.3, -4), (d, -6)])},
+            "pupil": {"translate": keys2([(0, 2.5, 2.5), (d, 2.5, 2.5)])},
+            "tail": {"rotate": keys1([(0, 0), (1.3, 3), (d, 0)])},
+            "env1": {
+                "translate": keys2([(0, 0, 0), (1.3, 0, 7), (d, 0, 0)]),
+                "rotate": keys1([(0, -5), (1.3, 4), (d, -5)]),
+            },
+            "env2": {
+                "translate": keys2([(0, 0, 6), (1.3, 0, 0), (d, 0, 6)]),
+                "rotate": keys1([(0, 5), (1.3, -4), (d, 5)]),
+            },
+        },
+    }
+
+
+def anim_error() -> dict:
+    """Ruffled and worried: a shiver, squinted eye, drooping head, a sweat drop."""
+    d = 3.2
+    shiver = [(0, 0), (0.08, -2.5), (0.16, 2.5), (0.24, -2), (0.32, 2), (0.4, 0), (d, 0)]
+    return {
+        "slots": {
+            "drop": {
+                "attachment": [{"time": 0, "name": "drop"}],
+                "rgba": [
+                    {"time": 0, "color": "ffffff00"},
+                    {"time": 0.5, "color": "ffffffff"},
+                    {"time": 2.2, "color": "ffffffff"},
+                    {"time": 2.8, "color": "ffffff00"},
+                    {"time": d, "color": "ffffff00"},
+                ],
+            }
+        },
+        "bones": {
+            "body": {
+                "rotate": keys1(shiver),
+                "scale": keys2([(0, 1.03, 1.0), (d, 1.03, 1.0)]),
+            },
+            "head": {"rotate": keys1([(0, 4), (1.6, 6), (d, 4)])},
+            "eye": {"scale": keys2([(0, 1, 0.6), (d, 1, 0.6)])},
+            "pupil": {"translate": keys2([(0, 0, -2), (d, 0, -2)])},
+            "wing": {"rotate": keys1([(0, -4), (d, -4)])},
+            "tail": {"rotate": keys1([(0, -4), (d, -4)])},
+            "drop": {
+                "translate": keys2([(0, 0, 4), (0.5, 0, 0), (2.8, 0, -22, "in"), (d, 0, -22)])
+            },
+        },
+    }
+
+
+def anim_loading() -> dict:
+    """Checking on the worker: looks one way, then the other."""
+    d = 2.4
+    return {
+        "bones": {
+            "head": {"rotate": keys1([(0, -6), (0.5, -6), (0.8, 5), (1.4, 5), (1.7, -6), (d, -6)])},
+            "pupil": {
+                "translate": keys2(
+                    [
+                        (0, 2, 1),
+                        (0.5, 2, 1),
+                        (0.8, -2.5, -1),
+                        (1.4, -2.5, -1),
+                        (1.7, 2, 1),
+                        (d, 2, 1),
+                    ]
+                )
+            },
+            "bird": {
+                "translate": keys2([(0, 0, 0), (0.6, 0, 3), (1.2, 0, 0), (1.8, 0, 3), (d, 0, 0)])
+            },
+            "tail": {"rotate": keys1([(0, 2), (1.2, -2), (d, 2)])},
+        }
+    }
+
+
+def anim_celebrate() -> dict:
+    """A batch finished: crouch, hop with a double flap, happy eyes, sparkles."""
+    d = 1.1
+    spark = {
+        "scale": keys2(
+            [
+                (0, 0, 0),
+                (0.18, 0, 0, "spring"),
+                (0.45, 1.15, 1.15),
+                (0.85, 0.9, 0.9, "in"),
+                (1.05, 0, 0),
+                (d, 0, 0),
+            ]
+        ),
+        "rotate": keys1([(0, 0), (0.18, 0), (1.05, 70), (d, 70)]),
+    }
+    late = {
+        "scale": keys2(
+            [
+                (0, 0, 0),
+                (0.3, 0, 0, "spring"),
+                (0.55, 1.0, 1.0),
+                (0.9, 0.8, 0.8, "in"),
+                (1.08, 0, 0),
+                (d, 0, 0),
+            ]
+        ),
+        "rotate": keys1([(0, 0), (0.3, 0), (1.08, -60), (d, -60)]),
+    }
+    return {
+        "slots": {
+            "eye": {
+                "attachment": [
+                    {"time": 0, "name": "eye"},
+                    {"time": 0.08, "name": "eye-happy"},
+                    {"time": 0.95, "name": "eye"},
+                ]
+            },
+            "pupil": {
+                "attachment": [
+                    {"time": 0, "name": "pupil"},
+                    {"time": 0.08, "name": None},
+                    {"time": 0.95, "name": "pupil"},
+                ]
+            },
+            **show({"spark1": "sparkle", "spark2": "sparkle", "spark3": "sparkle"}),
+        },
+        "bones": {
+            "bird": {
+                "translate": keys2(
+                    [
+                        (0, 0, 0),
+                        (0.1, 0, -4, "out"),
+                        (0.36, 0, 34, "out"),
+                        (0.62, 0, 0, "in"),
+                        (0.72, 0, 3, "out"),
+                        (0.84, 0, 0),
+                        (d, 0, 0),
+                    ]
+                )
+            },
+            "body": {
+                "scale": keys2(
+                    [
+                        (0, 1, 1),
+                        (0.1, 1.04, 0.94, "out"),
+                        (0.3, 0.97, 1.04),
+                        (0.62, 1.04, 0.95, "out"),
+                        (0.8, 1, 1),
+                        (d, 1, 1),
+                    ]
+                )
+            },
+            "head": {"rotate": keys1([(0, 0), (0.15, -5), (0.85, -5), (d, 0)])},
+            "jaw": {"rotate": keys1([(0, 0), (0.15, 16, "out"), (0.8, 16), (0.95, 0), (d, 0)])},
+            "wing": {
+                "rotate": keys1(
+                    [
+                        (0, 0),
+                        (0.18, 30, "out"),
+                        (0.3, 8),
+                        (0.44, 30, "out"),
+                        (0.62, 6),
+                        (0.8, 0),
+                        (d, 0),
+                    ]
+                )
+            },
+            # The tail dips as a counterweight while the wings go up.
+            "tail": {"rotate": keys1([(0, 0), (0.3, -7, "out"), (0.8, 0), (d, 0)])},
+            "leg-front": {
+                "rotate": keys1([(0, 0), (0.2, 0), (0.36, -14, "out"), (0.6, 0), (d, 0)])
+            },
+            "leg-back": {"rotate": keys1([(0, 0), (0.2, 0), (0.36, -10, "out"), (0.6, 0), (d, 0)])},
+            "shadow": {
+                "scale": keys2([(0, 1, 1), (0.36, 0.7, 0.7, "out"), (0.62, 1, 1), (d, 1, 1)])
+            },
+            "spark1": spark,
+            "spark2": late,
+            "spark3": {**spark, "rotate": keys1([(0, 0), (0.18, 0), (1.05, -50), (d, -50)])},
+        },
+    }
+
+
+ANIMATIONS = {
+    "idle": anim_idle,
+    "working": anim_working,
+    "queued": anim_queued,
+    "error": anim_error,
+    "loading": anim_loading,
+    "celebrate": anim_celebrate,
+    "blink": anim_blink,
+}
+
+
+# --------------------------------------------------------------------------- brand images
+def brand_images() -> None:
+    mark = Image.open(PARTS / "mark.png")
+    # Static head mark for the counters and stat tile: trimmed, 4x a 32px display.
+    m = mark.crop(mark.getbbox())
+    h = 128
+    m = m.resize((round(m.width * h / m.height), h), Image.Resampling.LANCZOS)
+    m.save(RIG / "magpie-mark.png", optimize=True)
+    (RIG / "mark.ts").write_text(
+        "// Generated by design/mascot/tools/build_rig.py. Do not edit.\n"
+        "/** Width / height of magpie-mark.png. */\n"
+        f"export const MARK_RATIO = {m.width} / {m.height}\n"
+    )
+
+    # Favicons: the head rising out of the bottom of a sun disc.
+    def icon(size: int) -> Image.Image:
+        ss = 4
+        big = size * ss
+        disc = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(disc).ellipse((0, 0, big - 1, big - 1), fill=255)
+        art = Image.new("RGBA", (big, big), (*SUN, 255))
+        # The round head sits low in the disc, its chin sinking below the rim.
+        k = big * 0.8 / m.width
+        head = m.resize((round(m.width * k), round(m.height * k)), Image.Resampling.LANCZOS)
+        art.alpha_composite(
+            head, ((big - head.width) // 2 + big // 40, (big - head.height) // 2 + big // 10)
+        )
+        art.putalpha(disc)
+        return art.resize((size, size), Image.Resampling.LANCZOS)
+
+    icon(64).save(PUBLIC / "favicon.png", optimize=True)
+    icon(180).save(PUBLIC / "apple-touch-icon.png", optimize=True)
+
+
+def main() -> None:
+    RIG.mkdir(parents=True, exist_ok=True)
+    make_shadow()
+    names = sorted({a for _, _, _, atts in SLOTS for a in atts})
+    page, rects = pack_atlas(names)
+    page.save(RIG / "magpie.png", optimize=True)
+    atlas = atlas_text(page, rects)
+    (RIG / "magpie.atlas").write_text(atlas)
+
+    fx0, fy0 = P(FRAME[0], FRAME[3])
+    fx1, fy1 = P(FRAME[2], FRAME[1])
+    skin: dict = {}
+    for slot, bone, _, atts in SLOTS:
+        skin[slot] = {a: attachment(a, bone) for a in atts}
+    skeleton = {
+        "skeleton": {
+            "spine": "4.2.0",
+            "x": fx0,
+            "y": fy0,
+            "width": round(fx1 - fx0, 2),
+            "height": round(fy1 - fy0, 2),
+            "images": "./images/",
+            "audio": "",
+        },
+        "bones": bone_json(),
+        "slots": [
+            {"name": s, "bone": b, **({"attachment": a} if a else {})} for s, b, a, _ in SLOTS
+        ],
+        "skins": [{"name": "default", "attachments": skin}],
+        "animations": {name: fn() for name, fn in ANIMATIONS.items()},
+    }
+    body = json.dumps(skeleton, separators=(",", ":"))
+    skeleton["skeleton"]["hash"] = hashlib.sha1((body + atlas).encode()).hexdigest()[:12]
+    # Compact: it ships in the app bundle. The Spine Editor reads it as is.
+    (RIG / "magpie.json").write_text(json.dumps(skeleton, separators=(",", ":")) + "\n")
+
+    # Spine Editor import bundle: skeleton + loose images + atlas.
+    if SPINE_COPY.exists():
+        shutil.rmtree(SPINE_COPY)
+    (SPINE_COPY / "images").mkdir(parents=True)
+    for n in names:
+        shutil.copy(PARTS / f"{n}.png", SPINE_COPY / "images" / f"{n}.png")
+    shutil.copy(RIG / "magpie.json", SPINE_COPY / "magpie.json")
+    shutil.copy(RIG / "magpie.atlas", SPINE_COPY / "magpie.atlas")
+    shutil.copy(RIG / "magpie.png", SPINE_COPY / "magpie.png")
+
+    brand_images()
+    print(
+        f"atlas {page.width}x{page.height}, {len(names)} regions, "
+        f"{len(ANIMATIONS)} animations -> {RIG.relative_to(REPO)}"
+    )
+
+
+if __name__ == "__main__":
+    main()

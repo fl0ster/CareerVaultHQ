@@ -34,7 +34,7 @@ Success looks like this: the user gets a focused CV in place of a generic one, a
 
 ## Brand Commitments
 - Name: Pica. Tagline: "Your job search organised. Fully Yours."
-- **The magpie mascot is binding.** It's a round, flat-coloured bird (`frontend/src/mascot/Magpie.tsx`), used as the brand mark (head only) and as the animated worker-status character with moods: idle, working, queued, error, loading.
+- **The magpie mascot is binding.** It's a minimal, flat black, white and blue bird (`frontend/src/mascot/Magpie.tsx`). It's used as the brand mark (head only) and as the Spine-animated worker-status character, with moods idle, working, queued, error and loading plus a celebration hop. The rules for using it are in `design/mascot-brand-guide.md`.
 - The UI is meant to be bespoke, not a generic admin template.
 
 ## Evidence on Hand

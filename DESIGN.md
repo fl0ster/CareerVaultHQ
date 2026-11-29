@@ -48,12 +48,6 @@ colors:
   tip-bg: "#110f26"
   tip-fg: "#cfc8ea"
   tip-action: "#f8c64a"
-  mag-ink: "#1f2142"
-  mag-ink-2: "#2d305e"
-  mag-white: "#fffdfa"
-  mag-sheen: "#3557d6"
-  mag-sheen-2: "#7d5ce8"
-  mag-cheek: "#f7aaa0"
   stage: "#e6e9fc"
   stage-warn: "#fdf0c9"
   stage-danger: "#fbe1e6"
@@ -250,7 +244,7 @@ Pica is a flat, saturated field of colour, lit like the sky at either end of the
 
 It is an operate-mode app shell, dense and calm. The world is carried by type, palette, density and one signature move, not by decoration. Headings and big numbers are set in heavy Bricolage Grotesque, so the page reads as confident and a little playful. Every control is a pill and every container is a generously curved rectangle. Depth comes only from tone steps: canvas, sidebar, surface and surface-2 sit at different lightnesses and do the work a shadow would do elsewhere. Hairlines appear only where tone alone cannot separate two things.
 
-The magpie is the brand. It appears as a head against a sun disc in the brand mark, it peeks out of the sun-yellow new-jobs counter and the sun stat tile wherever something shiny has arrived, and it sits on a pale feather stage as the worker-status character and in empty states. There are no forest, landscape or scenery motifs. The golden-hour idea lives entirely in the palette.
+The magpie is the brand: a minimal, flat, black-white-and-blue bird with a pointed beak and a long tail. It appears as a head against a sun disc in the favicon, it peeks out of the sun-yellow new-jobs counter and the sun stat tile wherever something shiny has arrived, and it stands on a pale feather stage as the animated worker-status character and in empty states. The full rules are in [`design/mascot-brand-guide.md`](design/mascot-brand-guide.md). There are no forest, landscape or scenery motifs. The golden-hour idea lives entirely in the palette.
 
 **Key Characteristics:**
 - Flat by rule: every shadow token is `none`; depth is tone.
@@ -291,7 +285,7 @@ Each status is a pair (tinted `-bg` with readable `-fg`) plus a `-solid` for dot
 - **Timeline**: positions alternate teal and orchid, education is sun (hatched) and certificates coral. Gaps are neutral, the scroll pointer and selection ring are feather, and tooltips use the ink tooltip. The peach pair (`peach-bg`, `peach-fg`) is unused and kept only as a token. Use the pairs for badges and pills, the solids for marks.
 
 ### Mascot
-The magpie is drawn only from `mag-ink`, `mag-ink-2`, `mag-white`, `mag-sheen`, `mag-sheen-2` (the cobalt-to-violet iridescence) and `mag-cheek`. It is flat-coloured; do not recolour it per surface.
+The magpie is raster art in three fixed colours: magpie black `#16161a`, magpie white `#fffdf9` and magpie blue `#12338e`. It doesn't follow the theme and is never recoloured. It has no colour tokens, and theme contrast comes from the `stage` disc it stands on. The full bird is a Spine cutout rig played on a canvas (`frontend/src/mascot/rig`, built by `design/mascot/tools/build_rig.py`), and the head is a static image. Sizes, backgrounds and motion rules are in `design/mascot-brand-guide.md`.
 
 ### Named Rules
 **The Two Lights Rule.** Sun yellow means "press this" or "this is new"; feather blue means "you are here". A colour never borrows the other's job: a current page is never yellow, a primary action is never blue.
@@ -397,7 +391,7 @@ A 24px-radius `surface` card in the sidebar that links to the dashboard. It hold
 One segmented band of headline numbers: tiles on `surface` with 46px display numerals and 13.5px labels, 3px canvas seams, 24px outer radius. The "Jobs to review" tile turns sun with sun-ink text when there are new jobs, and the magpie head (30px) watches from its top-right corner, peeking in with a spring and tilting on hover.
 
 ### The Magpie Signature
-On a sun background, the magpie head means "something is here for you" and appears in these places only: the brand mark (the head against a 32px sun disc), the sun nav counters for new jobs and an overdue Employment journal (a sun pill with the head peeking out at its left edge, hidden on the rail), and the sun stat tile. The full-bodied magpie is the worker-status character on the pale feather `stage` disc, which turns pale sun when queued and rose when in error.
+On a sun background, the magpie head means "something is here for you" and appears in these places only: the favicon (the head rising out of a sun disc), the sun nav counters for new jobs and an overdue Employment journal (a sun pill with the head peeking out at its right edge, looking at the count, hidden on the rail), and the sun stat tile. The full-bodied magpie is the worker-status character on the pale feather `stage` disc, which turns pale sun when queued and rose when in error. It has one Spine animation per mood (idle, working, queued, error, loading), blinks on top of them, and hops once (`celebrate`) when a busy queue drains. The full bird always stands on a stage disc, including the support dialog's 96px one, because the black bird disappears on Sunset's dark grounds.
 
 **Empty states** (`mascot/EmptyState.tsx`) are the magpie's other home, always on the pale feather `stage` disc, never on sun. The `page` variant puts the idling full-body magpie on an 84px disc beside the message, inside a `surface` block at the 24px radius; below 600px it stacks and centres. The `inline` variant puts the head on a 28px disc before a 14px line, for empty widgets, charts, dialog sections and the end of the jobs feed. Use them only for genuinely empty collections, never for a missing field (such as "No parsed description") or as decoration.
 
@@ -425,5 +419,5 @@ Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening wi
 - **Don't** put more than one sun pill in a page header or toolbar.
 - **Don't** use forest, tree, landscape or other scenery motifs.
 - **Don't** set body text, labels or controls in Bricolage Grotesque.
-- **Don't** recolour or restyle the magpie per surface.
+- **Don't** recolour or restyle the magpie per surface, put the full bird anywhere but a stage disc, or animate it with CSS. Its motion lives in the Spine rig.
 - **Don't** use peach (`peach-bg` / `peach-fg`) outside the work-history certificate tone, or add a fourth chrome colour for warmth.
