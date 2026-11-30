@@ -22,6 +22,7 @@ class Capabilities(_Model):
 class Meta(_Model):
     version: str
     retention_days: int
+    company_key_version: int | None = None
     capabilities: Capabilities
 
 
@@ -40,23 +41,10 @@ class FeedSource(_Model):
     interval_seconds: int | None = None
 
 
-class FeedAlias(_Model):
-    alias: str
-    normalized_alias: str
-    match_kind: str
-    similarity: float | None = None
-    source: str | None = None
-    created_at: datetime | None = None
-
-
 class CompanyRef(_Model):
-    id: int
+    id: str
+    """``careervault_jobparse.text.company.company_key`` of the name: the app's ``Company.id``."""
     name: str
-
-
-class FeedCompany(CompanyRef):
-    normalized_name: str
-    aliases: list[FeedAlias] = []
 
 
 class Enrichment(_Model):
@@ -69,7 +57,7 @@ class Posting(_Model):
     source: str
     link: str
     title: str | None = None
-    company: FeedCompany | None = None
+    company: CompanyRef | None = None
     company_raw: str | None = None
     description: str | None = None
     salary: dict[str, Any] | None = None
@@ -84,11 +72,6 @@ class PostingPage(_Model):
     items: list[Posting]
     next_cursor: int
     truncated: bool = False
-
-
-class CompanyPage(_Model):
-    items: list[FeedCompany]
-    next_cursor: int
 
 
 class Extracted(_Model):

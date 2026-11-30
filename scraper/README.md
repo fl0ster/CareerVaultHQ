@@ -52,13 +52,11 @@ other sources.
 
 | | |
 |---|---|
-| `GET /v1/meta` | Version, `retention_days`, `capabilities {run_now, extract, enrich}` |
+| `GET /v1/meta` | Version, `retention_days`, `company_key_version`, `capabilities {run_now, extract, enrich}` |
 | `GET /v1/sources` | Every source, with its health, last run and next planned scrape |
 | `POST /v1/sources/{key}/run` | Make the source due now (202). Answers 403 when run now is disabled. |
 | `GET /v1/postings?after=&limit=&source=&include_html=` | The feed (see below) |
 | `POST /v1/postings/{id}/enrich` | Technologies and interview steps (LLM). Computed once, then served in the feed. Answers 503 with no API key. |
-| `GET /v1/companies?after=&limit=` | Companies created, or given a new alias, since the cursor |
-| `POST /v1/companies/resolve {name}` | Canonical `{id, name}` for a company name |
 | `POST /v1/extract {url}` | Parse one job page from a user URL (SSRF-guarded fetch) |
 
 ### Feed semantics
@@ -66,4 +64,4 @@ other sources.
 - **Retention:** a posting is pruned once no listing has shown it for `SCRAPER_RETENTION_DAYS`. A job that is still listed stays in the feed, and it is never published again as new.
 - **Truncation:** `truncated: true` means the cursor is older than postings that were already pruned. The client was away too long and missed some, and the UI should say so.
 - **Filtering:** `source=` can be repeated to filter by source. Keep one cursor per source so that subscribing to a new source backfills its retained postings.
-- **Company:** each posting carries the canonical company (`id`, `name`, `aliases`). Resolution (alias, exact, fuzzy or new) happens here, not in the client.
+- **Company:** each posting carries `company: {id, name}`. The `id` is deterministic: `careervault_jobparse.text.company.company_key` of the name, which normalises it (case, accents, punctuation) and drops a trailing legal form (`Sp. z o.o.`, `S.A.`, `Ltd`, `GmbH`, ...), for example `cd-projekt-red`. Every scraper, and the app, derives the same id from the same name without coordinating. There is no fuzzy matching, so a typo yields a different company. A change to the function bumps `company_key_version`.

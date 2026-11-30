@@ -1,4 +1,4 @@
-"""The ``/v1`` HTTP API: the feed (postings, companies), the source list, run now,
+"""The ``/v1`` HTTP API: the feed (postings), the source list, run now,
 extract-from-URL and enrichment. Auth: ``Authorization: Bearer $SCRAPER_TOKEN`` when the
 token is set (always set it for a managed service); open otherwise (bundled mode)."""
 
@@ -12,16 +12,17 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from typing import Annotated, Any
 
+from careervault_jobparse.text.company import COMPANY_KEY_VERSION
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from careervault_scraper import __version__, enrich, extract, safe_fetch
 from careervault_scraper.catalog import sync_sources
-from careervault_scraper.companies import resolve_company
+from careervault_scraper.companies import company_for
 from careervault_scraper.config import Settings, get_settings
 from careervault_scraper.db import init_db, session_factory
-from careervault_scraper.feed import companies_page, postings_page
+from careervault_scraper.feed import postings_page
 from careervault_scraper.llm import LlmError, LlmNotConfigured, OpenRouterClient
 from careervault_scraper.scheduler import Scheduler
 from careervault_scraper.store import Company, Posting, Source, aware
@@ -40,6 +41,8 @@ class Capabilities(BaseModel):
 class Meta(BaseModel):
     version: str
     retention_days: int
+    company_key_version: int
+    """Version of the company id function; clients sharing it agree on company ids."""
     capabilities: Capabilities
 
 
@@ -59,26 +62,10 @@ class SourceOut(BaseModel):
 
 
 class CompanyRef(BaseModel):
-    id: int
+    id: str
+    """``careervault_jobparse.text.company.company_key`` of the name: the same in every
+    scraper and in the app (see ``Meta.company_key_version``)."""
     name: str
-
-
-class AliasOut(BaseModel):
-    alias: str
-    """The spelling exactly as it appeared."""
-    normalized_alias: str
-    match_kind: str
-    """How it was attached: ``new``, ``exact`` or ``fuzzy``."""
-    similarity: float | None
-    """Score of the fuzzy match that attached it."""
-    source: str | None
-    """Key of the source the spelling was first seen on."""
-    created_at: datetime
-
-
-class CompanyOut(CompanyRef):
-    normalized_name: str
-    aliases: list[AliasOut]
 
 
 class Enrichment(BaseModel):
@@ -94,7 +81,7 @@ class PostingOut(BaseModel):
     source: str
     link: str
     title: str | None
-    company: CompanyOut | None
+    company: CompanyRef | None
     company_raw: str | None
     description: str | None
     salary: dict[str, Any] | None
@@ -111,15 +98,6 @@ class PostingPageOut(BaseModel):
     next_cursor: int
     truncated: bool
     """The cursor is older than postings already pruned (client away past retention)."""
-
-
-class CompanyPageOut(BaseModel):
-    items: list[CompanyOut]
-    next_cursor: int
-
-
-class ResolveIn(BaseModel):
-    name: str = Field(min_length=1, max_length=256)
 
 
 class ExtractIn(BaseModel):
@@ -163,25 +141,8 @@ SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def _company_out(company: Company | None) -> CompanyOut | None:
-    if company is None:
-        return None
-    return CompanyOut(
-        id=company.id,
-        name=company.name,
-        normalized_name=company.normalized_name,
-        aliases=[
-            AliasOut(
-                alias=a.alias,
-                normalized_alias=a.normalized_alias,
-                match_kind=a.match_kind,
-                similarity=a.similarity,
-                source=a.source_key,
-                created_at=aware(a.created_at),
-            )
-            for a in company.aliases
-        ],
-    )
+def _company_out(company: Company | None) -> CompanyRef | None:
+    return CompanyRef(id=company.key, name=company.name) if company is not None else None
 
 
 def _posting_out(posting: Posting, include_html: bool) -> PostingOut:
@@ -241,6 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Meta(
             version=__version__,
             retention_days=settings.retention_days,
+            company_key_version=COMPANY_KEY_VERSION,
             capabilities=Capabilities(run_now=settings.allow_run_now, enrich=bool(settings.openrouter_api_key)),
         )
 
@@ -305,23 +267,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except LlmError as exc:
             raise HTTPException(502, str(exc)) from exc
 
-    @app.get("/v1/companies", response_model=CompanyPageOut, dependencies=[v1])
-    def companies(
-        session: SessionDep,
-        after: Annotated[int, Query(ge=0)] = 0,
-        limit: Annotated[int, Query(ge=1, le=1000)] = 500,
-    ) -> CompanyPageOut:
-        page = companies_page(session, after=after, limit=limit)
-        return CompanyPageOut(items=[_company_out(c) for c in page.items], next_cursor=page.next_cursor)
-
-    @app.post("/v1/companies/resolve", response_model=CompanyRef, dependencies=[v1])
-    def resolve(body: ResolveIn, session: SessionDep) -> CompanyRef:
-        match = resolve_company(session, body.name)
-        if match is None:
-            raise HTTPException(422, "company name is empty")
-        session.commit()
-        return CompanyRef(id=match.company.id, name=match.company.name)
-
     @app.post("/v1/extract", response_model=ExtractOut, dependencies=[v1])
     def extract_url(body: ExtractIn, session: SessionDep) -> ExtractOut:
         try:
@@ -330,11 +275,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(422, str(exc)) from exc
         except Exception as exc:  # noqa: BLE001 - any fetch failure is the upstream's fault
             raise HTTPException(502, f"could not fetch the page: {exc}") from exc
-        match = resolve_company(session, job.company) if job.company else None
+        company = company_for(session, job.company)
         session.commit()
         return ExtractOut(
             title=job.title,
-            company=CompanyRef(id=match.company.id, name=match.company.name) if match else None,
+            company=_company_out(company),
             company_raw=job.company,
             description=job.description,
             salary=job.salary,

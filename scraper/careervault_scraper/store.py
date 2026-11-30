@@ -5,9 +5,7 @@
 - ``runs``: one row per scrape of one source.
 - ``postings``: the feed. ``id`` is the cursor: ``AUTOINCREMENT`` keeps it monotonic even
   after the newest rows are deleted, so a client cursor never skips a posting.
-- ``companies`` / ``company_aliases``: canonical hiring companies and every spelling seen.
-  ``company_changes`` logs each new company or alias so clients can mirror them
-  incrementally (``GET /v1/companies?after=``).
+- ``companies``: hiring companies by their deterministic key (``company_key``).
 - ``llm_calls``: every OpenRouter call made for enrichment.
 - ``state``: small key/value facts (``pruned_through``).
 """
@@ -89,45 +87,15 @@ class Run(Base):
 
 
 class Company(Base):
+    """A hiring company. ``key`` is ``careervault_jobparse.text.company.company_key`` of its
+    name, so every scraper (and the app) gives the same company the same id."""
+
     __tablename__ = "companies"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(256), primary_key=True)
     name: Mapped[str] = mapped_column(String(256))
-    """Clean display name: the first spelling seen."""
-    normalized_name: Mapped[str] = mapped_column(String(256), unique=True, index=True)
+    """Display name: the first spelling seen."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-    aliases: Mapped[list[CompanyAlias]] = relationship(back_populates="company", order_by="CompanyAlias.id")
-
-
-class CompanyAlias(Base):
-    __tablename__ = "company_aliases"
-
-    MATCH_EXACT = "exact"
-    MATCH_FUZZY = "fuzzy"
-    MATCH_NEW = "new"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
-    alias: Mapped[str] = mapped_column(String(256))
-    normalized_alias: Mapped[str] = mapped_column(String(256), unique=True, index=True)
-    match_kind: Mapped[str] = mapped_column(String(16))
-    similarity: Mapped[float | None] = mapped_column(Float)
-    source_key: Mapped[str | None] = mapped_column(String(64))
-    """Source the spelling was first seen on (``None`` for ``/v1/companies/resolve``)."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-    company: Mapped[Company] = relationship(back_populates="aliases")
-
-
-class CompanyChange(Base):
-    """One new company or alias; ``seq`` is the cursor of ``GET /v1/companies``."""
-
-    __tablename__ = "company_changes"
-    __table_args__ = {"sqlite_autoincrement": True}
-
-    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
 
 
 class Posting(Base):
@@ -143,7 +111,7 @@ class Posting(Base):
     title: Mapped[str | None] = mapped_column(Text)
     company_raw: Mapped[str | None] = mapped_column(Text)
     """The company string as parsed from the page."""
-    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), index=True)
+    company_key: Mapped[str | None] = mapped_column(ForeignKey("companies.key", ondelete="SET NULL"), index=True)
     description: Mapped[str | None] = mapped_column(Text)
     salary: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     work_mode: Mapped[str | None] = mapped_column(String(16))

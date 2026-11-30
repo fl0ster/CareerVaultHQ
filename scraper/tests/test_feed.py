@@ -1,8 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from careervault_scraper.catalog import sync_sources
-from careervault_scraper.companies import resolve_company
-from careervault_scraper.feed import companies_page, postings_page, prune
+from careervault_scraper.feed import postings_page, prune
 from careervault_scraper.store import Posting
 from tests.conftest import write_source
 
@@ -71,16 +70,3 @@ def test_ids_are_never_reused_after_pruning_the_newest(session, sources_dir):
     newest = _posting(session, 1, days_ago=40)
     prune(session, 30, now=NOW)
     assert _posting(session, 2).id > newest.id
-
-
-def test_companies_mirror_feed(session):
-    acme = resolve_company(session, "ACME").company
-    globex = resolve_company(session, "Globex").company
-    session.commit()
-    first = companies_page(session, after=0, limit=10)
-    assert [c.id for c in first.items] == [acme.id, globex.id]
-    resolve_company(session, "Acmee")  # new (fuzzy) alias moves ACME to the end
-    session.commit()
-    later = companies_page(session, after=first.next_cursor, limit=10)
-    assert [c.id for c in later.items] == [acme.id]
-    assert [a.alias for a in later.items[0].aliases] == ["ACME", "Acmee"]

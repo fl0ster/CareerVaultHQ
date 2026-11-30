@@ -1,6 +1,6 @@
 import pytest
 
-from careervault_jobparse.text.company import normalize_company_name, similarity
+from careervault_jobparse.text.company import company_key, normalize_company_name, similarity
 
 
 @pytest.mark.parametrize(
@@ -25,3 +25,33 @@ def test_similarity_is_bounded():
     assert 0.85 <= similarity("techland", "techlnad") < 1.0
     assert similarity("techland", "") == 0.0
     assert similarity("techland", "people can fly") < 0.5
+
+
+@pytest.mark.parametrize(
+    ("raw", "key"),
+    [
+        ("Techland", "techland"),
+        ("Techland Sp. z o.o.", "techland"),
+        ("TECHLAND S.A.", "techland"),
+        ("techland sp. z o. o.", "techland"),
+        ("CD PROJEKT RED S.A.", "cd-projekt-red"),
+        ("CD Projekt", "cd-projekt"),
+        ("Spółka Przykładowa", "spolka-przykladowa"),
+        ("Acme, Inc.", "acme"),
+        ("Acme Holding GmbH & Co. KG", "acme-holding"),
+        ("Globex Corp Ltd", "globex"),
+        ("S.A.", "s-a"),
+        ("Inc", "inc"),
+        ("", None),
+        ("  ", None),
+        (None, None),
+    ],
+)
+def test_company_key(raw, key):
+    assert company_key(raw) == key
+
+
+def test_company_key_is_idempotent_on_its_words():
+    for raw in ("CD PROJEKT RED S.A.", "Techland Sp. z o.o.", "Globex Corp Ltd"):
+        key = company_key(raw)
+        assert company_key(key.replace("-", " ")) == key

@@ -201,7 +201,7 @@ class EvaluatedJobOut(BaseModel):
     has_html: bool
     title: str | None
     company: str | None
-    company_id: int | None = None
+    company_id: str | None = None
     """``companies.id`` of the resolved company."""
     company_tag: str | None = None
     """The company's tag (``Company.TAGS``), if any."""

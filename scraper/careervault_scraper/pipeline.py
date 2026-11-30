@@ -3,7 +3,7 @@ its company, deduplicate and store it as a ``Posting``.
 
 Dedupe: a link already stored is a duplicate (its ``last_seen_at`` is refreshed, which
 keeps it from being pruned while it is still listed); so is the same offer published under
-several links in one run (``offer_key``: link domain + title + canonical company), which
+several links in one run (link domain + title + company key), which
 some boards do once per location.
 """
 
@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from careervault_scraper import fetch
 from careervault_scraper.catalog import apply_run_result
-from careervault_scraper.companies import resolve_company
+from careervault_scraper.companies import company_for
 from careervault_scraper.sources import load_source
 from careervault_scraper.store import Posting, Run, Source
 
@@ -45,8 +45,8 @@ def link_domain(link: str) -> str:
     return urlparse(link).netloc.lower().removeprefix("www.")
 
 
-OfferKey = tuple[str, str, int]
-"""``(link domain, normalized title, company id)``."""
+OfferKey = tuple[str, str, str]
+"""``(link domain, normalized title, company key)``."""
 
 
 @dataclass
@@ -143,9 +143,9 @@ def run_source(session: Session, key: str, *, fetch_page: Callable[[str], str] |
             result.unfetched += 1
             continue
         page = parse_page(module, html)
-        match = resolve_company(session, page.company, source_key=key) if page.error is None else None
-        if match is not None and (title := normalize_title(page.title)):
-            offer = (link_domain(link), title, match.company.id)
+        company = company_for(session, page.company) if page.error is None else None
+        if company is not None and (title := normalize_title(page.title)):
+            offer = (link_domain(link), title, company.key)
             if offer in seen_offers:
                 log.info("Skipping duplicate offer %r: %s", offer, link)
                 result.duplicates += 1
@@ -158,7 +158,7 @@ def run_source(session: Session, key: str, *, fetch_page: Callable[[str], str] |
             html=html or None,
             title=page.title or None,
             company_raw=page.company or None,
-            company_id=match.company.id if match else None,
+            company_key=company.key if company else None,
             description=page.description or None,
             salary=page.salary,
             work_mode=page.work_mode,

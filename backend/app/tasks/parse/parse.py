@@ -7,8 +7,8 @@ on a ``Job``, inserts a ``PendingJobParseRun`` and enqueues ``parse_job(pending_
 - copies ``title`` and ``description`` into the job's ``JobParseResult``;
 - fills ``salary`` and ``work_mode`` from the description with the shared
   ``careervault_jobparse.text`` parsers (the same ones the scraper uses);
-- has the company resolved by the scraper (``POST /v1/companies/resolve``) and mirrors it,
-  falling back to a local match (``find_company``) when the scraper is unreachable;
+- links the company by its deterministic id (``app.services.companies.company_for``: the
+  same id the scraper gives that name, so no call to it is needed);
 - marks the pending row ``COMPLETED`` and enqueues ``app.tasks.evaluate.evaluate_parse_results``
   at the front of the queue, so the job is scored right away.
 
@@ -43,10 +43,9 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import init_db, session_factory
-from app.integrations.scraper import ScraperClient, ScraperError
 from app.models import Company, Job, JobParseResult, PendingJobParseRun
 from app.queue import get_queue
-from app.services.companies import local_company, mirror_company_ref
+from app.services.companies import company_for
 from app.services.openrouter import OpenRouterLlm, OpenRouterNotConfigured, OpenRouterService
 from app.tasks.evaluate import evaluate_parse_results
 from app.tasks.parse import manual
@@ -130,25 +129,7 @@ def parse_fields(job: Job) -> dict[str, str]:
         raise JobParseError(f"job {job.id} has no manual fields to parse") from exc
 
 
-def resolve_manual_company(
-    session: Session, raw: str, client: ScraperClient | None = None
-) -> tuple[Company | None, str | None]:
-    """``(company, how)`` for a manually entered company name: resolved by the scraper and
-    mirrored (``"feed"``), else matched or created locally (``"local"``) when the scraper is
-    unreachable. ``(None, None)`` for an empty name."""
-    if not raw.strip():
-        return None, None
-    try:
-        ref = (client or ScraperClient()).resolve_company(raw)
-    except ScraperError as exc:
-        log.warning("Resolving company %r through the scraper failed: %s", raw, exc)
-        return local_company(session, raw), "local"
-    return mirror_company_ref(session, ref), "feed"
-
-
-def _save_result(
-    session: Session, job: Job, values: dict[str, str], client: ScraperClient | None = None
-) -> tuple[JobParseResult, Company | None, str | None]:
+def _save_result(session: Session, job: Job, values: dict[str, str]) -> tuple[JobParseResult, Company | None]:
     """Upsert the ``JobParseResult`` of ``job`` from its manual fields."""
     result = session.scalar(select(JobParseResult).where(JobParseResult.job_id == job.id))
     if result is None:
@@ -160,10 +141,10 @@ def _save_result(
     result.salary = salary_from_text(description) or None
     mode = work_mode_from_text(description)
     result.work_mode = mode if mode in WORK_MODES else None
-    company, how = resolve_manual_company(session, values.get("company", ""), client)
+    company = company_for(session, values.get("company"))
     result.company = company
     result.parsed_at = datetime.now(UTC)
-    return result, company, how
+    return result, company
 
 
 def enqueue_evaluation(result: JobParseResult) -> str | None:
@@ -192,7 +173,7 @@ def enqueue_evaluation(result: JobParseResult) -> str | None:
     return rq_job.id
 
 
-def parse_job(pending_id: int, client: ScraperClient | None = None) -> dict[str, Any]:
+def parse_job(pending_id: int) -> dict[str, Any]:
     """Parse the job referenced by ``pending_job_parse_runs.id == pending_id``.
 
     Returns::
@@ -203,8 +184,7 @@ def parse_job(pending_id: int, client: ScraperClient | None = None) -> dict[str,
             "source": "<source module name>",
             "title": "<extracted title>",
             "company": "<canonical company name, or None>",
-            "company_id": <id of the canonical companies row, or None>,
-            "company_match": "<feed (resolved by the scraper) | local | None>",
+            "company_id": <company key, e.g. "acme", or None>,
             "description_chars": <length of the extracted description>,
             "salary": <parsed salary dict, or None (only on a fresh parse)>,
             "work_mode": "<remote | hybrid | office, or None (only on a fresh parse)>",
@@ -236,14 +216,13 @@ def parse_job(pending_id: int, client: ScraperClient | None = None) -> dict[str,
                 "title": result.title if result else None,
                 "company": company.name if company else None,
                 "company_id": company.id if company else None,
-                "company_match": None,
                 "description_chars": len(result.description or "") if result else 0,
                 "evaluate_job": None,
             }
 
         try:
             values = parse_fields(job)
-            result, company, how = _save_result(session, job, values, client)
+            result, company = _save_result(session, job, values)
         except Exception as exc:
             session.rollback()
             pending.status = PendingJobParseRun.STATUS_FAILED
@@ -261,13 +240,12 @@ def parse_job(pending_id: int, client: ScraperClient | None = None) -> dict[str,
         evaluate_job_id = enqueue_evaluation(result)
 
         log.info(
-            "Parsed job %d (%s): %r at %r (company %s, %s), %d chars",
+            "Parsed job %d (%s): %r at %r (company %s), %d chars",
             job.id,
             job.link,
             values["title"],
             values["company"],
             company.id if company else None,
-            how or "none",
             len(values["description"]),
         )
         return {
@@ -277,7 +255,6 @@ def parse_job(pending_id: int, client: ScraperClient | None = None) -> dict[str,
             "title": values["title"],
             "company": company.name if company else None,
             "company_id": company.id if company else None,
-            "company_match": how,
             "description_chars": len(values["description"]),
             "salary": result.salary,
             "work_mode": result.work_mode,

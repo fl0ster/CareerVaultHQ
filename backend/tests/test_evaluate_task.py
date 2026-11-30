@@ -57,7 +57,7 @@ def _seed(engine, *, profiles=("Senior Unity developer",), jobs=2) -> dict:
             session.flush()
             profile_ids.append(profile.id)
         parsed_ids = []
-        acme = models.Company(name="ACME", normalized_name="acme")
+        acme = models.Company(name="ACME", id="acme")
         session.add(acme)
         for i in range(jobs):
             job = models.Job(link=f"https://example.com/jobs/{i}", source=ensure_source(session))

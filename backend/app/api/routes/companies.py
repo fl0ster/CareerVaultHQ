@@ -1,8 +1,9 @@
-"""Canonical companies resolved from scraped job listings (see ``app.services.companies``).
+"""Companies of jobs and of the work history (see ``app.services.companies``). A company's
+id is the deterministic key of its name (``company_key``, e.g. ``cd-projekt-red``).
 
 ``GET /api/companies?offset=0&limit=50&q=tech`` returns a page of companies, alphabetically,
 with how many parsed jobs reference each one. ``GET /api/companies/{id}?jobs_limit=10`` adds
-the aliases (every spelling that was mapped to the company) and its latest parsed jobs.
+its latest parsed jobs.
 ``PATCH /api/companies/{id}`` with ``{"notes": "..."}`` and/or ``{"tag": "favourite" | null}``
 updates the company's notes / tag (``GET /api/companies/tags`` lists the allowed tags).
 ``GET /api/companies/application-stats`` counts each company's applications by outcome.
@@ -24,10 +25,8 @@ from app.models import (
     ApplicationEvent,
     ApplicationStatus,
     Company,
-    CompanyAlias,
     Job,
     JobParseResult,
-    ScrapeSource,
     WorkHistoryEntry,
 )
 from app.services.companies import normalize_company_name, resolve_career_companies
@@ -41,9 +40,9 @@ MAX_COMPANY_JOBS = 100
 class CompanyOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: str
+    """``company_key`` of the name, e.g. ``cd-projekt-red``."""
     name: str
-    normalized_name: str
     notes: str = ""
     tag: str | None = None
     """One of ``Company.TAGS`` or ``None``."""
@@ -51,24 +50,6 @@ class CompanyOut(BaseModel):
     updated_at: datetime
     job_count: int = 0
     """Parsed jobs (``job_parse_results``) pointing at this company."""
-
-
-class CompanyAliasOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    alias: str
-    normalized_alias: str
-    match_kind: str
-    similarity: float | None = None
-    source: str | None = None
-    """Key of the scrape source the spelling was first seen on."""
-    created_at: datetime
-
-    @field_validator("source", mode="before")
-    @classmethod
-    def _source_key(cls, value: object) -> object:
-        return value.key if isinstance(value, ScrapeSource) else value
 
 
 class CompanyJobOut(BaseModel):
@@ -83,7 +64,6 @@ class CompanyJobOut(BaseModel):
 
 
 class CompanyFull(CompanyOut):
-    aliases: list[CompanyAliasOut]
     jobs: list[CompanyJobOut]
     """Up to ``jobs_limit`` parsed jobs, most recently parsed first (``job_count`` has the
     total)."""
@@ -130,7 +110,7 @@ def _to_out(company: Company, job_count: int | None) -> CompanyOut:
     return out
 
 
-def _job_count(session: Session, company_id: int) -> int:
+def _job_count(session: Session, company_id: str) -> int:
     return (
         session.scalar(select(func.count()).select_from(JobParseResult).where(JobParseResult.company_id == company_id)) or 0
     )
@@ -143,15 +123,15 @@ def list_companies(
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
     q: str | None = None,
 ) -> CompanyPage:
-    """Page of companies, alphabetically by name. ``q`` filters by substring of the
-    normalised name or any alias."""
+    """Page of companies, alphabetically by name. ``q`` filters by substring of the name or
+    the id."""
     counts = _job_count_subquery()
     query = select(Company, counts.c.job_count).outerjoin(counts, counts.c.company_id == Company.id)
     count_query = select(func.count()).select_from(Company)
     if q:
-        needle = f"%{normalize_company_name(q)}%"
-        matching_alias = select(CompanyAlias.company_id).where(CompanyAlias.normalized_alias.like(needle))
-        condition = Company.normalized_name.like(needle) | Company.id.in_(matching_alias)
+        needle = f"%{q.strip().lower()}%"
+        slug = f"%{'-'.join(normalize_company_name(q).split())}%"
+        condition = func.lower(Company.name).like(needle) | Company.id.like(slug)
         query = query.where(condition)
         count_query = count_query.where(condition)
 
@@ -192,8 +172,8 @@ def _outcome(keys: set[str]) -> str | None:
     return None
 
 
-@router.get("/application-stats", response_model=dict[int, dict[str, int]])
-def application_stats(session: Annotated[Session, Depends(get_session)]) -> dict[int, dict[str, int]]:
+@router.get("/application-stats", response_model=dict[str, dict[str, int]])
+def application_stats(session: Annotated[Session, Depends(get_session)]) -> dict[str, dict[str, int]]:
     """``{company_id: {outcome: count}}`` over every application to a resolved company,
     each counted once in its most decisive outcome (see ``_outcome``), plus ``CAREER``: the
     positions in the work history at the company. Zero counts and companies without any
@@ -205,10 +185,10 @@ def application_stats(session: Annotated[Session, Depends(get_session)]) -> dict
         .join(ApplicationStatus, ApplicationStatus.id == ApplicationEvent.status_id)
         .where(JobParseResult.company_id.is_not(None), ApplicationEvent.planned.is_(False))
     ).all()
-    states: dict[tuple[int, int], set[str]] = {}
+    states: dict[tuple[str, int], set[str]] = {}
     for company_id, application_id, key in rows:
         states.setdefault((company_id, application_id), set()).add(key)
-    stats: dict[int, dict[str, int]] = {}
+    stats: dict[str, dict[str, int]] = {}
     for (company_id, _), keys in states.items():
         outcome = _outcome(keys)
         if outcome is not None:
@@ -228,11 +208,11 @@ def application_stats(session: Annotated[Session, Depends(get_session)]) -> dict
 
 @router.get("/{company_id}", response_model=CompanyFull)
 def get_company(
-    company_id: int,
+    company_id: str,
     session: Annotated[Session, Depends(get_session)],
     jobs_limit: Annotated[int, Query(ge=0, le=MAX_COMPANY_JOBS)] = 10,
 ) -> CompanyFull:
-    """A single company with every alias mapped to it and its ``jobs_limit`` latest jobs."""
+    """A single company with its ``jobs_limit`` latest jobs."""
     company = session.get(Company, company_id)
     if company is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown company")
@@ -246,7 +226,6 @@ def get_company(
     ).all()
     return CompanyFull(
         **_to_out(company, job_count).model_dump(),
-        aliases=[CompanyAliasOut.model_validate(alias) for alias in company.aliases],
         jobs=[
             CompanyJobOut(
                 job_id=job.id,
@@ -263,7 +242,7 @@ def get_company(
 
 @router.patch("/{company_id}", response_model=CompanyOut)
 def update_company(
-    company_id: int,
+    company_id: str,
     payload: CompanyUpdate,
     session: Annotated[Session, Depends(get_session)],
 ) -> CompanyOut:

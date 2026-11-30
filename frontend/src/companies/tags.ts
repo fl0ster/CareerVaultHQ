@@ -25,10 +25,10 @@ export function nextTag(tag: string | null | undefined): CompanyTag | null {
  * carry the old tag from the server; this overrides it everywhere without refetching.
  * Never mutated: every change swaps in a new Map, so the snapshot returned to React changes
  * identity (the React Compiler memoizes on it; reading a mutated Map would serve stale tags). */
-let overrides: ReadonlyMap<number, string | null> = new Map()
+let overrides: ReadonlyMap<string, string | null> = new Map()
 const listeners = new Set<() => void>()
 
-function setOverride(companyId: number, tag: string | null) {
+function setOverride(companyId: string, tag: string | null) {
   overrides = new Map(overrides).set(companyId, tag)
   listeners.forEach((l) => l())
 }
@@ -43,14 +43,14 @@ function subscribe(listener: () => void) {
 }
 
 /** The current tag of a company: the latest one set in this session, else ``serverTag``. */
-export function useCompanyTag(companyId: number | null | undefined, serverTag: string | null | undefined) {
+export function useCompanyTag(companyId: string | null | undefined, serverTag: string | null | undefined) {
   const current = useSyncExternalStore(subscribe, getSnapshot)
   if (companyId != null && current.has(companyId)) return current.get(companyId) ?? null
   return serverTag ?? null
 }
 
 /** Saves the tag, updating every place the company is shown right away (rolled back on error). */
-export async function setCompanyTag(companyId: number, tag: string | null, previous: string | null): Promise<Company> {
+export async function setCompanyTag(companyId: string, tag: string | null, previous: string | null): Promise<Company> {
   setOverride(companyId, tag)
   try {
     const updated = await updateCompany(companyId, { tag })
