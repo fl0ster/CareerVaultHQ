@@ -12,7 +12,7 @@ from app import models
 from app.config import get_settings
 from app.db import init_db, session_factory
 from app.integrations.scraper import ScraperError
-from app.integrations.scraper.models import Capabilities, Enrichment
+from app.integrations.scraper.models import Enrichment
 from tests.fake_scraper import NOW, FakeScraper
 
 ingest = importlib.import_module("app.tasks.ingest")
@@ -169,28 +169,3 @@ def test_switching_scraper_keeps_companies_and_tags(task_engine, scraper, monkey
         acme = s.get(models.Company, "acme")
         assert acme.tag == "favourite" and len(acme.parse_results) == 2
         assert s.get(models.FeedState, models.FeedState.ORIGIN).value == "https://managed.example"
-
-
-def test_scrape_runs_sources_waits_and_syncs(task_engine, scraper, monkeypatch):
-    monkeypatch.setattr(ingest, "RUN_POLL_SECONDS", 0)
-    monkeypatch.setattr(ingest, "session_factory", lambda: session_factory(task_engine))
-    scraper.add_posting()
-    result = ingest.scrape("skillshot", scraper)
-    assert ("run", "skillshot") in scraper.calls and ("run", "other") not in scraper.calls
-    assert result["new"] == 1
-
-    with pytest.raises(ValueError, match="not available"):
-        ingest.scrape("nope", scraper)
-
-
-def test_scrape_all_runs_subscribed_sources(task_engine, scraper, monkeypatch):
-    monkeypatch.setattr(ingest, "RUN_POLL_SECONDS", 0)
-    ingest.scrape(None, scraper)
-    assert {arg for name, arg in scraper.calls if name == "run"} == {"skillshot", "other"}
-
-
-def test_scrape_without_run_now_only_syncs(task_engine, scraper):
-    scraper.capabilities = Capabilities(run_now=False)
-    scraper.add_posting()
-    assert ingest.scrape("skillshot", scraper)["new"] == 1
-    assert all(name != "run" for name, _ in scraper.calls)

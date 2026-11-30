@@ -73,10 +73,9 @@ app/
   workers/         Background worker entrypoint
     worker.py      RQ worker for the single job queue (LaTeX, feed syncs, ...): python -m app.workers.worker
   tasks/latex.py   pdflatex compile step executed by the worker
-  tasks/ingest.py  worker jobs ingest_postings() (job feed sync, scheduled by scheduler/feed.py) and
-                   scrape() (POST /api/scrape: scraper "run now", then a sync): pages each
-                   subscribed source's postings from its cursor into jobs + job_parse_results,
-                   mirrors companies, queues evaluations newest first
+  tasks/ingest.py  worker job ingest_postings() (job feed sync; scheduled by scheduler/feed.py and
+                   on demand via POST /api/feed/sync): pages each source's postings from its
+                   cursor into jobs + job_parse_results, queues evaluations newest first
   tasks/parse/     worker job parse_job() for hand-entered jobs (manual.py), and enrich_job():
                    technologies + interview steps of a shortlisted job (via the scraper for feed
                    jobs, locally for manual ones)
@@ -100,8 +99,7 @@ app/
                    /api/openrouter/* exposes it over HTTP
     companies.py   companies by deterministic id: company_key(name) (shared with the scraper),
                    so feed jobs, manual jobs, the career and e-mails meet on the same rows
-    sources.py     mirrors the feed's sources into scrape_sources (enabled = subscription) and
-                   aggregates relevance per source (/api/sources)
+    sources.py     mirrors the feed's sources into scrape_sources (jobs reference them)
   api/
     __init__.py    aggregates routers under /api
     routes/        one module per resource (health.py, latex.py, jobs.py, companies.py, ...)

@@ -15,14 +15,13 @@
    freshest postings get scored before the backlog.
 
 A ``ScrapeRun`` row records the sync, and the jobs reference it (``app.services.cleanup``
-dates jobs by it). ``scrape(source)`` (``POST /api/scrape``) asks the scraper to scrape now,
-waits for the run to finish and then syncs.
+dates jobs by it). It runs on the scheduler's interval and on demand (``POST /api/feed/sync``);
+scraping itself is configured on the scraper's config page.
 """
 
 from __future__ import annotations
 
 import logging
-import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -37,13 +36,9 @@ from app.integrations.scraper import ScraperClient, ScraperError
 from app.integrations.scraper.models import Posting
 from app.models import FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
 from app.services.companies import upsert_feed_company
-from app.services.sources import get_source, subscribed_sources, sync_sources
+from app.services.sources import subscribed_sources, sync_sources
 
 log = logging.getLogger(__name__)
-
-RUN_WAIT_SECONDS = 540
-"""How long ``scrape`` waits for the scraper's runs to finish (below its RQ timeout)."""
-RUN_POLL_SECONDS = 3.0
 
 
 def _state(session: Session, stream: str) -> FeedState:
@@ -206,34 +201,3 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
         summary.update(count=read, new=len(new), duplicates=duplicates, evaluate_jobs=_enqueue_newest_first(new))
         log.info("Feed sync %d: %d read, %d new, %d duplicates", run.id, read, len(new), duplicates)
         return summary
-
-
-def scrape(source: str | None = None, client: ScraperClient | None = None) -> dict[str, Any]:
-    """``POST /api/scrape``: ask the scraper to scrape ``source`` (or every subscribed
-    source) now, wait until those runs finished, then sync the feed. When the scraper does
-    not offer "run now" (a managed service may not) this is just a sync."""
-    init_db()
-    settings = get_settings()
-    client = client or ScraperClient(settings)
-    if client.meta().capabilities.run_now:
-        with session_factory()() as session:
-            sync_sources(session, client.sources())
-            if source is not None:
-                row = get_source(session, source)
-                if row is None or row.module_error is not None:
-                    raise ValueError(f"source {source!r} is not available")
-                keys = [source]
-            else:
-                keys = [row.key for row in subscribed_sources(session) if row.module_error is None]
-        before = {s.key: s.last_run_at for s in client.sources()}
-        for key in keys:
-            client.run(key)
-        deadline = time.monotonic() + RUN_WAIT_SECONDS
-        pending = set(keys)
-        while pending and time.monotonic() < deadline:
-            time.sleep(RUN_POLL_SECONDS)
-            now = {s.key: s.last_run_at for s in client.sources()}
-            pending = {key for key in pending if now.get(key) == before.get(key)}
-        if pending:
-            log.warning("Scraper runs of %s did not finish in time; syncing what is there", sorted(pending))
-    return ingest_postings(client)

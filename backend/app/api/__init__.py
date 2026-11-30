@@ -10,6 +10,7 @@ from app.api.routes import (
     cv_import,
     cv_settings,
     dashboard,
+    feed,
     gmail_monitor,
     health,
     jobs,
@@ -17,8 +18,6 @@ from app.api.routes import (
     nav,
     openrouter,
     queue_status,
-    scrape,
-    sources,
     support,
     work_history,
     work_journal,
@@ -27,8 +26,7 @@ from app.api.routes import (
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(latex.router, prefix="/latex", tags=["latex"])
-api_router.include_router(scrape.router, prefix="/scrape", tags=["scrape"])
-api_router.include_router(sources.router, prefix="/sources", tags=["sources"])
+api_router.include_router(feed.router, prefix="/feed", tags=["feed"])
 api_router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api_router.include_router(companies.router, prefix="/companies", tags=["companies"])
 api_router.include_router(work_history.router, prefix="/work-history", tags=["work-history"])

@@ -9,7 +9,6 @@ import CandidateProfilePage from './candidate-profile/CandidateProfilePage.tsx'
 import CvSettingsPage from './cv-settings/CvSettingsPage.tsx'
 import WorkHistoryPage from './work-history/WorkHistoryPage.tsx'
 import EmploymentPage from './work-history/EmploymentPage.tsx'
-import SourcesPage from './sources/SourcesPage.tsx'
 import GmailMonitorPage from './gmail/GmailMonitorPage.tsx'
 import CostPage from './cost/CostPage.tsx'
 import DashboardPage from './dashboard/DashboardPage.tsx'
@@ -192,8 +191,6 @@ function App() {
             onCrumbsChange={onEmploymentCrumbs}
           />
         )
-      case 'sources':
-        return <SourcesPage />
       case 'gmail':
         return <GmailMonitorPage onOpenDetails={() => navigate('candidate-profile')} />
       case 'cost':
