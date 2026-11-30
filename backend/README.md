@@ -23,7 +23,8 @@ Scraping happens in a separate service, `scraper/` (see its README). The app nev
 it pulls parsed postings from the scraper's feed (`SCRAPER_URL`, default the bundled
 `http://scraper:8100`) every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source. To switch
 to a managed scraper, set `SCRAPER_URL` and `SCRAPER_TOKEN`. On the next sync the app notices
-the new origin, resets its cursors and re-links companies by name. For local development, run
+the new origin and resets its cursors. Company ids need nothing: every scraper derives
+them from the name with the same `company_key`. For local development, run
 the scraper next to the API: `cd scraper && python -m careervault_scraper`.
 
 ## Development
@@ -96,8 +97,8 @@ app/
     openrouter.py  OpenRouter client (chat completions + Jev decisions); logs every call to
                    the openrouter_calls table. Routes/tasks use OpenRouterService directly;
                    /api/openrouter/* exposes it over HTTP
-    companies.py   mirror of the feed's canonical companies (feed_id; notes/tag are local) and
-                   local read-only matching (find_company) for e-mails and the work history
+    companies.py   companies by deterministic id: company_key(name) (shared with the scraper),
+                   so feed jobs, manual jobs, the career and e-mails meet on the same rows
     sources.py     mirrors the feed's sources into scrape_sources (enabled = subscription) and
                    aggregates relevance per source (/api/sources)
   api/

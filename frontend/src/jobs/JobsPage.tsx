@@ -92,7 +92,7 @@ function JobRow({
   onSelect: (job: EvaluatedJob) => void
   onDecide: (job: EvaluatedJob, decision: JobDecision) => void
   onRescored: (job: EvaluatedJobDetail) => void
-  onOpenCompany: (companyId: number) => void
+  onOpenCompany: (companyId: string) => void
 }) {
   const classes = ['job-item', 'clickable-row']
   if (!inbox && !isRelevant(job.evaluation)) classes.push('dimmed')
@@ -191,7 +191,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const [hasMore, setHasMore] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [companyId, setCompanyId] = useState<number | null>(null)
+  const [companyId, setCompanyId] = useState<string | null>(null)
   const [busy, setBusy] = useState<Set<number>>(new Set())
   const [rowErrors, setRowErrors] = useState<Map<number, string>>(new Map())
   const [searchInput, setSearchInput] = useState('')

@@ -24,7 +24,7 @@ type Props = {
   /** Show the career-growth recommendation: only worth it beside other offers to weigh. */
   showGrowth: boolean
   onOpen: (id: number) => void
-  onOpenCompany: (id: number) => void
+  onOpenCompany: (id: string) => void
   onAccepted: (updated: Application) => void
   onDeclined: (updated: Application) => void
   onChange: (updated: Application) => void

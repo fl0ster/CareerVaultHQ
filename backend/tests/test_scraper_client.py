@@ -13,7 +13,7 @@ POSTING = {
     "source": "skillshot",
     "link": "https://x.example/3",
     "title": "Dev",
-    "company": {"id": 1, "name": "ACME", "normalized_name": "acme", "aliases": []},
+    "company": {"id": "acme", "name": "ACME"},
     "company_raw": "ACME",
     "description": "d",
     "salary": None,
@@ -40,7 +40,7 @@ def test_postings_sends_params_and_token():
         return httpx.Response(200, json={"items": [POSTING], "next_cursor": 3, "truncated": False})
 
     page = _client(handler, scraper_token="t0k").postings(after=2, limit=50, sources=["skillshot"], include_html=True)
-    assert page.items[0].company.name == "ACME" and page.next_cursor == 3
+    assert page.items[0].company.id == "acme" and page.next_cursor == 3
     request = seen[0]
     assert request.url.path == "/v1/postings"
     assert dict(request.url.params) == {"after": "2", "limit": "50", "include_html": "true", "source": "skillshot"}
@@ -83,16 +83,12 @@ def test_unreachable_scraper():
         _client(handler).sources()
 
 
-def test_resolve_extract_and_enrich_round_trip():
+def test_extract_and_enrich_round_trip():
     def handler(request):
-        body = json.loads(request.content) if request.content else None
-        if request.url.path == "/v1/companies/resolve":
-            return httpx.Response(200, json={"id": 9, "name": body["name"]})
         if request.url.path == "/v1/extract":
             return httpx.Response(200, json={"title": "T", "company": None, "company_raw": "", "description": "D"})
         return httpx.Response(200, json={"technologies": [], "interview_steps": []})
 
     client = _client(handler)
-    assert client.resolve_company("ACME").id == 9
     assert client.extract("https://x").title == "T"
     assert client.enrich(3).technologies == []

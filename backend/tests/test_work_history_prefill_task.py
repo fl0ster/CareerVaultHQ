@@ -58,7 +58,7 @@ def _accepted(db_session) -> WorkHistoryEntry:
         job=Job(link="https://example.com/jobs/1", source=ensure_source(db_session)),
         title="Backend Engineer",
         description="We build payments in Warsaw. Python, FastAPI.",
-        company=Company(name="Acme", normalized_name="acme", notes="Fintech, 200 people"),
+        company=Company(name="Acme", id="acme", notes="Fintech, 200 people"),
         technologies=[{"name": "Python", "key": "python"}],
     )
     application = Application(job_parse_result=parsed, notes="Great team")

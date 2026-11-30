@@ -14,7 +14,7 @@ def seed_job(db_session, i=0, *, company=True) -> Job:
     job = Job(link=f"https://example.com/jobs/{i}", source=ensure_source(db_session))
     parsed = JobParseResult(job=job, title=f"Title {i}", description=f"Desc {i}")
     if company:
-        parsed.company = Company(name=f"Acme {i}", normalized_name=f"acme {i}")
+        parsed.company = Company(name=f"Acme {i}", id=f"acme-{i}")
     db_session.add_all([job, parsed])
     db_session.commit()
     return job

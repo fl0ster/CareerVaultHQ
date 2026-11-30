@@ -3,10 +3,10 @@
 ``ingest_postings`` is one feed sync:
 
 1. If ``Settings.scraper_url`` changed since the last sync (e.g. bundled -> managed), every
-   cursor and feed id belongs to the old scraper: they are reset, so the new feed is read
-   from its start and companies are re-linked by name (``app.services.companies``).
-2. The source list is mirrored (``sync_sources``) and the companies feed is applied to the
-   company mirror.
+   cursor and posting id belongs to the old scraper: they are reset, so the new feed is read
+   from its start (known links are skipped). Company ids need nothing: they are derived from
+   the name, identically by every scraper (``app.services.companies``).
+2. The source list is mirrored (``sync_sources``).
 3. For every subscribed source (enabled, offered by the feed) its postings are paged from
    that source's cursor, oldest first. Each posting whose link is new becomes a ``Job`` and
    a ``JobParseResult`` (already parsed, company resolved, enrichment included when the
@@ -26,6 +26,7 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from careervault_jobparse.text.company import COMPANY_KEY_VERSION
 from rq import get_current_job
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -34,8 +35,8 @@ from app.config import Settings, get_settings
 from app.db import init_db, session_factory
 from app.integrations.scraper import ScraperClient, ScraperError
 from app.integrations.scraper.models import Posting
-from app.models import Company, FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
-from app.services.companies import mirror_company
+from app.models import FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
+from app.services.companies import upsert_feed_company
 from app.services.sources import get_source, subscribed_sources, sync_sources
 
 log = logging.getLogger(__name__)
@@ -55,38 +56,21 @@ def _state(session: Session, stream: str) -> FeedState:
 
 def check_origin(session: Session, scraper_url: str) -> bool:
     """Remember ``scraper_url`` as the feed's origin; when it differs from the stored one,
-    reset every cursor and feed id (they belong to the previous scraper). Returns whether
+    reset every cursor and posting id (they belong to the previous scraper). Returns whether
     a reset happened. Not committed."""
     origin = _state(session, FeedState.ORIGIN)
     reset = origin.value is not None and origin.value != scraper_url
     if reset:
-        log.warning("Job feed moved from %s to %s: resetting cursors and feed ids", origin.value, scraper_url)
+        log.warning("Job feed moved from %s to %s: resetting cursors and posting ids", origin.value, scraper_url)
         session.execute(update(FeedState).where(FeedState.stream != FeedState.ORIGIN).values(cursor=0, truncated_at=None))
-        session.execute(update(Company).values(feed_id=None))
         session.execute(update(JobParseResult).values(feed_posting_id=None))
     origin.value = scraper_url
     return reset
 
 
-def sync_companies(session: Session, client: ScraperClient, sources: dict[str, ScrapeSource]) -> int:
-    """Apply the companies feed to the mirror; returns how many companies changed."""
-    state = _state(session, FeedState.COMPANIES)
-    changed = 0
-    while True:
-        page = client.companies(after=state.cursor)
-        for company in page.items:
-            mirror_company(session, company, sources)
-        changed += len(page.items)
-        state.cursor = page.next_cursor
-        state.last_sync_at = datetime.now(UTC)
-        session.commit()
-        if not page.items:
-            return changed
-
-
-def _store(session: Session, posting: Posting, source: ScrapeSource, run: ScrapeRun, sources) -> JobParseResult:
-    # Mirror the company first: its lookups autoflush, which must not meet a half-built job.
-    company = mirror_company(session, posting.company, sources) if posting.company else None
+def _store(session: Session, posting: Posting, source: ScrapeSource, run: ScrapeRun) -> JobParseResult:
+    # Company first: its lookup autoflushes, which must not meet a half-built job.
+    company = upsert_feed_company(session, posting.company) if posting.company else None
     job = Job(link=posting.link, source=source, html=posting.html, scrape_run=run)
     enrichment = posting.enrichment
     result = JobParseResult(
@@ -110,7 +94,6 @@ def ingest_source(
     source: ScrapeSource,
     run: ScrapeRun,
     settings: Settings,
-    sources: dict[str, ScrapeSource],
 ) -> tuple[list[tuple[datetime, JobParseResult]], int, int]:
     """Page one source's postings from its cursor. Returns ``(new results with their
     first-seen time, postings read, duplicates)``. Commits per page."""
@@ -132,7 +115,7 @@ def ingest_source(
                 duplicates += 1
                 continue
             known.add(posting.link)
-            new.append((posting.first_seen_at, _store(session, posting, source, run, sources)))
+            new.append((posting.first_seen_at, _store(session, posting, source, run)))
         now = datetime.now(UTC)
         if page.truncated:
             state.truncated_at = now
@@ -155,6 +138,14 @@ def _enqueue_newest_first(new: list[tuple[datetime, JobParseResult]]) -> list[st
     return ids
 
 
+def _check_company_keys(client: ScraperClient) -> None:
+    """Warn when the scraper derives company ids with another ``company_key`` version than
+    this app (its postings' companies would not meet the app's own names)."""
+    theirs = client.meta().company_key_version
+    if theirs is not None and theirs != COMPANY_KEY_VERSION:
+        log.warning("Scraper company_key_version %s differs from the app's %s", theirs, COMPANY_KEY_VERSION)
+
+
 def _current_rq_job_id() -> str | None:
     job = get_current_job()
     return job.id if job is not None else None
@@ -167,7 +158,7 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
             "scrape_run_id": <id of the ScrapeRun row>,
             "sources": {"<key>": {"read": .., "new": .., "duplicates": ..}, ...},
             "count": <postings read>, "new": <jobs created>, "duplicates": <links already known>,
-            "companies": <companies updated>, "reset": <the feed origin changed>,
+            "reset": <the feed origin changed>,
             "evaluate_jobs": [<RQ job ids>],
         }
 
@@ -187,11 +178,10 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
         new: list[tuple[datetime, JobParseResult]] = []
         read = duplicates = 0
         try:
-            rows = sync_sources(session, client.sources())
-            by_key = {row.key: row for row in rows}
-            summary["companies"] = sync_companies(session, client, by_key)
+            _check_company_keys(client)
+            sync_sources(session, client.sources())
             for source in subscribed_sources(session):
-                source_new, source_read, source_duplicates = ingest_source(session, client, source, run, settings, by_key)
+                source_new, source_read, source_duplicates = ingest_source(session, client, source, run, settings)
                 summary["sources"][source.key] = {
                     "read": source_read,
                     "new": len(source_new),

@@ -65,7 +65,7 @@ export type Application = {
     title: string | null
     company: string | null
     /** Set when the company was resolved; its notes are shared by all its applications. */
-    company_id: number | null
+    company_id: string | null
     company_notes: string | null
     company_tag: string | null
     link: string

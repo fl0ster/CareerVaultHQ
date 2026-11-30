@@ -119,7 +119,7 @@ def _seed(engine, *, details=True, history=True) -> int:
         parsed = models.JobParseResult(
             job=job,
             title="React Native Developer",
-            company=models.Company(name="ACME", normalized_name="acme"),
+            company=models.Company(name="ACME", id="acme"),
             description="We need React Native and TypeScript.",
         )
         session.add_all([job, parsed])

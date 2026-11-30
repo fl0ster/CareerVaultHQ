@@ -65,7 +65,7 @@ class WorkHistoryOut(BaseModel):
     """Filling the entry in from its application with the LLM; ``None`` for manual entries."""
     created_at: datetime
     updated_at: datetime
-    company_id: int | None = None
+    company_id: str | None = None
     """The company of the position's employer (always ``None`` for education and
     certificates)."""
     company_tag: str | None = None

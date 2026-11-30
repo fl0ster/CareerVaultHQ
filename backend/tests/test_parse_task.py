@@ -12,7 +12,6 @@ from app.db import init_db, session_factory
 from app.services.sources import manual_source
 from app.tasks.parse import manual
 from tests.conftest import add_company
-from tests.fake_scraper import FakeScraper
 
 parse_task = importlib.import_module("app.tasks.parse.parse")
 
@@ -52,50 +51,39 @@ def _parsed(engine, pending_id):
         return session.scalar(select(models.JobParseResult).where(models.JobParseResult.job_id == job_id))
 
 
-def test_parse_job_stores_fields_salary_work_mode_and_feed_company(task_engine):
-    scraper = FakeScraper()
-    pending_id = _make_pending(task_engine)
+def test_parse_job_stores_fields_salary_work_mode_and_company(task_engine):
+    with session_factory(task_engine)() as session:
+        acme = add_company(session, "ACME S.A.")  # e.g. known from the feed
+        acme.tag = "favourite"
+        session.commit()
+    pending_id = _make_pending(task_engine, company="Acme")
 
-    result = parse_task.parse_job(pending_id, scraper)
+    result = parse_task.parse_job(pending_id)
 
-    assert result["title"] == "Unity Dev" and result["company"] == "ACME"
-    assert result["company_match"] == "feed"
-    assert ("resolve_company", "ACME") in scraper.calls
+    assert result["title"] == "Unity Dev" and result["company"] == "ACME S.A." and result["company_id"] == "acme"
     parsed = _parsed(task_engine, pending_id)
     assert parsed.title == "Unity Dev" and parsed.description == DESCRIPTION
     assert (parsed.salary["min"], parsed.salary["max"], parsed.salary["currency"]) == (10000, 12000, "PLN")
     assert parsed.work_mode == "remote"
     assert parsed.feed_posting_id is None
     with session_factory(task_engine)() as session:
-        company = session.get(models.Company, parsed.company_id)
-        assert (company.name, company.feed_id) == ("ACME", scraper.company_list[0].id)
         assert session.get(models.PendingJobParseRun, pending_id).status == "COMPLETED"
 
 
-def test_unreachable_scraper_falls_back_to_local_company(task_engine):
+def test_unknown_company_is_created_by_its_key(task_engine):
+    result = parse_task.parse_job(_make_pending(task_engine, company="Nowhere Ltd"))
     with session_factory(task_engine)() as session:
-        acme = add_company(session, "ACME Corp")
-        session.commit()
-    known = _make_pending(task_engine, title="A", company="ACME corp.")
-    unknown = _make_pending(task_engine, title="B", company="Nowhere Ltd")
-
-    assert parse_task.parse_job(known, FakeScraper(down=True))["company_id"] == acme.id
-    result = parse_task.parse_job(unknown, FakeScraper(down=True))
-    assert result["company_match"] == "local"
-    with session_factory(task_engine)() as session:
-        assert session.get(models.Company, result["company_id"]).feed_id is None
+        assert session.get(models.Company, result["company_id"]).name == "Nowhere Ltd"
+    assert result["company_id"] == "nowhere"
 
 
 def test_parse_job_without_company_leaves_company_null(task_engine):
-    scraper = FakeScraper()
-    pending_id = _make_pending(task_engine, company="")
-    assert parse_task.parse_job(pending_id, scraper)["company_id"] is None
-    assert scraper.calls == []
+    assert parse_task.parse_job(_make_pending(task_engine, company=""))["company_id"] is None
 
 
 def test_parse_job_enqueues_evaluation_first_in_line(task_engine, evaluate_queue):
     waiting = evaluate_queue.enqueue(print, "another task")
-    result = parse_task.parse_job(_make_pending(task_engine), FakeScraper())
+    result = parse_task.parse_job(_make_pending(task_engine))
     queued = evaluate_queue.jobs
     assert [j.id for j in queued] == [result["evaluate_job"], waiting.id]
     assert queued[0].func_name == "app.tasks.evaluate.evaluate.evaluate_parse_results"
@@ -107,7 +95,7 @@ def test_parse_job_survives_queue_outage(task_engine, monkeypatch):
 
     monkeypatch.setattr(parse_task, "get_queue", boom)
     pending_id = _make_pending(task_engine)
-    assert parse_task.parse_job(pending_id, FakeScraper())["evaluate_job"] is None
+    assert parse_task.parse_job(pending_id)["evaluate_job"] is None
     with session_factory(task_engine)() as session:
         assert session.get(models.PendingJobParseRun, pending_id).status == "COMPLETED"
 
@@ -115,7 +103,7 @@ def test_parse_job_survives_queue_outage(task_engine, monkeypatch):
 def test_unparseable_job_is_marked_failed(task_engine, evaluate_queue):
     pending_id = _make_pending(task_engine, html="<html>not manual</html>")
     with pytest.raises(parse_task.JobParseError):
-        parse_task.parse_job(pending_id, FakeScraper())
+        parse_task.parse_job(pending_id)
     with session_factory(task_engine)() as session:
         pending = session.get(models.PendingJobParseRun, pending_id)
         assert pending.status == "FAILED" and "no manual fields" in pending.error
@@ -124,8 +112,8 @@ def test_unparseable_job_is_marked_failed(task_engine, evaluate_queue):
 
 def test_parse_job_is_idempotent(task_engine):
     pending_id = _make_pending(task_engine)
-    parse_task.parse_job(pending_id, FakeScraper())
-    again = parse_task.parse_job(pending_id, FakeScraper())
+    parse_task.parse_job(pending_id)
+    again = parse_task.parse_job(pending_id)
     assert again["evaluate_job"] is None
     with session_factory(task_engine)() as session:
         assert session.scalar(select(func.count()).select_from(models.JobParseResult)) == 1
@@ -139,7 +127,7 @@ def test_parse_job_unknown_pending_id(task_engine):
 def test_parse_job_does_not_run_llm_extractions(task_engine):
     """Interview steps and technologies are only extracted once the job is shortlisted."""
     pending_id = _make_pending(task_engine)
-    result = parse_task.parse_job(pending_id, FakeScraper())
+    result = parse_task.parse_job(pending_id)
     assert "interview_steps" not in result and "technologies" not in result
     parsed = _parsed(task_engine, pending_id)
     assert parsed.interview_steps is None and parsed.technologies is None

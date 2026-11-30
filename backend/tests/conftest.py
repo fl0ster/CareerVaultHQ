@@ -111,9 +111,8 @@ def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine, 
         app.dependency_overrides.clear()
 
 
-def add_company(session, name: str, *aliases: str, scraper: FakeScraper | None = None):
-    """A mirrored ``Company`` (as a feed sync would create it), flushed."""
-    from app.services.companies import mirror_company
+def add_company(session, name: str):
+    """The ``Company`` named ``name`` (by its deterministic id), flushed."""
+    from app.services.companies import company_for
 
-    feed = (scraper or FakeScraper()).add_company(name, *aliases)
-    return mirror_company(session, feed)
+    return company_for(session, name)

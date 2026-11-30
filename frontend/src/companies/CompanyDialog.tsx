@@ -15,7 +15,7 @@ function formatDate(iso: string): string {
 }
 
 type Props = {
-  companyId: number
+  companyId: string
   onClose: () => void
 }
 

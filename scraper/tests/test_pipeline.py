@@ -21,6 +21,7 @@ def test_new_postings_are_parsed_and_resolved(session, sources_dir):
     assert result.ok and result.new == 1
     posting = session.scalar(select(Posting))
     assert (posting.title, posting.company.name, posting.company_raw) == ("Backend Dev", "ACME S.A.", "ACME S.A.")
+    assert posting.company_key == "acme"
     assert posting.salary["min"] == 10000 and posting.salary["currency"] == "PLN"
     assert posting.work_mode == "remote"
     assert posting.html.startswith("title:")
@@ -39,7 +40,7 @@ def test_known_links_are_duplicates_and_refresh_last_seen(session, sources_dir):
 
 
 def test_same_offer_under_two_links_is_stored_once(session, sources_dir):
-    result = _run(session, sources_dir, [A, B], {A: page("Dev ", "ACME"), B: page("dev", "Acme")})
+    result = _run(session, sources_dir, [A, B], {A: page("Dev ", "ACME"), B: page("dev", "Acme S.A.")})
     assert (result.new, result.duplicates) == (1, 1)
 
 
