@@ -1,12 +1,14 @@
-"""Job scraping as a background job.
+"""Fetching new jobs on demand, as a background job.
 
-1. ``POST /api/scrape`` (optional JSON body ``{"source": "skillshot"}``; omit to run all)
-   -> ``202`` with ``job_id`` and ``status_url``.
-   A disabled source still runs when named here; only "all" skips disabled ones.
+1. ``POST /api/scrape`` (optional JSON body ``{"source": "skillshot"}``; omit for every
+   subscribed source) -> ``202`` with ``job_id`` and ``status_url``. The job asks the scraper
+   service to scrape now (when it offers "run now"), waits for it and then syncs the job feed
+   (``app.tasks.ingest.scrape``). A disabled source still runs when named here.
 2. Poll ``GET /api/scrape/jobs/{job_id}`` until ``status`` is ``finished`` or ``failed``.
-   On success ``result`` holds the scraped jobs, ``count`` the number of them, ``new`` /
-   ``duplicates`` how many were inserted into / already present in the database and
-   ``scrape_run_id`` the id of the persisted run.
+   On success ``result`` holds the sync summary: ``count`` postings read, ``new`` jobs
+   created, ``duplicates`` already known and ``scrape_run_id`` of the sync's run.
+
+The feed is also synced every ``feed_sync_interval_seconds`` by ``app.scheduler``.
 """
 
 from __future__ import annotations
@@ -19,11 +21,13 @@ from pydantic import BaseModel
 from rq import Queue
 from rq.exceptions import NoSuchJobError
 from rq.job import Job
+from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from app.db import get_session
 from app.queue import get_queue
-from app.tasks.scrape import scrape
-from app.tasks.scrape.sources import get_available_sources
+from app.services.sources import get_source, is_feed_source, list_sources
+from app.tasks.ingest import scrape
 
 router = APIRouter()
 
@@ -34,7 +38,7 @@ SCRAPE_TIMEOUT = 600
 
 class ScrapeRequest(BaseModel):
     source: str | None = None
-    """Scraper source name (see ``GET /scrape/sources``). ``None`` runs every source."""
+    """Source key (see ``GET /scrape/sources``). ``None`` runs every subscribed source."""
 
 
 class ScrapeAccepted(BaseModel):
@@ -52,15 +56,15 @@ class ScrapeJobInfo(BaseModel):
     started_at: str | None = None
     ended_at: str | None = None
     count: int | None = None
-    """Number of scraped jobs (set once the job has finished)."""
+    """Postings read from the feed (set once the job has finished)."""
     new: int | None = None
-    """Number of jobs inserted into the database (set once the job has finished)."""
+    """Jobs created from them (set once the job has finished)."""
     duplicates: int | None = None
-    """Number of scraped jobs that were already in the database."""
+    """Postings whose link was already known."""
     scrape_run_id: int | None = None
-    """Id of the ``scrape_runs`` row; jobs reference it via ``jobs.scrape_run_id``."""
+    """Id of the ``scrape_runs`` row of the sync; jobs reference it via ``jobs.scrape_run_id``."""
     result: dict[str, Any] | None = None
-    """Full scrape result (set once the job has finished)."""
+    """Full sync summary (set once the job has finished)."""
     error: str | None = None
 
 
@@ -99,9 +103,9 @@ def _job_info(job: Job) -> ScrapeJobInfo:
 
 
 @router.get("/sources", response_model=list[str])
-def list_sources() -> list[str]:
-    """Names of the available scraper sources."""
-    return get_available_sources()
+def scrape_sources(session: Annotated[Session, Depends(get_session)]) -> list[str]:
+    """Keys of the job feed's sources (as of the last sync)."""
+    return [row.key for row in list_sources(session) if is_feed_source(row)]
 
 
 @router.post("", response_model=ScrapeAccepted, status_code=status.HTTP_202_ACCEPTED)
@@ -109,16 +113,16 @@ def start_scrape(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     queue: Annotated[Queue, Depends(get_queue)],
+    session: Annotated[Session, Depends(get_session)],
     body: ScrapeRequest | None = None,
 ) -> ScrapeAccepted:
-    """Queue a scrape of one source (or all sources when ``source`` is omitted)."""
+    """Queue a scrape-and-sync of one source (or all subscribed sources)."""
     source = body.source if body else None
-    available = get_available_sources()
-    if source is not None and source not in available:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            f"unknown source {source!r}; available: {', '.join(available)}",
-        )
+    if source is not None:
+        row = get_source(session, source)
+        if row is None or not is_feed_source(row):
+            available = ", ".join(r.key for r in list_sources(session) if is_feed_source(r))
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"unknown source {source!r}; available: {available}")
 
     job = queue.enqueue(
         scrape,

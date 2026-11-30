@@ -45,7 +45,8 @@ def test_postings_feed(client, scraped):
     assert body["truncated"] is False and body["next_cursor"] == scraped.id
     (item,) = body["items"]
     assert item["title"] == "Dev" and item["source"] == "fake" and item["work_mode"] == "remote"
-    assert item["company"]["name"] == "ACME" and item["company"]["aliases"] == ["ACME"]
+    assert item["company"]["name"] == "ACME" and [a["alias"] for a in item["company"]["aliases"]] == ["ACME"]
+    assert item["company"]["aliases"][0]["match_kind"] == "new" and item["company"]["aliases"][0]["source"] == "fake"
     assert item["html"] is None and item["enrichment"] is None
     assert client.get("/v1/postings", params={"include_html": 1}).json()["items"][0]["html"]
     assert client.get("/v1/postings", params={"after": scraped.id}).json()["items"] == []

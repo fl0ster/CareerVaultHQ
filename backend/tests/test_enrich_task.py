@@ -159,3 +159,47 @@ def test_enqueue_enrichment_survives_queue_outage(task_engine):
         rq_id = enrich_task.enqueue_enrichment(queue, None, parsed)
     assert [j.id for j in queue.jobs] == [rq_id]
     assert queue.jobs[0].args == (parsed_id,)
+
+
+# --- feed jobs: enriched by the scraper ---------------------------------------------------
+
+
+def test_feed_job_is_enriched_by_the_scraper_and_plans_rounds(task_engine, llm):
+    from app.integrations.scraper.models import Enrichment
+    from tests.fake_scraper import FakeScraper
+
+    scraper = FakeScraper()
+    scraper.enrichments[7] = Enrichment(
+        technologies=[{"name": "Unity", "key": "unity"}],
+        interview_steps=[{"number": 1, "title": "HR call", "duration_minutes": 30}],
+    )
+    parsed_id = _seed(task_engine, feed_posting_id=7)
+
+    enrich_task.enrich_job(parsed_id, scraper)
+
+    steps, technologies, plan = _load(task_engine, parsed_id)
+    assert technologies == [{"name": "Unity", "key": "unity"}]
+    assert steps == [{"number": 1, "title": "HR call", "duration_minutes": 30}]
+    assert plan == [("HR call", 30)]
+    assert ("enrich", 7) in scraper.calls
+    assert llm["calls"] == []  # no local OpenRouter calls
+
+
+def test_feed_job_enrichment_failure_leaves_values_unset(task_engine, llm):
+    from tests.fake_scraper import FakeScraper
+
+    parsed_id = _seed(task_engine, feed_posting_id=7)
+    enrich_task.enrich_job(parsed_id, FakeScraper())  # 503: not configured on the scraper
+    assert _load(task_engine, parsed_id)[:2] == (None, None)
+    enrich_task.enrich_job(parsed_id, FakeScraper(down=True))
+    assert _load(task_engine, parsed_id)[:2] == (None, None)
+    assert llm["calls"] == []
+
+
+def test_feed_job_with_values_already_set_makes_no_call(task_engine, llm):
+    from tests.fake_scraper import FakeScraper
+
+    scraper = FakeScraper()
+    parsed_id = _seed(task_engine, feed_posting_id=7, interview_steps=[], technologies=[])
+    enrich_task.enrich_job(parsed_id, scraper)
+    assert scraper.calls == []
