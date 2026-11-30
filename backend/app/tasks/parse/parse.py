@@ -1,37 +1,30 @@
-"""Parsing a scraped job's raw HTML as a background (RQ) job.
+"""Parsing a manually entered job as a background (RQ) job.
 
-The scrape task inserts a ``PendingJobParseRun`` row for every new ``Job`` and enqueues
-``parse_job(pending_id)``. The task looks up the job's ``source.key`` module in
-``app.tasks.scrape.sources`` and calls its ``parse_<field>(html, url)`` hook for every
-field in ``FIELDS`` (currently ``title``, ``company`` and ``description``). ``title`` and
-``description`` are stored verbatim in ``job_parse_results``; the raw ``company`` string is
-never stored there but resolved through ``app.services.companies.resolve_company`` to a
-canonical ``companies`` row whose id is written to ``job_parse_results.company_id``. The
-source's optional ``parse_salary(html)`` hook (or, without one,
-``careervault_jobparse.text.salary.salary_from_text`` over the description) fills
-``job_parse_results.salary``; a salary parser failure only leaves it unset. Likewise the
-optional ``parse_work_mode(html)`` hook (or ``careervault_jobparse.text.work_mode.work_mode_from_text``
-over the description) fills ``job_parse_results.work_mode`` (remote / hybrid / office). The
-pending row is then marked ``COMPLETED`` with the time the parse happened. Finally
-``app.tasks.evaluate.evaluate_parse_results`` is enqueued at the front of the queue for the
-parsed job, so it gets scored against the current candidate profile right after its parse
-rather than after every other queued parse task.
+Jobs from the job feed arrive parsed (``app.tasks.ingest``); only hand-entered jobs are
+parsed here. ``POST /api/jobs/manual`` stores the fields as JSON (``app.tasks.parse.manual``)
+on a ``Job``, inserts a ``PendingJobParseRun`` and enqueues ``parse_job(pending_id)``, which:
+
+- copies ``title`` and ``description`` into the job's ``JobParseResult``;
+- fills ``salary`` and ``work_mode`` from the description with the shared
+  ``careervault_jobparse.text`` parsers (the same ones the scraper uses);
+- has the company resolved by the scraper (``POST /v1/companies/resolve``) and mirrors it,
+  falling back to a local match (``find_company``) when the scraper is unreachable;
+- marks the pending row ``COMPLETED`` and enqueues ``app.tasks.evaluate.evaluate_parse_results``
+  at the front of the queue, so the job is scored right away.
 
 The LLM extractions (``extract_interview_steps`` into ``job_parse_results.interview_steps``,
 ``extract_technologies`` into ``job_parse_results.technologies``; both live in the shared
 ``careervault_jobparse.enrich`` package and run here through the app's ``OpenRouterService``)
-are not part of the parse: they only run once the job
-is shortlisted, in ``app.tasks.parse.enrich.enrich_job``.
+are not part of the parse: they only run once the job is shortlisted, in
+``app.tasks.parse.enrich.enrich_job``.
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
-from types import ModuleType
 from typing import Any
 
 from careervault_jobparse.enrich.interview_steps import (  # noqa: F401 - re-exported
@@ -50,12 +43,13 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import init_db, session_factory
-from app.models import Job, JobParseResult, PendingJobParseRun
+from app.integrations.scraper import ScraperClient, ScraperError
+from app.models import Company, Job, JobParseResult, PendingJobParseRun
 from app.queue import get_queue
-from app.services.companies import CompanyMatch, resolve_company
+from app.services.companies import local_company, mirror_company_ref
 from app.services.openrouter import OpenRouterLlm, OpenRouterNotConfigured, OpenRouterService
 from app.tasks.evaluate import evaluate_parse_results
-from app.tasks.scrape.sources import load_source
+from app.tasks.parse import manual
 
 log = logging.getLogger(__name__)
 
@@ -64,8 +58,8 @@ EVALUATE_TIMEOUT = 300
 
 
 FIELDS = ("title", "company", "description")
-"""Fields extracted by the source's ``parse_<field>(html, url)`` hook. All but ``company``
-are columns of ``JobParseResult``; ``company`` is resolved to ``company_id``."""
+"""Fields of a manual job. All but ``company`` are columns of ``JobParseResult``;
+``company`` is resolved to ``company_id``."""
 
 TEXT_FIELDS = tuple(field for field in FIELDS if field != "company")
 """The fields of ``FIELDS`` stored verbatim on ``JobParseResult``."""
@@ -125,96 +119,51 @@ def store_interview_steps(session: Session, result: JobParseResult) -> list[Inte
 
 
 class JobParseError(RuntimeError):
-    """The job cannot be parsed (no HTML, unknown source, source has no parser)."""
-
-
-def _source_module(job: Job) -> ModuleType:
-    try:
-        return load_source(job.source.key)
-    except ValueError as exc:
-        raise JobParseError(str(exc)) from exc
-
-
-def parse_field(job: Job, field: str, module: ModuleType | None = None) -> str:
-    """Dispatch to ``app.tasks.scrape.sources.<job.source.key>.parse_<field>(html)``."""
-    if not job.html:
-        raise JobParseError(f"job {job.id} has no HTML to parse")
-    module = module or _source_module(job)
-    parser = getattr(module, f"parse_{field}", None)
-    if parser is None:
-        raise JobParseError(f"source {job.source.key!r} does not define parse_{field}")
-    return parser(job.html)
-
-
-def parse_title(job: Job) -> str:
-    return parse_field(job, "title")
-
-
-def parse_company(job: Job) -> str:
-    return parse_field(job, "company")
-
-
-def parse_description(job: Job) -> str:
-    return parse_field(job, "description")
+    """The job cannot be parsed (no stored fields)."""
 
 
 def parse_fields(job: Job) -> dict[str, str]:
-    """``{field: value}`` for every field in ``FIELDS``."""
-    module = _source_module(job)
-    return {field: parse_field(job, field, module) for field in FIELDS}
-
-
-def _parse_optional(job: Job, field: str, fallback: Callable[[], Any], module: ModuleType | None) -> Any:
-    """The source's optional ``parse_<field>(html)`` hook when it defines one and it finds
-    something, else ``fallback()``. Best effort: a failing parser is logged and yields
-    ``None`` rather than failing the parse."""
-    module = module or _source_module(job)
-    parser = getattr(module, f"parse_{field}", None)
+    """``{field: value}`` for every field in ``FIELDS`` of a manual job."""
     try:
-        if parser is not None and job.html:
-            value = parser(job.html)
-            if value:
-                return value
-        return fallback()
-    except Exception:  # noqa: BLE001 - optional fields must not fail the parse
-        log.exception("Parsing the %s of job %d failed", field, job.id)
-        return None
+        return manual.fields(job.html)
+    except ValueError as exc:
+        raise JobParseError(f"job {job.id} has no manual fields to parse") from exc
 
 
-def parse_salary(job: Job, description: str, module: ModuleType | None = None) -> dict | None:
-    """Salary of ``job``: the source's ``parse_salary(html)`` hook when it defines one,
-    else the first salary stated in ``description``."""
-    return _parse_optional(job, "salary", lambda: salary_from_text(description), module)
-
-
-def parse_work_mode(job: Job, description: str, module: ModuleType | None = None) -> str | None:
-    """Work mode of ``job`` (one of ``WORK_MODES``): the source's ``parse_work_mode(html)``
-    hook when it defines one, else the work mode stated in ``description``. A value outside
-    ``WORK_MODES`` is logged and dropped."""
-    mode = _parse_optional(job, "work_mode", lambda: work_mode_from_text(description), module)
-    if mode is not None and mode not in WORK_MODES:
-        log.warning("Source %r returned unknown work mode %r for job %d", job.source.key, mode, job.id)
-        return None
-    return mode
+def resolve_manual_company(
+    session: Session, raw: str, client: ScraperClient | None = None
+) -> tuple[Company | None, str | None]:
+    """``(company, how)`` for a manually entered company name: resolved by the scraper and
+    mirrored (``"feed"``), else matched or created locally (``"local"``) when the scraper is
+    unreachable. ``(None, None)`` for an empty name."""
+    if not raw.strip():
+        return None, None
+    try:
+        ref = (client or ScraperClient()).resolve_company(raw)
+    except ScraperError as exc:
+        log.warning("Resolving company %r through the scraper failed: %s", raw, exc)
+        return local_company(session, raw), "local"
+    return mirror_company_ref(session, ref), "feed"
 
 
 def _save_result(
-    session: Session, job: Job, values: dict[str, str], salary: dict | None = None, work_mode: str | None = None
-) -> tuple[JobParseResult, CompanyMatch | None]:
-    """Upsert the ``JobParseResult`` of ``job``; the ``company`` value goes through the
-    company ingestion pipeline and only the canonical ``company_id`` is stored."""
+    session: Session, job: Job, values: dict[str, str], client: ScraperClient | None = None
+) -> tuple[JobParseResult, Company | None, str | None]:
+    """Upsert the ``JobParseResult`` of ``job`` from its manual fields."""
     result = session.scalar(select(JobParseResult).where(JobParseResult.job_id == job.id))
     if result is None:
         result = JobParseResult(job_id=job.id)
         session.add(result)
     for field in TEXT_FIELDS:
         setattr(result, field, values.get(field) or None)
-    result.salary = salary or None
-    result.work_mode = work_mode
-    match = resolve_company(session, values.get("company", ""), source=job.source)
-    result.company = match.company if match else None
+    description = values.get("description", "")
+    result.salary = salary_from_text(description) or None
+    mode = work_mode_from_text(description)
+    result.work_mode = mode if mode in WORK_MODES else None
+    company, how = resolve_manual_company(session, values.get("company", ""), client)
+    result.company = company
     result.parsed_at = datetime.now(UTC)
-    return result, match
+    return result, company, how
 
 
 def enqueue_evaluation(result: JobParseResult) -> str | None:
@@ -243,7 +192,7 @@ def enqueue_evaluation(result: JobParseResult) -> str | None:
     return rq_job.id
 
 
-def parse_job(pending_id: int) -> dict[str, Any]:
+def parse_job(pending_id: int, client: ScraperClient | None = None) -> dict[str, Any]:
     """Parse the job referenced by ``pending_job_parse_runs.id == pending_id``.
 
     Returns::
@@ -255,7 +204,7 @@ def parse_job(pending_id: int) -> dict[str, Any]:
             "title": "<extracted title>",
             "company": "<canonical company name, or None>",
             "company_id": <id of the canonical companies row, or None>,
-            "company_match": "<alias | exact | fuzzy | new, or None>",
+            "company_match": "<feed (resolved by the scraper) | local | None>",
             "description_chars": <length of the extracted description>,
             "salary": <parsed salary dict, or None (only on a fresh parse)>,
             "work_mode": "<remote | hybrid | office, or None (only on a fresh parse)>",
@@ -294,10 +243,7 @@ def parse_job(pending_id: int) -> dict[str, Any]:
 
         try:
             values = parse_fields(job)
-            module = _source_module(job)
-            salary = parse_salary(job, values["description"], module)
-            work_mode = parse_work_mode(job, values["description"], module)
-            result, match = _save_result(session, job, values, salary, work_mode)
+            result, company, how = _save_result(session, job, values, client)
         except Exception as exc:
             session.rollback()
             pending.status = PendingJobParseRun.STATUS_FAILED
@@ -314,7 +260,6 @@ def parse_job(pending_id: int) -> dict[str, Any]:
         session.commit()
         evaluate_job_id = enqueue_evaluation(result)
 
-        company = match.company if match else None
         log.info(
             "Parsed job %d (%s): %r at %r (company %s, %s), %d chars",
             job.id,
@@ -322,7 +267,7 @@ def parse_job(pending_id: int) -> dict[str, Any]:
             values["title"],
             values["company"],
             company.id if company else None,
-            match.match_kind if match else "none",
+            how or "none",
             len(values["description"]),
         )
         return {
@@ -332,9 +277,37 @@ def parse_job(pending_id: int) -> dict[str, Any]:
             "title": values["title"],
             "company": company.name if company else None,
             "company_id": company.id if company else None,
-            "company_match": match.match_kind if match else None,
+            "company_match": how,
             "description_chars": len(values["description"]),
-            "salary": salary,
-            "work_mode": work_mode,
+            "salary": result.salary,
+            "work_mode": result.work_mode,
             "evaluate_job": evaluate_job_id,
         }
+
+
+PARSE_TIMEOUT = 120
+
+
+def enqueue_parse_jobs(session: Session, pending: list[PendingJobParseRun], queue=None) -> list[str]:
+    """Enqueue ``parse_job`` for every pending row (which must be committed already) and
+    store the RQ job ids on the rows. Returns the RQ job ids."""
+    if not pending:
+        return []
+    settings = get_settings()
+    queue = queue or get_queue()
+    ids: list[str] = []
+    for row in pending:
+        rq_job = queue.enqueue(
+            parse_job,
+            row.id,
+            job_id=uuid.uuid4().hex,
+            job_timeout=PARSE_TIMEOUT,
+            result_ttl=settings.job_result_ttl,
+            failure_ttl=settings.job_result_ttl,
+            meta={"pending_id": row.id, "job_id": row.job_id},
+            description=f"parse job {row.job_id}",
+        )
+        row.rq_job_id = rq_job.id
+        ids.append(rq_job.id)
+    session.commit()
+    return ids

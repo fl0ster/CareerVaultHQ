@@ -1,6 +1,59 @@
 {
   "components": {
     "schemas": {
+      "AliasOut": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "match_kind": {
+            "title": "Match Kind",
+            "type": "string"
+          },
+          "normalized_alias": {
+            "title": "Normalized Alias",
+            "type": "string"
+          },
+          "similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "alias",
+          "normalized_alias",
+          "match_kind",
+          "similarity",
+          "source",
+          "created_at"
+        ],
+        "title": "AliasOut",
+        "type": "object"
+      },
       "Capabilities": {
         "properties": {
           "enrich": {
@@ -28,7 +81,7 @@
         "properties": {
           "aliases": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/AliasOut"
             },
             "title": "Aliases",
             "type": "array"

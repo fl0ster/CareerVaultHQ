@@ -12,12 +12,13 @@ export type SourceRelevance = {
 }
 
 export type Source = {
-  /** Plugin module name; the stable identifier used by the scrape API. */
+  /** The scraper's source key; the stable identifier used by the scrape API. */
   key: string
   name: string
   url: string | null
+  /** The user's subscription: only enabled sources' postings are pulled from the feed. */
   enabled: boolean
-  /** Import/contract problem of the module; null when it is usable. */
+  /** Problem of the source on the scraper (or "not offered by the job feed"). */
   module_error: string | null
   health: SourceHealth
   last_run_at: string | null
@@ -25,24 +26,35 @@ export type Source = {
   last_error: string | null
   last_scraped_count: number | null
   last_new_count: number | null
-  consecutive_failures: number
-  /** Per-source scrape interval; null means `default_scrape_interval_seconds` applies. */
-  scrape_interval_seconds: number | null
-  default_scrape_interval_seconds: number
-  /** When the scheduler scrapes the source next; null while disabled or not planned yet. */
+  /** How often the scraper scrapes the source (its setting; read-only here). */
+  interval_seconds: number | null
+  /** When the scraper runs the source next. */
   next_scrape_at: string | null
+  /** Last sync at which postings of this source were missed (pruned while not syncing). */
+  truncated_at: string | null
   updated_at: string
   relevance: SourceRelevance
 }
 
 export type SourceUpdate = {
-  enabled?: boolean
-  /** null resets the source to the default interval. */
-  scrape_interval_seconds?: number | null
+  enabled: boolean
 }
 
-/** Shortest interval the API accepts (seconds). */
-export const MIN_SCRAPE_INTERVAL_SECONDS = 15 * 60
+/** The job feed connection (the scraper service). */
+export type FeedStatus = {
+  scraper_url: string
+  /** A scraper token is configured (a managed service requires one). */
+  authenticated: boolean
+  reachable: boolean
+  version: string | null
+  retention_days: number | null
+  capabilities: { run_now: boolean; extract: boolean; enrich: boolean }
+  /** Why the scraper could not be reached just now. */
+  error: string | null
+  last_sync_at: string | null
+  /** Error of the last feed sync; null when it succeeded. */
+  last_sync_error: string | null
+}
 
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T
@@ -58,6 +70,7 @@ async function parse<T>(res: Response): Promise<T> {
 
 export const sourcesApi = {
   list: (signal?: AbortSignal) => fetch(API, { signal }).then((r) => parse<Source[]>(r)),
+  feed: (signal?: AbortSignal) => fetch(`${API}/feed`, { signal }).then((r) => parse<FeedStatus>(r)),
   update: (key: string, patch: SourceUpdate) =>
     fetch(`${API}/${encodeURIComponent(key)}`, {
       method: 'PATCH',

@@ -2,7 +2,7 @@
 
 from rq.executions import Execution
 
-from app.tasks.scrape.scrape import scrape
+from app.tasks.ingest import scrape
 
 BASE = "/api/queue"
 

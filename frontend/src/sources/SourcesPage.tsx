@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MIN_SCRAPE_INTERVAL_SECONDS, sourcesApi, type Source, type SourceUpdate } from './api.ts'
+import { sourcesApi, type FeedStatus, type Source } from './api.ts'
 import { useScrapeJob } from '../tools/useScrapeJob.ts'
 import './sources.css'
 import EmptyState from '../mascot/EmptyState.tsx'
@@ -20,54 +20,56 @@ function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : '—'
 }
 
-/** Seconds as hours for the interval editor, e.g. 5400 -> "1.5". */
-function toHours(seconds: number | null): string {
-  return seconds === null ? '' : String(Math.round((seconds / 3600) * 100) / 100)
-}
-
 function formatInterval(seconds: number): string {
   if (seconds % 3600 === 0) return `${seconds / 3600} h`
   if (seconds < 3600) return `${Math.round(seconds / 60)} min`
   return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`
 }
 
-type Props = { source: Source; busy: boolean; onChange: (s: Source) => void; onScrape: () => void; onError: (m: string) => void }
+/** "bundled" for the scraper container next to the app, "managed" for a remote service. */
+function feedKind(feed: FeedStatus): string {
+  return feed.authenticated ? 'managed' : 'bundled'
+}
 
-function SourceRow({ source, busy, onChange, onScrape, onError }: Props) {
+function FeedLine({ feed }: { feed: FeedStatus | null }) {
+  if (!feed) return null
+  const problem = feed.reachable ? feed.last_sync_error : feed.error
+  return (
+    <p className="feed-status muted">
+      Job feed: <strong>{feedKind(feed)}</strong> <code>{feed.scraper_url}</code>
+      {feed.reachable ? (
+        <span className="badge health-healthy">connected</span>
+      ) : (
+        <span className="badge health-broken">unreachable</span>
+      )}
+      {' · '}last sync {when(feed.last_sync_at)}
+      {feed.retention_days !== null && ` · keeps ${feed.retention_days} days`}
+      {problem && <span className="source-error">{problem}</span>}
+    </p>
+  )
+}
+
+type Props = {
+  source: Source
+  busy: boolean
+  canRun: boolean
+  onChange: (s: Source) => void
+  onScrape: () => void
+  onError: (m: string) => void
+}
+
+function SourceRow({ source, busy, canRun, onChange, onScrape, onError }: Props) {
   const [saving, setSaving] = useState(false)
-  // Reset the editor when the row is refreshed from the server (derived-state pattern).
-  const [intervalHours, setIntervalHours] = useState(toHours(source.scrape_interval_seconds))
-  const [seenInterval, setSeenInterval] = useState(source.scrape_interval_seconds)
-  if (seenInterval !== source.scrape_interval_seconds) {
-    setSeenInterval(source.scrape_interval_seconds)
-    setIntervalHours(toHours(source.scrape_interval_seconds))
-  }
 
-  const save = async (patch: SourceUpdate) => {
+  const setEnabled = async (enabled: boolean) => {
     setSaving(true)
     try {
-      onChange(await sourcesApi.update(source.key, patch))
+      onChange(await sourcesApi.update(source.key, { enabled }))
     } catch (e) {
       onError(`Could not update ${source.name}: ${String(e)}`)
     } finally {
       setSaving(false)
     }
-  }
-
-  const commitInterval = () => {
-    const reset = () => setIntervalHours(toHours(source.scrape_interval_seconds))
-    if (intervalHours.trim() === '') {
-      if (source.scrape_interval_seconds !== null) save({ scrape_interval_seconds: null })
-      return
-    }
-    const hours = Number.parseFloat(intervalHours)
-    if (!Number.isFinite(hours)) return reset()
-    const seconds = Math.round(hours * 3600)
-    if (seconds < MIN_SCRAPE_INTERVAL_SECONDS) {
-      onError(`The scrape interval must be at least ${MIN_SCRAPE_INTERVAL_SECONDS / 60} minutes.`)
-      return reset()
-    }
-    if (seconds !== source.scrape_interval_seconds) save({ scrape_interval_seconds: seconds })
   }
 
   const broken = source.module_error !== null
@@ -91,24 +93,26 @@ function SourceRow({ source, busy, onChange, onScrape, onError }: Props) {
           type="checkbox"
           checked={source.enabled}
           disabled={saving}
-          onChange={(e) => save({ enabled: e.target.checked })}
-          aria-label={`${source.name} enabled`}
+          onChange={(e) => setEnabled(e.target.checked)}
+          aria-label={`Subscribe to ${source.name}`}
         />
       </td>
       <td>
         <span className={`badge health-${source.health}`} title={title}>
           {HEALTH_LABEL[source.health]}
         </span>
-        {source.consecutive_failures > 0 && (
-          <span className="muted"> ×{source.consecutive_failures}</span>
-        )}
         {title && <div className="source-error">{title}</div>}
+        {source.truncated_at && (
+          <div className="muted" title={`Noticed at ${when(source.truncated_at)}`}>
+            Some older postings were missed while the feed was not synced.
+          </div>
+        )}
       </td>
       <td>
         {when(source.last_run_at)}
         {source.last_run_at && (
           <div className="muted">
-            {source.last_scraped_count ?? 0} scraped, {source.last_new_count ?? 0} new
+            {source.last_scraped_count ?? 0} listed, {source.last_new_count ?? 0} new
           </div>
         )}
       </td>
@@ -125,39 +129,17 @@ function SourceRow({ source, busy, onChange, onScrape, onError }: Props) {
         )}
       </td>
       <td>
-        <div className="schedule">
-          <input
-            type="number"
-            className="interval"
-            min={MIN_SCRAPE_INTERVAL_SECONDS / 3600}
-            step="any"
-            value={intervalHours}
-            placeholder={toHours(source.default_scrape_interval_seconds)}
-            disabled={saving}
-            onChange={(e) => setIntervalHours(e.target.value)}
-            onBlur={commitInterval}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-            }}
-            aria-label={`${source.name} scrape interval in hours`}
-            title="Hours between scheduled scrapes; empty uses the default"
-          />
-          <span className="muted">h</span>
-        </div>
+        {source.interval_seconds !== null ? formatInterval(source.interval_seconds) : '—'}
         <div className="muted">
-          {source.scrape_interval_seconds === null &&
-            `default ${formatInterval(source.default_scrape_interval_seconds)} · `}
-          {!source.enabled || broken
-            ? 'not scheduled'
-            : source.next_scrape_at
-              ? `next ${when(source.next_scrape_at)}`
-              : 'planning…'}
+          {broken ? 'not scheduled' : source.next_scrape_at ? `next ${when(source.next_scrape_at)}` : 'planning…'}
         </div>
       </td>
       <td>
-        <button type="button" className="secondary" disabled={busy || broken} onClick={onScrape}>
-          Scrape
-        </button>
+        {canRun && (
+          <button type="button" className="secondary" disabled={busy || broken} onClick={onScrape}>
+            Scrape
+          </button>
+        )}
       </td>
     </tr>
   )
@@ -165,11 +147,12 @@ function SourceRow({ source, busy, onChange, onScrape, onError }: Props) {
 
 export default function SourcesPage() {
   const [sources, setSources] = useState<Source[]>([])
+  const [feed, setFeed] = useState<FeedStatus | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
   const { job, error: jobError, done, running, start } = useScrapeJob()
-  // Health and counts change once a scrape finishes, so a finished job id reloads the list.
+  // Health, counts and the last sync change once a job finishes, so its id reloads the page.
   const finishedJob = done ? job?.job_id : null
 
   useEffect(() => {
@@ -186,19 +169,26 @@ export default function SourcesPage() {
       .finally(() => {
         if (!controller.signal.aborted) setLoaded(true)
       })
+    sourcesApi
+      .feed(controller.signal)
+      .then(setFeed)
+      .catch(() => {
+        if (!controller.signal.aborted) setFeed(null)
+      })
     return () => controller.abort()
   }, [refresh, finishedJob])
 
   const replace = (row: Source) =>
     setSources((prev) => prev.map((s) => (s.key === row.key ? row : s)))
 
+  const canRun = feed?.capabilities.run_now ?? false
   const shownError = error ?? jobError
 
   return (
     <>
       <div className="sources-toolbar">
         <button type="button" disabled={running} onClick={() => start(null)}>
-          {running ? 'Scraping…' : 'Scrape all enabled'}
+          {running ? (canRun ? 'Scraping…' : 'Syncing…') : canRun ? 'Scrape all subscribed' : 'Sync now'}
         </button>
         <button type="button" className="secondary" onClick={() => setRefresh((n) => n + 1)}>
           Refresh
@@ -207,15 +197,17 @@ export default function SourcesPage() {
           <span className="muted">
             {job.source ?? 'all'}: <span className={`badge ${job.status}`}>{job.status}</span>
             {!done && <span className="spinner" aria-hidden="true" />}
-            {job.status === 'finished' && ` ${job.count ?? 0} jobs`}
+            {job.status === 'finished' && ` ${job.count ?? 0} postings`}
           </span>
         )}
       </div>
 
+      <FeedLine feed={feed} />
+
       {shownError && <p className="error">{shownError}</p>}
 
       {loaded && sources.length === 0 ? (
-        <EmptyState>No sources found. Add a module to the sources package and refresh.</EmptyState>
+        <EmptyState>No sources yet. The job feed lists them once the scraper is reachable.</EmptyState>
       ) : (
         <table className="sources">
           <thead>
@@ -235,6 +227,7 @@ export default function SourcesPage() {
                 key={s.key}
                 source={s}
                 busy={running}
+                canRun={canRun}
                 onChange={replace}
                 onScrape={() => start(s.key)}
                 onError={setError}

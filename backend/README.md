@@ -17,6 +17,15 @@ and the LLM extractions of technologies and interview steps) lives in the shared
 `packages/jobparse` (`careervault_jobparse`), which the scraper service will use as well. It
 has its own tests: `cd packages/jobparse && pytest`.
 
+## Job feed (scraper service)
+
+Scraping happens in a separate service, `scraper/` (see its README). The app never scrapes;
+it pulls parsed postings from the scraper's feed (`SCRAPER_URL`, default the bundled
+`http://scraper:8100`) every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source. To switch
+to a managed scraper, set `SCRAPER_URL` and `SCRAPER_TOKEN`. On the next sync the app notices
+the new origin, resets its cursors and re-links companies by name. For local development, run
+the scraper next to the API: `cd scraper && python -m careervault_scraper`.
+
 ## Development
 
 Run the API with auto-reload:
@@ -60,14 +69,15 @@ app/
   spa.py           static + SPA fallback for the Vite build
   queue.py         Redis connection + RQ queue (API side)
   workers/         Background worker entrypoint
-    worker.py      RQ worker for the single job queue (LaTeX + scraping): python -m app.workers.worker
+    worker.py      RQ worker for the single job queue (LaTeX, feed syncs, ...): python -m app.workers.worker
   tasks/latex.py   pdflatex compile step executed by the worker
-  tasks/scrape/    worker job scrape(): runs the scraper plugins and stores new listings in jobs
-    sources/       one plugin module per job board (drop a <key>.py file to add a source; see the
-                   package docstring for the contract). Mirrored into the scrape_sources table
-                   (enabled, scrape interval, health, relevance) by services/sources.py
-  tasks/parse/     worker job parse_job(): extracts title/company/description with the source's
-                   parse_* hooks
+  tasks/ingest.py  worker jobs ingest_postings() (job feed sync, scheduled by scheduler/feed.py) and
+                   scrape() (POST /api/scrape: scraper "run now", then a sync): pages each
+                   subscribed source's postings from its cursor into jobs + job_parse_results,
+                   mirrors companies, queues evaluations newest first
+  tasks/parse/     worker job parse_job() for hand-entered jobs (manual.py), and enrich_job():
+                   technologies + interview steps of a shortlisted job (via the scraper for feed
+                   jobs, locally for manual ones)
   tasks/cv/        CV tailored to one parsed job (worker job generate_cv): history.py builds the
                    coherent timeline from relevance-scored roles, render.py fills cv_template.tex,
                    generate.py orchestrates the OpenRouter calls and the pdflatex compile
@@ -78,16 +88,18 @@ app/
   tasks/gmail/     Gmail rejection monitor (worker job check_rejection_mails, scheduled by
                    scheduler/gmail.py): Jev is_rejection -> chat extraction of company/role ->
                    unique match against open applications -> REJECTED event (source "gmail")
+  integrations/scraper/  HTTP client of the scraper service's /v1 API (the job feed) and the
+                   app's copy of its contract
   integrations/gmail/  Apps Script web app (apps_script.gs, pasted into the monitored Google
                    account) and its HTTP client; setup instructions live in Settings > Gmail monitor
   services/
     openrouter.py  OpenRouter client (chat completions + Jev decisions); logs every call to
                    the openrouter_calls table. Routes/tasks use OpenRouterService directly;
                    /api/openrouter/* exposes it over HTTP
-    companies.py   resolves the scraped company name to a canonical companies row
-                   (normalise -> alias lookup -> canonical lookup -> fuzzy match -> create)
-    sources.py     syncs scrape_sources rows with the plugin modules, records per-source run
-                   health and aggregates relevance per source (/api/sources)
+    companies.py   mirror of the feed's canonical companies (feed_id; notes/tag are local) and
+                   local read-only matching (find_company) for e-mails and the work history
+    sources.py     mirrors the feed's sources into scrape_sources (enabled = subscription) and
+                   aggregates relevance per source (/api/sources)
   api/
     __init__.py    aggregates routers under /api
     routes/        one module per resource (health.py, latex.py, jobs.py, companies.py, ...)

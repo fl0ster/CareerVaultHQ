@@ -1,117 +1,84 @@
-"""``/api/sources``: listing (synced with the modules on disk) and editing sources."""
+"""``/api/sources``: listing (synced with the job feed) and subscribing to sources, plus
+``/api/sources/feed`` (the feed connection)."""
 
 from datetime import UTC, datetime
 
 from app import models
-from app.services import sources as service
-from app.tasks.scrape.sources import SourceInfo
-from tests.conftest import ensure_source
+from app.integrations.scraper.models import Capabilities
 
 BASE = "/api/sources"
+RUN = datetime(2026, 11, 30, 10, tzinfo=UTC)
 
 
-def test_list_syncs_modules_and_reports_health_and_relevance(client, db_session):
-    body = client.get(BASE).json()
-
-    (skillshot,) = [s for s in body if s["key"] == "skillshot"]
-    assert skillshot["name"] == "Skillshot"
-    assert skillshot["url"].startswith("https://www.skillshot.pl")
-    assert skillshot["enabled"] is True
-    assert skillshot["module_error"] is None
-    assert skillshot["health"] == "unknown"
-    assert skillshot["last_run_at"] is None
-    assert skillshot["relevance"] == {
-        "job_count": 0,
-        "evaluated_count": 0,
-        "avg_match": None,
-        "good_match_share": None,
-    }
-
-
-def test_list_orders_by_key_and_includes_broken_and_job_counts(client, db_session, monkeypatch):
-    monkeypatch.setattr(
-        service,
-        "discover_sources",
-        lambda: [
-            SourceInfo("alpha", "Alpha", "https://alpha.example"),
-            SourceInfo("bad", "bad", None, error="missing NAME"),
-        ],
+def test_list_syncs_feed_and_reports_health_and_relevance(client, scraper):
+    scraper.add_source(
+        "skillshot", url="https://www.skillshot.pl/jobs", last_run_at=RUN, last_scraped_count=19, interval_seconds=43200
     )
-    alpha = ensure_source(db_session, "alpha")
-    alpha.last_run_at = datetime(2026, 11, 16, tzinfo=UTC)
-    alpha.last_scraped_count = 5
-    alpha.last_new_count = 2
-    db_session.add(models.Job(link="https://alpha.example/1", source=alpha))
+    (skillshot,) = client.get(BASE).json()
+    assert skillshot["key"] == "skillshot" and skillshot["name"] == "Skillshot"
+    assert skillshot["enabled"] is True and skillshot["health"] == "healthy"
+    assert skillshot["last_run_at"] == "2026-11-30T10:00:00Z"
+    assert skillshot["last_scraped_count"] == 19 and skillshot["interval_seconds"] == 43200
+    assert skillshot["truncated_at"] is None
+    assert skillshot["relevance"] == {"job_count": 0, "evaluated_count": 0, "avg_match": None, "good_match_share": None}
+
+
+def test_list_falls_back_to_last_known_rows_when_scraper_is_down(client, scraper):
+    scraper.add_source("skillshot")
+    client.get(BASE)
+    scraper.down = True
+    assert [s["key"] for s in client.get(BASE).json()] == ["skillshot"]
+
+
+def test_list_hides_manual_pseudo_source(client, scraper, db_session):
+    from app.services.sources import manual_source
+
+    manual_source(db_session)
     db_session.commit()
-
-    body = client.get(BASE).json()
-
-    assert [s["key"] for s in body] == ["alpha", "bad"]
-    assert body[0]["health"] == "healthy"
-    assert body[0]["relevance"]["job_count"] == 1
-    assert body[0]["last_scraped_count"] == 5
-    assert body[1]["health"] == "broken"
-    assert body[1]["module_error"] == "missing NAME"
+    assert client.get(BASE).json() == []
 
 
-def test_patch_updates_enabled(client, db_session):
-    client.get(BASE)  # creates the skillshot row
-
-    body = client.patch(f"{BASE}/skillshot", json={"enabled": False}).json()
-    assert body["enabled"] is False
-
-    row = service.get_source(db_session, "skillshot")
-    db_session.refresh(row)
-    assert row.enabled is False
-
-
-def test_patch_unknown_source_is_404(client):
-    assert client.patch(f"{BASE}/nope", json={"enabled": True}).status_code == 404
+def test_patch_toggles_subscription(client, scraper, db_session):
+    scraper.add_source("skillshot")
+    client.get(BASE)
+    res = client.patch(f"{BASE}/skillshot", json={"enabled": False})
+    assert res.status_code == 200 and res.json()["enabled"] is False
+    db_session.expire_all()
+    assert db_session.query(models.ScrapeSource).filter_by(key="skillshot").one().enabled is False
+    # The next sync from the feed keeps the user's choice.
+    assert client.get(BASE).json()[0]["enabled"] is False
 
 
-def test_list_hides_manual_pseudo_source(client):
-    keys = [s["key"] for s in client.get(BASE).json()]
-    assert "manual" not in keys
+def test_patch_rejects_unknown_manual_and_bad_payloads(client, scraper, db_session):
+    from app.services.sources import manual_source
 
-
-def test_patch_manual_pseudo_source_is_404(client):
-    client.get(BASE)  # sync creates the manual row
+    manual_source(db_session)
+    db_session.commit()
+    assert client.patch(f"{BASE}/nope", json={"enabled": False}).status_code == 404
     assert client.patch(f"{BASE}/manual", json={"enabled": True}).status_code == 404
-
-
-def test_patch_rejects_bad_payload(client):
+    scraper.add_source("skillshot")
     client.get(BASE)
     assert client.patch(f"{BASE}/skillshot", json={"enabled": "maybe"}).status_code == 422
+    assert client.patch(f"{BASE}/skillshot", json={}).status_code == 422
 
 
-def test_list_reports_schedule(client):
-    (skillshot,) = [s for s in client.get(BASE).json() if s["key"] == "skillshot"]
-    assert skillshot["scrape_interval_seconds"] is None
-    assert skillshot["default_scrape_interval_seconds"] > 0
-    assert skillshot["next_scrape_at"] is None
+def test_feed_status(client, scraper, db_session):
+    scraper.capabilities = Capabilities(run_now=False, extract=True, enrich=True)
+    body = client.get(f"{BASE}/feed").json()
+    assert body["reachable"] is True and body["version"] == "test" and body["retention_days"] == 30
+    assert body["capabilities"] == {"run_now": False, "extract": True, "enrich": True}
+    assert body["last_sync_at"] is None and body["error"] is None
 
-
-def test_patch_interval_replans_and_null_resets_to_default(client, db_session):
-    client.get(BASE)
-    row = service.get_source(db_session, "skillshot")
-    row.next_scrape_at = datetime(2026, 11, 20, tzinfo=UTC)
+    db_session.add(models.FeedState(stream=models.FeedState.ORIGIN, value="x", last_sync_at=RUN, last_error="HTTP 401"))
     db_session.commit()
+    scraper.down = True
+    body = client.get(f"{BASE}/feed").json()
+    assert body["reachable"] is False and "unreachable" in body["error"]
+    assert body["last_sync_at"] == "2026-11-30T10:00:00Z" and body["last_sync_error"] == "HTTP 401"
 
-    body = client.patch(f"{BASE}/skillshot", json={"scrape_interval_seconds": 7200}).json()
-    assert body["scrape_interval_seconds"] == 7200
-    assert body["next_scrape_at"] is None  # the scheduler re-plans it
 
-    db_session.refresh(row)
-    row.next_scrape_at = datetime(2026, 11, 20, tzinfo=UTC)
+def test_truncated_sources_are_reported(client, scraper, db_session):
+    scraper.add_source("skillshot")
+    db_session.add(models.FeedState(stream=models.FeedState.postings("skillshot"), cursor=5, truncated_at=RUN))
     db_session.commit()
-    body = client.patch(f"{BASE}/skillshot", json={"enabled": True}).json()  # already on
-    assert body["next_scrape_at"].startswith("2026-11-20T00:00:00")  # untouched, UTC
-    assert body["next_scrape_at"].endswith(("Z", "+00:00"))
-
-    body = client.patch(f"{BASE}/skillshot", json={"scrape_interval_seconds": None}).json()
-    assert body["scrape_interval_seconds"] is None
-
-
-def test_patch_rejects_too_short_interval(client):
-    client.get(BASE)
-    assert client.patch(f"{BASE}/skillshot", json={"scrape_interval_seconds": 60}).status_code == 422
+    assert client.get(BASE).json()[0]["truncated_at"] == "2026-11-30T10:00:00Z"

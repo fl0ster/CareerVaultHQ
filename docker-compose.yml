@@ -25,6 +25,10 @@ services:
       #   docker compose exec careervaulthq cp llm_models.example.toml /data/llm_models.toml
       # edit it on the volume, then: docker compose restart careervaulthq worker
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
+      # Job feed: the bundled scraper below, or a managed service (set both, and the
+      # managed service's token; the bundled scraper can then be removed).
+      SCRAPER_URL: ${SCRAPER_URL:-http://scraper:8100}
+      SCRAPER_TOKEN: ${SCRAPER_TOKEN:-}
     volumes:
       - careervaulthq-data:/data
     depends_on:
@@ -33,7 +37,7 @@ services:
       - careervaulthq-net
 
   # RQ worker: runs every background job enqueued by the API (LaTeX -> PDF compiles,
-  # web scraping and parsing) from one queue. Same image, same /data volume.
+  # job feed syncs, parsing, evaluation) from one queue. Same image, same /data volume.
   worker:
     image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:main}
     container_name: careervaulthq-worker
@@ -49,6 +53,10 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
       # Same model overrides as the API (see above).
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
+      # Job feed: the bundled scraper below, or a managed service (set both, and the
+      # managed service's token; the bundled scraper can then be removed).
+      SCRAPER_URL: ${SCRAPER_URL:-http://scraper:8100}
+      SCRAPER_TOKEN: ${SCRAPER_TOKEN:-}
     volumes:
       - careervaulthq-data:/data
     depends_on:
@@ -56,9 +64,9 @@ services:
     networks:
       - careervaulthq-net
 
-  # Scheduler: enqueues periodic jobs (catch-up evaluation, cleanup, scrapes) on the
-  # worker's queue. The scrape scheduler reads/writes scrape_sources, so it needs the
-  # same SQLite database on the /data volume (but no API key).
+  # Scheduler: enqueues periodic jobs (catch-up evaluation, cleanup, job feed syncs) on
+  # the worker's queue. The Gmail scheduler keeps its plan in the SQLite database, so it
+  # needs the same /data volume (but no API key).
   scheduler:
     image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:main}
     container_name: careervaulthq-scheduler
@@ -75,6 +83,28 @@ services:
       - redis
       - worker
     # Must share the network with redis, otherwise the "redis" hostname does not resolve.
+    networks:
+      - careervaulthq-net
+
+  # Job scraper (scraper/): scrapes the job boards and serves the parsed postings as a
+  # feed the app pulls. Own SQLite on its own volume; drop extra source modules into
+  # ./sources (picked up without a rebuild). Build it locally until CI publishes it:
+  #   docker compose build scraper
+  scraper:
+    image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/careervaulthq-scraper:main}
+    build:
+      context: .
+      dockerfile: scraper/Dockerfile
+    container_name: careervaulthq-scraper
+    restart: unless-stopped
+    environment:
+      SCRAPER_DB: sqlite:////data/scraper.db
+      # Enrichment (technologies, interview steps) of shortlisted jobs runs here.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+    volumes:
+      - scraper-data:/data
+      - ./sources:/sources:ro
+    mem_limit: 160m
     networks:
       - careervaulthq-net
 
@@ -125,6 +155,7 @@ services:
 volumes:
   careervaulthq-data:
   redis-data:
+  scraper-data:
 
 networks:
   careervaulthq-net:
