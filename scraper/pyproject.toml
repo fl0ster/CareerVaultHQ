@@ -1,0 +1,40 @@
+[project]
+name = "careervault-scraper"
+version = "0.1.0"
+description = "CareerVaultHQ job scraper: scrapes job boards and serves parsed postings as a feed"
+requires-python = ">=3.12"
+# Everything here has armv7 wheels or is pure Python (Raspberry Pi 2).
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "sqlalchemy>=2.0",
+    "httpx>=0.27",
+    "beautifulsoup4>=4.12",
+    # User-independent parsing shared with the app (../packages/jobparse; pure Python)
+    "careervault-jobparse",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[tool.uv.sources]
+careervault-jobparse = { path = "../packages/jobparse", editable = true }
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["careervault_scraper*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
