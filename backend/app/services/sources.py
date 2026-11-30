@@ -3,28 +3,22 @@ scraper service), plus the ``manual`` row of hand-entered jobs.
 
 ``sync_sources`` upserts a row per source the feed lists (``GET /v1/sources``) and copies its
 health and run bookkeeping; a source that disappeared from the feed is kept (jobs reference
-it) with ``module_error = NOT_IN_FEED``. ``enabled`` is the user's subscription and is never
-overwritten. ``source_relevance`` aggregates how well each source's jobs match the current
-candidate profile.
+it) with ``module_error = NOT_IN_FEED``. ``enabled`` (default on) is kept across syncs;
+which sources are scraped is configured on the scraper's config page.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-from sqlalchemy import case, func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.integrations.scraper.models import FeedSource
-from app.models import CandidateProfile, Job, JobEvaluation, JobParseResult, ScrapeSource
+from app.models import ScrapeSource
 
 MANUAL_SOURCE_KEY = "manual"
 """Key of the pseudo-source that hand-entered jobs belong to. It has a row (``jobs.source_id``
 needs one) but is not a feed source, so it is hidden from the sources API."""
-
-GOOD_MATCH_PROBABILITY = 0.5
-"""A ``job_evaluations.match_probability`` at or above this counts as a good match."""
 
 FEED_FIELDS = (
     "name",
@@ -104,49 +98,3 @@ def sync_sources(session: Session, feed: list[FeedSource]) -> list[ScrapeSource]
     except IntegrityError:
         session.rollback()
     return list_sources(session)
-
-
-@dataclass(frozen=True)
-class Relevance:
-    """How a source's jobs score against the latest candidate profile."""
-
-    job_count: int = 0
-    """Jobs scraped from the source (evaluated or not)."""
-    evaluated_count: int = 0
-    """Jobs with a ``job_evaluations`` row for the latest profile."""
-    avg_match: float | None = None
-    """Mean ``match_probability`` over the evaluated jobs (``None`` when none)."""
-    good_match_share: float | None = None
-    """Share (0-1) of evaluated jobs at or above ``GOOD_MATCH_PROBABILITY``."""
-
-
-def source_relevance(session: Session) -> dict[int, Relevance]:
-    """``{scrape_sources.id: Relevance}`` for every source that has at least one job."""
-    latest = select(func.max(CandidateProfile.id)).scalar_subquery()
-    counts = dict(session.execute(select(Job.source_id, func.count()).group_by(Job.source_id)).all())
-    evaluated = session.execute(
-        select(
-            Job.source_id,
-            func.count(JobEvaluation.id),
-            func.avg(JobEvaluation.match_probability),
-            func.sum(case((JobEvaluation.match_probability >= GOOD_MATCH_PROBABILITY, 1), else_=0)),
-        )
-        .join(JobParseResult, JobParseResult.job_id == Job.id)
-        .join(
-            JobEvaluation,
-            (JobEvaluation.job_parse_result_id == JobParseResult.id) & (JobEvaluation.candidate_profile_id == latest),
-        )
-        .group_by(Job.source_id)
-    ).all()
-
-    result = {source_id: Relevance(job_count=total) for source_id, total in counts.items()}
-    for source_id, n, avg, good in evaluated:
-        if not n:
-            continue
-        result[source_id] = Relevance(
-            job_count=counts.get(source_id, 0),
-            evaluated_count=n,
-            avg_match=float(avg),
-            good_match_share=(good or 0) / n,
-        )
-    return result

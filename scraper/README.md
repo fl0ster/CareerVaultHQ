@@ -53,8 +53,8 @@ token is set. When neither is set it is open. **On a managed service, set
 sources. The page calls `/v1/admin/*`: `config`, `sources`, `PATCH sources/{key}`,
 `sources/{key}/run` and `runs`. These endpoints are not part of the feed contract.
 
-The app's Settings > Sources page only shows sources and subscribes to them. All scraping
-configuration lives here.
+The app has no scraping settings. Its Jobs page has a **Sync** button that pulls the feed,
+and it shows a notice only when the feed has a problem. All scraping configuration lives here.
 
 ## Configuration (environment)
 

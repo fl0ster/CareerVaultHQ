@@ -31,8 +31,8 @@ For one-off debugging, run `docker compose --profile tools up -d`, then `docker 
 Drop a `<key>.py` source module into `./sources`. It shows up on the scraper's config page
 (`http://<pi>:8100/`), where sources are turned on or off, given their own interval and run on
 demand. The module contract is in
-`scraper/careervault_scraper/sources/__init__.py`. The new source then appears under
-Settings > Sources.
+`scraper/careervault_scraper/sources/__init__.py`. Its postings reach the Jobs page with the
+next sync.
 
 ### Switching to a managed scraper
 
@@ -46,8 +46,8 @@ one are interchangeable:
    ```
 2. Remove `scraper` from `COMPOSE_PROFILES` (for example, leave it empty), then run
    `docker compose up -d --remove-orphans`.
-3. Check Settings > Sources. The feed line should show **managed** and **connected**. A wrong
-   token shows up there as an error.
+3. Press **Sync** on the Jobs page. A notice appears there only if something is wrong, for
+   example an unreachable scraper or a rejected token.
 
 On its next sync the app notices the new origin and reads the new feed from the start. Jobs it
 already has are skipped. Company IDs are derived from the name (`company_key`), so companies,
@@ -71,8 +71,7 @@ docker run -d -p 8100:8100 -v scraper-data:/data \
 
 Always set `SCRAPER_TOKEN` when the service is reachable from outside, and put it behind
 HTTPS. Set a separate `SCRAPER_ADMIN_TOKEN` for its config page (`/`), because clients share
-`SCRAPER_TOKEN`. `SCRAPER_ALLOW_RUN_NOW=false` hides the app's "Scrape" buttons (the app then offers
-"Sync now"). See `scraper/README.md` for all the settings.
+`SCRAPER_TOKEN`. See `scraper/README.md` for all the settings.
 
 ## Development
 

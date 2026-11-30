@@ -34,9 +34,9 @@ class ScrapeSource(Base):
     """One row per source the job feed (the scraper service) offers; ``key`` is the
     scraper's source key. Rows are mirrored from ``GET /v1/sources`` by
     ``app.services.sources.sync_sources`` and never deleted (``jobs`` reference them): a
-    source the feed no longer offers is kept with ``module_error`` set. ``enabled`` is the
-    user's subscription (``PATCH /api/sources/{key}``); everything else is the scraper's and
-    read-only here. The ``manual`` row holds hand-entered jobs and is not a feed source."""
+    source the feed no longer offers is kept with ``module_error`` set. ``enabled``
+    (default on) is kept across syncs; which sources are scraped is configured on the
+    scraper's config page. The ``manual`` row holds hand-entered jobs and is not a feed source."""
 
     __tablename__ = "scrape_sources"
 

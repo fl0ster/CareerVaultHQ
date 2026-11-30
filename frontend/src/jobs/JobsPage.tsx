@@ -27,6 +27,8 @@ import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import { useStuck } from '../shell/useStuck.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
+import { FeedNotice, SyncButton } from './FeedBar.tsx'
+import { useFeed } from './feed.ts'
 import { useStoredState } from '../shell/useStoredState.ts'
 
 const PAGE_SIZE = 50
@@ -626,6 +628,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     return () => window.clearInterval(timer)
   }, [hasProcessing, poll])
 
+  // Feed status (shown only when something is wrong) and the Sync button.
+  const feedState = useFeed(poll)
+
   const searching = search !== ''
   const inboxIds = new Set(inbox.map((j) => j.id))
   const ordered = searching ? (results ?? []) : [...inbox, ...feed]
@@ -695,8 +700,11 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
+          <SyncButton running={feedState.running} onSync={feedState.sync} />
         </div>
         </div>
+
+        <FeedNotice problems={feedState.problems} feed={feedState.feed} />
 
         {error && (
           <p className="error">

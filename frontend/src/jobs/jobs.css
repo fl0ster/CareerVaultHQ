@@ -63,6 +63,43 @@
   }
 }
 
+.feed-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+}
+
+/* Shown only when the job feed or the last sync has a problem. */
+.feed-issue {
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--warn-border);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 14px;
+
+  p,
+  ul {
+    margin: 0;
+  }
+  ul {
+    padding-left: 18px;
+  }
+  .feed-issue-meta {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    opacity: 0.85;
+    word-break: break-all;
+  }
+}
+
 .job-row {
   display: flex;
   align-items: flex-start;

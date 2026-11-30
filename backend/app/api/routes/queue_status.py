@@ -42,14 +42,14 @@ def _iso(value) -> str | None:
 
 
 def _kind(job: Job) -> str:
-    # ``func_name`` is the dotted path (``app.tasks.ingest.scrape``); keep the leaf.
+    # ``func_name`` is the dotted path (``app.tasks.ingest.ingest_postings``); keep the leaf.
     return (job.func_name or "job").rsplit(".", 1)[-1]
 
 
 def _to_out(job: Job) -> QueueJob:
     kind = _kind(job)
     description = job.description or kind
-    # RQ's default description is the full call repr (``app.tasks...scrape('all')``);
+    # RQ's default description is the full call repr (``app.tasks...ingest_postings()``);
     # replace that with something readable.
     if description.startswith("app."):
         args = ", ".join(repr(a) for a in job.args) if job.args else ""
