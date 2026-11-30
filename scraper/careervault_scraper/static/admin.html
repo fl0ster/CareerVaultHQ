@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scraper · CareerVaultHQ</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --surface: #fff; --text: #1d2330; --muted: #677086; --border: #dfe3ea;
+    --accent: #2f5bd3; --ok: #1f7a4d; --warn: #9a6200; --bad: #b3261e; --chip: #eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --surface: #1a1e26; --text: #e6e9ef; --muted: #98a1b3; --border: #2b313c;
+      --accent: #7c9cf0; --ok: #5cc48d; --warn: #e0a84a; --bad: #f2867f; --chip: #242a35;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 28px 0 10px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  section.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-weight: 600; white-space: nowrap; }
+  td.num { font-variant-numeric: tabular-nums; }
+  tr.off td { opacity: 0.6; }
+  tr.off td.keep { opacity: 1; }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--chip); }
+  .badge.healthy, .badge.finished, .badge.yes { color: var(--ok); }
+  .badge.degraded, .badge.running { color: var(--warn); }
+  .badge.failing, .badge.broken, .badge.failed, .badge.no { color: var(--bad); }
+  .error { color: var(--bad); }
+  .err { color: var(--bad); font-size: 12px; max-width: 280px; word-break: break-word; }
+  button { font: inherit; padding: 5px 12px; border-radius: 7px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  input[type=number], input[type=password] { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+  input[type=number] { width: 5.5em; }
+  input[type=checkbox] { width: 16px; height: 16px; }
+  dl.config { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 14px 16px; }
+  dl.config dt { color: var(--muted); }
+  dl.config dd { margin: 0; }
+  #login { max-width: 420px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px; }
+  #login form { display: flex; gap: 8px; margin-top: 12px; }
+  #login input { flex: 1; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>Scraper config</h1>
+  <p class="muted">This service needs its admin token (<code>SCRAPER_ADMIN_TOKEN</code>, or <code>SCRAPER_TOKEN</code> when no admin token is set).</p>
+  <form id="login-form">
+    <input id="token" type="password" placeholder="Admin token" autocomplete="current-password" required>
+    <button type="submit">Open</button>
+  </form>
+  <p id="login-error" class="error" hidden></p>
+</div>
+
+<main id="app" hidden>
+  <header>
+    <h1>CareerVaultHQ scraper</h1>
+    <span class="muted" id="version"></span>
+    <div class="toolbar">
+      <span class="muted small" id="updated"></span>
+      <button class="secondary" id="refresh" type="button">Refresh</button>
+      <button class="secondary" id="logout" type="button" hidden>Forget token</button>
+    </div>
+  </header>
+  <p id="error" class="error" hidden></p>
+
+  <h2>Sources</h2>
+  <section class="card">
+    <table>
+      <thead><tr><th>Source</th><th>Scheduled</th><th>Health</th><th>Last run</th><th>Every (hours)</th><th>Next run</th><th></th></tr></thead>
+      <tbody id="sources"></tbody>
+    </table>
+  </section>
+  <p class="muted small">Turning a source off stops its scheduled scrapes; postings it already published stay in the feed. An empty interval uses the default. Drop new source modules into the extra sources folder; they show up on the next refresh.</p>
+
+  <h2>Recent runs</h2>
+  <section class="card">
+    <table>
+      <thead><tr><th>#</th><th>Source</th><th>Status</th><th>Started</th><th>Took</th><th>Listed</th><th>New</th><th>Known</th><th>Error</th></tr></thead>
+      <tbody id="runs"></tbody>
+    </table>
+  </section>
+
+  <h2>Service</h2>
+  <section class="card"><dl class="config" id="config"></dl></section>
+  <p class="muted small">Settings come from the environment (<code>SCRAPER_*</code>, <code>OPENROUTER_*</code>); change them there and restart the container.</p>
+</main>
+
+<script>
+const MIN_INTERVAL_HOURS = 0.25
+const $ = (id) => document.getElementById(id)
+let token = localStorage.getItem('scraperAdminToken') || ''
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
+    else if (v !== false && v != null) node.setAttribute(k, v === true ? '' : v)
+  }
+  for (const c of children.flat()) node.append(c instanceof Node ? c : document.createTextNode(c ?? ''))
+  return node
+}
+
+const when = (iso) => (iso ? new Date(iso).toLocaleString() : '—')
+const hours = (s) => (s == null ? '' : String(Math.round((s / 3600) * 100) / 100))
+function took(run) {
+  if (!run.finished_at) return '—'
+  const s = Math.round((new Date(run.finished_at) - new Date(run.started_at)) / 1000)
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
+}
+
+async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
+  const res = await fetch(path, { ...options, headers })
+  if (res.status === 401) throw Object.assign(new Error('unauthorized'), { status: 401 })
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try {
+      const body = await res.json()
+      detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
+    } catch { /* keep status */ }
+    throw new Error(detail)
+  }
+  return res.status === 204 ? null : res.json()
+}
+
+function showError(message) {
+  $('error').textContent = message || ''
+  $('error').hidden = !message
+}
+
+function sourceRow(s) {
+  const broken = s.module_error !== null
+  const interval = el('input', {
+    type: 'number', min: MIN_INTERVAL_HOURS, step: 'any', value: hours(s.interval_override_seconds),
+    placeholder: hours(s.interval_seconds), title: 'Hours between scheduled scrapes; empty uses the default',
+    onchange: (e) => {
+      const raw = e.target.value.trim()
+      const value = raw === '' ? null : Math.round(parseFloat(raw) * 3600)
+      if (value !== null && (!Number.isFinite(value) || value < MIN_INTERVAL_HOURS * 3600)) {
+        showError(`The interval must be at least ${MIN_INTERVAL_HOURS * 60} minutes.`)
+        e.target.value = hours(s.interval_override_seconds)
+        return
+      }
+      update(s.key, { interval_seconds: value })
+    },
+  })
+  return el('tr', { class: s.enabled ? '' : 'off' },
+    el('td', {}, s.url ? el('a', { href: s.url, target: '_blank', rel: 'noreferrer' }, s.name) : s.name, ' ', el('code', {}, s.key)),
+    el('td', { class: 'keep' }, el('input', {
+      type: 'checkbox', checked: s.enabled, disabled: broken, 'aria-label': `Schedule ${s.name}`,
+      onchange: (e) => update(s.key, { enabled: e.target.checked }),
+    })),
+    el('td', {}, el('span', { class: `badge ${s.health}` }, s.health),
+      (s.module_error || s.last_error) ? el('div', { class: 'err' }, s.module_error || s.last_error) : ''),
+    el('td', {}, when(s.last_run_at),
+      s.last_run_at ? el('div', { class: 'muted small' }, `${s.last_scraped_count ?? 0} listed, ${s.last_new_count ?? 0} new`) : ''),
+    el('td', {}, interval, s.interval_override_seconds == null ? el('div', { class: 'muted small' }, 'default') : ''),
+    el('td', {}, s.enabled ? when(s.next_scrape_at) : el('span', { class: 'muted' }, 'off')),
+    el('td', { class: 'keep' }, el('button', { type: 'button', class: 'secondary', disabled: broken, onclick: (e) => runNow(s.key, e.target) }, 'Run now')),
+  )
+}
+
+function runRow(r) {
+  return el('tr', {},
+    el('td', { class: 'num' }, r.id), el('td', {}, el('code', {}, r.source)),
+    el('td', {}, el('span', { class: `badge ${r.status}` }, r.status)),
+    el('td', {}, when(r.started_at)), el('td', {}, took(r)),
+    el('td', { class: 'num' }, r.scraped_count), el('td', { class: 'num' }, r.new_count), el('td', { class: 'num' }, r.duplicate_count),
+    el('td', {}, r.error ? el('div', { class: 'err' }, r.error) : ''),
+  )
+}
+
+function configRows(c) {
+  const yes = (v) => el('span', { class: `badge ${v ? 'yes' : 'no'}` }, v ? 'yes' : 'no')
+  const rows = [
+    ['Version', `${c.version} (company key v${c.company_key_version})`],
+    ['Database', el('code', {}, c.db)],
+    ['Extra sources folder', c.extra_sources_dir ? el('code', {}, c.extra_sources_dir) : '—'],
+    ['Scheduler', c.scheduler_enabled ? `on, checks every ${c.tick_seconds} s` : 'off'],
+    ['Default interval', `${hours(c.interval_seconds)} h, plus up to ${Math.round(c.jitter_ratio * 100)}% jitter`],
+    ['Retention', `${c.retention_days} days since a posting was last listed`],
+    ['Feed', `${c.postings} postings, ${c.companies} companies${c.pruned_through ? `, pruned through #${c.pruned_through}` : ''}`],
+    ['Clients may run now', yes(c.allow_run_now)],
+    ['Feed token set', yes(c.token_set)],
+    ['Admin token set', yes(c.admin_token_set)],
+    ['Enrichment (OpenRouter)', c.enrichment_enabled ? `${c.chat_model} · ${c.decision_model}` : yes(false)],
+  ]
+  return rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])
+}
+
+async function load() {
+  try {
+    const [config, sources, runs] = await Promise.all([api('/v1/admin/config'), api('/v1/admin/sources'), api('/v1/admin/runs')])
+    $('login').hidden = true
+    $('app').hidden = false
+    $('logout').hidden = !token
+    $('version').textContent = `v${config.version}`
+    $('config').replaceChildren(...configRows(config))
+    $('sources').replaceChildren(...(sources.length ? sources.map(sourceRow) : [el('tr', {}, el('td', { colspan: 7, class: 'muted' }, 'No sources found.'))]))
+    $('runs').replaceChildren(...(runs.length ? runs.map(runRow) : [el('tr', {}, el('td', { colspan: 9, class: 'muted' }, 'No runs yet.'))]))
+    $('updated').textContent = `updated ${new Date().toLocaleTimeString()}`
+  } catch (e) {
+    if (e.status === 401) return askToken(token ? 'That token was not accepted.' : '')
+    showError(`Could not load: ${e.message}`)
+  }
+}
+
+async function update(key, patch) {
+  try {
+    await api(`/v1/admin/sources/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify(patch) })
+    showError('')
+  } catch (e) {
+    showError(`Could not update ${key}: ${e.message}`)
+  }
+  load()
+}
+
+async function runNow(key, button) {
+  button.disabled = true
+  try {
+    await api(`/v1/admin/sources/${encodeURIComponent(key)}/run`, { method: 'POST' })
+    showError('')
+    button.textContent = 'Queued'
+  } catch (e) {
+    showError(`Could not run ${key}: ${e.message}`)
+  }
+  setTimeout(load, 3000)
+}
+
+function askToken(message) {
+  $('app').hidden = true
+  $('login').hidden = false
+  $('login-error').textContent = message
+  $('login-error').hidden = !message
+  $('token').focus()
+}
+
+$('login-form').addEventListener('submit', (e) => {
+  e.preventDefault()
+  token = $('token').value.trim()
+  localStorage.setItem('scraperAdminToken', token)
+  load()
+})
+$('logout').addEventListener('click', () => {
+  token = ''
+  localStorage.removeItem('scraperAdminToken')
+  askToken('')
+})
+$('refresh').addEventListener('click', load)
+setInterval(() => { if (!$('app').hidden && !document.activeElement?.matches('input')) load() }, 15000)
+load()
+</script>
+</body>
+</html>

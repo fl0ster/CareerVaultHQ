@@ -42,6 +42,112 @@
         "title": "CompanyRef",
         "type": "object"
       },
+      "ConfigOut": {
+        "description": "Effective settings (secrets only as \"set or not\").",
+        "properties": {
+          "admin_token_set": {
+            "title": "Admin Token Set",
+            "type": "boolean"
+          },
+          "allow_run_now": {
+            "title": "Allow Run Now",
+            "type": "boolean"
+          },
+          "chat_model": {
+            "title": "Chat Model",
+            "type": "string"
+          },
+          "companies": {
+            "title": "Companies",
+            "type": "integer"
+          },
+          "company_key_version": {
+            "title": "Company Key Version",
+            "type": "integer"
+          },
+          "db": {
+            "title": "Db",
+            "type": "string"
+          },
+          "decision_model": {
+            "title": "Decision Model",
+            "type": "string"
+          },
+          "enrichment_enabled": {
+            "title": "Enrichment Enabled",
+            "type": "boolean"
+          },
+          "extra_sources_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Sources Dir"
+          },
+          "interval_seconds": {
+            "title": "Interval Seconds",
+            "type": "integer"
+          },
+          "jitter_ratio": {
+            "title": "Jitter Ratio",
+            "type": "number"
+          },
+          "postings": {
+            "title": "Postings",
+            "type": "integer"
+          },
+          "pruned_through": {
+            "title": "Pruned Through",
+            "type": "integer"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "scheduler_enabled": {
+            "title": "Scheduler Enabled",
+            "type": "boolean"
+          },
+          "tick_seconds": {
+            "title": "Tick Seconds",
+            "type": "integer"
+          },
+          "token_set": {
+            "title": "Token Set",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "company_key_version",
+          "db",
+          "extra_sources_dir",
+          "scheduler_enabled",
+          "tick_seconds",
+          "interval_seconds",
+          "jitter_ratio",
+          "retention_days",
+          "allow_run_now",
+          "token_set",
+          "admin_token_set",
+          "enrichment_enabled",
+          "chat_model",
+          "decision_model",
+          "postings",
+          "companies",
+          "pruned_through"
+        ],
+        "title": "ConfigOut",
+        "type": "object"
+      },
       "Enrichment": {
         "properties": {
           "interview_steps": {
@@ -351,11 +457,96 @@
         "title": "PostingPageOut",
         "type": "object"
       },
+      "RunOut": {
+        "properties": {
+          "duplicate_count": {
+            "title": "Duplicate Count",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          },
+          "scraped_count": {
+            "title": "Scraped Count",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "started_at",
+          "finished_at",
+          "scraped_count",
+          "new_count",
+          "duplicate_count",
+          "error"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
       "SourceOut": {
         "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
           "health": {
             "title": "Health",
             "type": "string"
+          },
+          "interval_override_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Override Seconds"
           },
           "interval_seconds": {
             "title": "Interval Seconds",
@@ -478,6 +669,35 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "SourceUpdate": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "minimum": 900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          }
+        },
+        "title": "SourceUpdate",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -525,6 +745,290 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/admin/config": {
+      "get": {
+        "operationId": "admin_config_v1_admin_config_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Config"
+      }
+    },
+    "/v1/admin/runs": {
+      "get": {
+        "operationId": "admin_runs_v1_admin_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunOut"
+                  },
+                  "title": "Response Admin Runs V1 Admin Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Runs"
+      }
+    },
+    "/v1/admin/sources": {
+      "get": {
+        "operationId": "admin_sources_v1_admin_sources_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceOut"
+                  },
+                  "title": "Response Admin Sources V1 Admin Sources Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Sources"
+      }
+    },
+    "/v1/admin/sources/{key}": {
+      "patch": {
+        "description": "Turn scheduled scrapes of a source on/off and set its interval (``null`` = default).\nThe scheduler re-plans the source from its last run.",
+        "operationId": "admin_update_source_v1_admin_sources__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Update Source"
+      }
+    },
+    "/v1/admin/sources/{key}/run": {
+      "post": {
+        "description": "Scrape now (even a disabled source, and even when clients may not).",
+        "operationId": "admin_run_v1_admin_sources__key__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Admin Run V1 Admin Sources  Key  Run Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Run"
+      }
+    },
     "/v1/extract": {
       "post": {
         "operationId": "extract_url_v1_extract_post",

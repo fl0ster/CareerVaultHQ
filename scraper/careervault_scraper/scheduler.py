@@ -4,7 +4,8 @@ Every ``tick_seconds`` it syncs the source rows, runs every source whose ``next_
 has come (one at a time, in a thread) and prunes old postings. A source without a plan is
 planned one interval after its last run (at once if it never ran), plus a random delay of
 up to ``jitter_ratio`` of the interval so sources do not all fire together. "Run now"
-clears the plan to "due now" and wakes the loop.
+queues the source for the next pass (enabled or not) and wakes the loop. Disabled sources are
+not scheduled; a source's own ``interval_seconds`` (config page) overrides the default.
 """
 
 from __future__ import annotations
@@ -38,19 +39,23 @@ class Scheduler:
         self.settings = settings or get_settings()
         self.rng = rng or random.Random()
         self._lock = threading.Lock()
+        self._forced: set[str] = set()
+        """Sources to run on the next pass regardless of their plan ("run now")."""
+        self._forced_lock = threading.Lock()
         self._wake: asyncio.Event | None = None
 
-    @property
-    def interval(self) -> timedelta:
-        return timedelta(seconds=self.settings.interval_seconds)
+    def interval_for(self, row: Source) -> timedelta:
+        """The source's own interval (config page), else ``SCRAPER_INTERVAL_SECONDS``."""
+        return timedelta(seconds=row.interval_seconds or self.settings.interval_seconds)
 
-    def _jitter(self) -> timedelta:
-        return self.interval * self.rng.uniform(0, max(self.settings.jitter_ratio, 0))
+    def _jitter(self, interval: timedelta) -> timedelta:
+        return interval * self.rng.uniform(0, max(self.settings.jitter_ratio, 0))
 
     def plan(self, row: Source, now: datetime) -> datetime:
+        interval = self.interval_for(row)
         last_run = aware(row.last_run_at)
-        base = now if last_run is None else max(now, last_run + self.interval)
-        return base + self._jitter()
+        base = now if last_run is None else max(now, last_run + interval)
+        return base + self._jitter(interval)
 
     def tick(self, now: datetime | None = None) -> dict[str, str]:
         """One pass: ``{source key: "planned" | "ran" | "waiting"}``. Thread-safe: a pass
@@ -66,16 +71,32 @@ class Scheduler:
         actions: dict[str, str] = {}
         with self.sessions() as session:
             sync_sources(session)
-            for row in runnable_sources(session):
+            with self._forced_lock:
+                forced, self._forced = self._forced, set()
+            rows = {row.key: row for row in runnable_sources(session)}
+            for key in forced - rows.keys():  # "run now" of a disabled source
+                row = session.get(Source, key)
+                if row is not None and row.module_error is None:
+                    rows[key] = row
+            for row in sorted(rows.values(), key=lambda r: r.key):
                 next_at = aware(row.next_scrape_at)
-                if next_at is None:
+                if row.key in forced:
+                    run_source(session, row.key)
+                    if row.enabled:
+                        interval = self.interval_for(row)
+                        row.next_scrape_at = datetime.now(UTC) + interval + self._jitter(interval)
+                    else:
+                        row.next_scrape_at = None
+                    actions[row.key] = "ran"
+                elif next_at is None:
                     row.next_scrape_at = self.plan(row, now)
                     actions[row.key] = "planned"
                 elif now < next_at:
                     actions[row.key] = "waiting"
                 else:
                     run_source(session, row.key)
-                    row.next_scrape_at = datetime.now(UTC) + self.interval + self._jitter()
+                    interval = self.interval_for(row)
+                    row.next_scrape_at = datetime.now(UTC) + interval + self._jitter(interval)
                     actions[row.key] = "ran"
                 session.commit()
             pruned = prune(session, self.settings.retention_days)
@@ -84,12 +105,9 @@ class Scheduler:
         return actions
 
     def request_run(self, key: str) -> None:
-        """Make ``key`` due now and wake the loop."""
-        with self.sessions() as session:
-            row = session.get(Source, key)
-            if row is not None:
-                row.next_scrape_at = datetime.now(UTC)
-                session.commit()
+        """Run ``key`` on the next pass (even when it is disabled) and wake the loop."""
+        with self._forced_lock:
+            self._forced.add(key)
         if self._wake is not None:
             self._wake.set()
 

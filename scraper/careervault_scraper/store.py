@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -55,6 +55,10 @@ class Source(Base):
     last_scraped_count: Mapped[int | None] = mapped_column(Integer)
     last_new_count: Mapped[int | None] = mapped_column(Integer)
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    """Scheduled scrapes on/off (config page). A disabled source's postings stay in the feed."""
+    interval_seconds: Mapped[int | None] = mapped_column(Integer)
+    """Time between scrapes of this source; ``None`` uses ``SCRAPER_INTERVAL_SECONDS``."""
     next_scrape_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the scheduler runs the source next; ``None`` = plan it on the next tick."""
 
