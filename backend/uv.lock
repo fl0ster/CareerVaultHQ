@@ -61,12 +61,25 @@ wheels = [
 ]
 
 [[package]]
+name = "careervault-jobparse"
+version = "0.1.0"
+source = { editable = "../packages/jobparse" }
+
+[package.metadata]
+requires-dist = [
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
+]
+provides-extras = ["dev"]
+
+[[package]]
 name = "careervaulthq-backend"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "beautifulsoup4" },
+    { name = "careervault-jobparse" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "pydantic" },
@@ -92,6 +105,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.13" },
     { name = "beautifulsoup4", specifier = ">=4.12" },
+    { name = "careervault-jobparse", editable = "../packages/jobparse" },
     { name = "fakeredis", marker = "extra == 'dev'", specifier = ">=2.20" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },

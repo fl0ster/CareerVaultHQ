@@ -1,41 +1,30 @@
+"""Source-specific salary / work-mode hooks (``generic`` JSON-LD fallback and ``skillshot``)."""
+
 import pytest
 
 from app.tasks.scrape import generic
 from app.tasks.scrape.sources import skillshot
-from app.tasks.scrape.work_mode import work_mode_from_jobposting, work_mode_from_text
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("zdalnie", "remote"),
-        ("Polska / zdalnie", "remote"),
-        ("100% remote", "remote"),
-        ("Work from home, flexible hours", "remote"),
-        ("Warszawa (model hybrydowy)", "hybrid"),
-        ("Hybrid: 2 days a week in the office", "hybrid"),
-        ("Wrocław / Hybrydowo / Zdalnie", "hybrid"),
-        ("Remote or on-site in Kraków", "hybrid"),
-        ("ON-SITE in Poznań", "office"),
-        ("Szczecin - Stacjonarnie", "office"),
-        ("Pracy stacjonarnej w biurze w centrum Łodzi", "office"),
-        ("Full-time, in our office in Gdańsk. No remote work.", "office"),
-        ("Brak możliwości pracy zdalnej, praca w biurze", "office"),
-        ("Warszawa", None),
-        ("Darmowe lokale biurowe, owocowe czwartki", None),
-        ("", None),
-        (None, None),
-    ],
-)
-def test_work_mode_from_text(text, expected):
-    assert work_mode_from_text(text) == expected
+def test_generic_parse_salary_reads_jsonld_then_text():
+    page = (
+        '<html><script type="application/ld+json">{"@type": "JobPosting", "title": "Dev", '
+        '"baseSalary": {"currency": "EUR", "value": {"value": 5000, "unitText": "MONTH"}}}</script></html>'
+    )
+    assert generic.parse_salary(page)["max"] == 5000
+    text_page = "<html><body><main><p>" + "x " * 120 + "</p><p>Salary: 7 000 PLN</p></main></body></html>"
+    assert generic.parse_salary(text_page)["min"] == 7000
 
 
-def test_work_mode_from_jobposting():
-    assert work_mode_from_jobposting({"jobLocationType": "TELECOMMUTE"}) == "remote"
-    assert work_mode_from_jobposting({"jobLocationType": ["TELECOMMUTE"]}) == "remote"
-    assert work_mode_from_jobposting({"jobLocation": {"address": "Berlin"}}) is None
-    assert work_mode_from_jobposting(None) is None
+def test_skillshot_parse_salary():
+    html = (
+        "<html><body><nav>Premium 99 zł</nav><div id='job_presentation'><h1>Dev</h1>"
+        "<ul><li>Employment contract</li><li>wynagrodzenie na okresie próbnym rzędu 6 000 na rękę</li></ul>"
+        "</div></body></html>"
+    )
+    s = skillshot.parse_salary(html)
+    assert (s["min"], s["max"], s["currency"], s["gross"]) == (6000, 6000, "PLN", False)
+    assert skillshot.parse_salary("<html><body><div id='job_presentation'>No pay info</div></body></html>") is None
 
 
 def test_generic_parse_work_mode_reads_jsonld_then_text():

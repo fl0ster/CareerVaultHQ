@@ -1,8 +1,6 @@
 import pytest
 
-from app.tasks.scrape import generic
-from app.tasks.scrape.salary import salary_from_jobposting, salary_from_text
-from app.tasks.scrape.sources import skillshot
+from careervault_jobparse.text.salary import salary_from_jobposting, salary_from_text
 
 
 def _bounds(text, **kw):
@@ -49,24 +47,3 @@ def test_salary_from_jobposting():
     s = salary_from_jobposting(ld)
     assert (s["min"], s["max"], s["currency"], s["period"]) == (100, 140, "PLN", "hour")
     assert salary_from_jobposting({}) is None
-
-
-def test_generic_parse_salary_reads_jsonld_then_text():
-    page = (
-        '<html><script type="application/ld+json">{"@type": "JobPosting", "title": "Dev", '
-        '"baseSalary": {"currency": "EUR", "value": {"value": 5000, "unitText": "MONTH"}}}</script></html>'
-    )
-    assert generic.parse_salary(page)["max"] == 5000
-    text_page = "<html><body><main><p>" + "x " * 120 + "</p><p>Salary: 7 000 PLN</p></main></body></html>"
-    assert generic.parse_salary(text_page)["min"] == 7000
-
-
-def test_skillshot_parse_salary():
-    html = (
-        "<html><body><nav>Premium 99 zł</nav><div id='job_presentation'><h1>Dev</h1>"
-        "<ul><li>Employment contract</li><li>wynagrodzenie na okresie próbnym rzędu 6 000 na rękę</li></ul>"
-        "</div></body></html>"
-    )
-    s = skillshot.parse_salary(html)
-    assert (s["min"], s["max"], s["currency"], s["gross"]) == (6000, 6000, "PLN", False)
-    assert skillshot.parse_salary("<html><body><div id='job_presentation'>No pay info</div></body></html>") is None

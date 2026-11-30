@@ -20,6 +20,8 @@ dependencies = [
     "beautifulsoup4>=4.12",
     # CV import: PDF text extraction (pure Python, so it installs on armv7)
     "pypdf>=5",
+    # User-independent parsing shared with the scraper (../packages/jobparse; pure Python)
+    "careervault-jobparse",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +33,9 @@ dev = [
     "ruff>=0.5",
     "fakeredis>=2.20",
 ]
+
+[tool.uv.sources]
+careervault-jobparse = { path = "../packages/jobparse", editable = true }
 
 [build-system]
 requires = ["setuptools>=68"]
