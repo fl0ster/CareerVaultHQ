@@ -27,8 +27,8 @@ The same image runs both ways:
 - **Bundled:** the `scraper` profile of the root `docker-compose.yml` runs it next to the app
   on the Pi, on the private compose network. No token is needed, and the app's default
   `SCRAPER_URL` is `http://scraper:8100`.
-- **Managed:** run it on a host the app installs can reach, with `SCRAPER_TOKEN` set and HTTPS in
-  front of it. You may set `SCRAPER_ALLOW_RUN_NOW=false` so clients cannot trigger scrapes.
+- **Managed:** run it on a host the app installs can reach, with `SCRAPER_TOKEN` and
+  `SCRAPER_ADMIN_TOKEN` set and HTTPS in front of it. You may set `SCRAPER_ALLOW_RUN_NOW=false` so clients cannot trigger scrapes.
   Each app sets `SCRAPER_URL` and `SCRAPER_TOKEN` (see "Switching to a managed scraper" in
   the root README). With `OPENROUTER_API_KEY` set, enrichment runs once per posting on the
   service's key and is shared by every client.
@@ -36,14 +36,35 @@ The same image runs both ways:
 The image is published by CI as `ghcr.io/fl0ster/careervaulthq-scraper` for `amd64`, `arm64`
 and `arm/v7`.
 
+## Config page
+
+`http://<host>:8100/` (also `/admin`) is the operator's page. It shows:
+
+- **Sources:** turn scheduled scrapes on or off, set a source's interval (empty uses the default),
+  "Run now" (it also runs a disabled source and ignores `SCRAPER_ALLOW_RUN_NOW`), health, and
+  last and next runs.
+- **Recent runs:** status, duration, listed, new and known counts, and errors.
+- **Service:** the effective settings and feed size. Secrets appear only as "set" or "not set".
+  These settings come from the environment, so change them there and restart.
+
+The page asks for the admin token: `SCRAPER_ADMIN_TOKEN`, or `SCRAPER_TOKEN` when no admin
+token is set. When neither is set it is open. **On a managed service, set
+`SCRAPER_ADMIN_TOKEN`.** Clients share `SCRAPER_TOKEN`, and they must not be able to change
+sources. The page calls `/v1/admin/*`: `config`, `sources`, `PATCH sources/{key}`,
+`sources/{key}/run` and `runs`. These endpoints are not part of the feed contract.
+
+The app's Settings > Sources page only shows sources and subscribes to them. All scraping
+configuration lives here.
+
 ## Configuration (environment)
 
 | Variable | Default | |
 |---|---|---|
 | `SCRAPER_DB` | `sqlite:////data/scraper.db` | SQLAlchemy URL |
 | `SCRAPER_TOKEN` | *(empty)* | Bearer token required on `/v1`. Leave it empty only when bundled on a private network. |
+| `SCRAPER_ADMIN_TOKEN` | *(empty)* | Token for the config page and `/v1/admin`. Falls back to `SCRAPER_TOKEN`. |
 | `SCRAPER_EXTRA_SOURCES_DIR` | `/sources` | Folder for drop-in `<key>.py` sources |
-| `SCRAPER_INTERVAL_SECONDS` | `43200` | Time between two scrapes of a source, plus up to `SCRAPER_JITTER_RATIO` (0.1) of it |
+| `SCRAPER_INTERVAL_SECONDS` | `43200` | Default time between two scrapes of a source (per-source override on the config page), plus up to `SCRAPER_JITTER_RATIO` (0.1) of it |
 | `SCRAPER_RETENTION_DAYS` | `30` | Postings not seen in any listing for this long are pruned |
 | `SCRAPER_ALLOW_RUN_NOW` | `true` | Whether `POST /v1/sources/{key}/run` is allowed |
 | `SCRAPER_SCHEDULER_ENABLED` | `true` | Run the scrape loop in this process |
