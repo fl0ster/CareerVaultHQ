@@ -16,13 +16,16 @@ export type LatexJobInfo = BackgroundJob & {
   pdf_url?: string | null
 }
 
-export type ScrapedJob = { link: string; source: string }
-
+/** Summary of a scrape-and-sync (``app.tasks.ingest``): what the job feed delivered. */
 export type ScrapeResult = {
-  sources: { source: string; ok: boolean; error: string | null; jobs: ScrapedJob[] }[]
-  failed: string[]
-  jobs: ScrapedJob[]
+  scrape_run_id: number
+  /** Per subscribed source: postings read from the feed, jobs created, links already known. */
+  sources: Record<string, { read: number; new: number; duplicates: number }>
   count: number
+  new: number
+  duplicates: number
+  /** The feed moved to another scraper since the last sync (cursors were reset). */
+  reset: boolean
 }
 
 export type ScrapeJobInfo = BackgroundJob & {
