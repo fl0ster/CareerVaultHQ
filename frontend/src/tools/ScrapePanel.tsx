@@ -33,8 +33,9 @@ export default function ScrapePanel() {
     <>
       <h1 className="title">Job scraper</h1>
       <p>
-        Run a scraper source in the background and list the jobs it found. "All sources" runs
-        every enabled source; a disabled source can still be run by picking it here.
+        Ask the job scraper to scrape now (when it allows it), then pull the new postings from
+        the job feed. "All sources" runs every subscribed source; an unsubscribed source can
+        still be run by picking it here.
       </p>
 
       <form onSubmit={submit} className="upload">
@@ -73,29 +74,26 @@ export default function ScrapePanel() {
             {job.enqueued_at && (<><dt>Enqueued</dt><dd>{new Date(job.enqueued_at).toLocaleTimeString()}</dd></>)}
             {job.started_at && (<><dt>Started</dt><dd>{new Date(job.started_at).toLocaleTimeString()}</dd></>)}
             {job.ended_at && (<><dt>Ended</dt><dd>{new Date(job.ended_at).toLocaleTimeString()}</dd></>)}
-            {job.status === 'finished' && (<><dt>Scraped</dt><dd>{job.count ?? 0} jobs</dd></>)}
+            {job.status === 'finished' && (<><dt>From the feed</dt><dd>{job.count ?? 0} postings</dd></>)}
           </dl>
 
           {result && (
             <div className="result">
-              {result.failed.length > 0 && (
-                <p className="error">Failed sources: {result.failed.join(', ')}</p>
-              )}
-              {result.sources.filter((s) => !s.ok).map((s) => (
-                <pre key={s.source}>{s.source}: {s.error}</pre>
-              ))}
-              {result.jobs.length === 0 ? (
-                <p>No jobs found.</p>
+              {result.reset && <p className="muted">The job feed moved to another scraper; it was read from the start.</p>}
+              {Object.keys(result.sources).length === 0 ? (
+                <p>No subscribed sources.</p>
               ) : (
                 <table className="jobs">
                   <thead>
-                    <tr><th>Link</th><th>Source</th></tr>
+                    <tr><th>Source</th><th>Read</th><th>New jobs</th><th>Already known</th></tr>
                   </thead>
                   <tbody>
-                    {result.jobs.map((j) => (
-                      <tr key={j.link}>
-                        <td><a href={j.link} target="_blank" rel="noreferrer">{j.link}</a></td>
-                        <td>{j.source}</td>
+                    {Object.entries(result.sources).map(([key, s]) => (
+                      <tr key={key}>
+                        <td>{key}</td>
+                        <td>{s.read}</td>
+                        <td>{s.new}</td>
+                        <td>{s.duplicates}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,4 +1,10 @@
-# Run on the Raspberry Pi:  docker compose up -d
+# Run on the Raspberry Pi:  cp .env.example .env  (once), then  docker compose up -d
+#
+# Profiles (COMPOSE_PROFILES in .env, comma separated):
+#   scraper - the bundled job scraper (on by default in .env.example). Leave it out when the
+#             app uses a managed scraper (SCRAPER_URL + SCRAPER_TOKEN), see README.md.
+#   tools   - sqlite-web (:8080) and redis-commander (:8081) for debugging; off by default
+#             to save memory on the Pi. One-off: docker compose --profile tools up -d
 services:
   careervaulthq:
 
@@ -25,8 +31,8 @@ services:
       #   docker compose exec careervaulthq cp llm_models.example.toml /data/llm_models.toml
       # edit it on the volume, then: docker compose restart careervaulthq worker
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
-      # Job feed: the bundled scraper below, or a managed service (set both, and the
-      # managed service's token; the bundled scraper can then be removed).
+      # Job feed: the bundled scraper (profile "scraper"), or a managed service: set
+      # SCRAPER_URL and SCRAPER_TOKEN in .env and drop "scraper" from COMPOSE_PROFILES.
       SCRAPER_URL: ${SCRAPER_URL:-http://scraper:8100}
       SCRAPER_TOKEN: ${SCRAPER_TOKEN:-}
     volumes:
@@ -53,8 +59,8 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
       # Same model overrides as the API (see above).
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
-      # Job feed: the bundled scraper below, or a managed service (set both, and the
-      # managed service's token; the bundled scraper can then be removed).
+      # Job feed: the bundled scraper (profile "scraper"), or a managed service: set
+      # SCRAPER_URL and SCRAPER_TOKEN in .env and drop "scraper" from COMPOSE_PROFILES.
       SCRAPER_URL: ${SCRAPER_URL:-http://scraper:8100}
       SCRAPER_TOKEN: ${SCRAPER_TOKEN:-}
     volumes:
@@ -88,9 +94,10 @@ services:
 
   # Job scraper (scraper/): scrapes the job boards and serves the parsed postings as a
   # feed the app pulls. Own SQLite on its own volume; drop extra source modules into
-  # ./sources (picked up without a rebuild). Build it locally until CI publishes it:
-  #   docker compose build scraper
+  # ./sources (picked up without a rebuild). Published by .github/workflows/ci.yml; a
+  # local build: docker compose build scraper. Only runs with the "scraper" profile.
   scraper:
+    profiles: [scraper]
     image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/careervaulthq-scraper:main}
     build:
       context: .
@@ -121,6 +128,7 @@ services:
   # Built locally on the Pi (upstream image is amd64-only). Read-only; mounts the
   # same /data volume as the API and workers.
   sqlite-web:
+    profiles: [tools]
     build: ./tools/sqlite-web
     image: careervaulthq-sqlite-web
     container_name: careervaulthq-sqlite-web
@@ -138,6 +146,7 @@ services:
   # Browser UI for inspecting Redis on the Pi: http://<pi>:8081
   # Built locally on the Pi (upstream Redis GUI images are amd64-only).
   redis-commander:
+    profiles: [tools]
     build: ./tools/redis-commander
     image: careervaulthq-redis-commander
     container_name: careervaulthq-redis-commander
