@@ -69,6 +69,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.routes.cv import (
+    BASE_CV_LOAD,
     CvOverrides,
     GeneratedCvOut,
     check_cv_inputs,
@@ -428,6 +429,7 @@ def _cv_with_job(session: Session, cv_id: int) -> GeneratedCV:
         .options(
             joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.job).joinedload(Job.source),
             joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.company),
+            BASE_CV_LOAD,
         )
     )
 

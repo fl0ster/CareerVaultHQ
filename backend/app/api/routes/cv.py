@@ -31,7 +31,7 @@ from rq import Queue
 from rq.exceptions import NoSuchJobError
 from rq.job import Job as RqJob
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import Settings, get_settings
 from app.db import get_session
@@ -177,6 +177,13 @@ class GeneratedCvPage(BaseModel):
 # --------------------------------------------------------------------------- helpers
 
 
+BASE_CV_LOAD = selectinload(GeneratedCV.base).load_only(
+    GeneratedCV.id, GeneratedCV.headline_role, GeneratedCV.summary, GeneratedCV.core_technologies
+)
+"""Loader option for ``GeneratedCV.base`` as ``cv_out`` uses it: one query for every CV
+loaded, with only the columns ``BaseCvOut`` needs (not the base's pipeline)."""
+
+
 def _query():
     return (
         select(GeneratedCV)
@@ -185,6 +192,7 @@ def _query():
         .options(
             joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.job),
             joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.company),
+            BASE_CV_LOAD,
         )
     )
 

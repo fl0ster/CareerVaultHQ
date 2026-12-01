@@ -2,6 +2,7 @@ from datetime import date
 
 from rq.job import Job as RqJob
 from rq.results import Result
+from sqlalchemy import event, select
 
 from app.models import Company, GeneratedCV, Job, JobParseResult, WorkHistoryEntry
 from tests.conftest import ensure_source
@@ -205,6 +206,42 @@ def test_pdf_and_tex_download_lifecycle(client, db_session, tmp_path):
     assert not folder.exists()
     assert client.get(f"{BASE}/{cv_id}").status_code == 404
     assert client.delete(f"{BASE}/{cv_id}").status_code == 404
+
+
+def _selects(engine, fn) -> int:
+    """How many SELECT statements ``fn()`` runs on ``engine``."""
+    seen: list[str] = []
+
+    def count(conn, cursor, statement, *_args):
+        if statement.lstrip().upper().startswith("SELECT"):
+            seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        fn()
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    return len(seen)
+
+
+def test_listing_loads_the_bases_in_one_query(client, db_session, engine):
+    job = seed_job(db_session)
+    parsed_id = db_session.scalar(select(JobParseResult.id).where(JobParseResult.job_id == job.id))
+
+    bases = [GeneratedCV(job_parse_result_id=parsed_id, status="finished", headline_role=f"H{i}") for i in range(5)]
+    db_session.add_all(bases)
+    db_session.flush()
+    # Newer than every base: a page of them has none of its bases (which would otherwise be
+    # found in the session without a query).
+    db_session.add_all(GeneratedCV(job_parse_result_id=parsed_id, status="finished", base_cv_id=b.id) for b in bases)
+    db_session.commit()
+
+    one = _selects(engine, lambda: client.get(BASE, params={"limit": 1}).raise_for_status())
+    five = _selects(engine, lambda: client.get(BASE, params={"limit": 5}).raise_for_status())
+
+    assert five == one  # not one more query per edited CV
+    items = client.get(BASE, params={"limit": 5}).json()["items"]
+    assert sorted(item["base"]["headline_role"] for item in items) == ["H0", "H1", "H2", "H3", "H4"]
 
 
 def test_edited_cv_shows_its_base(client, db_session, tmp_path):
