@@ -3,8 +3,10 @@ schema.org JobPosting handling). Ported from the standalone scraper scripts."""
 
 from __future__ import annotations
 
+import html
 import json
 import re
+import xml.etree.ElementTree as ET
 
 from bs4 import BeautifulSoup, NavigableString
 
@@ -283,3 +285,50 @@ def parse_pracuj_sections(sections: list | None) -> str:
         return content
 
     return "\n\n".join(filter(None, (render(s) for s in sections or [])))
+
+
+def parse_rss(xml_text: str) -> list[dict[str, str]]:
+    """RSS ``<item>``s as dicts of child tag (namespace stripped) -> text; the first
+    occurrence of a tag wins."""
+    root = ET.fromstring(xml_text)
+    items = []
+    for item in root.iter("item"):
+        fields: dict[str, str] = {}
+        for child in item:
+            fields.setdefault(child.tag.split("}")[-1], (child.text or "").strip())
+        items.append(fields)
+    return items
+
+
+_SOFTWARE_TITLE_RE = re.compile(
+    r"develop|engineer|programm|software|architect|full.?stack|back.?end|front.?end|mobile|"
+    r"\bios\b|android|devops|\bsre\b|\bqa\b|tester|\bdata\b|machine learning|\bml\b|\bai\b|"
+    r"tech(nical)? lead|\bcto\b|gameplay|unity|unreal|\.net\b|\bjava|python|golang|\bgo\b|\brust\b|"
+    r"kotlin|swift|flutter|react|angular|\bvue|node|\bphp\b|ruby|scala|c\+\+|c#|typescript|javascript",
+    re.I,
+)
+_NON_SOFTWARE_TITLE_RE = re.compile(
+    r"\b(sales|account executive|account manager|recruit\w*|talent|marketing|people partner|hr|"
+    r"legal|counsel|finance|accountant|payroll|office manager|customer success|business development)\b",
+    re.I,
+)
+
+
+def is_software_title(title: str) -> bool:
+    """Whether ``title`` names a software/IT role. For sources that list every role of a
+    company or of a multi-discipline board, to skip sales, HR, finance and the like. It says
+    nothing about seniority or stack: relevance to a user is scored by the app."""
+    return bool(_SOFTWARE_TITLE_RE.search(title or "")) and not _NON_SOFTWARE_TITLE_RE.search(title or "")
+
+
+def jobposting_page(posting: dict) -> str:
+    """A minimal HTML page embedding ``posting`` (schema.org ``JobPosting`` fields; ``@type``
+    is filled in) as JSON-LD. For a ``fetch_page`` hook that builds the job page from an API:
+    ``careervault_scraper.generic`` parses it."""
+    data = {"@context": "https://schema.org", "@type": "JobPosting", **posting}
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    title = html.escape(str(data.get("title") or ""))
+    return (
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title>"
+        f'<script type="application/ld+json">{payload}</script></head><body></body></html>'
+    )

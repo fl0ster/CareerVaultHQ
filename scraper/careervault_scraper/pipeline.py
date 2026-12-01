@@ -93,6 +93,23 @@ def parse_page(module: ModuleType, html: str) -> ParsedPage:
     return page
 
 
+def _module_fetcher(module: ModuleType | None) -> Callable[[str], str] | None:
+    """The source's ``fetch_page(url)`` hook, made to return ``""`` instead of raising (an
+    unfetched page is retried on the next run)."""
+    hook = getattr(module, "fetch_page", None)
+    if not callable(hook):
+        return None
+
+    def fetch_link(url: str) -> str:
+        try:
+            return hook(url) or ""
+        except Exception:  # noqa: BLE001 - a missing page must not fail the run
+            log.exception("fetch_page(%s) failed", url)
+            return ""
+
+    return fetch_link
+
+
 @dataclass
 class RunResult:
     source: str
@@ -108,8 +125,10 @@ class RunResult:
 
 def run_source(session: Session, key: str, *, fetch_page: Callable[[str], str] | None = None) -> RunResult:
     """Scrape source ``key`` once and store its new postings. Never raises for a failing
-    source: the failure is recorded on its row and in the result. Commits."""
-    fetch_page = fetch_page or fetch.fetch_page
+    source: the failure is recorded on its row and in the result. Commits.
+
+    Job pages come from ``fetch_page`` when given, else from the source's own
+    ``fetch_page`` hook, else from ``careervault_scraper.fetch.fetch_page``."""
     source = session.get(Source, key)
     if source is None:
         raise ValueError(f"unknown source: {key!r}")
@@ -134,11 +153,12 @@ def run_source(session: Session, key: str, *, fetch_page: Callable[[str], str] |
         session.execute(update(Posting).where(Posting.link.in_(known)).values(last_seen_at=now))
     result.duplicates += len(known)
 
+    fetch_link = fetch_page or _module_fetcher(module) or fetch.fetch_page
     seen_offers: set[OfferKey] = set()
     for link in links:
         if link in known or module is None:
             continue
-        html = fetch_page(link)
+        html = fetch_link(link)
         if not html:  # usually transient: not stored, so the next run retries the link
             result.unfetched += 1
             continue
