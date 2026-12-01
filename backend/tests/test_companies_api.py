@@ -1,15 +1,27 @@
 from datetime import UTC, datetime
 
 from app import models
-from app.services.companies import resolve_company
+from app.integrations.scraper.models import FeedAlias, FeedCompany
+from app.services.companies import mirror_company
 from tests.conftest import ensure_source
 
 
 def seed(db_session) -> dict[str, int]:
     src = ensure_source(db_session)
-    techland = resolve_company(db_session, "Techland", source=src).company
-    resolve_company(db_session, "Techlnad")  # fuzzy alias of Techland
-    acme = resolve_company(db_session, "ACME").company
+    techland = mirror_company(
+        db_session,
+        FeedCompany(
+            id=1,
+            name="Techland",
+            normalized_name="techland",
+            aliases=[
+                FeedAlias(alias="Techland", normalized_alias="techland", match_kind="new", source="skillshot"),
+                FeedAlias(alias="Techlnad", normalized_alias="techlnad", match_kind="fuzzy", similarity=0.875),
+            ],
+        ),
+        {"skillshot": src},
+    )
+    acme = mirror_company(db_session, FeedCompany(id=2, name="ACME", normalized_name="acme"))
     db_session.flush()
     for i in range(3):
         job = models.Job(link=f"https://example.com/jobs/{i}", source=src)

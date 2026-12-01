@@ -6,10 +6,12 @@ from sqlalchemy import select
 
 from app.config import Settings, get_settings
 from app.db import get_engine, get_session, init_db, make_engine, session_factory
+from app.integrations.scraper import get_scraper
 from app.llm_calls import load_model_overrides
 from app.main import app
 from app.models import ScrapeSource
 from app.queue import get_queue
+from tests.fake_scraper import FakeScraper
 
 
 def ensure_source(session, key: str = "skillshot", **fields) -> ScrapeSource:
@@ -77,7 +79,13 @@ def db_session(engine):
 
 
 @pytest.fixture
-def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine):
+def scraper() -> FakeScraper:
+    """In-memory stand-in for the scraper service (``app.integrations.scraper``)."""
+    return FakeScraper()
+
+
+@pytest.fixture
+def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine, scraper):
     settings = Settings(
         latex_upload_root=upload_root,
         latex_jobs_root=jobs_root,
@@ -95,8 +103,17 @@ def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine):
     app.dependency_overrides[get_queue] = lambda: fake_queue
     app.dependency_overrides[get_engine] = lambda: engine
     app.dependency_overrides[get_session] = override_session
+    app.dependency_overrides[get_scraper] = lambda: scraper
     try:
         with TestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+
+def add_company(session, name: str, *aliases: str, scraper: FakeScraper | None = None):
+    """A mirrored ``Company`` (as a feed sync would create it), flushed."""
+    from app.services.companies import mirror_company
+
+    feed = (scraper or FakeScraper()).add_company(name, *aliases)
+    return mirror_company(session, feed)

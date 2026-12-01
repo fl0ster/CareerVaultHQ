@@ -31,79 +31,75 @@ def _default_occurred_at(context) -> datetime | None:
 
 
 class ScrapeSource(Base):
-    """One row per scraper plugin module in ``app.tasks.scrape.sources``; ``key`` is the
-    module name. Rows are created and refreshed by ``app.services.sources.sync_sources``
-    and never deleted (``jobs`` reference them): a module that disappears from disk is kept
-    with ``module_error`` set. ``enabled`` and ``scrape_interval_seconds`` are
-    edited through ``PATCH /api/sources/{key}``; the ``last_*`` fields are maintained by the
-    scrape task and ``next_scrape_at`` by ``app.scheduler``."""
+    """One row per source the job feed (the scraper service) offers; ``key`` is the
+    scraper's source key. Rows are mirrored from ``GET /v1/sources`` by
+    ``app.services.sources.sync_sources`` and never deleted (``jobs`` reference them): a
+    source the feed no longer offers is kept with ``module_error`` set. ``enabled`` is the
+    user's subscription (``PATCH /api/sources/{key}``); everything else is the scraper's and
+    read-only here. The ``manual`` row holds hand-entered jobs and is not a feed source."""
 
     __tablename__ = "scrape_sources"
 
     HEALTH_UNKNOWN = "unknown"
-    """Never run yet."""
-    HEALTH_HEALTHY = "healthy"
-    """Last run succeeded and returned listings."""
-    HEALTH_DEGRADED = "degraded"
-    """Failed recently, or succeeded with zero listings (markup probably changed)."""
-    HEALTH_FAILING = "failing"
-    """``FAILING_AFTER`` or more failures in a row."""
     HEALTH_BROKEN = "broken"
-    """The module cannot be imported, violates the contract or was removed."""
-
-    FAILING_AFTER = 3
-    """Consecutive failures at which ``health`` turns ``failing``."""
-
-    MODULE_MISSING = "module not found"
-    """``module_error`` for a row whose module is no longer in the sources package."""
+    NOT_IN_FEED = "not offered by the job feed"
+    """``module_error`` of a row whose source the feed no longer lists."""
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     key: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    """Module name in ``app.tasks.scrape.sources``."""
+    """The scraper's source key."""
     name: Mapped[str] = mapped_column(String(128))
-    """The module's ``NAME``."""
     url: Mapped[str | None] = mapped_column(String(2048))
-    """The module's ``URL`` (listing page)."""
+    """Listing page the scraper scrapes."""
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    """``False`` excludes the source from "scrape all"; it can still be run by name."""
+    """``False`` unsubscribes: the feed sync skips the source's postings."""
     module_error: Mapped[str | None] = mapped_column(Text)
-    """Import/contract problem reported by discovery (``None`` when the module is usable)."""
+    """The source's module problem on the scraper, or ``NOT_IN_FEED``."""
+    health: Mapped[str] = mapped_column(String(16), default=HEALTH_UNKNOWN)
+    """As reported by the scraper: ``unknown`` / ``healthy`` / ``degraded`` / ``failing`` /
+    ``broken``."""
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
-    """Error of the last run (``None`` when it succeeded)."""
     last_scraped_count: Mapped[int | None] = mapped_column(Integer)
-    """Listings returned by the last run."""
     last_new_count: Mapped[int | None] = mapped_column(Integer)
-    """Listings inserted into ``jobs`` by the last run."""
-    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
-    scrape_interval_seconds: Mapped[int | None] = mapped_column(Integer)
-    """How often the scheduler scrapes the source; ``None`` uses
-    ``Settings.scrape_interval_seconds``."""
+    interval_seconds: Mapped[int | None] = mapped_column(Integer)
+    """How often the scraper scrapes the source."""
     next_scrape_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    """When the scheduler enqueues the next run (jitter included). ``None`` means "not
-    planned yet": the scheduler computes it on its next tick."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     jobs: Mapped[list[Job]] = relationship(back_populates="source")
 
-    @property
-    def health(self) -> str:
-        """Derived from the run bookkeeping; one of the ``HEALTH_*`` constants."""
-        if self.module_error is not None:
-            return self.HEALTH_BROKEN
-        if self.last_run_at is None:
-            return self.HEALTH_UNKNOWN
-        if self.consecutive_failures >= self.FAILING_AFTER:
-            return self.HEALTH_FAILING
-        if self.consecutive_failures >= 1 or self.last_scraped_count == 0:
-            return self.HEALTH_DEGRADED
-        return self.HEALTH_HEALTHY
+
+class FeedState(Base):
+    """Cursor of one stream of the job feed: ``postings:<source key>`` (one per source, so
+    subscribing to a source backfills it on its own) or ``companies``. The ``origin`` row
+    remembers which scraper (``Settings.scraper_url``) the cursors and feed ids belong to."""
+
+    __tablename__ = "feed_state"
+
+    COMPANIES = "companies"
+    ORIGIN = "origin"
+
+    @staticmethod
+    def postings(source_key: str) -> str:
+        return f"postings:{source_key}"
+
+    stream: Mapped[str] = mapped_column(String(128), primary_key=True)
+    cursor: Mapped[int] = mapped_column(Integer, default=0)
+    value: Mapped[str | None] = mapped_column(Text)
+    """The scraper URL, on the ``origin`` row."""
+    last_error: Mapped[str | None] = mapped_column(Text)
+    """Error of the last sync (``None`` when it succeeded); kept on the ``origin`` row."""
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    truncated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Last sync at which the feed said this cursor had missed pruned postings."""
 
 
 class ScrapeRun(Base):
-    """One execution of the scrape task (all sources or a single one)."""
+    """One feed sync (``app.tasks.ingest.ingest_postings``); ``jobs`` reference the sync
+    that brought them in, and its ``started_at`` dates them for ``app.services.cleanup``."""
 
     __tablename__ = "scrape_runs"
 
@@ -137,19 +133,20 @@ class Job(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     link: Mapped[str] = mapped_column(String(2048), unique=True, index=True)
     source_id: Mapped[int] = mapped_column(ForeignKey("scrape_sources.id", ondelete="RESTRICT"), index=True, nullable=False)
-    """The ``ScrapeSource`` (plugin module) that found the job and parses its page."""
+    """The ``ScrapeSource`` (feed source, or ``manual``) the job came from."""
     html: Mapped[str | None] = mapped_column(Text)
-    """Raw HTML of the job page as fetched during scraping (``None`` if unavailable)."""
+    """Raw HTML of the job page (``None`` unless ``feed_include_html``); for a manual job,
+    the entered fields as JSON (``app.tasks.parse.manual``)."""
     scrape_run_id: Mapped[int] = mapped_column(ForeignKey("scrape_runs.id", ondelete="SET NULL"), index=True, nullable=True)
-    """Run that first discovered this job (its ``started_at`` is when the job was scraped)."""
+    """Feed sync that brought the job in (its ``started_at`` dates the job)."""
 
     source: Mapped[ScrapeSource] = relationship(back_populates="jobs")
     scrape_run: Mapped[ScrapeRun | None] = relationship(back_populates="jobs")
 
 
 class PendingJobParseRun(Base):
-    """A request to parse one scraped ``Job``. Created by the scrape task right after the
-    job is inserted; the parse task flips ``status`` and records ``parsed_at``."""
+    """A request to parse one manually entered ``Job`` (feed jobs arrive parsed). Created
+    by ``POST /api/jobs/manual``; the parse task flips ``status`` and records ``parsed_at``."""
 
     __tablename__ = "pending_job_parse_runs"
 
@@ -171,41 +168,43 @@ class PendingJobParseRun(Base):
 
 
 class JobParseResult(Base):
-    """Structured data extracted from a ``Job``'s raw HTML. One row per job; re-parsing
-    overwrites it."""
+    """Structured data of a ``Job``: from the job feed (parsed by the scraper) or from the
+    manual parse. One row per job."""
 
     __tablename__ = "job_parse_results"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
+    feed_posting_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    """Id of the posting in the job feed (``None`` for manual jobs); enrichment of a feed
+    job is requested from the scraper by this id."""
     title: Mapped[str | None] = mapped_column(String(512))
-    """Job title as returned by the source's ``parse_title``."""
+    """Job title."""
     company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), index=True)
-    """Canonical ``Company`` the source's ``parse_company`` value was resolved to by
-    ``app.services.companies.resolve_company`` (``None`` when the page named no company)."""
+    """Canonical ``Company`` (resolved by the scraper; ``None`` when no company was named)."""
     description: Mapped[str | None] = mapped_column(Text)
-    """Plain-text job description as returned by the source's ``parse_description``."""
+    """Plain-text job description."""
     interview_steps: Mapped[list[dict] | None] = mapped_column(JSON)
     """Interview rounds the description states, extracted by the LLM pipeline of
-    ``app.tasks.parse.extract_interview_steps``:
+    ``careervault_jobparse.enrich.extract_interview_steps`` (by the scraper for feed jobs):
     ``[{"number": 1, "title": "HR call", "duration_minutes": 30}, ...]``. ``[]`` when the
     description states none, ``None`` when the extraction did not run or failed. A new
     ``Application`` for the job starts with these as planned rounds."""
     technologies: Mapped[list[dict] | None] = mapped_column(JSON)
     """Technologies the description names, extracted by
-    ``app.tasks.parse.extract_technologies`` and verified against the text:
+    ``careervault_jobparse.enrich.extract_technologies`` and verified against the text:
     ``[{"name": "React", "key": "react"}, ...]``. ``key`` is
-    ``app.services.technologies.technology_key(name)``, unique within the list, and is what
+    ``careervault_jobparse.text.technologies.technology_key(name)``, unique within the list, and is what
     ``match_technologies`` compares with ``WorkHistoryEntry.tech``. ``[]`` when none are
     named, ``None`` when the extraction did not run or failed."""
     salary: Mapped[dict | None] = mapped_column(JSON)
-    """Salary stated by the job page, from the source's optional ``parse_salary`` hook or
-    else ``careervault_jobparse.text.salary.salary_from_text(description)``:
+    """Salary stated by the job page (the scraper source's ``parse_salary`` hook) or else
+    ``careervault_jobparse.text.salary.salary_from_text(description)``:
     ``{"min": 15000.0, "max": 20000.0, "currency": "PLN", "period": "month", "gross": True,
     "raw": "..."}`` (any value may be ``None``). ``None`` when no salary was found."""
     work_mode: Mapped[str | None] = mapped_column(String(16))
     """``"remote"``, ``"hybrid"`` or ``"office"`` (``careervault_jobparse.text.work_mode.WORK_MODES``),
-    from the source's optional ``parse_work_mode`` hook or else
+    from the scraper source's ``parse_work_mode`` hook or else
     ``careervault_jobparse.text.work_mode.work_mode_from_text(description)``. ``None`` when the page
     does not say."""
     parsed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -215,9 +214,11 @@ class JobParseResult(Base):
 
 
 class Company(Base):
-    """The canonical record of a hiring company. Every spelling seen in a job listing is
-    mapped to exactly one of these rows through ``CompanyAlias``; ``job_parse_results``
-    reference the canonical row, never the raw text from the page."""
+    """The canonical record of a hiring company, mirrored from the job feed: ``feed_id``,
+    ``name`` and ``normalized_name`` are the scraper's (which resolves every spelling to a
+    company); ``notes`` and ``tag`` are the user's and never touched by a sync. ``id`` is
+    local, so switching to another scraper re-links companies by name instead of mixing up
+    two services' ids."""
 
     __tablename__ = "companies"
 
@@ -225,8 +226,10 @@ class Company(Base):
     """Allowed values of ``tag``, in the order the UI cycles through them."""
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    feed_id: Mapped[int | None] = mapped_column(Integer, unique=True, index=True)
+    """The scraper's company id (``None`` until the current feed has named the company)."""
     name: Mapped[str] = mapped_column(String(256), nullable=False)
-    """Official, clean display name (the first spelling seen until edited by hand)."""
+    """Official, clean display name (the scraper's: the first spelling it saw)."""
     normalized_name: Mapped[str] = mapped_column(String(256), unique=True, index=True)
     """``app.services.companies.normalize_company_name(name)``; the deterministic lookup key
     and the string fuzzy matching compares against."""
@@ -243,8 +246,8 @@ class Company(Base):
 
 class CompanyAlias(Base):
     """One spelling of a company name (variation, typo, legal-form suffix, previous name)
-    and the canonical ``Company`` it maps to. Looked up by ``normalized_alias`` before any
-    fuzzy matching happens, so a spelling is resolved the same way every time."""
+    and the canonical ``Company`` it maps to; a read-only mirror of the scraper's aliases,
+    used by ``app.services.companies.find_company`` for local matching (e-mails, career)."""
 
     __tablename__ = "company_aliases"
 

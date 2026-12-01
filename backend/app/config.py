@@ -119,13 +119,19 @@ class Settings(BaseSettings):
     # ... deleting unprotected jobs / parse results older than this many days.
     cleanup_max_age_days: int = 45
 
-    # --- Scheduled scraping (app.scheduler) ---
-    # How often each enabled source is scraped unless its row overrides it with
-    # ``scrape_sources.scrape_interval_seconds`` (seconds; 6 hours by default).
-    scrape_interval_seconds: int = 12 * 3600
-    # Each run is pushed back by a random 0..ratio * interval so the sources do not all
-    # hit the queue (and the network) at the same moment.
-    scrape_jitter_ratio: float = 0.1
+    # --- Job feed (the scraper service, app.integrations.scraper / app.tasks.ingest) ---
+    # Base URL of the scraper's API: the bundled container by default, or a managed service.
+    scraper_url: str = "http://scraper:8100"
+    # Bearer token for the scraper (required by a managed service; empty for the bundled one).
+    scraper_token: str = ""
+    # Timeout of one scraper request (seconds).
+    scraper_timeout: float = 30.0
+    # How often the scheduler enqueues a feed sync (``ingest_postings``), in seconds.
+    feed_sync_interval_seconds: int = 15 * 60
+    # Postings requested per feed page.
+    feed_page_size: int = 100
+    # Also download each posting's raw page HTML (stored in ``jobs.html``; costs disk space).
+    feed_include_html: bool = False
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -42,7 +42,6 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from rq import Queue
@@ -51,6 +50,7 @@ from sqlalchemy.orm import Session, aliased, joinedload
 
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.integrations.scraper import ScraperClient, ScraperError, get_scraper
 from app.models import (
     Application,
     CandidateProfile,
@@ -487,20 +487,16 @@ def add_manual_job(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ManualJobStatus:
-    """Store a hand-entered job and enqueue its parse (which then enqueues the evaluation),
-    exactly like a freshly scraped job. Poll ``GET /api/jobs/manual/{job_id}``."""
-    # Imported here: the scrape package imports app.services.sources, which imports the
-    # sources package, so module-level imports would be circular.
-    from app.services.sources import sync_sources
-    from app.tasks.scrape.scrape import enqueue_parse_jobs
-    from app.tasks.scrape.sources import manual
+    """Store a hand-entered job and enqueue its parse (which then enqueues the evaluation).
+    Poll ``GET /api/jobs/manual/{job_id}``."""
+    from app.services.sources import manual_source
+    from app.tasks.parse import manual
+    from app.tasks.parse.parse import enqueue_parse_jobs
 
     link = payload.link or f"manual:{uuid.uuid4().hex}"
     if session.scalar(select(Job.id).where(Job.link == link)) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "a job with this link already exists")
-    source = next((s for s in sync_sources(session) if s.key == "manual"), None)
-    if source is None:
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "manual source missing")
+    source = manual_source(session)
     job = Job(
         link=link,
         source=source,
@@ -522,30 +518,27 @@ class ManualJobImport(BaseModel):
     company: str
     description: str
     source: str | None
-    """Name of the scraper whose parsers were used; ``None`` when the generic parser was."""
+    """Name of the scraper source whose parsers were used; ``None`` when the generic parser was."""
 
 
 @router.post("/manual/import", response_model=ManualJobImport)
-def import_manual_job(payload: ManualJobImportIn) -> ManualJobImport:
-    """Fetch the page at ``link`` and parse it into form fields for the "add job" composer.
-    Stores nothing: the user reviews the fields and submits ``POST /api/jobs/manual``.
-
-    The link is user-supplied, so it is fetched with ``fetch_public_html``: public
-    addresses only (every redirect hop included) and a capped body size."""
-    from app.tasks.scrape import safe_fetch
-    from app.tasks.scrape.description import import_job
-
+def import_manual_job(
+    payload: ManualJobImportIn, scraper: Annotated[ScraperClient, Depends(get_scraper)]
+) -> ManualJobImport:
+    """Have the scraper fetch the page at ``link`` and parse it into form fields for the
+    "add job" composer (``POST /v1/extract``: its source parsers, SSRF-guarded fetch).
+    Stores nothing: the user reviews the fields and submits ``POST /api/jobs/manual``."""
     try:
-        job = import_job(payload.link, safe_fetch.fetch_public_html)
-    except safe_fetch.UnsafeURLError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    except safe_fetch.FetchError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"could not fetch the page: {exc}") from exc
-    except httpx.HTTPError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"could not fetch the page: {exc}") from exc
+        extracted = scraper.extract(payload.link)
+    except ScraperError as exc:
+        if exc.status_code == 422:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.detail) from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, exc.detail) from exc
+    job = extracted
+    company = extracted.company_raw or (extracted.company.name if extracted.company else "")
     if not (job.title or job.description):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "nothing could be parsed from the page")
-    return ManualJobImport(title=job.title, company=job.company, description=job.description, source=job.source)
+    return ManualJobImport(title=job.title, company=company, description=job.description, source=job.source)
 
 
 @router.get("/manual/{job_id}", response_model=ManualJobStatus)

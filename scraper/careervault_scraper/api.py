@@ -63,9 +63,22 @@ class CompanyRef(BaseModel):
     name: str
 
 
+class AliasOut(BaseModel):
+    alias: str
+    """The spelling exactly as it appeared."""
+    normalized_alias: str
+    match_kind: str
+    """How it was attached: ``new``, ``exact`` or ``fuzzy``."""
+    similarity: float | None
+    """Score of the fuzzy match that attached it."""
+    source: str | None
+    """Key of the source the spelling was first seen on."""
+    created_at: datetime
+
+
 class CompanyOut(CompanyRef):
     normalized_name: str
-    aliases: list[str]
+    aliases: list[AliasOut]
 
 
 class Enrichment(BaseModel):
@@ -157,7 +170,17 @@ def _company_out(company: Company | None) -> CompanyOut | None:
         id=company.id,
         name=company.name,
         normalized_name=company.normalized_name,
-        aliases=[a.alias for a in company.aliases],
+        aliases=[
+            AliasOut(
+                alias=a.alias,
+                normalized_alias=a.normalized_alias,
+                match_kind=a.match_kind,
+                similarity=a.similarity,
+                source=a.source_key,
+                created_at=aware(a.created_at),
+            )
+            for a in company.aliases
+        ],
     )
 
 

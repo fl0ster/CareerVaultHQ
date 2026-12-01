@@ -42,7 +42,7 @@ def _iso(value) -> str | None:
 
 
 def _kind(job: Job) -> str:
-    # ``func_name`` is the dotted path (``app.tasks.scrape.scrape.scrape``); keep the leaf.
+    # ``func_name`` is the dotted path (``app.tasks.ingest.scrape``); keep the leaf.
     return (job.func_name or "job").rsplit(".", 1)[-1]
 
 

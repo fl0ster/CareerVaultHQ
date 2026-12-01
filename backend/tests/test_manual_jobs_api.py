@@ -1,4 +1,6 @@
-from app.tasks.scrape.sources import manual
+import pytest
+
+from app.tasks.parse import manual
 
 
 def test_add_manual_job_enqueues_parse(client, fake_queue):
@@ -24,9 +26,9 @@ def test_add_manual_job_validates(client):
     assert dup.status_code == 409
 
 
-def test_manual_source_round_trips_fields():
-    html = manual.to_html("T", "C", "D")
-    assert manual.parse_title(html) == "T"
-    assert manual.parse_company(html) == "C"
-    assert manual.parse_description(html) == "D"
-    assert manual.parse_title("not json") == ""
+def test_manual_fields_round_trip():
+    assert manual.fields(manual.to_html(" T ", "C", "D")) == {"title": "T", "company": "C", "description": "D"}
+    with pytest.raises(ValueError):
+        manual.fields("not json")
+    with pytest.raises(ValueError):
+        manual.fields(None)
