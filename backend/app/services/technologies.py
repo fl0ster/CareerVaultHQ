@@ -1,4 +1,8 @@
-"""Technology names: one comparison key per technology, without any technology list.
+"""Matching a job's technologies against the work history.
+
+``technology_key`` / ``dedupe_technologies`` live in the shared
+``careervault_jobparse.text.technologies`` (re-exported here). Technology names: one
+comparison key per technology, without any technology list.
 
 ``technology_key`` only applies spelling rules that hold for any technology: case,
 spacing and punctuation are ignored, a trailing version number is dropped and a ``.js`` /
@@ -18,40 +22,12 @@ against ``WorkHistoryEntry.tech`` with plain set operations::
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-_VERSION_SUFFIX = re.compile(r"\s+v?\d+(\.\d+)*(\.x)?\+?$")
-"""Trailing version numbers ("Java 17", "Python 3.11", "Angular 15"); a space must precede
-the version so names like "S3" or "EC2" are kept."""
+from careervault_jobparse.text.technologies import dedupe_technologies, technology_key
 
-_IGNORED = re.compile(r"[^\w+#]")
-"""Everything but letters, digits, ``+`` and ``#`` (so "C", "C++" and "C#" stay apart)."""
-
-
-def technology_key(name: str) -> str:
-    """The comparison key of a technology name ("" for a blank name)."""
-    name = name.strip().lower()
-    name = _VERSION_SUFFIX.sub("", name) or name
-    key = _IGNORED.sub("", name).replace("_", "")
-    if key.endswith("js") and len(key) > 2:
-        key = key[:-2]
-    return key
-
-
-def dedupe_technologies(names: Iterable[str]) -> list[dict[str, str]]:
-    """``[{"name": <first spelling seen>, "key": technology_key(name)}, ...]`` with one
-    entry per key, in input order."""
-    seen: set[str] = set()
-    out: list[dict[str, str]] = []
-    for name in names:
-        clean = " ".join(name.split())
-        key = technology_key(clean)
-        if key and key not in seen:
-            seen.add(key)
-            out.append({"name": clean, "key": key})
-    return out
+__all__ = ["TechnologyMatch", "dedupe_technologies", "match_technologies", "technology_key"]
 
 
 @dataclass(frozen=True)

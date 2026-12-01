@@ -21,17 +21,17 @@ by step 2. Duplicates are accepted at this stage; they can be merged by hand thr
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from typing import Protocol
 
+from careervault_jobparse.text.company import normalize_company_name, similarity
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Company, CompanyAlias, ScrapeSource, WorkHistoryEntry
+
+__all__ = ["CompanyMatch", "find_company", "normalize_company_name", "resolve_company", "similarity"]
 
 FUZZY_THRESHOLD = 0.85
 """Minimum ``similarity`` (0-1) for a fuzzy match to be accepted."""
@@ -41,28 +41,6 @@ FUZZY_MIN_LENGTH = 4
 
 MATCH_ALIAS = "alias"
 """``CompanyMatch.match_kind`` when the spelling was found in ``company_aliases``."""
-
-_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
-
-
-def normalize_company_name(raw: str) -> str:
-    """Deterministic lookup key: accents stripped, casefolded, anything that is not a
-    letter or digit collapsed to a single space.
-
-    >>> normalize_company_name("  Techland Sp. z o.o. ")
-    'techland sp z o o'
-    """
-    text = unicodedata.normalize("NFKD", raw)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    text = text.replace("ł", "l").replace("Ł", "L").casefold()
-    return _NON_ALNUM_RE.sub(" ", text).strip()
-
-
-def similarity(a: str, b: str) -> float:
-    """Similarity (0-1) between two normalised names."""
-    if not a or not b:
-        return 0.0
-    return SequenceMatcher(None, a, b).ratio()
 
 
 @dataclass(frozen=True)

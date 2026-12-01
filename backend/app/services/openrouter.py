@@ -46,7 +46,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.llm_calls import ChatCall, DecisionCall, LlmCall, resolve_model
+from app.llm_calls import CALLS_BY_KEY, ChatCall, DecisionCall, LlmCall, resolve_model
 from app.models import OpenRouterCall
 
 Message = dict[str, Any]
@@ -435,3 +435,41 @@ def get_openrouter(
 ) -> Iterator[OpenRouterService]:
     """FastAPI dependency: ``service: Annotated[OpenRouterService, Depends(get_openrouter)]``."""
     yield OpenRouterService(session, settings)
+
+
+class OpenRouterLlm:
+    """``careervault_jobparse.enrich.LlmClient`` over an ``OpenRouterService``: the shared
+    extractions name their calls by key (``careervault_jobparse.enrich.llm``), which maps to
+    the ``app.llm_calls`` constant of the same key, so the app's models and call log apply."""
+
+    def __init__(self, service: OpenRouterService) -> None:
+        self.service = service
+
+    def chat(
+        self,
+        prompt: str,
+        *,
+        call: str,
+        system: str | None = None,
+        temperature: float | None = None,
+        source: str | None = None,
+        private: bool = False,
+    ) -> str:
+        chat_call = CALLS_BY_KEY[call]
+        assert isinstance(chat_call, ChatCall), call
+        return self.service.chat(
+            prompt, call=chat_call, system=system, temperature=temperature, source=source, private=private
+        ).text
+
+    def decide(
+        self,
+        *,
+        state: str | dict[str, Any] | list[Any],
+        questions: dict[str, dict[str, Any]],
+        call: str,
+        source: str | None = None,
+        private: bool = False,
+    ) -> DecisionResult:
+        decision_call = CALLS_BY_KEY[call]
+        assert isinstance(decision_call, DecisionCall), call
+        return self.service.decide(state=state, questions=questions, call=decision_call, source=source, private=private)

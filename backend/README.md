@@ -7,9 +7,15 @@ FastAPI REST API that also serves the built React/Vite frontend.
 ```bash
 cd backend
 python -m venv .venv && source .venv/bin/activate
+pip install -e ../packages/jobparse   # shared parsing package (uv picks it up by itself)
 pip install -e ".[dev]"
 cp .env.example .env
 ```
+
+User-independent parsing (salary, work mode, company-name normalisation, technology keys
+and the LLM extractions of technologies and interview steps) lives in the shared
+`packages/jobparse` (`careervault_jobparse`), which the scraper service will use as well. It
+has its own tests: `cd packages/jobparse && pytest`.
 
 ## Development
 
