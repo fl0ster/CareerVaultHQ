@@ -22,7 +22,13 @@ Optional:
 
 - ``DOMAINS: tuple[str, ...]`` - hostnames (suffix match) the module owns, used by
   ``POST /v1/extract``
-- ``fetch_description(url) -> str`` - when an API is better than HTML
+- ``fetch_page(url) -> str`` - the page the ``parse_*`` hooks get for a listed link,
+  when fetching the link itself is not best (a bot wall, or an API that says more):
+  e.g. ``_helpers.jobposting_page`` built from API data. ``""`` (or raising) leaves
+  the link unfetched, so it is retried on the next run. Scrapes only: ``POST
+  /v1/extract`` always fetches the user's URL through ``safe_fetch``
+- ``fetch_description(url) -> str`` - when an API is better than HTML (``POST
+  /v1/extract`` only)
 - ``parse_salary(html) -> dict | None`` - see ``careervault_jobparse.text.salary``; without
   it the description is scanned
 - ``parse_work_mode(html) -> str | None`` - ``"remote"``, ``"hybrid"`` or ``"office"``; without

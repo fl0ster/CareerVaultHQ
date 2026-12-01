@@ -57,6 +57,19 @@ def test_unparseable_page_is_kept_but_not_served(session, sources_dir):
     assert session.scalar(select(Posting)).parse_error == "ValueError: no title"
 
 
+def test_source_fetch_page_hook_supplies_pages(session, sources_dir):
+    path = write_source(sources_dir, "fake", [A, B])
+    path.write_text(
+        path.read_text() + "\ndef fetch_page(url):\n"
+        "    if url.endswith('/b'):\n        raise RuntimeError('walled')\n"
+        "    return 'title: Dev\\ncompany: ACME\\ndescription: from the API\\n'\n"
+    )
+    sync_sources(session)
+    result = run_source(session, "fake")
+    assert (result.new, result.unfetched) == (1, 1)
+    assert session.scalar(select(Posting)).description == "from the API"
+
+
 def test_failing_listing_is_recorded(session, sources_dir):
     (sources_dir / "bad.py").write_text(
         "NAME='Bad'\nURL='https://x'\n"
