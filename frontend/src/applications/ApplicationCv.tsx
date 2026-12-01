@@ -55,7 +55,7 @@ export default function ApplicationCv({ application, onChange }: Props) {
   }
   const generate = () => void run(() => applicationsApi.regenerateCv(application.id))
   const removeEdits = () => {
-    if (!window.confirm('Remove all your edits to the CV (headline, summary, role placement)? The next CV is generated the usual way.')) return
+    if (!window.confirm('Remove all your edits to the CV (headline, summary, roles)? The next CV is generated from scratch.')) return
     void run(() => applicationsApi.setCvOverrides(application.id, null))
   }
 
@@ -98,8 +98,14 @@ export default function ApplicationCv({ application, onChange }: Props) {
             type="button"
             className={`app-cv-info${stale ? ' stale' : ''}`}
             onClick={generate}
-            title={stale ? 'Your CV edits are not in this CV yet: generate a new one with them' : 'Generate a new CV'}
-            aria-label={stale ? 'Generate a new CV with your edits' : 'Generate a new CV'}
+            title={
+              edits > 0
+                ? stale
+                  ? 'Your CV edits are not in this CV yet: apply them to the last generated CV'
+                  : 'Apply your edits to the last generated CV again (remove the edits to generate from scratch)'
+                : 'Generate a new CV'
+            }
+            aria-label={edits > 0 ? 'Apply your CV edits' : 'Generate a new CV'}
           >
             <RefreshCw size={14} aria-hidden="true" />
           </button>

@@ -1021,7 +1021,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
   }
 
   const analysis = pipeline ? analyse(pipeline) : null
-  const planned = analysis && withPlacements(analysis, editing?.pending?.roles)
+  const planned = analysis && withPlacements(analysis, editing?.pending?.roles, cv.overrides?.roles)
   const roles = analysis?.roles ?? []
   // A role the user moved shows in the section it will be in after regenerating.
   const placed = (r: RoleReport) => placedOutcome(r, editing?.pending)
@@ -1068,7 +1068,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
           <EditableText
             label="Headline"
             mine={editing.pending?.headline_role ?? null}
-            generated={cv.headline_role}
+            generated={(cv.base ?? cv).headline_role}
             busy={editing.busy}
             onSave={(text) => editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), headline_role: text })}
             hint="a job title, up to 6 words"
@@ -1078,7 +1078,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
           <EditableText
             label="Summary"
             mine={editing.pending?.summary ?? null}
-            generated={cv.summary}
+            generated={(cv.base ?? cv).summary}
             busy={editing.busy}
             onSave={(text) => editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), summary: text })}
             hint="about 50 words"

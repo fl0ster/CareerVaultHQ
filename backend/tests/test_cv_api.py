@@ -207,6 +207,38 @@ def test_pdf_and_tex_download_lifecycle(client, db_session, tmp_path):
     assert client.delete(f"{BASE}/{cv_id}").status_code == 404
 
 
+def test_edited_cv_shows_its_base(client, db_session, tmp_path):
+    from app.config import get_settings
+    from app.main import app
+
+    cv_root = app.dependency_overrides[get_settings]().cv_root
+    job = seed_job(db_session)
+    seed_inputs(client, db_session)
+    base_id = client.post(f"{BASE}/generate", json={"job_id": job.id}).json()["id"]
+    _finish(db_session, client, base_id, cv_root)
+    base = db_session.get(GeneratedCV, base_id)
+    base.summary = "Generated summary."
+    edited = GeneratedCV(job_parse_result_id=base.job_parse_result_id, base_cv_id=base_id, overrides={"summary": "Mine."})
+    db_session.add(edited)
+    db_session.commit()
+    _finish(db_session, client, edited.id, cv_root)
+    edited.pipeline = None
+    db_session.commit()
+
+    body = client.get(f"{BASE}/{edited.id}").json()
+    assert body["base"] == {"id": base_id, "headline_role": "Senior Dev", "summary": "Generated summary."}
+    assert (body["cost"], body["openrouter_calls"], body["warnings"]) == (0.0, 0, [])  # no LLM call
+    assert client.get(f"{BASE}/{base_id}").json()["base"] is None
+    # The report of an edited CV is its base's.
+    assert client.get(f"{BASE}/{edited.id}/pipeline").json()["cost"] == 0.0123
+
+    # The base stays while an edited CV is built on it.
+    res = client.delete(f"{BASE}/{base_id}")
+    assert res.status_code == 409 and "edited CV" in res.json()["detail"]
+    assert client.delete(f"{BASE}/{edited.id}").status_code == 204
+    assert client.delete(f"{BASE}/{base_id}").status_code == 204
+
+
 def test_delete_refuses_while_running(client, db_session):
     job = seed_job(db_session)
     seed_inputs(client, db_session)
