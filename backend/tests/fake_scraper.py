@@ -1,7 +1,7 @@
 """``FakeScraper``: an in-memory scraper service with the ``ScraperClient`` interface.
 
-Tests add sources, postings and companies, then pass it wherever a client is accepted
-(``ingest_postings(client)``, ``parse_job(..., client)``) or let the ``client`` fixture
+Tests add sources and postings, then pass it wherever a client is accepted
+(``ingest_postings(client)``, ``enrich_job(..., client)``) or let the ``client`` fixture
 inject it into the API (``get_scraper``)."""
 
 from __future__ import annotations
@@ -10,17 +10,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from careervault_jobparse.text.company import normalize_company_name
+from careervault_jobparse.text.company import COMPANY_KEY_VERSION, company_key
 
 from app.integrations.scraper import ScraperError, ScraperUnavailable
 from app.integrations.scraper.models import (
     Capabilities,
-    CompanyPage,
     CompanyRef,
     Enrichment,
     Extracted,
-    FeedAlias,
-    FeedCompany,
     FeedSource,
     Meta,
     Posting,
@@ -35,9 +32,6 @@ class FakeScraper:
     capabilities: Capabilities = field(default_factory=lambda: Capabilities(run_now=True, extract=True, enrich=True))
     feed_sources: list[FeedSource] = field(default_factory=list)
     posting_list: list[Posting] = field(default_factory=list)
-    company_list: list[FeedCompany] = field(default_factory=list)
-    company_changes: list[int] = field(default_factory=list)
-    """Company id per change (index + 1 is the change cursor)."""
     enrichments: dict[int, Enrichment] = field(default_factory=dict)
     extracted: Extracted | ScraperError | None = None
     pruned_through: int = 0
@@ -57,21 +51,6 @@ class FakeScraper:
         self.feed_sources = [s for s in self.feed_sources if s.key != key] + [source]
         return source
 
-    def add_company(self, name: str, *aliases: str) -> FeedCompany:
-        normalized = normalize_company_name(name)
-        company = next((c for c in self.company_list if c.normalized_name == normalized), None)
-        if company is None:
-            company = FeedCompany(id=len(self.company_list) + 100, name=name, normalized_name=normalized)
-            self.company_list.append(company)
-            aliases = (name, *aliases)
-        for alias in aliases:
-            if all(a.normalized_alias != normalize_company_name(alias) for a in company.aliases):
-                company.aliases.append(
-                    FeedAlias(alias=alias, normalized_alias=normalize_company_name(alias), match_kind="new", source=None)
-                )
-        self.company_changes.append(company.id)
-        return company
-
     def add_posting(self, source: str = "skillshot", *, company: str | None = "ACME", **fields: Any) -> Posting:
         posting_id = (self.posting_list[-1].id if self.posting_list else 0) + 1
         posting = Posting(
@@ -79,7 +58,7 @@ class FakeScraper:
             source=source,
             link=fields.pop("link", f"https://{source}.example/jobs/{posting_id}"),
             title=fields.pop("title", f"Job {posting_id}"),
-            company=self.add_company(company) if company else None,
+            company=CompanyRef(id=company_key(company), name=company) if company else None,
             company_raw=company,
             description=fields.pop("description", "We need a Python developer."),
             first_seen_at=fields.pop("first_seen_at", NOW),
@@ -92,7 +71,9 @@ class FakeScraper:
 
     def meta(self) -> Meta:
         self._call("meta")
-        return Meta(version="test", retention_days=30, capabilities=self.capabilities)
+        return Meta(
+            version="test", retention_days=30, company_key_version=COMPANY_KEY_VERSION, capabilities=self.capabilities
+        )
 
     def sources(self) -> list[FeedSource]:
         self._call("sources")
@@ -112,21 +93,6 @@ class FakeScraper:
         if not include_html:
             items = [p.model_copy(update={"html": None}) for p in items]
         return PostingPage(items=items, next_cursor=items[-1].id if items else after, truncated=after < self.pruned_through)
-
-    def companies(self, *, after: int, limit: int = 500) -> CompanyPage:
-        self._call("companies", after)
-        changed = self.company_changes[after:][:limit]
-        by_id = {c.id: c for c in self.company_list}
-        latest: dict[int, int] = {}
-        for offset, company_id in enumerate(changed, start=after + 1):
-            latest[company_id] = offset
-        ordered = sorted(latest, key=latest.get)
-        return CompanyPage(items=[by_id[i] for i in ordered], next_cursor=after + len(changed))
-
-    def resolve_company(self, name: str) -> CompanyRef:
-        self._call("resolve_company", name)
-        company = self.add_company(name)
-        return CompanyRef(id=company.id, name=company.name)
 
     def extract(self, url: str) -> Extracted:
         self._call("extract", url)

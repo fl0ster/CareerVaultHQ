@@ -8,7 +8,7 @@ from app.integrations.scraper.models import CompanyRef, Extracted
 def test_import_endpoint_returns_fields_without_storing(client, fake_queue, scraper):
     scraper.extracted = Extracted(
         title="Senior Python Developer",
-        company=CompanyRef(id=5, name="Acme"),
+        company=CompanyRef(id="acme", name="Acme"),
         company_raw="Acme Inc.",
         description="Build our platform.",
         source=None,

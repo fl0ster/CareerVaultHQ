@@ -60,7 +60,7 @@ function EntryCard({
   active: boolean
   cardRef: (el: HTMLLIElement | null) => void
   onOpen: () => void
-  onOpenCompany: (companyId: number) => void
+  onOpenCompany: (companyId: string) => void
 }) {
   const { icon: Icon, label: kindLabel } = KINDS[entry.kind]
   const continuation = place === 'mid' || place === 'last'
@@ -189,7 +189,7 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
   const [importing, setImporting] = useState<string | null>(null)
   const left = useRef(false)
   /** Company shown in the company popup. */
-  const [companyId, setCompanyId] = useState<number | null>(null)
+  const [companyId, setCompanyId] = useState<string | null>(null)
   const viewRef = useRef<HTMLDivElement>(null)
   const cardRefs = useRef(new Map<number, HTMLElement>())
 

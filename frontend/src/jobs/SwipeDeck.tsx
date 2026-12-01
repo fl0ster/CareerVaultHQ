@@ -31,7 +31,7 @@ type Props = {
   onUndo: () => void
   onSelect: (job: EvaluatedJob) => void
   onRescored: (job: EvaluatedJobDetail) => void
-  onOpenCompany: (companyId: number) => void
+  onOpenCompany: (companyId: string) => void
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false

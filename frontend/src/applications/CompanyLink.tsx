@@ -1,7 +1,7 @@
 type Props = {
   name: string
-  companyId: number | null
-  onOpen: (companyId: number) => void
+  companyId: string | null
+  onOpen: (companyId: string) => void
 }
 
 /**

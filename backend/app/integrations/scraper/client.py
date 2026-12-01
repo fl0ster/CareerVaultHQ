@@ -11,8 +11,6 @@ from pydantic import BaseModel, ValidationError
 
 from app.config import Settings, get_settings
 from app.integrations.scraper.models import (
-    CompanyPage,
-    CompanyRef,
     Enrichment,
     Extracted,
     FeedSource,
@@ -86,12 +84,6 @@ class ScraperClient:
         if sources:
             params["source"] = sources
         return self._parse(PostingPage, self._request("GET", "/v1/postings", params=params))
-
-    def companies(self, *, after: int, limit: int = 500) -> CompanyPage:
-        return self._parse(CompanyPage, self._request("GET", "/v1/companies", params={"after": after, "limit": limit}))
-
-    def resolve_company(self, name: str) -> CompanyRef:
-        return self._parse(CompanyRef, self._request("POST", "/v1/companies/resolve", json={"name": name}))
 
     def extract(self, url: str) -> Extracted:
         return self._parse(Extracted, self._request("POST", "/v1/extract", json={"url": url}))

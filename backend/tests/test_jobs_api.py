@@ -16,7 +16,7 @@ from app.models import (
     WorkHistoryEntry,
 )
 from app.services.candidate_profile import _work_history_payload, work_history_id
-from app.services.companies import normalize_company_name
+from app.services.companies import company_key
 from tests.conftest import ensure_source
 
 
@@ -53,7 +53,7 @@ def seed_evaluated(db_session, n: int) -> tuple[CandidateProfile, CandidateProfi
     jobs = db_session.query(Job).order_by(Job.id).all()
     for i, job in enumerate(jobs):
         name = f"Company {i}"
-        company = Company(name=name, normalized_name=normalize_company_name(name))
+        company = Company(name=name, id=company_key(name))
         parsed = JobParseResult(job=job, title=f"Title {i}", company=company, description=f"Desc {i}")
         db_session.add(parsed)
         db_session.flush()

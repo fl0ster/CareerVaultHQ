@@ -22,7 +22,7 @@ export function Organisation({
   onOpenCompany,
 }: {
   entry: WorkHistoryEntry
-  onOpenCompany: (companyId: number) => void
+  onOpenCompany: (companyId: string) => void
 }) {
   if (!entry.employer) return null
   if (entry.kind !== 'job') return <span className="wh-org">{entry.employer}</span>
@@ -154,7 +154,7 @@ type Props = {
   newer: WorkHistoryEntry | null
   older: WorkHistoryEntry | null
   onOpen: (id: number) => void
-  onOpenCompany: (companyId: number) => void
+  onOpenCompany: (companyId: string) => void
   onBack: () => void
   onUpdate: (input: WorkHistoryInput) => Promise<void>
   /** Adds a role change at the entry's employer (and opens it). */

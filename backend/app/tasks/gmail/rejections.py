@@ -173,7 +173,7 @@ def role_similarity(a: str, b: str) -> float:
 def _company_names(company: Company | None) -> list[str]:
     if company is None:
         return []
-    return [company.name, *(alias.alias for alias in company.aliases)]
+    return [company.name]
 
 
 def all_applications(session: Session) -> list[Application]:
@@ -181,7 +181,7 @@ def all_applications(session: Session) -> list[Application]:
         session.scalars(
             select(Application)
             .options(
-                joinedload(Application.job_parse_result).joinedload(JobParseResult.company).selectinload(Company.aliases),
+                joinedload(Application.job_parse_result).joinedload(JobParseResult.company),
                 selectinload(Application.events).joinedload(ApplicationEvent.status),
             )
             .execution_options(populate_existing=True)
@@ -194,7 +194,8 @@ def open_applications(session: Session) -> list[Application]:
 
 
 def applications_at_company(session: Session, applications: list[Application], company: str) -> list[Application]:
-    """The ``applications`` whose company matches ``company`` by id, name or alias."""
+    """The ``applications`` whose company matches ``company``: the same company id
+    (``company_key``), else a similar name."""
     known = find_company(session, company)
     found = []
     for application in applications:

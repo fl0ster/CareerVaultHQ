@@ -24,7 +24,7 @@ def seed_evaluation(db_session, i=0, profile=None) -> JobEvaluation:
         job=job,
         title=f"Title {i}",
         description="Desc",
-        company=Company(name=f"Acme {i}", normalized_name=f"acme {i}"),
+        company=Company(name=f"Acme {i}", id=f"acme-{i}"),
     )
     profile = profile or CandidateProfile(content="p")
     evaluation = JobEvaluation(job_parse_result=parsed, candidate_profile=profile, match_probability=0.8)

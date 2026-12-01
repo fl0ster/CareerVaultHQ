@@ -74,12 +74,11 @@ class ScrapeSource(Base):
 
 class FeedState(Base):
     """Cursor of one stream of the job feed: ``postings:<source key>`` (one per source, so
-    subscribing to a source backfills it on its own) or ``companies``. The ``origin`` row
-    remembers which scraper (``Settings.scraper_url``) the cursors and feed ids belong to."""
+    subscribing to a source backfills it on its own). The ``origin`` row remembers which
+    scraper (``Settings.scraper_url``) the cursors and posting ids belong to."""
 
     __tablename__ = "feed_state"
 
-    COMPANIES = "companies"
     ORIGIN = "origin"
 
     @staticmethod
@@ -180,8 +179,8 @@ class JobParseResult(Base):
     job is requested from the scraper by this id."""
     title: Mapped[str | None] = mapped_column(String(512))
     """Job title."""
-    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), index=True)
-    """Canonical ``Company`` (resolved by the scraper; ``None`` when no company was named)."""
+    company_id: Mapped[str | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), index=True)
+    """The ``Company`` (its deterministic key; ``None`` when no company was named)."""
     description: Mapped[str | None] = mapped_column(Text)
     """Plain-text job description."""
     interview_steps: Mapped[list[dict] | None] = mapped_column(JSON)
@@ -214,25 +213,20 @@ class JobParseResult(Base):
 
 
 class Company(Base):
-    """The canonical record of a hiring company, mirrored from the job feed: ``feed_id``,
-    ``name`` and ``normalized_name`` are the scraper's (which resolves every spelling to a
-    company); ``notes`` and ``tag`` are the user's and never touched by a sync. ``id`` is
-    local, so switching to another scraper re-links companies by name instead of mixing up
-    two services' ids."""
+    """A hiring company (or a past employer from the work history). ``id`` is
+    ``careervault_jobparse.text.company.company_key`` of its name, the same id every scraper
+    assigns, so jobs from any job feed and local names (manual jobs, the career, e-mails)
+    meet on the same row without any mapping. ``notes`` and ``tag`` are the user's."""
 
     __tablename__ = "companies"
 
     TAGS = ("favourite", "interested", "ghosted", "avoid")
     """Allowed values of ``tag``, in the order the UI cycles through them."""
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    feed_id: Mapped[int | None] = mapped_column(Integer, unique=True, index=True)
-    """The scraper's company id (``None`` until the current feed has named the company)."""
+    id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    """``company_key(name)``, e.g. ``"cd-projekt-red"``."""
     name: Mapped[str] = mapped_column(String(256), nullable=False)
-    """Official, clean display name (the scraper's: the first spelling it saw)."""
-    normalized_name: Mapped[str] = mapped_column(String(256), unique=True, index=True)
-    """``app.services.companies.normalize_company_name(name)``; the deterministic lookup key
-    and the string fuzzy matching compares against."""
+    """Display name: the first spelling seen."""
     notes: Mapped[str] = mapped_column(Text, default="")
     """Free-text notes about the company, edited by hand (also from its applications)."""
     tag: Mapped[str | None] = mapped_column(String(32))
@@ -240,42 +234,7 @@ class Company(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
-    aliases: Mapped[list[CompanyAlias]] = relationship(back_populates="company", cascade="all, delete-orphan")
     parse_results: Mapped[list[JobParseResult]] = relationship(back_populates="company")
-
-
-class CompanyAlias(Base):
-    """One spelling of a company name (variation, typo, legal-form suffix, previous name)
-    and the canonical ``Company`` it maps to; a read-only mirror of the scraper's aliases,
-    used by ``app.services.companies.find_company`` for local matching (e-mails, career)."""
-
-    __tablename__ = "company_aliases"
-
-    MATCH_EXACT = "exact"
-    """The normalized spelling equalled the canonical ``normalized_name``."""
-    MATCH_FUZZY = "fuzzy"
-    """Attached by similarity to an existing company (see ``similarity``)."""
-    MATCH_NEW = "new"
-    """First spelling ever seen; it created the canonical row."""
-    MATCH_MANUAL = "manual"
-    """Entered or re-pointed by a human."""
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
-    alias: Mapped[str] = mapped_column(String(256), nullable=False)
-    """The spelling exactly as it appeared on the job page."""
-    normalized_alias: Mapped[str] = mapped_column(String(256), unique=True, index=True)
-    """``normalize_company_name(alias)``; unique so one spelling maps to one company."""
-    match_kind: Mapped[str] = mapped_column(String(16), default=MATCH_NEW)
-    """How the alias was attached: ``exact``, ``fuzzy``, ``new`` or ``manual``."""
-    similarity: Mapped[float | None] = mapped_column(Float)
-    """Score (0-1) of the fuzzy match that attached it (``None`` otherwise)."""
-    source_id: Mapped[int | None] = mapped_column(ForeignKey("scrape_sources.id", ondelete="SET NULL"), index=True)
-    """Scrape source the spelling was first seen on (``None`` for manual entries)."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-    company: Mapped[Company] = relationship(back_populates="aliases")
-    source: Mapped[ScrapeSource | None] = relationship()
 
 
 class WorkHistoryEntry(Base):

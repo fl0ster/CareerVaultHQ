@@ -3,7 +3,7 @@ import type { ApplicationList } from './useApplicationList.ts'
 
 type Props = {
   list: ApplicationList
-  onOpenCompany: (id: number) => void
+  onOpenCompany: (id: string) => void
   onBack: () => void
 }
 

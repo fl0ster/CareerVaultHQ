@@ -10,7 +10,7 @@ import { openOnClick } from '../shell/openOnClick.ts'
 type Props = {
   application: Application
   onOpen: (id: number) => void
-  onOpenCompany: (id: number) => void
+  onOpenCompany: (id: string) => void
   onRescored: (fresh: EvaluatedJobDetail) => void
   /** The controls on the right of the row (status badge, offer answers…). */
   actions: ReactNode

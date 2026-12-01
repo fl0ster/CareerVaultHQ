@@ -7,13 +7,13 @@ import { COMPANY_TAGS, nextTag, setCompanyTag, tagInfo, useCompanyTag } from './
 import './tags.css'
 
 type Props = {
-  companyId: number | null | undefined
+  companyId: string | null | undefined
   /** The tag as loaded from the server; changes made in this session take precedence. */
   tag: string | null | undefined
   /** When given, the company name is shown inside the pill, between the tag icon and the stats. */
   name?: string
   /** Opens the company popup when the name is clicked. */
-  onOpenCompany?: (companyId: number) => void
+  onOpenCompany?: (companyId: string) => void
 }
 
 const NONE = ''

@@ -1,59 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AliasOut": {
-        "properties": {
-          "alias": {
-            "title": "Alias",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "match_kind": {
-            "title": "Match Kind",
-            "type": "string"
-          },
-          "normalized_alias": {
-            "title": "Normalized Alias",
-            "type": "string"
-          },
-          "similarity": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Similarity"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source"
-          }
-        },
-        "required": [
-          "alias",
-          "normalized_alias",
-          "match_kind",
-          "similarity",
-          "source",
-          "created_at"
-        ],
-        "title": "AliasOut",
-        "type": "object"
-      },
       "Capabilities": {
         "properties": {
           "enrich": {
@@ -77,63 +24,11 @@
         "title": "Capabilities",
         "type": "object"
       },
-      "CompanyOut": {
-        "properties": {
-          "aliases": {
-            "items": {
-              "$ref": "#/components/schemas/AliasOut"
-            },
-            "title": "Aliases",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "normalized_name": {
-            "title": "Normalized Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "normalized_name",
-          "aliases"
-        ],
-        "title": "CompanyOut",
-        "type": "object"
-      },
-      "CompanyPageOut": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CompanyOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "title": "Next Cursor",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "CompanyPageOut",
-        "type": "object"
-      },
       "CompanyRef": {
         "properties": {
           "id": {
             "title": "Id",
-            "type": "integer"
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -279,6 +174,10 @@
           "capabilities": {
             "$ref": "#/components/schemas/Capabilities"
           },
+          "company_key_version": {
+            "title": "Company Key Version",
+            "type": "integer"
+          },
           "retention_days": {
             "title": "Retention Days",
             "type": "integer"
@@ -291,6 +190,7 @@
         "required": [
           "version",
           "retention_days",
+          "company_key_version",
           "capabilities"
         ],
         "title": "Meta",
@@ -301,7 +201,7 @@
           "company": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CompanyOut"
+                "$ref": "#/components/schemas/CompanyRef"
               },
               {
                 "type": "null"
@@ -449,21 +349,6 @@
           "truncated"
         ],
         "title": "PostingPageOut",
-        "type": "object"
-      },
-      "ResolveIn": {
-        "properties": {
-          "name": {
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "ResolveIn",
         "type": "object"
       },
       "SourceOut": {
@@ -640,131 +525,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/v1/companies": {
-      "get": {
-        "operationId": "companies_v1_companies_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "after",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "After",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 500,
-              "maximum": 1000,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompanyPageOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Companies"
-      }
-    },
-    "/v1/companies/resolve": {
-      "post": {
-        "operationId": "resolve_v1_companies_resolve_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResolveIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompanyRef"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Resolve"
-      }
-    },
     "/v1/extract": {
       "post": {
         "operationId": "extract_url_v1_extract_post",

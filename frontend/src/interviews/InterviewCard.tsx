@@ -20,7 +20,7 @@ type Props = {
   application: Application
   statuses: ApplicationStatus[]
   onOpen: (id: number) => void
-  onOpenCompany: (id: number) => void
+  onOpenCompany: (id: string) => void
   onChange: (updated: Application) => void
 }
 

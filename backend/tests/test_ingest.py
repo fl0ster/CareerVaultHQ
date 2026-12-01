@@ -76,7 +76,8 @@ def test_sync_creates_parsed_jobs_with_companies(task_engine, scraper):
         assert parsed.technologies == [{"name": "Go", "key": "go"}] and parsed.interview_steps == []
         assert parsed.job.source.key == "skillshot" and parsed.job.html is None
         assert parsed.job.scrape_run_id == result["scrape_run_id"]
-        assert s.scalar(select(func.count()).select_from(models.Company)) == 1  # one canonical ACME
+        assert parsed.company_id == "acme"
+        assert s.scalar(select(func.count()).select_from(models.Company)) == 1  # one ACME
         run = s.get(models.ScrapeRun, result["scrape_run_id"])
         assert (run.status, run.new_count) == ("finished", 3)
 
@@ -147,38 +148,26 @@ def test_scraper_failure_is_recorded_and_raised(task_engine, scraper):
         assert s.get(models.FeedState, models.FeedState.ORIGIN).last_error is None
 
 
-def test_companies_feed_updates_the_mirror_and_keeps_user_fields(task_engine, scraper):
-    scraper.add_posting(company="Techland")
+def test_switching_scraper_keeps_companies_and_tags(task_engine, scraper, monkeypatch):
+    """Company ids are derived from the name, so another scraper names the same rows."""
+    scraper.add_posting(company="ACME Sp. z o.o.")
     ingest.ingest_postings(scraper)
     with _session(task_engine) as s:
-        company = s.scalar(select(models.Company))
-        company.tag = "favourite"
+        s.get(models.Company, "acme").tag = "favourite"
         s.commit()
-    scraper.add_company("Techland", "Techlnad")
-    ingest.ingest_postings(scraper)
-    with _session(task_engine) as s:
-        company = s.scalar(select(models.Company))
-        assert company.tag == "favourite"
-        assert sorted(a.alias for a in company.aliases) == ["Techland", "Techlnad"]
-
-
-def test_switching_scraper_resets_cursors_and_relinks(task_engine, scraper, monkeypatch):
-    scraper.add_posting(company="ACME")
-    ingest.ingest_postings(scraper)
 
     monkeypatch.setenv("SCRAPER_URL", "https://managed.example")
     get_settings.cache_clear()
     managed = FakeScraper()
     managed.add_source("skillshot")
-    managed.add_company("Other Co")  # different ids on the new service
-    managed.add_posting(company="ACME")  # same link as before
+    managed.add_posting(company="Acme S.A.", link="https://managed.example/jobs/1")
     result = ingest.ingest_postings(managed)
 
-    assert result["reset"] is True and result["new"] == 0 and result["duplicates"] == 1
+    assert result["reset"] is True and result["new"] == 1
     with _session(task_engine) as s:
-        acme = s.scalar(select(models.Company).where(models.Company.normalized_name == "acme"))
-        assert acme.feed_id == managed.company_list[1].id  # re-linked by name
-        assert s.scalar(select(models.JobParseResult)).feed_posting_id is None  # old service's id dropped
+        assert s.scalar(select(func.count()).select_from(models.Company)) == 1
+        acme = s.get(models.Company, "acme")
+        assert acme.tag == "favourite" and len(acme.parse_results) == 2
         assert s.get(models.FeedState, models.FeedState.ORIGIN).value == "https://managed.example"
 
 

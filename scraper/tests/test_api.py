@@ -27,7 +27,7 @@ def test_meta_and_sources(client, sources_dir):
     write_source(sources_dir, "fake")
     meta = client.get("/v1/meta").json()
     assert meta["capabilities"] == {"run_now": True, "extract": True, "enrich": False}
-    assert meta["retention_days"] == 30
+    assert meta["retention_days"] == 30 and meta["company_key_version"] == 1
     keys = {s["key"]: s for s in client.get("/v1/sources").json()}
     assert keys["fake"]["health"] == "unknown" and keys["fake"]["name"] == "Fake board"
 
@@ -45,8 +45,7 @@ def test_postings_feed(client, scraped):
     assert body["truncated"] is False and body["next_cursor"] == scraped.id
     (item,) = body["items"]
     assert item["title"] == "Dev" and item["source"] == "fake" and item["work_mode"] == "remote"
-    assert item["company"]["name"] == "ACME" and [a["alias"] for a in item["company"]["aliases"]] == ["ACME"]
-    assert item["company"]["aliases"][0]["match_kind"] == "new" and item["company"]["aliases"][0]["source"] == "fake"
+    assert item["company"] == {"id": "acme", "name": "ACME"}
     assert item["html"] is None and item["enrichment"] is None
     assert client.get("/v1/postings", params={"include_html": 1}).json()["items"][0]["html"]
     assert client.get("/v1/postings", params={"after": scraped.id}).json()["items"] == []
@@ -62,21 +61,12 @@ def test_run_now(client, sources_dir, settings, monkeypatch):
     assert client.post("/v1/sources/fake/run").status_code == 403
 
 
-def test_companies_and_resolve(client):
-    resolved = client.post("/v1/companies/resolve", json={"name": "Techland Sp. z o.o."}).json()
-    again = client.post("/v1/companies/resolve", json={"name": "TECHLAND sp. z o.o."}).json()
-    assert resolved == again
-    assert client.post("/v1/companies/resolve", json={"name": " . "}).status_code == 422
-    body = client.get("/v1/companies").json()
-    assert [c["id"] for c in body["items"]] == [resolved["id"]]
-    assert client.get("/v1/companies", params={"after": body["next_cursor"]}).json()["items"] == []
-
-
 def test_extract(client, monkeypatch, sources_dir):
     write_source(sources_dir, "fake")
     monkeypatch.setattr(safe_fetch, "fetch_public_html", lambda url: page("Dev", "ACME", DESCRIPTION * 3))
     body = client.post("/v1/extract", json={"url": "https://jobs.example.com/x"}).json()
-    assert body["title"] == "Dev" and body["company"]["name"] == "ACME" and body["source"] == "Fake board"
+    assert body["title"] == "Dev" and body["company"] == {"id": "acme", "name": "ACME"}
+    assert body["source"] == "Fake board"
     assert body["work_mode"] == "remote"
 
     def unsafe(url):

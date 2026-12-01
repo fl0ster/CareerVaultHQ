@@ -1,4 +1,4 @@
-"""Reading the feed (postings and companies by cursor) and pruning it."""
+"""Reading the feed (postings by cursor) and pruning it."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from careervault_scraper.store import Company, CompanyChange, Posting, State
+from careervault_scraper.store import Posting, State
 
 
 def pruned_through(session: Session) -> int:
@@ -30,7 +30,7 @@ def postings_page(session: Session, *, after: int, limit: int, sources: list[str
     query = (
         select(Posting)
         .where(Posting.id > after, Posting.parse_error.is_(None))
-        .options(selectinload(Posting.company).selectinload(Company.aliases))
+        .options(selectinload(Posting.company))
         .order_by(Posting.id)
         .limit(limit)
     )
@@ -42,33 +42,6 @@ def postings_page(session: Session, *, after: int, limit: int, sources: list[str
         # Skip over unparseable postings so an idle cursor still advances.
         next_cursor = max(after, session.scalar(select(func.max(Posting.id))) or 0)
     return PostingPage(items, next_cursor, truncated=after < pruned_through(session))
-
-
-@dataclass(frozen=True)
-class CompanyPage:
-    items: list[Company]
-    next_cursor: int
-
-
-def companies_page(session: Session, *, after: int, limit: int) -> CompanyPage:
-    """Companies created or given a new alias since change ``after``."""
-    latest = func.max(CompanyChange.seq).label("seq")
-    rows = session.execute(
-        select(CompanyChange.company_id, latest)
-        .where(CompanyChange.seq > after)
-        .group_by(CompanyChange.company_id)
-        .order_by(latest)
-        .limit(limit)
-    ).all()
-    if not rows:
-        return CompanyPage([], after)
-    by_id = {
-        c.id: c
-        for c in session.scalars(
-            select(Company).where(Company.id.in_([r[0] for r in rows])).options(selectinload(Company.aliases))
-        )
-    }
-    return CompanyPage([by_id[r[0]] for r in rows if r[0] in by_id], rows[-1][1])
 
 
 def prune(session: Session, retention_days: int, now: datetime | None = None) -> int:

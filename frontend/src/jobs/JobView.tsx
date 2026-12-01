@@ -73,7 +73,7 @@ type Props = {
   /** The job as shown in the list, for an instant header while the details load. */
   initial: EvaluatedJob | null
   onBack: () => void
-  onOpenCompany: (companyId: number) => void
+  onOpenCompany: (companyId: string) => void
   onApplicationCreated: (applicationId: number) => void
   /** The job was re-scored against the latest profile from this view. */
   onRescored: (job: EvaluatedJobDetail) => void

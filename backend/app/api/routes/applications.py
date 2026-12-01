@@ -184,7 +184,7 @@ class ApplicationJobOut(BaseModel):
     """``jobs.id``"""
     title: str | None
     company: str | None
-    company_id: int | None = None
+    company_id: str | None = None
     """``companies.id`` of the hiring company, when it was resolved."""
     company_notes: str | None = None
     """The company's own notes (shared by every application to it); ``None`` without a company."""
