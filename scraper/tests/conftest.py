@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import textwrap
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from careervault_scraper import config, db
+
+
+@pytest.fixture(autouse=True)
+def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A fresh database and an empty drop-in folder per test; no scheduler, no key."""
+    monkeypatch.setenv("SCRAPER_DB", f"sqlite:///{tmp_path / 'scraper.db'}")
+    monkeypatch.setenv("SCRAPER_EXTRA_SOURCES_DIR", str(tmp_path / "sources"))
+    monkeypatch.setenv("SCRAPER_SCHEDULER_ENABLED", "false")
+    monkeypatch.setenv("SCRAPER_TOKEN", "")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+    monkeypatch.delenv("SCRAPER_OPENROUTER_API_KEY", raising=False)
+    (tmp_path / "sources").mkdir()
+    for cached in (config.get_settings, db.get_engine, db.session_factory):
+        cached.cache_clear()
+    db.init_db()
+    yield config.get_settings()
+    for cached in (config.get_settings, db.get_engine, db.session_factory):
+        cached.cache_clear()
+
+
+@pytest.fixture
+def session():
+    with db.session_factory()() as s:
+        yield s
+
+
+@pytest.fixture
+def sources_dir(settings) -> Path:
+    return settings.extra_sources_dir
+
+
+FAKE_SOURCE = """
+NAME = "Fake board"
+URL = "https://jobs.example.com/"
+DOMAINS = ("jobs.example.com",)
+LINKS = {links!r}
+
+def fetch_jobs():
+    return [{{"link": link}} for link in LINKS]
+
+def _field(html, name):
+    for line in html.splitlines():
+        if line.startswith(name + ":"):
+            return line.split(":", 1)[1].strip()
+    if name == "title" and "BROKEN" in html:
+        raise ValueError("no title")
+    return ""
+
+def parse_title(html):
+    return _field(html, "title")
+
+def parse_company(html):
+    return _field(html, "company")
+
+def parse_description(html):
+    return _field(html, "description")
+"""
+
+
+def write_source(directory: Path, key: str = "fake", links: list[str] | None = None) -> Path:
+    path = directory / f"{key}.py"
+    path.write_text(textwrap.dedent(FAKE_SOURCE.format(links=links or [])))
+    return path
+
+
+def page(title: str, company: str, description: str = "We need a dev. Salary 10 000 - 12 000 PLN brutto. Remote.") -> str:
+    return f"title: {title}\ncompany: {company}\ndescription: {description}\n"
+
+
+@pytest.fixture
+def client(settings):
+    from careervault_scraper.api import create_app
+
+    with TestClient(create_app(settings)) as c:
+        yield c
