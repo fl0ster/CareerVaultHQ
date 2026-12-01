@@ -11,6 +11,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from rq import Queue
+from rq.job import Job
 
 from app.config import Settings, get_settings
 from app.scheduler.common import EPOCH, fetch_job, free_job_id, is_active
@@ -21,6 +22,27 @@ log = logging.getLogger(__name__)
 FEED_SYNC_JOB_ID = "scheduler-feed-sync"
 """Fixed RQ job id of the feed sync; only one can exist in the queue at a time."""
 FEED_SYNC_TIMEOUT = 600
+
+
+def enqueue_feed_sync(queue: Queue, settings: Settings, *, at_front: bool = False) -> tuple[Job, bool]:
+    """Enqueue ``ingest_postings`` under ``FEED_SYNC_JOB_ID`` unless one is already active.
+
+    Returns ``(job, enqueued)``: the new job, or the active one with ``enqueued`` false.
+    """
+    previous = fetch_job(queue, FEED_SYNC_JOB_ID)
+    if is_active(previous):
+        return previous, False
+    free_job_id(previous)
+    job = queue.enqueue(
+        ingest_postings,
+        job_id=FEED_SYNC_JOB_ID,
+        job_timeout=FEED_SYNC_TIMEOUT,
+        result_ttl=settings.job_result_ttl,
+        failure_ttl=settings.job_result_ttl,
+        description="job feed sync",
+        at_front=at_front,
+    )
+    return job, True
 
 
 class FeedSyncScheduler:
@@ -39,18 +61,9 @@ class FeedSyncScheduler:
         now = now or datetime.now(UTC)
         if now < self.next_run_at:
             return "waiting"
-        previous = fetch_job(self.queue, FEED_SYNC_JOB_ID)
-        if is_active(previous):
+        _, enqueued = enqueue_feed_sync(self.queue, self.settings)
+        if not enqueued:
             return "active"
-        free_job_id(previous)
-        self.queue.enqueue(
-            ingest_postings,
-            job_id=FEED_SYNC_JOB_ID,
-            job_timeout=FEED_SYNC_TIMEOUT,
-            result_ttl=self.settings.job_result_ttl,
-            failure_ttl=self.settings.job_result_ttl,
-            description="job feed sync",
-        )
         self.next_run_at = now + self.interval
         log.info("Enqueued feed sync; next one in %s", self.interval)
         return "enqueued"

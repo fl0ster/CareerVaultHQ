@@ -79,12 +79,6 @@ class FakeScraper:
         self._call("sources")
         return list(self.feed_sources)
 
-    def run(self, key: str) -> None:
-        self._call("run", key)
-        for i, source in enumerate(self.feed_sources):
-            if source.key == key:
-                self.feed_sources[i] = source.model_copy(update={"last_run_at": datetime.now(UTC)})
-
     def postings(
         self, *, after: int, limit: int, sources: list[str] | None = None, include_html: bool = False
     ) -> PostingPage:

@@ -74,9 +74,6 @@ class ScraperClient:
     def sources(self) -> list[FeedSource]:
         return [self._parse(FeedSource, row) for row in self._request("GET", "/v1/sources")]
 
-    def run(self, key: str) -> None:
-        self._request("POST", f"/v1/sources/{key}/run")
-
     def postings(
         self, *, after: int, limit: int, sources: list[str] | None = None, include_html: bool = False
     ) -> PostingPage:
