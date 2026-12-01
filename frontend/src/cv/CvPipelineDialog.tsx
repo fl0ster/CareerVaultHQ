@@ -842,7 +842,7 @@ function DescriptionEditor({
   return (
     <>
       <EditableText
-        label={where === 'condensed' ? 'Description, condensed' : 'Description'}
+        label={'Description'}
         mine={mine}
         generated={generated}
         seed={own}
@@ -854,7 +854,7 @@ function DescriptionEditor({
       {own && own !== (mine ?? generated) && (
         <div className="pl-own">
           <span className="pl-field">
-            From your work history <span className="muted">{plural(wordCount(own), 'word')}</span>
+            From your work history
           </span>
           <p>{own}</p>
         </div>
