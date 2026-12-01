@@ -6,9 +6,9 @@ import { TRANSITIONS } from './tenure.ts'
 import { type Bar, type EventKind, formatDuration, monthLabel, type TimelineModel } from './timeline-model.ts'
 
 /*
- * Horizontal, scrollable timeline of the career: positions, education and certificates, each
- * kind in its own band of lanes and style (education hatched, certificates as thin bars or,
- * without a duration, diamond markers). It sticks below the top bar while the page scrolls; a
+ * Horizontal, scrollable timeline of the career: positions, education and certificates packed
+ * into as few lanes as possible, each kind in its own style (education hatched, certificates as
+ * thin bars or, without a duration, diamond markers). It sticks below the top bar while the page scrolls; a
  * pointer line marks the point in time the list underneath is scrolled to; with an entry's
  * details open, that entry is selected and centered instead. Above the lanes is
  * an event row (start / end markers, merged when they fall on the same boundary), behind

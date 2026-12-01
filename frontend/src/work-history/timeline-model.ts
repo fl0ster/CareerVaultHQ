@@ -7,8 +7,8 @@ import { linkedTransition, tenures } from './tenure.ts'
  *
  * Time is measured in "month indices" (year * 12 + month0), possibly fractional for today.
  * An entry covers [start month, end month + 1), so "Jan 2020 – Mar 2020" spans 3 months.
- * Overlapping entries are packed into separate lanes, and each kind gets its own band of
- * lanes: positions on top, then education, then certificates. A certificate without an
+ * Entries of all kinds share as few lanes as possible: overlapping entries go to separate
+ * lanes, but any entry fills a free stretch of an existing lane. A certificate without an
  * end date is a single point (one month wide for the packing). A pending position
  * (starting in the future) is drawn one month wide from its start. Only positions count
  * towards the time employed and the gaps.
@@ -123,11 +123,10 @@ export function layout(entries: WorkHistoryEntry[], today: number) {
   const { rootOf } = tenures(entries)
   const bars: Bar[] = []
   const tenureSpans = new Map<number, TenureSpan>()
-  let lanes = 0
   const counts = { job: 0, education: 0, certificate: 0 } satisfies Record<EntryKind, number>
+  // Packing units: the roles of a tenure together, any other entry on its own.
+  const units = new Map<number, Bar[]>()
   for (const kind of KIND_ORDER) {
-    // Packing units, oldest first: the roles of a tenure together, any other entry on its own.
-    const units = new Map<number, Bar[]>()
     for (const entry of sorted.filter((e) => e.kind === kind)) {
       const tenure = rootOf.get(entry.id) ?? entry.id
       const bar: Bar = {
@@ -147,26 +146,38 @@ export function layout(entries: WorkHistoryEntry[], today: number) {
       bars.push(bar)
       counts[kind] += 1
     }
-    const laneEnds: number[] = []
-    const laneBars: Bar[][] = []
-    ;[...units.values()].forEach((unit, i) => {
-      joinTenure(unit)
-      const start = unit[0].start
-      const end = Math.max(...unit.map((b) => b.end))
-      let lane = laneEnds.findIndex((e) => e <= start)
-      if (lane === -1) lane = laneEnds.length
-      laneEnds[lane] = end
-      const tone: Tone = kind === 'job' ? TONES[i % TONES.length] : KIND_TONES[kind]
-      for (const bar of unit) {
-        bar.lane = lanes + lane
-        bar.tone = tone
-        ;(laneBars[lane] ??= []).push(bar)
-      }
-      if (unit.length > 1) tenureSpans.set(unit[0].tenure, { start, end, lane: lanes + lane, tone, roles: unit.length })
-    })
-    for (const row of laneBars) row.forEach((bar, i) => (bar.next = row[i + 1]?.start ?? Infinity))
-    lanes += laneEnds.length
   }
+  // All kinds share the lanes, packed oldest first: an entry opens a new lane only when every
+  // lane is taken at its start, so there are only as many lanes as entries ever overlap. Of the
+  // free lanes it prefers one that already holds its kind (so kinds stay together), then the
+  // topmost, with positions placed first on a tie so they keep to the top.
+  const kindRank = (kind: EntryKind) => KIND_ORDER.indexOf(kind)
+  const packing = [...units.values()]
+    .map((unit) => {
+      joinTenure(unit)
+      return { unit, start: unit[0].start, end: Math.max(...unit.map((b) => b.end)) }
+    })
+    .sort((a, b) => a.start - b.start || kindRank(a.unit[0].kind) - kindRank(b.unit[0].kind))
+  const laneEnds: number[] = []
+  const laneKinds: EntryKind[] = []
+  const laneBars: Bar[][] = []
+  let jobUnits = 0
+  for (const { unit, start, end } of packing) {
+    const kind = unit[0].kind
+    const free = laneEnds.flatMap((e, i) => (e <= start ? [i] : []))
+    const lane = free.find((i) => laneKinds[i] === kind) ?? free[0] ?? laneEnds.length
+    laneEnds[lane] = end
+    laneKinds[lane] = kind
+    const tone: Tone = kind === 'job' ? TONES[jobUnits++ % TONES.length] : KIND_TONES[kind]
+    for (const bar of unit) {
+      bar.lane = lane
+      bar.tone = tone
+      ;(laneBars[lane] ??= []).push(bar)
+    }
+    if (unit.length > 1) tenureSpans.set(unit[0].tenure, { start, end, lane, tone, roles: unit.length })
+  }
+  for (const row of laneBars) row.forEach((bar, i) => (bar.next = row[i + 1]?.start ?? Infinity))
+  const lanes = laneEnds.length
   const byId = new Map(bars.map((b) => [b.entry.id, b]))
 
   const byAt = new Map<number, TimelineEvent>()
