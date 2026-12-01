@@ -369,33 +369,6 @@ function techChanges(entry: PipelineEntry) {
   }
 }
 
-/** One line on what happened to the role, readable while its card is closed. */
-function gist(r: RoleReport): string[] {
-  const e = r.entry
-  const parts: string[] = []
-  if (r.reason) parts.push(r.reason)
-  else if (r.trimmed) parts.push('period trimmed')
-  if (!e) return parts.length ? parts : ['not in the CV']
-  if (e.original_context !== undefined) {
-    const before = wordCount(e.original_context)
-    const after = wordCount(e.context)
-    parts.push(
-      (e.original_context ?? '') === (e.context ?? '')
-        ? 'description kept as written'
-        : `description ${before} → ${plural(after, 'word')}`,
-    )
-  }
-  if (r.outcome === 'listed' && e.original_tech !== undefined) {
-    const { added, removed } = techChanges(e)
-    if (removed || added) {
-      parts.push(
-        `technologies: ${[removed && `${removed} dropped`, added && `${added} added`].filter(Boolean).join(', ')}`,
-      )
-    }
-  }
-  return parts
-}
-
 function TechDiff({ entry }: { entry: PipelineEntry }) {
   if (entry.original_tech === undefined) {
     return (
@@ -907,7 +880,7 @@ function RoleCard({ r, folds, editing, applied }: { r: RoleReport; folds: Folds 
           {pct(r.role.relevance)}
         </span>
       </span>
-      <span className="pl-card-meta">{[dates, ...gist(r)].filter(Boolean).join('  ·  ')}</span>
+      {dates && <span className="pl-card-meta">{dates}</span>}
     </>
   )
   const editable = editing && r.role.id != null
@@ -980,7 +953,7 @@ const GROUP_INTRO: Record<Outcome, string> = {
   listed:
     'Each description was rewritten for this job (at most 3 sentences) and its technologies filtered and reordered. Newest first, as in the CV.',
   condensed: 'Shortened to one sentence each in the “Additional experience” block.',
-  dropped: 'Left out of the CV entirely; the reason is on each role.',
+  dropped: 'Left out of the CV entirely.',
 }
 
 function groupTitle(outcome: Outcome, count: number) {
