@@ -22,7 +22,8 @@ has its own tests: `cd packages/jobparse && pytest`.
 Scraping happens in a separate service, `scraper/` (see its README). The app never scrapes;
 it pulls parsed postings from the scraper's feed (`SCRAPER_URL`, default the bundled
 `http://scraper:8100`) every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source. To switch
-to a managed scraper, set `SCRAPER_URL` and `SCRAPER_TOKEN`. On the next sync the app notices
+to a managed scraper, set `SCRAPER_URL` and `SCRAPER_TOKEN` (step by step: "Switching to a
+managed scraper" in the root README). On the next sync the app notices
 the new origin and resets its cursors. Company ids need nothing: every scraper derives
 them from the name with the same `company_key`. For local development, run
 the scraper next to the API: `cd scraper && python -m careervault_scraper`.

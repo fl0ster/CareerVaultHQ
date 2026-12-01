@@ -72,9 +72,9 @@ export const SETTINGS: NavGroup = {
     {
       id: 'sources',
       label: 'Sources',
-      title: 'Scrape sources',
+      title: 'Job sources',
       icon: Rss,
-      description: 'The job boards that get scraped, how often each one runs and how relevant its jobs turn out.',
+      description: 'The job boards the job feed offers, which ones you follow and how relevant their jobs turn out.',
     },
     {
       id: 'gmail',

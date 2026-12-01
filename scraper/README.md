@@ -20,6 +20,22 @@ pytest && ruff check .
 Docker (build from the repo root): `docker build -f scraper/Dockerfile -t careervaulthq-scraper .`
 Mount `/data` for the database and `/sources` for drop-in sources.
 
+## Bundled or managed
+
+The same image runs both ways:
+
+- **Bundled:** the `scraper` profile of the root `docker-compose.yml` runs it next to the app
+  on the Pi, on the private compose network. No token is needed, and the app's default
+  `SCRAPER_URL` is `http://scraper:8100`.
+- **Managed:** run it on a host the app installs can reach, with `SCRAPER_TOKEN` set and HTTPS in
+  front of it. You may set `SCRAPER_ALLOW_RUN_NOW=false` so clients cannot trigger scrapes.
+  Each app sets `SCRAPER_URL` and `SCRAPER_TOKEN` (see "Switching to a managed scraper" in
+  the root README). With `OPENROUTER_API_KEY` set, enrichment runs once per posting on the
+  service's key and is shared by every client.
+
+The image is published by CI as `ghcr.io/fl0ster/careervaulthq-scraper` for `amd64`, `arm64`
+and `arm/v7`.
+
 ## Configuration (environment)
 
 | Variable | Default | |
