@@ -43,7 +43,10 @@
   the work history changes; ``POST /api/applications/{id}/career-growth`` queues it again.
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
-* ``POST /api/applications/{id}/cv`` generates the CV again.
+* ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
+  (``cv_overrides``) the whole pipeline runs; with them they are applied to the last CV the
+  pipeline generated for the job, as they are and without any LLM call
+  (``app.tasks.cv.generate.apply_overrides``).
 * Salary and work mode: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
   found (``job_parse_results``); ``PATCH /api/applications/{id}`` with ``salary_override``
   (``{"min", "max", "currency", "period", "gross"}``) and/or ``work_mode_override``
@@ -66,6 +69,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.routes.cv import (
+    BASE_CV_LOAD,
     CvOverrides,
     GeneratedCvOut,
     check_cv_inputs,
@@ -98,6 +102,7 @@ from app.services.applications import (
     accept_offer,
     decline_offer,
     ensure_statuses,
+    has_cv_edits,
     held_at,
     held_rounds,
     plan_parsed_rounds,
@@ -111,6 +116,7 @@ from app.services.applications import (
     set_interview_rounds,
     set_job_decision,
     status_by_key,
+    tailoring_queued,
     tailoring_status,
     unapply,
     undo_accept,
@@ -423,6 +429,7 @@ def _cv_with_job(session: Session, cv_id: int) -> GeneratedCV:
         .options(
             joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.job).joinedload(Job.source),
             joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.company),
+            BASE_CV_LOAD,
         )
     )
 
@@ -818,8 +825,11 @@ def regenerate_cv(
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
-    """Queue a new CV for the application's job and attach it (``409`` while the current
-    one is still being generated)."""
+    """Queue a new CV for the application's job and attach it: the whole pipeline without
+    CV edits, else the edits applied to the last CV the pipeline generated for the job.
+
+    ``409`` while the current one is still being generated, while a moved role is still being
+    tailored, or when there are edits but no CV to apply them to."""
     application = _get_or_404(session, application_id)
     current = application.generated_cv
     if current is not None:
@@ -827,7 +837,25 @@ def regenerate_cv(
         if current.status in (GeneratedCV.STATUS_QUEUED, GeneratedCV.STATUS_RUNNING):
             raise HTTPException(status.HTTP_409_CONFLICT, f"generation is {current.status}")
     check_cv_inputs(session)
-    cv = enqueue_cv(session, queue, settings, application.job_parse_result, application.cv_overrides)
+    base = None
+    if has_cv_edits(application.cv_overrides):
+        if tailoring_queued(application):
+            raise HTTPException(status.HTTP_409_CONFLICT, "a moved role is still being tailored")
+        base = session.scalar(
+            select(GeneratedCV)
+            .where(
+                GeneratedCV.job_parse_result_id == application.job_parse_result_id,
+                GeneratedCV.base_cv_id.is_(None),
+                GeneratedCV.status == GeneratedCV.STATUS_FINISHED,
+            )
+            .order_by(GeneratedCV.id.desc())
+        )
+        if base is None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "no generated CV to apply your edits to; remove your edits to generate a new one",
+            )
+    cv = enqueue_cv(session, queue, settings, application.job_parse_result, application.cv_overrides, base)
     application.generated_cv_id = cv.id
     session.commit()
     return _reload_out(session, application_id, request, queue)

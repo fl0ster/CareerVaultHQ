@@ -211,11 +211,65 @@ def test_cv_overrides_are_saved_and_used_by_the_next_cv(client, db_session, fake
     new_cv = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
     assert new_cv["overrides"]["headline_role"] == "Mobile Lead"
     assert new_cv["overrides"]["roles"] == {"3": "early", "7": "drop"}
+    assert new_cv["base"]["id"] == cv.id  # the edits are applied to the last generated CV
 
     # Removing every edit (or sending only blanks) clears them.
     assert client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"summary": ""}}).json()["cv_overrides"] is None
     client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"summary": "x"}})
     assert client.patch(f"{BASE}/{app_id}", json={"cv_overrides": None}).json()["cv_overrides"] is None
+
+
+def _finish_current(db_session, app_id) -> GeneratedCV:
+    db_session.expire_all()
+    cv = db_session.get(Application, app_id).generated_cv
+    cv.status = GeneratedCV.STATUS_FINISHED
+    db_session.commit()
+    return cv
+
+
+def test_regenerate_applies_the_edits_to_the_last_generated_cv(client, db_session, fake_queue):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    first = _finish_current(db_session, app_id)
+
+    # No edits: the whole pipeline runs again, and its CV becomes the base.
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["base"] is None and res["overrides"] is None
+    second = _finish_current(db_session, app_id)
+    assert second.id != first.id
+
+    # Edits: applied to the newest CV the pipeline generated, every time.
+    client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"summary": "Mine."}})
+    for _ in range(2):
+        res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+        assert res["base"]["id"] == second.id and res["overrides"]["summary"] == "Mine."
+        _finish_current(db_session, app_id)
+
+    # A tailoring still running blocks it; one that is done (with no edit left) does not count
+    # as an edit: the whole pipeline runs.
+    application = db_session.get(Application, app_id)
+    application.cv_overrides = {"roles": {"1": "main"}, "tailored": {"1": {"main": {"status": "queued"}}}}
+    db_session.commit()
+    res = client.post(f"{BASE}/{app_id}/cv")
+    assert res.status_code == 409 and "tailored" in res.json()["detail"]
+    application.cv_overrides = {"tailored": {"1": {"main": {"status": "done", "context": "x"}}}}
+    db_session.commit()
+    assert client.post(f"{BASE}/{app_id}/cv").json()["cv"]["base"] is None
+    assert len(_cv_jobs(fake_queue)) == 5
+
+
+def test_regenerate_with_edits_needs_a_generated_cv(client, db_session, fake_queue):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    cv = db_session.query(GeneratedCV).one()
+    cv.status = GeneratedCV.STATUS_FAILED
+    db_session.commit()
+    client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"summary": "Mine."}})
+
+    res = client.post(f"{BASE}/{app_id}/cv")
+
+    assert res.status_code == 409 and "remove your edits" in res.json()["detail"]
+    assert len(_cv_jobs(fake_queue)) == 1
 
 
 def _tailor_jobs(fake_queue):

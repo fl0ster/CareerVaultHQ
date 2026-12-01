@@ -200,19 +200,29 @@ export const OUTCOME_OF_PLACEMENT: Record<RolePlacement, Outcome> = {
   drop: 'dropped',
 }
 
-/** `analysis` as the next CV will have it once the user's `placements` (`work_history.id` ->
- * placement) are applied: a role brought in prints its whole period (placed roles bypass
- * the overlap rules), a role left out prints nothing. Moved roles are marked `pending`. */
-export function withPlacements(analysis: Analysis, placements: Record<string, RolePlacement> | undefined): Analysis {
-  if (!placements || Object.keys(placements).length === 0) return analysis
+/** `analysis` (the report of the base CV, the last one the pipeline generated) as the next CV
+ * will have it once the user's `placements` (`work_history.id` -> placement) are applied to
+ * it: a role brought in prints its whole period (placed roles bypass every rule), a role left
+ * out prints nothing. A role is marked `pending` when it is not yet where the current CV, with
+ * its own `applied` placements, has it. */
+export function withPlacements(
+  analysis: Analysis,
+  placements: Record<string, RolePlacement> | undefined,
+  applied?: Record<string, RolePlacement>,
+): Analysis {
+  const empty = (m: Record<string, RolePlacement> | undefined) => !m || Object.keys(m).length === 0
+  if (empty(placements) && empty(applied)) return analysis
   let changed = false
   const roles = analysis.roles.map((r): RoleReport => {
-    const placement = r.role.id != null ? placements[String(r.role.id)] : undefined
+    const id = r.role.id != null ? String(r.role.id) : null
+    const placement = id != null ? placements?.[id] : undefined
     const outcome = placement ? OUTCOME_OF_PLACEMENT[placement] : r.outcome
-    if (outcome === r.outcome) return r
+    const inCv = id != null && applied?.[id] ? OUTCOME_OF_PLACEMENT[applied[id]] : r.outcome
+    if (outcome === r.outcome && outcome === inCv) return r
     changed = true
+    if (outcome === r.outcome) return { ...r, pending: true } // back where the base had it
     const kept = outcome === 'dropped' ? null : (r.kept ?? r.original)
-    return { ...r, outcome, kept, trimmed: !!r.kept && r.trimmed, reason: 'your choice', pending: true }
+    return { ...r, outcome, kept, trimmed: !!r.kept && r.trimmed, reason: 'your choice', pending: outcome !== inCv }
   })
   if (!changed) return analysis
   const counts = { ...analysis.counts, listed: 0, condensed: 0, dropped: 0 }
