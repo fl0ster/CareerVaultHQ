@@ -31,7 +31,13 @@ _CONTRACTS = (
     ("contractOther", "Other", "otherSalary"),
 )
 _PERIODS = {"hour": "hour", "day": "day", "week": "week", "month": "month", "year": "year"}
-_WORK_MODE_WORDS = {"full-remote": "remote", "remote": "remote", "hybrid": "hybrid", "office": "onsite", "stationary": "onsite"}
+_WORK_MODE_WORDS = {
+    "full-remote": "remote",
+    "remote": "remote",
+    "hybrid": "hybrid",
+    "office": "onsite",
+    "stationary": "onsite",
+}
 
 
 def _next_data(html: str) -> dict:

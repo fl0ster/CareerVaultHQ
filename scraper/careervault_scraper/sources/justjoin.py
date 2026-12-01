@@ -66,7 +66,9 @@ def _label(value) -> str:
 def _original_salaries(offer: dict) -> list[dict]:
     """Employment types as the employer stated them (justjoin adds copies converted to
     other currencies)."""
-    return [et for et in offer.get("employmentTypes") or [] if isinstance(et, dict) and et.get("currencySource") != "conversion"]
+    return [
+        et for et in offer.get("employmentTypes") or [] if isinstance(et, dict) and et.get("currencySource") != "conversion"
+    ]
 
 
 def _contracts(offer: dict) -> list[str]:
@@ -140,7 +142,10 @@ def parse_salary(html: str) -> dict | None:
             "period": _PERIODS.get(unit),
             "gross": gross,
             "raw": " ".join(
-                filter(None, [f"{lo or ''}-{hi or ''}", currency, {True: "gross", False: "net"}.get(gross), unit and f"/ {unit}"])
+                filter(
+                    None,
+                    [f"{lo or ''}-{hi or ''}", currency, {True: "gross", False: "net"}.get(gross), unit and f"/ {unit}"],
+                )
             ),
         }
     return None

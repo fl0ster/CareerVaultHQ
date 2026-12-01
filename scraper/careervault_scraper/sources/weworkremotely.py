@@ -102,9 +102,7 @@ def parse_description(html: str) -> str:
     job = _container(soup)
     if job is None:
         return ""
-    body = job.select_one(".lis-container__job__content__description") or job.select_one(
-        ".lis-container__job__content"
-    )
+    body = job.select_one(".lis-container__job__content__description") or job.select_one(".lis-container__job__content")
     return join_fields([*_facts(soup), ("Description:", html_to_text(body))])
 
 

@@ -15,8 +15,13 @@ import httpx
 
 from careervault_scraper import generic
 from careervault_scraper.fetch import HEADERS
-from careervault_scraper.sources._helpers import format_jobposting, is_software_title, join_fields, jobposting_page
-from careervault_scraper.sources._helpers import jsonld_jobposting
+from careervault_scraper.sources._helpers import (
+    format_jobposting,
+    is_software_title,
+    jobposting_page,
+    join_fields,
+    jsonld_jobposting,
+)
 
 log = logging.getLogger(__name__)
 
