@@ -30,9 +30,7 @@ from app.db import get_session
 from app.integrations.scraper import ScraperClient, ScraperError, get_scraper
 from app.models import FeedState
 from app.queue import get_queue
-from app.scheduler.common import fetch_job, free_job_id, is_active
-from app.scheduler.feed import FEED_SYNC_JOB_ID, FEED_SYNC_TIMEOUT
-from app.tasks.ingest import ingest_postings
+from app.scheduler.feed import enqueue_feed_sync
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -132,19 +130,7 @@ def sync_now(
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> SyncJob:
     """Pull new postings from the feed now (or follow the sync already under way)."""
-    previous = fetch_job(queue, FEED_SYNC_JOB_ID)
-    if is_active(previous):
-        return _sync_job(previous)
-    free_job_id(previous)
-    job = queue.enqueue(
-        ingest_postings,
-        job_id=FEED_SYNC_JOB_ID,
-        job_timeout=FEED_SYNC_TIMEOUT,
-        result_ttl=settings.job_result_ttl,
-        failure_ttl=settings.job_result_ttl,
-        description="job feed sync",
-        at_front=True,
-    )
+    job, _ = enqueue_feed_sync(queue, settings, at_front=True)
     return _sync_job(job)
 
 
