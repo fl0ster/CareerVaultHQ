@@ -15,7 +15,7 @@ type Props = {
   size?: number
   /** Only the head, for the brand mark and counters. A static image, never animated. */
   head?: boolean
-  /** Play the one-shot hop. Fires `onCelebrateEnd` when it lands; set it back to false to rearm. */
+  /** Play the one-shot celebration (zoom in, sparkly blink, zoom out). Fires `onCelebrateEnd` when it ends; set it back to false to rearm. */
   celebrate?: boolean
   onCelebrateEnd?: () => void
   className?: string
@@ -117,7 +117,7 @@ function MagpieRig({
   useEffect(() => {
     if (!player) return
     if (!celebrate) {
-      // Called off mid-hop (the queue got busy again): straight back to the mood.
+      // Called off mid-celebration (the queue got busy again): straight back to the mood.
       if (celebrating.current) {
         celebrating.current = false
         player.play(moodRef.current)
@@ -126,7 +126,7 @@ function MagpieRig({
       return
     }
     if (reduced) {
-      // No hop without motion: report it done straight away.
+      // No celebration without motion: report it done straight away.
       queueMicrotask(() => onEnd.current?.())
       return
     }
