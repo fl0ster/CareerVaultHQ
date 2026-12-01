@@ -7,7 +7,10 @@ from tests.conftest import write_source
 def test_builtin_sources_are_valid():
     infos = {info.key: info for info in discover_sources()}
     assert "skillshot" in infos
-    assert infos["skillshot"].error is None
+    assert {key: info.error for key, info in infos.items() if info.error} == {}
+    for key in infos:
+        domains = getattr(load_source(key), "DOMAINS", ())
+        assert isinstance(domains, tuple) and all(isinstance(d, str) and d == d.lower() for d in domains), key
 
 
 def test_drop_in_source_is_discovered(sources_dir):
