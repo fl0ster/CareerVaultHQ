@@ -15,7 +15,6 @@ URL = "https://ailleron.com/career/job-openings/"
 DOMAINS = ("ailleron.com",)
 
 
-
 def parse_jobs(html: str) -> list[dict]:
     """Job links of the listing page (each offer tile links to ``/careers/job/<slug>/``)."""
     soup = BeautifulSoup(html, "html.parser")

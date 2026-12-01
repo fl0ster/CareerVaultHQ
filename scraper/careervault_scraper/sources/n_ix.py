@@ -85,10 +85,6 @@ def fetch_jobs() -> list[dict]:
     return jobs
 
 
-def _details(soup: BeautifulSoup) -> section:
-    return soup.select_one("section.job-details-new") or soup
-
-
 def parse_title(html: str) -> str:
     """Job title of a single job page (``h1.job-title``, with the requisition number:
     "Middle Python Engineer (#6105)")."""

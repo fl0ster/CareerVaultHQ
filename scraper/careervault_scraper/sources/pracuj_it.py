@@ -107,7 +107,11 @@ def _salary_text(contract: dict) -> str:
     if sal.get("from") is None and sal.get("to") is None:
         return ""
     currency = sal.get("currency")
-    currency = (currency.get("code") or currency.get("symbol")) if isinstance(currency, dict) else currency or sal.get("currencyCode")
+    currency = (
+        (currency.get("code") or currency.get("symbol"))
+        if isinstance(currency, dict)
+        else currency or sal.get("currencyCode")
+    )
     unit = sal.get("timeUnit") or {}
     unit = _text(unit.get("longForm") or unit.get("shortForm")) if isinstance(unit, dict) else _text(unit)
     amount = "-".join(str(v) for v in (sal.get("from"), sal.get("to")) if v is not None)

@@ -4,7 +4,6 @@ what the live pages serve."""
 
 import json
 
-import httpx
 import pytest
 
 from careervault_scraper.sources import bulldogjob, justjoin, nofluffjobs, pracuj_it, theprotocol
@@ -50,10 +49,25 @@ _JJ_OFFER = {
         "city": "Warszawa",
         "street": "remote",
         "employmentTypes": [
-            {"currency": "EUR", "from": 4000.5, "to": 5000.5, "gross": False, "type": "b2b", "unit": "month",
-             "currencySource": "conversion"},
-            {"currency": "PLN", "from": 18000, "to": 22000, "gross": False, "type": "b2b", "unit": "month",
-             "label": "b2b", "currencySource": "original"},
+            {
+                "currency": "EUR",
+                "from": 4000.5,
+                "to": 5000.5,
+                "gross": False,
+                "type": "b2b",
+                "unit": "month",
+                "currencySource": "conversion",
+            },
+            {
+                "currency": "PLN",
+                "from": 18000,
+                "to": 22000,
+                "gross": False,
+                "type": "b2b",
+                "unit": "month",
+                "label": "b2b",
+                "currencySource": "original",
+            },
         ],  # fmt: skip
         "requiredSkills": [{"name": "Kotlin", "level": 4}],
         "niceToHaveSkills": [{"name": "Compose", "level": 2}],
@@ -70,7 +84,6 @@ def test_justjoin_parse_jobs():
         {"link": "https://justjoin.it/job-offer/b-mobile"},
     ]
     assert justjoin.parse_jobs(EMPTY) == []
-
 
 
 # --- nofluffjobs -------------------------------------------------------------------------
@@ -269,7 +282,13 @@ _PR_OFFER = {
     ],
     "sections": [{"title": "Your responsibilities", "model": {"modelType": "bullets", "bullets": ["Build APIs"]}}],
 }
-PR_PAGE = _next_page({"dehydratedState": {"queries": [{"state": {"data": None}}, {"state": {"data": _PR_OFFER | {"sections": _PR_OFFER["sections"]}}}]}})
+PR_PAGE = _next_page(
+    {
+        "dehydratedState": {
+            "queries": [{"state": {"data": None}}, {"state": {"data": _PR_OFFER | {"sections": _PR_OFFER["sections"]}}}]
+        }
+    }
+)
 
 
 def test_pracuj_parse_jobs():

@@ -86,7 +86,12 @@ def _salary_text(contract: dict) -> str:
         return ""
     unit = sal.get("timeUnit") or {}
     amount = "-".join(str(v) for v in (sal.get("from"), sal.get("to")) if v is not None)
-    parts = [amount, sal.get("currencyCode"), sal.get("kindCode"), f"/ {unit.get('longForm') or unit.get('shortForm') or ''}"]
+    parts = [
+        amount,
+        sal.get("currencyCode"),
+        sal.get("kindCode"),
+        f"/ {unit.get('longForm') or unit.get('shortForm') or ''}",
+    ]
     return " ".join(str(p) for p in parts if p).strip(" /")
 
 

@@ -279,8 +279,7 @@ def lever_posting(j: dict, slug: str) -> dict:
         "datePosted": datetime.fromtimestamp(created / 1000, UTC).isoformat() if isinstance(created, int | float) else None,
         "employmentType": cats.get("commitment"),
         "jobLocation": _places([cats.get("location"), *(cats.get("allLocations") or [])]),
-        "jobLocationType": _location_type(workplace)
-        or _location_type(cats.get("location")),
+        "jobLocationType": _location_type(workplace) or _location_type(cats.get("location")),
         "baseSalary": _base_salary(sal.get("min"), sal.get("max"), sal.get("currency"), _salary_unit(sal.get("interval"))),
     }
 
@@ -295,7 +294,9 @@ def ashby_posting(j: dict, slug: str) -> dict:
     )
     salary = None
     if pay:
-        salary = _base_salary(pay.get("minValue"), pay.get("maxValue"), pay.get("currencyCode"), _salary_unit(pay.get("interval")))
+        salary = _base_salary(
+            pay.get("minValue"), pay.get("maxValue"), pay.get("currencyCode"), _salary_unit(pay.get("interval"))
+        )
     locations = [j.get("location"), *((s or {}).get("location") for s in j.get("secondaryLocations") or [])]
     return {
         "title": (j.get("title") or "").strip(),
