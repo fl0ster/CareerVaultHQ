@@ -45,7 +45,7 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
   const [entries, setEntries] = useState<WorkHistoryEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Company popup: its tag and application stats.
-  const [companyId, setCompanyId] = useState<number | null>(null)
+  const [companyId, setCompanyId] = useState<string | null>(null)
   const openId = detailId != null ? Number(detailId) : null
   const open = openId != null ? entries?.find((e) => e.id === openId && e.kind === 'job') : undefined
   useDetailScroll(openId != null)

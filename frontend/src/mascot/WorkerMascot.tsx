@@ -60,7 +60,7 @@ export default function WorkerMascot() {
   const pending = status?.pending ?? []
   const pendingCount = status?.pending_count ?? 0
 
-  // Hop once the whole batch is done: wait for the queue to stay empty for a moment so
+  // Celebrate once the whole batch is done: wait for the queue to stay empty for a moment so
   // jobs scheduled back-to-back don't trigger a celebration after each one.
   const currentId = current?.job_id ?? null
   const busy = currentId !== null || pendingCount > 0

@@ -251,9 +251,9 @@ def test_import_export_round_trips_kinds(client):
 
 
 def test_positions_are_matched_to_known_companies(client, db_session):
-    from app.services.companies import resolve_company
+    from tests.conftest import add_company
 
-    acme = resolve_company(db_session, "Acme Corp").company
+    acme = add_company(db_session, "Acme Corp")
     acme.tag = "favourite"
     db_session.commit()
 
@@ -288,10 +288,10 @@ def test_positions_are_matched_to_known_companies(client, db_session):
 
 
 def test_career_stats_follow_the_work_history(client, db_session):
-    from app.services.companies import resolve_company
+    from tests.conftest import add_company
 
     # A company known from a job page, without any career entry yet.
-    google = resolve_company(db_session, "Google").company
+    google = add_company(db_session, "Google")
     db_session.commit()
     assert str(google.id) not in client.get("/api/companies/application-stats").json()
 

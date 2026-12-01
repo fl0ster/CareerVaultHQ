@@ -1,0 +1,27 @@
+[project]
+name = "careervault-jobparse"
+version = "0.1.0"
+description = "User-independent job-posting parsing shared by the CareerVaultHQ app and its scraper"
+requires-python = ">=3.12"
+# Pure Python and standard library only, so it installs anywhere (including armv7).
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["careervault_jobparse*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

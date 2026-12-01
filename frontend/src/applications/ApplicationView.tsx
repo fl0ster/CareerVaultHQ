@@ -14,7 +14,7 @@ type Props = {
   onChange: (application: Application) => void
   /** The offer was accepted (the application is now `ACCEPTED`). */
   onAccepted: (application: Application) => void
-  onOpenCompany: (companyId: number) => void
+  onOpenCompany: (companyId: string) => void
   onBack: () => void
   /** The job was re-scored from the relevance meter. */
   onRescored?: (job: EvaluatedJobDetail) => void

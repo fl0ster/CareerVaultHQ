@@ -53,7 +53,7 @@ function subscribe(listener: () => void) {
 }
 
 /** Applications to the company counted by outcome (empty without any). */
-export function useCompanyApplicationStats(companyId: number | null | undefined): CompanyStats {
+export function useCompanyApplicationStats(companyId: string | null | undefined): CompanyStats {
   const all = useSyncExternalStore(subscribe, () => stats)
   useEffect(() => {
     if (!loaded) refreshCompanyApplicationStats()

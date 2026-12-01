@@ -1,0 +1,103 @@
+"""``FakeScraper``: an in-memory scraper service with the ``ScraperClient`` interface.
+
+Tests add sources and postings, then pass it wherever a client is accepted
+(``ingest_postings(client)``, ``enrich_job(..., client)``) or let the ``client`` fixture
+inject it into the API (``get_scraper``)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from careervault_jobparse.text.company import COMPANY_KEY_VERSION, company_key
+
+from app.integrations.scraper import ScraperError, ScraperUnavailable
+from app.integrations.scraper.models import (
+    Capabilities,
+    CompanyRef,
+    Enrichment,
+    Extracted,
+    FeedSource,
+    Meta,
+    Posting,
+    PostingPage,
+)
+
+NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
+
+
+@dataclass
+class FakeScraper:
+    capabilities: Capabilities = field(default_factory=lambda: Capabilities(run_now=True, extract=True, enrich=True))
+    feed_sources: list[FeedSource] = field(default_factory=list)
+    posting_list: list[Posting] = field(default_factory=list)
+    enrichments: dict[int, Enrichment] = field(default_factory=dict)
+    extracted: Extracted | ScraperError | None = None
+    pruned_through: int = 0
+    down: bool = False
+    """Every call raises ``ScraperError`` (unreachable)."""
+    calls: list[tuple[str, Any]] = field(default_factory=list)
+
+    def _call(self, name: str, arg: Any = None) -> None:
+        self.calls.append((name, arg))
+        if self.down:
+            raise ScraperError("scraper unreachable at http://scraper:8100: connection refused")
+
+    # --- test setup ---------------------------------------------------------------------
+
+    def add_source(self, key: str = "skillshot", **fields: Any) -> FeedSource:
+        source = FeedSource(key=key, name=fields.pop("name", key.title()), health=fields.pop("health", "healthy"), **fields)
+        self.feed_sources = [s for s in self.feed_sources if s.key != key] + [source]
+        return source
+
+    def add_posting(self, source: str = "skillshot", *, company: str | None = "ACME", **fields: Any) -> Posting:
+        posting_id = (self.posting_list[-1].id if self.posting_list else 0) + 1
+        posting = Posting(
+            id=posting_id,
+            source=source,
+            link=fields.pop("link", f"https://{source}.example/jobs/{posting_id}"),
+            title=fields.pop("title", f"Job {posting_id}"),
+            company=CompanyRef(id=company_key(company), name=company) if company else None,
+            company_raw=company,
+            description=fields.pop("description", "We need a Python developer."),
+            first_seen_at=fields.pop("first_seen_at", NOW),
+            **fields,
+        )
+        self.posting_list.append(posting)
+        return posting
+
+    # --- ScraperClient interface ----------------------------------------------------------
+
+    def meta(self) -> Meta:
+        self._call("meta")
+        return Meta(
+            version="test", retention_days=30, company_key_version=COMPANY_KEY_VERSION, capabilities=self.capabilities
+        )
+
+    def sources(self) -> list[FeedSource]:
+        self._call("sources")
+        return list(self.feed_sources)
+
+    def postings(
+        self, *, after: int, limit: int, sources: list[str] | None = None, include_html: bool = False
+    ) -> PostingPage:
+        self._call("postings", (after, tuple(sources or ())))
+        items = [p for p in self.posting_list if p.id > after and (not sources or p.source in sources)][:limit]
+        if not include_html:
+            items = [p.model_copy(update={"html": None}) for p in items]
+        return PostingPage(items=items, next_cursor=items[-1].id if items else after, truncated=after < self.pruned_through)
+
+    def extract(self, url: str) -> Extracted:
+        self._call("extract", url)
+        if isinstance(self.extracted, ScraperError):
+            raise self.extracted
+        if self.extracted is None:
+            raise ScraperError("scraper answered HTTP 502: could not fetch the page", status_code=502, detail="boom")
+        return self.extracted
+
+    def enrich(self, posting_id: int) -> Enrichment:
+        self._call("enrich", posting_id)
+        if posting_id not in self.enrichments:
+            raise ScraperUnavailable("enrichment is not configured", status_code=503)
+        return self.enrichments[posting_id]

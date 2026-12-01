@@ -17,6 +17,13 @@ export default function CvSettingsPane({
   const [error, setError] = useState<string | null>(null)
   const cv = application.cv
   const generating = cv != null && isInProgress(cv)
+  // While a CV is generated the report stays, dimmed and locked: for the user's edits applied
+  // to a base it is that base's report already; otherwise it is the last CV's until the new
+  // one is done.
+  const showable = cv != null && (!generating || cv.base != null)
+  const [last, setLast] = useState(showable ? cv : null)
+  if (showable && last !== cv) setLast(cv)
+  const shown = showable ? cv : last
 
   // Both requests rewrite the whole `cv_overrides` on the server, so they run one after the
   // other: sent together (moving a role saves its placement and asks for its tailoring), the
@@ -47,19 +54,18 @@ export default function CvSettingsPane({
     inOrder(() => applicationsApi.tailorCvRole(application.id, roleId, placement))
 
   return (
-    <div className="app-cv-report" role="tabpanel">
+    <div className={`app-cv-report${generating ? ' regenerating' : ''}`} role="tabpanel" aria-busy={generating}>
       {error && <p className="error">{error}</p>}
-      {!cv ? (
-        <p className="muted">No CV generated for this application yet.</p>
-      ) : generating ? (
-        <p className="muted">The CV is being generated; how it was made shows here once it is done.</p>
+      {!shown ? (
+        !cv && <p className="muted">No CV generated for this application yet.</p>
       ) : (
         <CvPipelineReport
-          key={cv.id}
-          cv={cv}
+          // Kept mounted (folds as they are) across CVs built on the same base.
+          key={shown.base?.id ?? shown.id}
+          cv={shown}
           editing={{
             pending: application.cv_overrides,
-            busy,
+            busy: busy || generating,
             onChange: (next) => void save(next),
             tailor: (roleId, placement) => void tailor(roleId, placement),
           }}

@@ -1,16 +1,14 @@
 from datetime import UTC, datetime
 
 from app import models
-from app.services.companies import resolve_company
+from app.services.companies import company_for
 from tests.conftest import ensure_source
 
 
-def seed(db_session) -> dict[str, int]:
+def seed(db_session) -> dict[str, str]:
     src = ensure_source(db_session)
-    techland = resolve_company(db_session, "Techland", source=src).company
-    resolve_company(db_session, "Techlnad")  # fuzzy alias of Techland
-    acme = resolve_company(db_session, "ACME").company
-    db_session.flush()
+    techland = company_for(db_session, "Techland")
+    acme = company_for(db_session, "ACME")
     for i in range(3):
         job = models.Job(link=f"https://example.com/jobs/{i}", source=src)
         db_session.add(
@@ -36,8 +34,7 @@ def test_list_companies_alphabetically_with_job_counts(client, db_session):
     assert body["has_more"] is False
     assert [c["name"] for c in body["items"]] == ["ACME", "Techland"]
     assert [c["job_count"] for c in body["items"]] == [0, 3]
-    assert body["items"][1]["id"] == ids["techland"]
-    assert body["items"][1]["normalized_name"] == "techland"
+    assert body["items"][1]["id"] == ids["techland"] == "techland"
     assert "aliases" not in body["items"][1]
 
 
@@ -53,15 +50,12 @@ def test_list_companies_paginates(client, db_session):
     assert second["items"][0]["name"] == "Techland"
 
 
-def test_list_companies_search_matches_name_and_aliases(client, db_session):
+def test_list_companies_search_matches_name_and_id(client, db_session):
     seed(db_session)
 
     by_name = client.get("/api/companies", params={"q": "TECH"}).json()
     assert [c["name"] for c in by_name["items"]] == ["Techland"]
     assert by_name["total"] == 1
-
-    by_alias = client.get("/api/companies", params={"q": "techlnad"}).json()
-    assert [c["name"] for c in by_alias["items"]] == ["Techland"]
 
     assert client.get("/api/companies", params={"q": "nope"}).json()["total"] == 0
 
@@ -74,19 +68,13 @@ def test_list_companies_empty_and_validation(client):
     assert client.get("/api/companies", params={"limit": 999}).status_code == 422
 
 
-def test_get_company_includes_aliases(client, db_session):
+def test_get_company(client, db_session):
     ids = seed(db_session)
 
     body = client.get(f"/api/companies/{ids['techland']}").json()
 
-    assert body["name"] == "Techland"
-    assert body["job_count"] == 3
-    aliases = {a["alias"]: a for a in body["aliases"]}
-    assert set(aliases) == {"Techland", "Techlnad"}
-    assert aliases["Techland"]["match_kind"] == "new"
-    assert aliases["Techland"]["source"] == "skillshot"
-    assert aliases["Techlnad"]["match_kind"] == "fuzzy"
-    assert aliases["Techlnad"]["similarity"] >= 0.85
+    assert (body["id"], body["name"], body["job_count"]) == ("techland", "Techland", 3)
+    assert "aliases" not in body
 
 
 def test_get_company_lists_latest_jobs_first(client, db_session):
@@ -110,7 +98,7 @@ def test_get_company_lists_latest_jobs_first(client, db_session):
 
 
 def test_get_unknown_company_is_404(client):
-    assert client.get("/api/companies/999").status_code == 404
+    assert client.get("/api/companies/nope").status_code == 404
 
 
 def test_update_company_notes(client, db_session):
@@ -125,7 +113,7 @@ def test_update_company_notes(client, db_session):
     listed = {c["name"]: c["notes"] for c in client.get("/api/companies").json()["items"]}
     assert listed == {"ACME": "", "Techland": "Great culture"}
 
-    assert client.patch("/api/companies/9999", json={"notes": "x"}).status_code == 404
+    assert client.patch("/api/companies/nope", json={"notes": "x"}).status_code == 404
     assert client.patch(f"/api/companies/{ids['acme']}", json={}).status_code == 422
 
 

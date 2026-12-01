@@ -1,4 +1,6 @@
-"""``extract_interview_steps`` (Jev presence -> chat extraction -> Jev faithfulness)."""
+"""``extract_interview_steps`` through the app's ``OpenRouterService``.
+
+The extraction logic is tested in ``packages/jobparse/tests``."""
 
 import json
 
@@ -73,47 +75,3 @@ def test_steps_are_extracted_and_verified(openrouter):
     assert result.present_probability == 0.95
     assert result.faithful_probability == 0.9
     assert openrouter["calls"] == [PRESENCE_QUESTION, "chat", FAITHFUL_QUESTION]
-
-
-def test_no_process_stops_after_presence_check(openrouter):
-    openrouter["present"] = 0.1
-    result = extract_interview_steps(openrouter["service"], "We build things. Python, SQL.")
-    assert result.steps == []
-    assert result.faithful_probability is None
-    assert openrouter["calls"] == [PRESENCE_QUESTION]
-
-
-def test_empty_text_makes_no_calls(openrouter):
-    assert extract_interview_steps(openrouter["service"], "  ").steps == []
-    assert extract_interview_steps(openrouter["service"], None).steps == []
-    assert openrouter["calls"] == []
-
-
-def test_unfaithful_extraction_is_discarded(openrouter):
-    openrouter["faithful"] = 0.2
-    result = extract_interview_steps(openrouter["service"], TEXT)
-    assert result.steps == []
-    assert result.faithful_probability == 0.2
-
-
-@pytest.mark.parametrize("reply", ["not json", {"steps": "x"}, {"steps": []}])
-def test_unusable_extraction_skips_verification(openrouter, reply):
-    openrouter["extract"] = reply
-    result = extract_interview_steps(openrouter["service"], TEXT)
-    assert result.steps == []
-    assert openrouter["calls"] == [PRESENCE_QUESTION, "chat"]
-
-
-def test_fenced_reply_and_bad_items_are_cleaned(openrouter):
-    openrouter["extract"] = (
-        '```json\n{"steps": [{"title": "  HR   call "}, {"x": 1}, '
-        '{"title": "Tech", "duration_minutes": true}, '
-        '{"title": "Final", "duration_minutes": 90.0}]}'
-        "\n```"
-    )
-    result = extract_interview_steps(openrouter["service"], TEXT)
-    assert result.steps == [
-        InterviewStep(1, "HR call"),
-        InterviewStep(2, "Tech"),
-        InterviewStep(3, "Final", 90),
-    ]

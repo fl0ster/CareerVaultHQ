@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Mail,
-  Rss,
   Send,
   Settings,
   UserRound,
@@ -26,7 +25,6 @@ export type PageId =
   | 'cv-settings'
   | 'work-history'
   | 'employment'
-  | 'sources'
   | 'gmail'
   | 'cost'
   | 'import-export'
@@ -68,13 +66,6 @@ export const SETTINGS: NavGroup = {
       label: 'CV Settings',
       icon: FileText,
       description: 'The consent clause and the rules that decide which roles a generated CV lists in full.',
-    },
-    {
-      id: 'sources',
-      label: 'Sources',
-      title: 'Scrape sources',
-      icon: Rss,
-      description: 'The job boards that get scraped, how often each one runs and how relevant its jobs turn out.',
     },
     {
       id: 'gmail',

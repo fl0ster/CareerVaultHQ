@@ -61,6 +61,7 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
     },
     "generated_cvs": {
         "overrides": "JSON",
+        "base_cv_id": "INTEGER REFERENCES generated_cvs(id)",
     },
     "work_history": {
         "application_id": "INTEGER REFERENCES applications(id) ON DELETE SET NULL",

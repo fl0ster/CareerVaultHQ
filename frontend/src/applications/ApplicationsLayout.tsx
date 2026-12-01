@@ -23,7 +23,7 @@ type Props = {
   /** The controls on the right of each row of the default list. */
   renderActions?: (application: Application) => ReactNode
   /** Replaces the default row list (e.g. with cards); gets the company popup opener. */
-  renderList?: (applications: Application[], onOpenCompany: (id: number) => void) => ReactNode
+  renderList?: (applications: Application[], onOpenCompany: (id: string) => void) => ReactNode
 }
 
 /** The frame shared by the application list pages: toolbar, list, the open application in
@@ -31,7 +31,7 @@ type Props = {
 export default function ApplicationsLayout({ list, onOpen, onBack, filters, emptyText, renderActions, renderList }: Props) {
   const { applications, detailOpen } = list
   // Company popup; also opens over the application view.
-  const [companyId, setCompanyId] = useState<number | null>(null)
+  const [companyId, setCompanyId] = useState<string | null>(null)
 
   return (
     <div className="app-page">

@@ -83,6 +83,11 @@ updmap-sys --enable Map=carlito.map
 kpsewhich carlito.sty fontaxes.sty enumitem.sty >/dev/null
 EOF
 
+# The shared parsing package (packages/jobparse, pure Python) is installed first, so the
+# "careervault-jobparse" requirement below is already satisfied and never looked up on PyPI.
+COPY packages/jobparse /opt/jobparse
+RUN pip install /opt/jobparse && rm -rf /opt/jobparse
+
 # Install runtime dependencies from pyproject (cached separately from app code).
 COPY backend/pyproject.toml ./
 RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > requirements.txt \

@@ -46,5 +46,5 @@ Success looks like this: the user gets a focused CV in place of a generic one, a
 1. **Keep everything, then filter at the point of use.** Capturing career history should be easy and complete. Curating it happens later, per application.
 2. **The vault outlives the search.** Design for long-term, calm use between searches as well as busy periods of applying.
 3. **Automation stays visible.** Background jobs, LLM spend and automatic state changes (such as Gmail rejections) are always shown, never hidden.
-4. **Yours, on your hardware.** No accounts, no outside service the user didn't choose, and a low resource footprint.
+4. **Yours, on your hardware.** No accounts, no outside service the user didn't choose, and a low resource footprint. Scraping runs in the bundled scraper by default; a managed scraper is strictly opt-in (the user sets its URL and token), and only public job postings come from it: the profile, history, e-mails and decisions never leave the box.
 5. **Character in the details.** The magpie and the bespoke touches give the app its personality. They must never get in the way of the work.

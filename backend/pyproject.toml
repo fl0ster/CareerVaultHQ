@@ -15,11 +15,12 @@ dependencies = [
     # Background jobs: Redis Queue is pure Python and light enough for a Raspberry Pi 2
     "redis>=5.0",
     "rq>=2.0",
-    # Job scraping (HTTP fetch + HTML parsing)
+    # HTTP client (OpenRouter, the scraper's job feed, Gmail Apps Script)
     "httpx>=0.27",
-    "beautifulsoup4>=4.12",
     # CV import: PDF text extraction (pure Python, so it installs on armv7)
     "pypdf>=5",
+    # User-independent parsing shared with the scraper (../packages/jobparse; pure Python)
+    "careervault-jobparse",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +32,9 @@ dev = [
     "ruff>=0.5",
     "fakeredis>=2.20",
 ]
+
+[tool.uv.sources]
+careervault-jobparse = { path = "../packages/jobparse", editable = true }
 
 [build-system]
 requires = ["setuptools>=68"]

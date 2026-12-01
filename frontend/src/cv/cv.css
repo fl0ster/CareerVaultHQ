@@ -1002,6 +1002,21 @@
   }
 }
 
+/* The CV Settings while a CV is generated: the report stays, dimmed and locked. */
+.app-cv-report {
+  transition: opacity 0.2s ease;
+}
+
+.app-cv-report.regenerating {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-cv-report {
+    transition: none;
+  }
+}
+
 /* A moved role whose tailoring failed: why, and a retry. */
 .pl-tailor-failed {
   display: flex;

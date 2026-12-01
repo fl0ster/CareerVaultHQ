@@ -11,12 +11,12 @@ from app.models import (
     Application,
     ApplicationEvent,
     Company,
-    CompanyAlias,
     GmailProcessedMail,
     Job,
     JobParseResult,
 )
 from app.services.applications import ensure_statuses, record_event
+from app.services.companies import company_key
 from app.services.gmail_monitor import get_monitor_settings
 from app.services.openrouter import OpenRouterService
 from app.tasks.gmail import rejections
@@ -129,10 +129,8 @@ def _application(db_session, company, title, *, i, status="APPLIED"):
     return application
 
 
-def _company(db_session, name, *aliases):
-    company = Company(name=name, normalized_name=name.lower())
-    for alias in aliases:
-        company.aliases.append(CompanyAlias(alias=alias, normalized_alias=alias.lower(), match_kind="exact"))
+def _company(db_session, name):
+    company = Company(id=company_key(name), name=name)
     db_session.add(company)
     db_session.flush()
     return company
@@ -240,8 +238,8 @@ def test_several_applications_and_no_role_is_ambiguous(db_session, openrouter):
     assert _record(db_session).outcome == "ambiguous"
 
 
-def test_company_alias_and_legal_form_match(db_session, openrouter):
-    company = _company(db_session, "Globex Corporation", "globex polska")
+def test_legal_form_match_by_company_id(db_session, openrouter):
+    company = _company(db_session, "Globex Polska S.A.")
     application = _application(db_session, company, "QA", i=1)
     openrouter["extract"] = {"company": "Globex Polska Sp. z o.o.", "role": None}
 

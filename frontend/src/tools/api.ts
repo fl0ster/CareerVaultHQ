@@ -1,5 +1,4 @@
 const LATEX_API = '/api/latex'
-const SCRAPE_API = '/api/scrape'
 
 /** Fields shared by every background job the API exposes. */
 export type BackgroundJob = {
@@ -14,20 +13,6 @@ export type BackgroundJob = {
 
 export type LatexJobInfo = BackgroundJob & {
   pdf_url?: string | null
-}
-
-export type ScrapedJob = { link: string; source: string }
-
-export type ScrapeResult = {
-  sources: { source: string; ok: boolean; error: string | null; jobs: ScrapedJob[] }[]
-  failed: string[]
-  jobs: ScrapedJob[]
-  count: number
-}
-
-export type ScrapeJobInfo = BackgroundJob & {
-  count?: number | null
-  result?: ScrapeResult | null
 }
 
 const TERMINAL = new Set(['finished', 'failed', 'stopped', 'canceled'])
@@ -63,14 +48,4 @@ export const latexApi = {
   getJob: (jobId: string) => fetch(`${LATEX_API}/jobs/${jobId}`).then((r) => parse<LatexJobInfo>(r)),
   eventsUrl: (jobId: string) => `${LATEX_API}/jobs/${jobId}/events`,
   pdfUrl: (jobId: string) => `${LATEX_API}/jobs/${jobId}/pdf`,
-}
-
-export const scrapeApi = {
-  start: (source: string | null) =>
-    fetch(SCRAPE_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source }),
-    }).then((r) => parse<ScrapeJobInfo>(r)),
-  getJob: (jobId: string) => fetch(`${SCRAPE_API}/jobs/${jobId}`).then((r) => parse<ScrapeJobInfo>(r)),
 }

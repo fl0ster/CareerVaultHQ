@@ -36,7 +36,7 @@ export type WorkHistoryEntry = {
   created_at: string
   updated_at: string
   /** The known company a position's employer matches (null for education and certificates). */
-  company_id: number | null
+  company_id: string | null
   /** That company's tag. */
   company_tag: string | null
   /** A promotion or role change within the employer of the previous position (positions only). */

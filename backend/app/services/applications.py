@@ -457,6 +457,21 @@ def set_cv_edits(session: Session, application: Application, edits: dict | None,
     application.cv_overrides = data or None
 
 
+USER_EDITS = ("headline_role", "summary", "roles", "contexts", "techs")
+"""The keys of ``Application.cv_overrides`` the user writes (``tailored`` is the server's)."""
+
+
+def has_cv_edits(overrides: dict | None) -> bool:
+    """Whether ``overrides`` holds any edit of the user's (not just ``tailored``)."""
+    return any(key in (overrides or {}) for key in USER_EDITS)
+
+
+def tailoring_queued(application: Application) -> bool:
+    """Whether the tailoring of a moved role is still running on the worker."""
+    tailored = (application.cv_overrides or {}).get("tailored") or {}
+    return any((made or {}).get("status") == TAILOR_QUEUED for by in tailored.values() for made in (by or {}).values())
+
+
 TAILOR_QUEUED = "queued"
 TAILOR_DONE = "done"
 TAILOR_FAILED = "failed"

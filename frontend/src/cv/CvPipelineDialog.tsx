@@ -150,7 +150,7 @@ function useWidth(fallback = 640) {
   return [setEl, Math.max(300, width)] as const
 }
 
-/** Room for the "employer role" labels on the left, and how much of each fits: a narrow
+/** Room for the "employer role" labels on the left, and how much of each fit: a narrow
  * chart shows only the employer (the role is in the tooltip and the card). */
 function labelLayout(W: number) {
   return W < 560 ? { labelW: 140, employer: 19, role: 0 } : { labelW: 210, employer: 18, role: 14 }
@@ -367,33 +367,6 @@ function techChanges(entry: PipelineEntry) {
     added: changes.filter((c) => c.change === 'added').length,
     removed: changes.filter((c) => c.change === 'removed').length,
   }
-}
-
-/** One line on what happened to the role, readable while its card is closed. */
-function gist(r: RoleReport): string[] {
-  const e = r.entry
-  const parts: string[] = []
-  if (r.reason) parts.push(r.reason)
-  else if (r.trimmed) parts.push('period trimmed')
-  if (!e) return parts.length ? parts : ['not in the CV']
-  if (e.original_context !== undefined) {
-    const before = wordCount(e.original_context)
-    const after = wordCount(e.context)
-    parts.push(
-      (e.original_context ?? '') === (e.context ?? '')
-        ? 'description kept as written'
-        : `description ${before} → ${plural(after, 'word')}`,
-    )
-  }
-  if (r.outcome === 'listed' && e.original_tech !== undefined) {
-    const { added, removed } = techChanges(e)
-    if (removed || added) {
-      parts.push(
-        `technologies: ${[removed && `${removed} dropped`, added && `${added} added`].filter(Boolean).join(', ')}`,
-      )
-    }
-  }
-  return parts
 }
 
 function TechDiff({ entry }: { entry: PipelineEntry }) {
@@ -869,7 +842,7 @@ function DescriptionEditor({
   return (
     <>
       <EditableText
-        label={where === 'condensed' ? 'Description, condensed' : 'Description'}
+        label={'Description'}
         mine={mine}
         generated={generated}
         seed={own}
@@ -881,7 +854,7 @@ function DescriptionEditor({
       {own && own !== (mine ?? generated) && (
         <div className="pl-own">
           <span className="pl-field">
-            From your work history <span className="muted">{plural(wordCount(own), 'word')}</span>
+            From your work history
           </span>
           <p>{own}</p>
         </div>
@@ -907,7 +880,7 @@ function RoleCard({ r, folds, editing, applied }: { r: RoleReport; folds: Folds 
           {pct(r.role.relevance)}
         </span>
       </span>
-      <span className="pl-card-meta">{[dates, ...gist(r)].filter(Boolean).join('  ·  ')}</span>
+      {dates && <span className="pl-card-meta">{dates}</span>}
     </>
   )
   const editable = editing && r.role.id != null
@@ -976,13 +949,6 @@ function RoleCards({ roles, folds, ...edit }: { roles: RoleReport[]; folds: Fold
   )
 }
 
-const GROUP_INTRO: Record<Outcome, string> = {
-  listed:
-    'Each description was rewritten for this job (at most 3 sentences) and its technologies filtered and reordered. Newest first, as in the CV.',
-  condensed: 'Shortened to one sentence each in the “Additional experience” block.',
-  dropped: 'Left out of the CV entirely; the reason is on each role.',
-}
-
 function groupTitle(outcome: Outcome, count: number) {
   return (
     <h3 className={`outcome-${outcome}`}>
@@ -1004,16 +970,18 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
   const [error, setError] = useState<string | null>(null)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
 
+  // A CV with the user's edits applied has its base's report: CVs on one base share it.
+  const reportId = cv.base?.id ?? cv.id
   useEffect(() => {
     const controller = new AbortController()
     cvApi
-      .pipeline(cv.id, controller.signal)
+      .pipeline(reportId, controller.signal)
       .then(setPipeline)
       .catch((e) => {
         if (!controller.signal.aborted) setError(describeError(e))
       })
     return () => controller.abort()
-  }, [cv.id])
+  }, [reportId])
 
   const folds: Folds = {
     isOpen: (id, byDefault) => toggled[id] ?? byDefault,
@@ -1021,7 +989,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
   }
 
   const analysis = pipeline ? analyse(pipeline) : null
-  const planned = analysis && withPlacements(analysis, editing?.pending?.roles)
+  const planned = analysis && withPlacements(analysis, editing?.pending?.roles, cv.overrides?.roles)
   const roles = analysis?.roles ?? []
   // A role the user moved shows in the section it will be in after regenerating.
   const placed = (r: RoleReport) => placedOutcome(r, editing?.pending)
@@ -1057,9 +1025,9 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
 
   const applied = cv.overrides
   const edit = { editing, applied }
-  const coreTech = cv.core_technologies.length > 0 && (
-    <span className="muted"> · {cv.core_technologies.join(' · ')}</span>
-  )
+  // An edited CV prints its base's (known before the edits are applied).
+  const core = (cv.base ?? cv).core_technologies
+  const coreTech = core.length > 0 && <span className="muted"> · {core.join(' · ')}</span>
 
   return (
     <div className="pl-report">
@@ -1068,7 +1036,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
           <EditableText
             label="Headline"
             mine={editing.pending?.headline_role ?? null}
-            generated={cv.headline_role}
+            generated={(cv.base ?? cv).headline_role}
             busy={editing.busy}
             onSave={(text) => editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), headline_role: text })}
             hint="a job title, up to 6 words"
@@ -1078,7 +1046,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
           <EditableText
             label="Summary"
             mine={editing.pending?.summary ?? null}
-            generated={cv.summary}
+            generated={(cv.base ?? cv).summary}
             busy={editing.busy}
             onSave={(text) => editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), summary: text })}
             hint="about 50 words"
@@ -1115,7 +1083,6 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
           {listed.length > 0 && (
             <section className="pl-section">
               {groupTitle('listed', listed.length)}
-              <p className="pl-hint">{GROUP_INTRO.listed}</p>
               <RoleCards roles={listed} folds={folds} {...edit} />
             </section>
           )}
@@ -1130,7 +1097,6 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
                   className="pl-group"
                   title={groupTitle(outcome, list.length)}
                 >
-                  <p className="pl-hint">{GROUP_INTRO[outcome]}</p>
                   <RoleCards roles={list} folds={folds} {...edit} />
                 </Fold>
               ),
