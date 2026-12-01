@@ -133,11 +133,12 @@ class CvOverrides(BaseModel):
 
 
 class BaseCvOut(BaseModel):
-    """The CV the user's edits were applied to."""
+    """The CV the user's edits were applied to (shown while they are being applied)."""
 
     id: int
     headline_role: str | None
     summary: str | None
+    core_technologies: list[str]
 
 
 class GeneratedCvOut(BaseModel):
@@ -246,7 +247,14 @@ def cv_out(cv: GeneratedCV, request: Request) -> GeneratedCvOut:
         pdf_url=str(request.url_for("generated_cv_pdf", cv_id=cv.id)) if finished else None,
         tex_url=str(request.url_for("generated_cv_tex", cv_id=cv.id)) if finished else None,
         overrides=CvOverrides.model_validate(cv.overrides) if cv.overrides else None,
-        base=BaseCvOut(id=base.id, headline_role=base.headline_role, summary=base.summary) if base is not None else None,
+        base=BaseCvOut(
+            id=base.id,
+            headline_role=base.headline_role,
+            summary=base.summary,
+            core_technologies=list(base.core_technologies or []),
+        )
+        if base is not None
+        else None,
     )
 
 

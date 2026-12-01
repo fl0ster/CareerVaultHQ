@@ -1004,16 +1004,18 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
   const [error, setError] = useState<string | null>(null)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
 
+  // A CV with the user's edits applied has its base's report: CVs on one base share it.
+  const reportId = cv.base?.id ?? cv.id
   useEffect(() => {
     const controller = new AbortController()
     cvApi
-      .pipeline(cv.id, controller.signal)
+      .pipeline(reportId, controller.signal)
       .then(setPipeline)
       .catch((e) => {
         if (!controller.signal.aborted) setError(describeError(e))
       })
     return () => controller.abort()
-  }, [cv.id])
+  }, [reportId])
 
   const folds: Folds = {
     isOpen: (id, byDefault) => toggled[id] ?? byDefault,
@@ -1057,9 +1059,9 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
 
   const applied = cv.overrides
   const edit = { editing, applied }
-  const coreTech = cv.core_technologies.length > 0 && (
-    <span className="muted"> · {cv.core_technologies.join(' · ')}</span>
-  )
+  // An edited CV prints its base's (known before the edits are applied).
+  const core = (cv.base ?? cv).core_technologies
+  const coreTech = core.length > 0 && <span className="muted"> · {core.join(' · ')}</span>
 
   return (
     <div className="pl-report">

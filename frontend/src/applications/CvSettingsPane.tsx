@@ -17,6 +17,8 @@ export default function CvSettingsPane({
   const [error, setError] = useState<string | null>(null)
   const cv = application.cv
   const generating = cv != null && isInProgress(cv)
+  // Applying the edits to the base CV changes nothing the report shows: it stays, locked.
+  const applying = generating && cv.base != null
 
   // Both requests rewrite the whole `cv_overrides` on the server, so they run one after the
   // other: sent together (moving a role saves its placement and asks for its tailoring), the
@@ -51,19 +53,28 @@ export default function CvSettingsPane({
       {error && <p className="error">{error}</p>}
       {!cv ? (
         <p className="muted">No CV generated for this application yet.</p>
-      ) : generating ? (
+      ) : generating && !applying ? (
         <p className="muted">The CV is being generated; how it was made shows here once it is done.</p>
       ) : (
-        <CvPipelineReport
-          key={cv.id}
-          cv={cv}
-          editing={{
-            pending: application.cv_overrides,
-            busy,
-            onChange: (next) => void save(next),
-            tailor: (roleId, placement) => void tailor(roleId, placement),
-          }}
-        />
+        <>
+          {applying && (
+            <p className="muted app-cv-applying" role="status">
+              <span className="spinner" aria-hidden="true" /> Applying your edits to the CV… Editing is paused until it is
+              ready.
+            </p>
+          )}
+          <CvPipelineReport
+            // Kept mounted (folds as they are) across CVs built on the same base.
+            key={cv.base?.id ?? cv.id}
+            cv={cv}
+            editing={{
+              pending: application.cv_overrides,
+              busy: busy || applying,
+              onChange: (next) => void save(next),
+              tailor: (roleId, placement) => void tailor(roleId, placement),
+            }}
+          />
+        </>
       )}
     </div>
   )

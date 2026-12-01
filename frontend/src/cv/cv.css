@@ -985,9 +985,11 @@
   margin-top: 8px;
 }
 
-/* A moved role while the CV's tailoring step runs for it. */
+/* A moved role while the CV's tailoring step runs for it; the CV Settings while the user's
+   edits are applied (the report stays, locked). */
 .pl-tailoring,
-.pl-tailoring-inline {
+.pl-tailoring-inline,
+.app-cv-applying {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1000,6 +1002,10 @@
     width: 12px;
     height: 12px;
   }
+}
+
+.app-cv-applying {
+  margin-bottom: 12px;
 }
 
 /* A moved role whose tailoring failed: why, and a retry. */

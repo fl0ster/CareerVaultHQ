@@ -226,7 +226,12 @@ def test_edited_cv_shows_its_base(client, db_session, tmp_path):
     db_session.commit()
 
     body = client.get(f"{BASE}/{edited.id}").json()
-    assert body["base"] == {"id": base_id, "headline_role": "Senior Dev", "summary": "Generated summary."}
+    assert body["base"] == {
+        "id": base_id,
+        "headline_role": "Senior Dev",
+        "summary": "Generated summary.",
+        "core_technologies": ["Python"],
+    }
     assert (body["cost"], body["openrouter_calls"], body["warnings"]) == (0.0, 0, [])  # no LLM call
     assert client.get(f"{BASE}/{base_id}").json()["base"] is None
     # The report of an edited CV is its base's.
