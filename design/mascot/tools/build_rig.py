@@ -58,6 +58,16 @@ HOLE = (292.0, 772.0)  # source px of the worm hole's centre
 GRIP = (206.0, 281.0)  # source px, between the beak halves: where the worm is held
 WORM_SEGS = 4
 
+# `celebrate` zooms the view in on the face: FACE (head plus beak) is carried to
+# FACE_AT and scaled by FACE_ZOOM. FACE_AT sits above the frame's centre because the
+# bird is pushed below its stage disc's centre.
+FACE = (335.0, 292.0)
+FACE_AT = (510.0, 420.0)
+FACE_ZOOM = 1.75
+# Source px of the sparkles: above the beak, above the crown, behind the head, under the chin.
+# Close enough to the face that they stay inside the stage disc when zoomed.
+SPARKS = [(210.0, 180.0), (440.0, 160.0), (500.0, 300.0), (212.0, 402.0)]
+
 
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
@@ -93,9 +103,8 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "env1": ("root", (700, 215)),
     "env2": ("root", (820, 330)),
     "drop": ("head", (490, 222)),
-    "spark1": ("root", (215, 165)),
-    "spark2": ("root", (560, 150)),
-    "spark3": ("root", (140, 370)),
+    # Celebration sparkles: a ring around the face, which is what `celebrate` zooms in on.
+    **{f"spark{i + 1}": ("root", at) for i, at in enumerate(SPARKS)},
 }
 
 # Draw order, back to front: slot -> (bone, setup attachment or None, attachments).
@@ -121,9 +130,7 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
     ("drop", "drop", None, ["drop"]),
-    ("spark1", "spark1", None, ["sparkle"]),
-    ("spark2", "spark2", None, ["sparkle"]),
-    ("spark3", "spark3", None, ["sparkle"]),
+    *[(f"spark{i + 1}", f"spark{i + 1}", None, ["sparkle"]) for i in range(len(SPARKS))],
 ]
 
 # Props are centred on their bone; their setup rotation (degrees) gives them a
@@ -749,106 +756,126 @@ def anim_loading() -> dict:
     }
 
 
+def zoom_keys(frames: list[tuple]) -> dict:
+    """[(time, amount, ease?), ...] -> root scale and translate timelines that take
+    the view from the whole bird (amount 0) to FACE_ZOOM on the face (amount 1).
+
+    The face point travels in a straight line from FACE to FACE_AT while the view
+    scales. Both values are affine in the amount, so the two timelines can share
+    times and easing and the face stays on that line at every frame."""
+    fx, fy = P(*FACE)
+    cx, cy = P(*FACE_AT)
+    scale, move = [], []
+    for f in frames:
+        t, a, rest = f[0], f[1], f[2:]
+        z = 1 + a * (FACE_ZOOM - 1)
+        scale.append((t, round(z, 4), round(z, 4), *rest))
+        move.append(
+            (t, round(fx + a * (cx - fx) - z * fx, 2), round(fy + a * (cy - fy) - z * fy, 2), *rest)
+        )
+    return {"scale": keys2(scale), "translate": keys2(move)}
+
+
 def anim_celebrate() -> dict:
-    """A batch finished: crouch, hop with a double flap, happy eyes, sparkles."""
-    d = 1.1
-    spark = {
-        "scale": keys2(
-            [
-                (0, 0, 0),
-                (0.18, 0, 0, "spring"),
-                (0.45, 1.15, 1.15),
-                (0.85, 0.9, 0.9, "in"),
-                (1.05, 0, 0),
-                (d, 0, 0),
-            ]
-        ),
-        "rotate": keys1([(0, 0), (0.18, 0), (1.05, 70), (d, 70)]),
-    }
-    late = {
-        "scale": keys2(
-            [
-                (0, 0, 0),
-                (0.3, 0, 0, "spring"),
-                (0.55, 1.0, 1.0),
-                (0.9, 0.8, 0.8, "in"),
-                (1.08, 0, 0),
-                (d, 0, 0),
-            ]
-        ),
-        "rotate": keys1([(0, 0), (0.3, 0), (1.08, -60), (d, -60)]),
-    }
+    """A batch finished: the view zooms in on the face, the bird blinks twice as sun
+    sparkles pop and twinkle around its head, opens into happy eyes and a smile,
+    then blinks back and the view zooms out to the whole bird."""
+    d = 2.4
+    blink1, blink2, blink3 = 0.5, 0.8, 1.82  # each shuts over 0.06s and opens over 0.1s
+    happy = blink2 + 0.06  # the eye swaps while shut, so it opens happy
+    unhappy = blink3 + 0.06
+    zoom_out = 1.75
+    happy_eye = 1.5
+
+    def blink(t: float, before: float = 1, after: float = 1) -> list[tuple]:
+        """Shut from `before` size, open to `after` size."""
+        return [(t, before, before, "in"), (t + 0.06, 1, 0.1, "out"), (t + 0.16, after, after)]
+
+    def spark(pop: float, turn: float) -> dict:
+        """Pops in on the first blink, twinkles while the face holds, shrinks away
+        as the view zooms out."""
+        scale: list[tuple] = [(0, 0, 0), (pop, 0, 0, "spring"), (pop + 0.16, 1.2, 1.2)]
+        t, big = pop + 0.16, False
+        while t + 0.17 < zoom_out:
+            t += 0.17
+            v = 1.2 if big else 0.82
+            scale.append((round(t, 4), v, v))
+            big = not big
+        scale += [(zoom_out, 1, 1, "in"), (zoom_out + 0.28, 0, 0), (d, 0, 0)]
+        return {
+            "scale": keys2(scale),
+            "rotate": keys1([(0, 0), (pop, 0, "linear"), (zoom_out + 0.28, turn), (d, turn)]),
+        }
+
     return {
         "slots": {
             "eye": {
                 "attachment": [
                     {"time": 0, "name": "eye"},
-                    {"time": 0.08, "name": "eye-happy"},
-                    {"time": 0.95, "name": "eye"},
+                    {"time": happy, "name": "eye-happy"},
+                    {"time": unhappy, "name": "eye"},
                 ]
             },
             "pupil": {
                 "attachment": [
                     {"time": 0, "name": "pupil"},
-                    {"time": 0.08, "name": None},
-                    {"time": 0.95, "name": "pupil"},
+                    {"time": happy, "name": None},
+                    {"time": unhappy, "name": "pupil"},
                 ]
             },
-            **show({"spark1": "sparkle", "spark2": "sparkle", "spark3": "sparkle"}),
+            **show({f"spark{i + 1}": "sparkle" for i in range(len(SPARKS))}),
         },
         "bones": {
-            "bird": {
-                "translate": keys2(
-                    [
-                        (0, 0, 0),
-                        (0.1, 0, -4, "out"),
-                        (0.36, 0, 34, "out"),
-                        (0.62, 0, 0, "in"),
-                        (0.72, 0, 3, "out"),
-                        (0.84, 0, 0),
-                        (d, 0, 0),
-                    ]
-                )
-            },
-            "body": {
+            # The camera: in on the face, hold, back out to the whole bird.
+            "root": zoom_keys(
+                [(0, 0, "out"), (0.45, 1), (zoom_out, 1), (zoom_out + 0.55, 0), (d, 0)]
+            ),
+            # The happy arc is a thin line, so the eye opens bigger to show it.
+            "eye": {
                 "scale": keys2(
                     [
                         (0, 1, 1),
-                        (0.1, 1.04, 0.94, "out"),
-                        (0.3, 0.97, 1.04),
-                        (0.62, 1.04, 0.95, "out"),
-                        (0.8, 1, 1),
+                        *blink(blink1),
+                        *blink(blink2, after=happy_eye),
+                        *blink(blink3, before=happy_eye),
                         (d, 1, 1),
                     ]
                 )
             },
-            "head": {"rotate": keys1([(0, 0), (0.15, -5), (0.85, -5), (d, 0)])},
-            "jaw": {"rotate": keys1([(0, 0), (0.15, 16, "out"), (0.8, 16), (0.95, 0), (d, 0)])},
-            "wing": {
+            "head": {
                 "rotate": keys1(
                     [
                         (0, 0),
-                        (0.18, 30, "out"),
-                        (0.3, 8),
-                        (0.44, 30, "out"),
-                        (0.62, 6),
-                        (0.8, 0),
+                        (0.45, -4),
+                        (happy, -4, "out"),
+                        (happy + 0.2, -9),
+                        (zoom_out, -6),
+                        (zoom_out + 0.55, 0),
                         (d, 0),
                     ]
                 )
             },
-            # The tail dips as a counterweight while the wings go up.
-            "tail": {"rotate": keys1([(0, 0), (0.3, -7, "out"), (0.8, 0), (d, 0)])},
-            "leg-front": {
-                "rotate": keys1([(0, 0), (0.2, 0), (0.36, -14, "out"), (0.6, 0), (d, 0)])
+            "jaw": {
+                "rotate": keys1(
+                    [(0, 0), (happy, 0, "out"), (happy + 0.15, 14), (blink3, 14), (2.0, 0), (d, 0)]
+                )
             },
-            "leg-back": {"rotate": keys1([(0, 0), (0.2, 0), (0.36, -10, "out"), (0.6, 0), (d, 0)])},
-            "shadow": {
-                "scale": keys2([(0, 1, 1), (0.36, 0.7, 0.7, "out"), (0.62, 1, 1), (d, 1, 1)])
+            # A happy puff of the chest as the smile opens.
+            "body": {
+                "scale": keys2(
+                    [
+                        (0, 1, 1),
+                        (happy, 1, 1, "out"),
+                        (happy + 0.14, 1.03, 0.97),
+                        (happy + 0.4, 1, 1),
+                        (d, 1, 1),
+                    ]
+                )
             },
-            "spark1": spark,
-            "spark2": late,
-            "spark3": {**spark, "rotate": keys1([(0, 0), (0.18, 0), (1.05, -50), (d, -50)])},
+            "spark1": spark(blink1, 80),
+            "spark2": spark(blink1 + 0.08, -70),
+            "spark3": spark(blink1 + 0.12, -90),
+            "spark4": spark(blink1 + 0.04, 60),
         },
     }
 

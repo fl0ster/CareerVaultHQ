@@ -46,7 +46,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the PNGs directly:
 - `<Magpie mood="idle" size={64} />` gives the full animated bird.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
-- `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot hop.
+- `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration: a zoom in on the face, blinks and sparkles, and a zoom back out.
 
 ## 3. Usage levels
 
@@ -129,7 +129,7 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 | `queued` | jobs are waiting | 2.6s loop | sits back watching two floating envelopes | `stage-warn` |
 | `error` | the worker can't be reached | 3.2s loop | shiver, squinted eye, drooping head, sweat drop | `stage-danger` |
 | `loading` | first status not yet in | 2.4s loop | looks one way, then the other | `stage` |
-| `celebrate` | queue drained / first accepted offer | 1.1s once | crouch, hop with a double flap, happy eyes, open beak, sparkles | as the mood |
+| `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
 | `blink` | overlay on idle, working, queued and loading | every 4.6s | the eye squashes shut for 0.2s | |
 
 Rules:
@@ -141,6 +141,7 @@ Rules:
   - `celebrate` is skipped and reports done straight away;
   - CSS peeks on the mark collapse to 1ms through the global rule in `index.css`.
 - Motion is always character motion: breathing, tugging, looking. The bird never moves around the layout or leaves its stage.
+- **The `celebrate` zoom is the only camera move.** It happens inside the canvas and is cropped by the stage disc, so the component never changes size. The zoom exists because a whole-body hop was too small to read at the 40px pill. Don't add camera moves to the looping moods.
 
 ## 6. Do's and don'ts
 
@@ -153,6 +154,7 @@ Rules:
 **Don't:**
 - Recolour, tint, outline, add a drop shadow to, stretch, rotate, crop the head of, or mirror the bird.
 - Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, envelopes, drop, sparkles).
+- Zoom or scale the bird's canvas with CSS. The celebration zoom lives in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
 - Animate the bird with CSS transforms on its parts. All rig motion lives in the Spine animations.
@@ -177,9 +179,10 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
   It writes `_check-assembled.png` and `_check-exploded.png` for a visual check.
 - **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
   - It also draws the `working` props procedurally: the shadow, a worm segment, the dirt mound (and its front lip, drawn in front of the worm so it comes out of the hole) and a clod.
+  - The `celebrate` zoom is the `root` bone's scale and translate, which act as the camera, written by `zoom_keys()`. `FACE`, `FACE_AT` and `FACE_ZOOM` set which point is zoomed on, where it lands and how far. `SPARKS` places the sparkles around the face so they stay inside the disc when zoomed.
   - The worm is four overlapping segments. Their keys are computed from the bird's own timelines (forward kinematics on the beak, sampled at 30fps), so the worm never leaves the beak: it bows and wriggles when slack and pulls straight, stretching thinner, when taut. Change the bird's `working` keys and the worm follows on the next build.
 - **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
-  - `?view=strips`: frame-by-frame filmstrips;
+  - `?view=strips`: frame-by-frame filmstrips (celebrate shows its key beats, not even steps);
   - `?view=live`: every mood looping, with a celebrate button;
   - `?view=usage` and `?view=backgrounds`: what the sheets in this guide were rendered from.
 

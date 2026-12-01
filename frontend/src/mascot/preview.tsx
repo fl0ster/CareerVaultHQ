@@ -26,6 +26,8 @@ const view = params.get('view') ?? 'strips'
 document.documentElement.dataset.theme = params.get('theme') ?? 'light'
 
 const MOODS: Mood[] = ['idle', 'working', 'queued', 'error', 'loading']
+/** Celebrate's beats, not even steps: zoom in, both blinks shut, happy, blink back, zoom out. */
+const CELEBRATE_AT = [0, 0.2, 0.45, 0.56, 0.7, 0.86, 1.1, 1.45, 1.88, 2.05, 2.2, 2.4]
 const page: CSSProperties = {
   minHeight: '100vh',
   padding: 28,
@@ -73,9 +75,12 @@ function Strips() {
     <>
       {names.map((name) => {
         const dur = rig.data.animations[name].duration
-        const times = Array.from({ length: frames }, (_, i) =>
-          name === 'blink' ? 3.9 + (0.24 * i) / frames : (dur * i) / frames,
-        )
+        const times =
+          name === 'celebrate'
+            ? CELEBRATE_AT
+            : Array.from({ length: frames }, (_, i) =>
+                name === 'blink' ? 3.9 + (0.24 * i) / frames : (dur * i) / frames,
+              )
         return (
           <div key={name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <span style={{ ...label, width: 76 }}>{name}</span>
@@ -95,7 +100,7 @@ function Strips() {
 }
 
 function Live() {
-  const [hop, setHop] = useState(false)
+  const [party, setParty] = useState(false)
   return (
     <>
       <div style={{ display: 'flex', gap: 18 }}>
@@ -110,9 +115,9 @@ function Live() {
       </div>
       <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
         <span className="worker-stage">
-          <Magpie size={72} celebrate={hop} onCelebrateEnd={() => setHop(false)} />
+          <Magpie size={72} celebrate={party} onCelebrateEnd={() => setParty(false)} />
         </span>
-        <button type="button" onClick={() => setHop(true)}>
+        <button type="button" onClick={() => setParty(true)}>
           Celebrate
         </button>
       </div>
