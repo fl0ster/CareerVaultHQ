@@ -99,9 +99,6 @@ services:
   scraper:
     profiles: [scraper]
     image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/careervaulthq-scraper:main}
-    build:
-      context: .
-      dockerfile: scraper/Dockerfile
     container_name: careervaulthq-scraper
     restart: unless-stopped
     # Config page (sources on/off, intervals, run now, recent runs): http://<pi>:8100/
