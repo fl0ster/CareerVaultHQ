@@ -1,7 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import './tools.css'
 import { isTerminal, latexApi, type LatexJobInfo } from './api.ts'
-import ScrapePanel from './ScrapePanel.tsx'
 
 export default function ToolsPage() {
   const [file, setFile] = useState<File | null>(null)
@@ -135,9 +134,6 @@ export default function ToolsPage() {
         </section>
       )}
 
-      <hr className="divider" />
-
-      <ScrapePanel />
     </>
   )
 }

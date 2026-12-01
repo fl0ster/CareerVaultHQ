@@ -17,8 +17,10 @@ def list_sources(session: Session) -> list[Source]:
 
 
 def runnable_sources(session: Session) -> list[Source]:
-    """Sources the scheduler runs: those with a usable module."""
-    return list(session.scalars(select(Source).where(Source.module_error.is_(None)).order_by(Source.key)))
+    """Sources the scheduler runs on its own: enabled, with a usable module."""
+    return list(
+        session.scalars(select(Source).where(Source.module_error.is_(None), Source.enabled.is_(True)).order_by(Source.key))
+    )
 
 
 def sync_sources(session: Session) -> list[Source]:
@@ -29,7 +31,7 @@ def sync_sources(session: Session) -> list[Source]:
     for key, info in discovered.items():
         row = rows.get(key)
         if row is None:
-            row = Source(key=key, consecutive_failures=0)
+            row = Source(key=key, consecutive_failures=0, enabled=True)
             session.add(row)
         row.name = info.name
         row.url = info.url

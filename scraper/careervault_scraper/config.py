@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     """SQLAlchemy URL of the scraper's own database."""
     token: str = ""
     """Bearer token required on every ``/v1`` call; empty disables auth (bundled mode)."""
+    admin_token: str = ""
+    """Bearer token for the config page and ``/v1/admin`` (changing sources, runs). Empty
+    falls back to ``token``. Set it on a managed service, whose clients share ``token``."""
     extra_sources_dir: Path | None = Path("/sources")
     """Folder with drop-in ``<key>.py`` source modules (ignored when missing)."""
 

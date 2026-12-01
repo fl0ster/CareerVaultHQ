@@ -28,8 +28,9 @@ For one-off debugging, run `docker compose --profile tools up -d`, then `docker 
 
 ### Adding a job board
 
-Drop a `<key>.py` source module into `./sources` and restart the scraper:
-`docker compose restart scraper`. The module contract is in
+Drop a `<key>.py` source module into `./sources`. It shows up on the scraper's config page
+(`http://<pi>:8100/`), where sources are turned on or off, given their own interval and run on
+demand. The module contract is in
 `scraper/careervault_scraper/sources/__init__.py`. The new source then appears under
 Settings > Sources.
 
@@ -63,12 +64,14 @@ install the URL and token:
 
 ```sh
 docker run -d -p 8100:8100 -v scraper-data:/data \
-  -e SCRAPER_TOKEN=<long random secret> -e OPENROUTER_API_KEY=<key for enrichment> \
+  -e SCRAPER_TOKEN=<long random secret> -e SCRAPER_ADMIN_TOKEN=<another secret> \
+  -e OPENROUTER_API_KEY=<key for enrichment> \
   ghcr.io/fl0ster/careervaulthq-scraper:main
 ```
 
 Always set `SCRAPER_TOKEN` when the service is reachable from outside, and put it behind
-HTTPS. `SCRAPER_ALLOW_RUN_NOW=false` hides the app's "Scrape" buttons (the app then offers
+HTTPS. Set a separate `SCRAPER_ADMIN_TOKEN` for its config page (`/`), because clients share
+`SCRAPER_TOKEN`. `SCRAPER_ALLOW_RUN_NOW=false` hides the app's "Scrape" buttons (the app then offers
 "Sync now"). See `scraper/README.md` for all the settings.
 
 ## Development
