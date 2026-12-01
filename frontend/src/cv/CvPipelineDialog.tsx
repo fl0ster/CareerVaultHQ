@@ -150,7 +150,7 @@ function useWidth(fallback = 640) {
   return [setEl, Math.max(300, width)] as const
 }
 
-/** Room for the "employer role" labels on the left, and how much of each fits: a narrow
+/** Room for the "employer role" labels on the left, and how much of each fit: a narrow
  * chart shows only the employer (the role is in the tooltip and the card). */
 function labelLayout(W: number) {
   return W < 560 ? { labelW: 140, employer: 19, role: 0 } : { labelW: 210, employer: 18, role: 14 }
@@ -949,13 +949,6 @@ function RoleCards({ roles, folds, ...edit }: { roles: RoleReport[]; folds: Fold
   )
 }
 
-const GROUP_INTRO: Record<Outcome, string> = {
-  listed:
-    'Each description was rewritten for this job (at most 3 sentences) and its technologies filtered and reordered. Newest first, as in the CV.',
-  condensed: 'Shortened to one sentence each in the “Additional experience” block.',
-  dropped: 'Left out of the CV entirely.',
-}
-
 function groupTitle(outcome: Outcome, count: number) {
   return (
     <h3 className={`outcome-${outcome}`}>
@@ -1090,7 +1083,6 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
           {listed.length > 0 && (
             <section className="pl-section">
               {groupTitle('listed', listed.length)}
-              <p className="pl-hint">{GROUP_INTRO.listed}</p>
               <RoleCards roles={listed} folds={folds} {...edit} />
             </section>
           )}
@@ -1105,7 +1097,6 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
                   className="pl-group"
                   title={groupTitle(outcome, list.length)}
                 >
-                  <p className="pl-hint">{GROUP_INTRO[outcome]}</p>
                   <RoleCards roles={list} folds={folds} {...edit} />
                 </Fold>
               ),
