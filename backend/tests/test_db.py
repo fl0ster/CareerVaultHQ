@@ -56,7 +56,7 @@ def test_init_db_drops_the_per_call_openrouter_log(tmp_path):
             INSERT INTO openrouter_calls (source, kind, model, status, input, cost)
                 VALUES ('tasks.evaluate', 'decision', 'm', 'ok', '{"state": "a long prompt"}', 0.01);
             INSERT INTO job_evaluations (job_parse_result_id, candidate_profile_id, match_probability,
-                openrouter_call_id) VALUES (1, 1, 0.5, 1);
+                openrouter_call_id, created_at) VALUES (1, 1, 0.5, 1, '2026-12-01 10:00:00');
             """
         )
     engine = make_engine(f"sqlite:///{path}")
@@ -74,4 +74,53 @@ def test_init_db_drops_the_per_call_openrouter_log(tmp_path):
     with engine.begin() as conn:
         assert conn.exec_driver_sql("SELECT match_probability, model FROM job_evaluations").one() == (0.5, None)
         # A foreign key left pointing at the dropped table would make this fail ("no such table").
+        conn.exec_driver_sql("DELETE FROM job_evaluations")
+
+
+def test_init_db_drops_a_column_named_in_a_table_level_foreign_key(tmp_path):
+    """``create_all`` wrote the foreign key as a ``FOREIGN KEY(...)`` clause, which SQLite refuses
+    to ``DROP COLUMN`` from: the table is rebuilt instead, keeping its rows and the rows of the
+    tables that reference it."""
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE openrouter_calls (id INTEGER PRIMARY KEY, source VARCHAR(128) NOT NULL,
+                kind VARCHAR(16) NOT NULL, model VARCHAR(128) NOT NULL, status VARCHAR(16) NOT NULL,
+                input JSON NOT NULL, output JSON, cost FLOAT, created_at DATETIME);
+            CREATE TABLE job_evaluations (
+                id INTEGER NOT NULL, job_parse_result_id INTEGER NOT NULL,
+                candidate_profile_id INTEGER NOT NULL, match_probability FLOAT NOT NULL,
+                openrouter_call_id INTEGER, explanation TEXT, created_at DATETIME NOT NULL,
+                model VARCHAR(128),
+                PRIMARY KEY (id),
+                CONSTRAINT uq_job_evaluation_pair UNIQUE (job_parse_result_id, candidate_profile_id),
+                FOREIGN KEY(job_parse_result_id) REFERENCES job_parse_results (id) ON DELETE CASCADE,
+                FOREIGN KEY(candidate_profile_id) REFERENCES candidate_profiles (id) ON DELETE CASCADE,
+                FOREIGN KEY(openrouter_call_id) REFERENCES openrouter_calls (id) ON DELETE SET NULL);
+            CREATE INDEX ix_job_evaluations_job_parse_result_id ON job_evaluations (job_parse_result_id);
+            INSERT INTO openrouter_calls (source, kind, model, status, input)
+                VALUES ('tasks.evaluate', 'decision', 'm', 'ok', '{}');
+            INSERT INTO job_evaluations (id, job_parse_result_id, candidate_profile_id, match_probability,
+                openrouter_call_id, explanation, created_at, model)
+                VALUES (7, 1, 1, 0.5, 1, 'fits', '2026-12-01 10:00:00', 'm');
+            """
+        )
+    engine = make_engine(f"sqlite:///{path}")
+
+    init_db(engine)
+    init_db(engine)  # idempotent
+
+    inspector = inspect(engine)
+    assert not inspector.has_table("openrouter_calls")
+    assert not inspector.has_table("job_evaluations__rebuild")
+    assert "openrouter_call_id" not in {c["name"] for c in inspector.get_columns("job_evaluations")}
+    assert {i["name"] for i in inspector.get_indexes("job_evaluations")} >= {
+        "ix_job_evaluations_job_parse_result_id",
+        "ix_job_evaluations_candidate_profile_id",
+    }
+    with engine.begin() as conn:
+        row = conn.exec_driver_sql("SELECT id, match_probability, explanation, model FROM job_evaluations").one()
+        assert row == (7, 0.5, "fits", "m")
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         conn.exec_driver_sql("DELETE FROM job_evaluations")
