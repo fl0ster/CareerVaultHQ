@@ -1488,3 +1488,49 @@ button.accept-dialog-submit {
     align-items: center;
   }
 }
+
+/* Applications list: under a Shortlisted / Applied pill, a capsule (like the interview round
+   panel) running down from under it, with "advance" and "revert". Feather blue. */
+.app-stage {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+
+  > .app-status {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.app-stage-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 28px;
+  margin-top: -10px;
+  padding: 12px 0 2px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.app-stage-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.12s;
+
+  &:hover:not([aria-disabled='true']),
+  &:focus-visible {
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
+  &[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
