@@ -1,4 +1,4 @@
-import { EyeOff } from 'lucide-react'
+import { ChevronDown, EyeOff } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStuck } from '../shell/useStuck.ts'
 import type { WorkHistoryEntry } from './api.ts'
@@ -49,6 +49,8 @@ const MIN_PPM = 4
 const MAX_PPM = 96
 const DEFAULT_PPM = 18
 const FOLLOW_MARGIN = 40
+/** Matches the phone breakpoint in work-history.css, where the timeline can fold. */
+const PHONE = '(max-width: 600px)'
 
 export default function WorkHistoryTimeline({
   model,
@@ -69,6 +71,16 @@ export default function WorkHistoryTimeline({
   const { bars, byId, tenureSpans, events, gaps, covered, counts, rangeStart, rangeEnd, lanes } = model
   const [ppm, setPpm] = useState(DEFAULT_PPM)
   const [hoverId, setHoverId] = useState<number | null>(null)
+  // On phones the timeline starts folded to its stats bar, so it doesn't take half the screen.
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia?.(PHONE).matches ?? false)
+  // Crossing the breakpoint (rotating, resizing) resets it: wider screens have no toggle.
+  useEffect(() => {
+    const mq = window.matchMedia?.(PHONE)
+    if (!mq) return
+    const onChange = () => setCollapsed(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const section = useRef<HTMLElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const barRefs = useRef(new Map<number, HTMLButtonElement>())
@@ -100,11 +112,14 @@ export default function WorkHistoryTimeline({
     zoomAnchor.current = null
   }, [ppm, rangeStart])
 
-  // Start scrolled to the most recent end of the timeline.
+  // Start (and, when unfolded, reopen) scrolled to the pointer, else the most recent end.
   useLayoutEffect(() => {
     const el = scroller.current
-    if (el) el.scrollLeft = el.scrollWidth
-  }, [])
+    if (!el || collapsed) return
+    el.scrollLeft = pointer !== null ? x(pointer) - el.clientWidth / 2 : el.scrollWidth
+    // Only on mount and when unfolded; the pointer is followed by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsed])
 
   // Center the focused entry; the first time without animation (the page just opened on it).
   const centered = useRef(false)
@@ -214,7 +229,7 @@ export default function WorkHistoryTimeline({
   const activeTenure = activeBar ? tenureSpans.get(activeBar.tenure) : undefined
 
   return (
-    <section ref={section} className={`wh-tl${stuck ? ' stuck' : ''}`} aria-label="Career timeline">
+    <section ref={section} className={`wh-tl${stuck ? ' stuck' : ''}${collapsed ? ' collapsed' : ''}`} aria-label="Career timeline">
       <header className="wh-tl-bar">
         <div className="wh-tl-stats">
           {counts.job > 0 && (
@@ -230,7 +245,7 @@ export default function WorkHistoryTimeline({
                 <i aria-hidden="true">
                   <Icon size={12} />
                 </i>
-                <strong>{count}</strong> {rest.join(' ')}
+                <strong>{count}</strong> <span className="wh-tl-legend-word">{rest.join(' ')}</span>
               </span>
             )
           })}
@@ -240,11 +255,25 @@ export default function WorkHistoryTimeline({
             </span>
           )}
         </div>
+        {collapsed && pointer !== null && <span className="wh-tl-now">{monthLabel(pointer)}</span>}
+        <button
+          type="button"
+          className="icon-button wh-tl-toggle"
+          aria-expanded={!collapsed}
+          aria-controls="wh-tl-scroll"
+          aria-label={collapsed ? 'Show timeline' : 'Hide timeline'}
+          title={collapsed ? 'Show timeline' : 'Hide timeline'}
+          onClick={() => setCollapsed((c) => !c)}
+        >
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
       </header>
 
       <div
         ref={scroller}
+        id="wh-tl-scroll"
         className="wh-tl-scroll"
+        hidden={collapsed}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

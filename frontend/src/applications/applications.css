@@ -987,21 +987,21 @@
 }
 
 @media (max-width: 600px) {
-  .app-row {
-    flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
+  /* Phones keep the row on one line: title on the left, status pill on the right, tighter. */
+  .app-item {
+    padding: 0 30px 0 12px;
+
+    .row-chevron {
+      right: 8px;
+    }
   }
-  .app-badges {
-    justify-content: flex-start;
+  .app-row {
+    gap: 8px;
+    padding: 10px 0;
   }
   .app-detail button,
   .create-application button {
     width: auto;
-  }
-  .job-row-wrap {
-    flex-direction: column;
-    align-items: stretch;
   }
   .create-application {
     align-items: flex-start;
@@ -1214,7 +1214,25 @@
   padding: 7px 12px 7px 10px;
 }
 @media (max-width: 600px) {
-  .app-badges {
+  /* In list rows the pill stays on the right, at its compact size; interview dots wrap above it. */
+  .app-row .app-badges {
+    align-self: center;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 55%;
+    padding: 0 0 0 4px;
+
+    .app-status-main {
+      padding: 4px 6px 4px 10px;
+    }
+    .app-status-main.alone {
+      padding-right: 10px;
+    }
+    .app-status-more {
+      padding: 4px 8px 4px 6px;
+    }
+  }
+  .app-view-status {
     align-self: flex-start;
     padding-left: 0;
   }

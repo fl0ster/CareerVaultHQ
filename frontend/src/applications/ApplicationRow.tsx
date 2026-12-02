@@ -32,7 +32,7 @@ export default function ApplicationRow({ application: a, onOpen, onOpenCompany, 
               onRescored={onRescored}
             />
           )}
-          <span className="job-title item-title" style={{ marginLeft: '10px' }}>
+          <span className="job-title item-title">
             {a.job.title ?? a.job.link}
             <JobLink href={a.job.link} title={a.job.title} nested />
           </span>

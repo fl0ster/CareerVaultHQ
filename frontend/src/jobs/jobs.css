@@ -124,6 +124,41 @@
   transition: color var(--t-fast) ease;
 }
 
+/* List rows (jobs and applications): relevance meter, then the title (on phones the gap does this). */
+@media (min-width: 601px) {
+  :is(.job-row, .app-row) .job-title:not(:first-child) {
+    margin-left: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Meter and title side by side, the title at most two lines; company and counts below. */
+  :is(.job-row, .app-row) {
+    .job-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 8px;
+    }
+    .job-title {
+      flex: 1;
+      min-width: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      font-size: 15px;
+      line-height: 1.3;
+    }
+    .job-meta {
+      flex-basis: 100%;
+    }
+  }
+}
+
 /* Applied: a full-height strip flush with the row's left edge, inside its padding. */
 .job-applied-strip {
   position: absolute;
@@ -606,10 +641,22 @@ button.detail-back {
 }
 
 @media (max-width: 600px) {
-  .job-side {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+  /* Phones keep the row on one line: title on the left, the ✓/✕ pill on the right, tighter. */
+  .job-item {
+    padding: 10px 30px 10px 12px;
+
+    &.applied {
+      padding-left: 22px;
+    }
+    .row-chevron {
+      right: 8px;
+    }
+  }
+  .job-row-wrap {
+    gap: 8px;
+  }
+  .job-decide .decide {
+    padding: 0 11px;
   }
 }
 

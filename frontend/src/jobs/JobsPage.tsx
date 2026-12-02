@@ -120,7 +120,7 @@ function JobRow({
               jobId={job.id}
               onRescored={onRescored}
             />
-            <span className="job-title item-title" style={{ marginLeft: '10px' }}>
+            <span className="job-title item-title">
               {job.title ?? job.link}
               <JobLink href={job.link} title={job.title} nested />
             </span>

@@ -5,7 +5,8 @@
   padding: 0;
   display: grid;
   gap: 16px;
-  grid-template-columns: 1fr;
+  /* minmax(0, …): a card never grows wider than the column (it overflowed phones by a few px). */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .iv-card {
@@ -181,7 +182,7 @@
   }
 
   @media (max-width: 600px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
