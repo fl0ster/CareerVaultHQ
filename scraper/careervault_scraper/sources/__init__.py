@@ -27,6 +27,10 @@ Optional:
   e.g. ``_helpers.jobposting_page`` built from API data. ``""`` (or raising) leaves
   the link unfetched, so it is retried on the next run. Scrapes only: ``POST
   /v1/extract`` always fetches the user's URL through ``safe_fetch``
+- ``JOB_PAGE_DELAY: float`` - seconds the pipeline waits between two job-page fetches
+  (default ``careervault_scraper.pipeline.PAGE_DELAY``); ``0`` when ``fetch_page`` needs
+  no pacing. A page answered with HTTP 429 (``fetch.RateLimited``, or an
+  ``httpx.HTTPStatusError`` raised by ``fetch_page``) stops the run's page fetching
 - ``fetch_description(url) -> str`` - when an API is better than HTML (``POST
   /v1/extract`` only)
 - ``parse_salary(html) -> dict | None`` - see ``careervault_jobparse.text.salary``; without
@@ -35,7 +39,12 @@ Optional:
   it the description is scanned
 
 Helpers for modules: ``careervault_scraper.fetch`` (``HEADERS``, ``FETCH_TIMEOUT``) and
-``careervault_scraper.sources._helpers``.
+``careervault_scraper.sources._helpers``. Each ``parse_<field>`` hook gets the same page,
+so pick fields out of the page data with the cached helpers there instead of parsing the
+page again in every hook: ``script_json(html, script_id)`` (e.g. Angular's
+``serverApp-state``), ``next_data_props(html)`` (Next.js ``__NEXT_DATA__``),
+``rsc_payload(html)`` / ``rsc_object`` (Next.js RSC) and ``jsonld_jobposting(html)``.
+They decode a page once; treat what they return as read-only.
 """
 
 from __future__ import annotations

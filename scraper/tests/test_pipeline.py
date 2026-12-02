@@ -1,5 +1,11 @@
-from sqlalchemy import select
+import sqlite3
 
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+
+from careervault_scraper import db, fetch, pipeline
 from careervault_scraper.catalog import sync_sources
 from careervault_scraper.pipeline import run_source
 from careervault_scraper.store import Posting, Run, Source
@@ -81,3 +87,88 @@ def test_failing_listing_is_recorded(session, sources_dir):
     assert not result.ok and "down" in result.error
     row = session.get(Source, "bad")
     assert row.consecutive_failures == 1 and row.health == Source.HEALTH_DEGRADED
+
+
+def _db_path(settings) -> str:
+    return settings.db.removeprefix("sqlite:///")
+
+
+def test_postings_are_committed_as_they_are_parsed_and_no_lock_is_held(session, sources_dir, settings):
+    """While a run fetches a page, earlier postings are already in the feed and another
+    writer gets the database at once (no write transaction spans the fetches)."""
+    seen = []
+
+    def fetch_page(link):
+        other = sqlite3.connect(_db_path(settings), timeout=0.2)
+        try:
+            links = [row[0] for row in other.execute("SELECT link FROM postings ORDER BY id")]
+            other.execute("UPDATE sources SET enabled = enabled WHERE key = 'fake'")
+            other.commit()  # raises "database is locked" if the run held the lock
+            running = other.execute("SELECT status, new_count FROM runs ORDER BY id DESC LIMIT 1").fetchone()
+        finally:
+            other.close()
+        seen.append((links, running))
+        return page(f"Dev {link[-1]}", "ACME")
+
+    result = _run(session, sources_dir, [A, B, C], {})  # registers the source; nothing fetched
+    result = run_source(session, "fake", fetch_page=fetch_page)
+    assert result.new == 3
+    assert seen[-1] == ([A, B], ("running", 2))  # A and B committed (and counted) before C was fetched
+
+
+def test_rate_limit_stops_fetching_until_the_next_run(session, sources_dir):
+    def fetch_page(link):
+        if link == B:
+            raise fetch.RateLimited(link)
+        return page("Dev", "ACME")
+
+    _run(session, sources_dir, [A, B, C], {})
+    result = run_source(session, "fake", fetch_page=fetch_page)
+    assert result.ok and result.rate_limited
+    assert (result.new, result.unfetched) == (1, 2)
+    run = session.scalars(select(Run).order_by(Run.id.desc())).first()
+    assert (run.status, run.new_count, run.unfetched_count) == ("finished", 1, 2)
+    assert run_source(session, "fake", fetch_page=lambda link: page(f"Dev {link}", "ACME")).new == 2
+
+
+def test_source_hook_http_429_counts_as_rate_limited(session, sources_dir):
+    path = write_source(sources_dir, "fake", [A, B])
+    path.write_text(
+        path.read_text() + "\nimport httpx\ndef fetch_page(url):\n"
+        "    raise httpx.HTTPStatusError('429', request=httpx.Request('GET', url), response=httpx.Response(429))\n"
+    )
+    sync_sources(session)
+    result = run_source(session, "fake")
+    assert result.rate_limited and result.unfetched == 2
+
+
+def test_fetch_page_raises_rate_limited_on_429(monkeypatch):
+    transport = httpx.MockTransport(lambda request: httpx.Response(429 if "busy" in str(request.url) else 404))
+    monkeypatch.setattr(fetch, "_client", lambda: httpx.Client(transport=transport))
+    assert fetch.fetch_page("https://jobs.example.com/missing") == ""
+    with pytest.raises(fetch.RateLimited):
+        fetch.fetch_page("https://jobs.example.com/busy")
+
+
+def test_a_posting_that_cannot_be_stored_does_not_fail_the_run(session, sources_dir, monkeypatch):
+    real = pipeline.company_for
+
+    def company_for(session, name):
+        if name == "Broken":
+            raise OperationalError("INSERT", {}, Exception("database is locked"))
+        return real(session, name)
+
+    monkeypatch.setattr(pipeline, "company_for", company_for)
+    result = _run(session, sources_dir, [A, B], {A: page("Dev", "Broken"), B: page("Dev", "ACME")})
+    assert result.ok and (result.new, result.unfetched) == (1, 1)
+    assert session.scalar(select(Posting)).link == B
+
+
+def test_init_db_fails_runs_interrupted_by_a_restart(session, sources_dir):
+    _run(session, sources_dir, [], {})
+    session.add(Run(source_key="fake"))
+    session.commit()
+    db.init_db()
+    session.expire_all()
+    run = session.scalars(select(Run).order_by(Run.id.desc())).first()
+    assert run.status == "failed" and "interrupted" in run.error

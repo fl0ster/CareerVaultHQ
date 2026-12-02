@@ -7,13 +7,10 @@ The listing comes from the public search API (``POST /api/search/posting``), pag
 
 from __future__ import annotations
 
-import json
-
 import httpx
-from bs4 import BeautifulSoup
 
 from careervault_scraper.fetch import HEADERS
-from careervault_scraper.sources._helpers import html_to_text, join_fields
+from careervault_scraper.sources._helpers import html_to_text, join_fields, script_json
 
 NAME = "NoFluffJobs"
 BASE_URL = "https://nofluffjobs.com"
@@ -60,13 +57,7 @@ def fetch_jobs() -> list[dict]:
 
 def _posting(html: str) -> dict:
     """The posting object of a posting page's Angular state (``/posting/<id>`` entry)."""
-    script = BeautifulSoup(html, "html.parser").find("script", id="serverApp-state")
-    if not script:
-        return {}
-    try:
-        state = json.loads(script.string or "")
-    except ValueError:
-        return {}
+    state = script_json(html, "serverApp-state")
     if not isinstance(state, dict):
         return {}
     posting = next((v for k, v in state.items() if k.startswith("/posting/")), None)

@@ -35,6 +35,9 @@ MAX_PAGES = 50
 """~1000 newest jobs."""
 PAGE_DELAY = 1.0
 """Seconds between requests; the API rate-limits bursts."""
+JOB_PAGE_DELAY = 0
+"""``fetch_page`` serves job pages from the API records already walked (it waits
+``PAGE_DELAY`` itself when it must walk further), so the pipeline need not pace it."""
 
 _PERIODS = {"annual": "YEAR", "yearly": "YEAR", "monthly": "MONTH", "weekly": "WEEK", "daily": "DAY", "hourly": "HOUR"}
 

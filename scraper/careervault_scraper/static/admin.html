@@ -90,7 +90,7 @@
   <h2>Recent runs</h2>
   <section class="card">
     <table>
-      <thead><tr><th>#</th><th>Source</th><th>Status</th><th>Started</th><th>Took</th><th>Listed</th><th>New</th><th>Known</th><th>Error</th></tr></thead>
+      <thead><tr><th>#</th><th>Source</th><th>Status</th><th>Started</th><th>Took</th><th>Listed</th><th>New</th><th>Known</th><th>Unfetched</th><th>Error</th></tr></thead>
       <tbody id="runs"></tbody>
     </table>
   </section>
@@ -182,6 +182,7 @@ function runRow(r) {
     el('td', {}, el('span', { class: `badge ${r.status}` }, r.status)),
     el('td', {}, when(r.started_at)), el('td', {}, took(r)),
     el('td', { class: 'num' }, r.scraped_count), el('td', { class: 'num' }, r.new_count), el('td', { class: 'num' }, r.duplicate_count),
+    el('td', { class: 'num' }, r.unfetched_count),
     el('td', {}, r.error ? el('div', { class: 'err' }, r.error) : ''),
   )
 }
