@@ -140,7 +140,6 @@ function JobRow({
                 </span>
               )}
               <span>{job.source}</span>
-              <span>evaluated {new Date(job.evaluation.created_at).toLocaleDateString()}</span>
             </div>
           </div>
         </button>

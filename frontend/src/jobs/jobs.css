@@ -1069,14 +1069,13 @@ button.detail-back {
 }
 
 /* The scrape source as the card's sender, top left: a little postage stamp (perforated
- * edge, cancellation waves) and "Sent via <source>" in plain, readable text. */
+ * edge) with "FROM: <source>" in plain, readable text overlapping it. */
 .swipe-postmark {
   position: absolute;
   top: 12px;
   left: 14px;
   display: flex;
   align-items: center;
-  gap: 8px;
   text-align: left;
   pointer-events: none;
   transform: rotate(-2deg);
@@ -1092,30 +1091,15 @@ button.detail-back {
   /* A dotted border in the card's colour over the tinted fill reads as perforations. */
   border: 3px dotted var(--bg);
   background: color-mix(in srgb, var(--accent) 16%, var(--bg));
-  color: var(--accent);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
-.postmark-waves {
-  position: absolute;
-  top: 6px;
-  left: 14px;
-  overflow: visible;
-  color: var(--text);
-  opacity: 0.55;
-
-  path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.1;
-    stroke-linecap: round;
-  }
-}
-
+/* "FROM:" and the source sit over the stamp's right half, as if written across it. */
 .postmark-from {
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding-left: 6px;
+  margin-left: -14px;
   line-height: 1.15;
 }
 
