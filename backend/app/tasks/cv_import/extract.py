@@ -6,8 +6,7 @@ Pipeline:
    the link annotations, which often carry the LinkedIn / GitHub address behind a label.
    A PDF without a usable text layer (a scan) is rejected; there is no OCR.
 2. ``extract_cv``: one chat completion at ``temperature=0`` asking for a strict JSON schema
-   (``prompts.RESPONSE_FORMAT``), sent with ``private=True`` so the CV is not stored in
-   ``openrouter_calls``.
+   (``prompts.RESPONSE_FORMAT``). Only the call's usage is recorded, never the CV.
 3. Lenient post-processing: every section is validated on its own, dropping (with a
    warning) what does not fit instead of failing the import. Contact details must occur in
    the CV (anti-hallucination) and missing ones are backfilled from the text and links.
@@ -490,6 +489,5 @@ def extract_cv(service: OpenRouterService, pdf: PdfText, settings: Settings) -> 
         temperature=0,
         extra={"response_format": RESPONSE_FORMAT},
         call=llm_calls.CV_IMPORT,
-        private=True,
     ).text
     return build_result(_load_reply(reply), pdf)

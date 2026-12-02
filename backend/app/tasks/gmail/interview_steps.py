@@ -54,7 +54,7 @@ def unfinished_applications(session: Session) -> list[Application]:
 
 
 SOURCE = "tasks.gmail_interview_steps"
-"""``openrouter_calls.source`` label for calls made by this check."""
+"""``openrouter_usage.source`` label for calls made by this check."""
 INTERVIEW_ABOUT = "The e-mail below is about the recruitment process of a job application the candidate sent."
 
 

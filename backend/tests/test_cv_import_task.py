@@ -11,9 +11,9 @@ from sqlalchemy import select
 
 import app.tasks.cv_import as cv_import_task
 from app.config import Settings
-from app.models import OpenRouterCall
+from app.models import OpenRouterUsage
 from app.schemas.candidate_details import CandidateDetailsIn
-from app.services.openrouter import REDACTED, OpenRouterService
+from app.services.openrouter import OpenRouterService
 from app.tasks.cv_import import import_cv
 from app.tasks.cv_import.extract import CvImportError, build_result, extract_cv, extract_pdf
 from tests.cv_pdf import make_pdf
@@ -193,12 +193,10 @@ def test_extract_cv_returns_importable_data(chat, cv_file, settings):
     assert result.source.characters > 0 and result.source.pages == 1
 
 
-def test_private_cv_text_is_not_stored(chat, cv_file, settings, db_session):
+def test_only_the_usage_of_the_call_is_recorded(chat, cv_file, settings, db_session):
     extract_cv(chat["service"], pdf_text(cv_file()), settings)
-    call = db_session.scalar(select(OpenRouterCall))
-    assert call.source == "tasks.cv_import"
-    assert call.input["redacted"] is True
-    assert all(m["content"] == REDACTED for m in call.input["messages"] if m["role"] != "system")
+    row = db_session.scalars(select(OpenRouterUsage)).one()
+    assert (row.source, row.calls) == ("tasks.cv_import", 1)
 
 
 def test_fenced_or_wrapped_json_is_accepted(chat, cv_file, settings):

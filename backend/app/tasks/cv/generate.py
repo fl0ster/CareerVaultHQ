@@ -54,7 +54,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.orm.interfaces import ORMOption
 
@@ -67,7 +67,6 @@ from app.models import (
     CandidateDetails,
     GeneratedCV,
     JobParseResult,
-    OpenRouterCall,
     WorkHistoryEntry,
 )
 from app.services.applications import (
@@ -82,6 +81,7 @@ from app.services.openrouter import (
     OpenRouterError,
     OpenRouterNotConfigured,
     OpenRouterService,
+    Usage,
 )
 from app.services.work_journal import refresh_stale_journals
 from app.tasks.cv import prompts
@@ -241,22 +241,20 @@ class Llm:
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
-        self.call_ids: list[int] = []
-        """``openrouter_calls.id`` of every successful call, so the cost can be summed."""
+        self._cost = 0.0
+        self._calls = 0
+        """USD cost and number of the successful calls, as reported in each response."""
         self._lock = threading.Lock()
 
-    def _record(self, call_id: int) -> None:
+    def _record(self, usage: Usage) -> None:
         with self._lock:
-            self.call_ids.append(call_id)
+            self._cost += usage.cost or 0.0
+            self._calls += 1
 
-    def cost(self, session: Session) -> tuple[float, int]:
-        """``(total USD cost, number of calls)`` of the calls made so far."""
-        if not self.call_ids:
-            return 0.0, 0
-        total = session.scalar(
-            select(func.coalesce(func.sum(OpenRouterCall.cost), 0.0)).where(OpenRouterCall.id.in_(self.call_ids))
-        )
-        return float(total or 0.0), len(self.call_ids)
+    def cost(self) -> tuple[float, int]:
+        """``(total USD cost, number of calls)`` of the successful calls made so far."""
+        with self._lock:
+            return self._cost, self._calls
 
     def run_all(self, calls: Sequence[Callable[[OpenRouterService], T]]) -> list[T]:
         """Run every ``call(service)`` in a thread pool and return the results in order."""
@@ -293,7 +291,7 @@ class Llm:
             except OpenRouterError as exc:
                 log.warning("%s call failed (attempt %d): %s", call.key, attempt, exc)
                 continue
-            self._record(result.call_id)
+            self._record(result.usage)
             text = (result.text or "").strip()
             if text:
                 return text
@@ -316,7 +314,7 @@ class Llm:
             except OpenRouterError as exc:
                 log.warning("%s call failed (attempt %d): %s", call.key, attempt, exc)
                 continue
-            self._record(result.call_id)
+            self._record(result.usage)
             return result.answers
         return None
 
@@ -622,7 +620,7 @@ def tailor_role(
         result = {"context": entry.get("context") or ""}
     if warnings:
         raise CvGenerationError("; ".join(warnings))
-    cost, calls = llm.cost(session)
+    cost, calls = llm.cost()
     return result | {"original_context": role.context, "original_tech": list(role.tech), "cost": cost, "calls": calls}
 
 
@@ -870,7 +868,7 @@ def run_pipeline(session: Session, cv: GeneratedCV, *, settings: Settings | None
     out_dir.mkdir(parents=True, exist_ok=True)
     tex_path = out_dir / TEX_NAME
     tex_path.write_text(tex, encoding="utf-8")
-    cost, call_count = llm.cost(session)
+    cost, call_count = llm.cost()
 
     def with_original(entries: list[dict], source: list[Role]) -> list[dict]:
         """Pipeline copy of the tailored entries: adds the ``work_history`` id and the

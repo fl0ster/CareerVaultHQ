@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.models import JobEvaluation
 
@@ -19,7 +19,5 @@ def newest_evaluations(session: Session, parse_result_ids: list[int]) -> dict[in
         .where(JobEvaluation.job_parse_result_id.in_(parse_result_ids))
         .group_by(JobEvaluation.job_parse_result_id)
     )
-    rows = session.scalars(
-        select(JobEvaluation).where(JobEvaluation.id.in_(newest_ids)).options(joinedload(JobEvaluation.openrouter_call))
-    )
+    rows = session.scalars(select(JobEvaluation).where(JobEvaluation.id.in_(newest_ids)))
     return {e.job_parse_result_id: e for e in rows}

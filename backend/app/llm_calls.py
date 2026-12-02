@@ -2,7 +2,7 @@
 
 Each call is a :class:`ChatCall` or :class:`DecisionCall` constant passed to ``OpenRouterService.chat`` /
 ``OpenRouterService.decide`` as ``call=``. Its ``source`` is the label stored in
-``openrouter_calls.source`` (cost reports group by it).
+``openrouter_usage.source`` (cost reports group by it).
 
 Changing a model
 ----------------
@@ -52,7 +52,7 @@ class LlmCall:
     key: str
     """Unique id; also the key used in the TOML override file."""
     source: str
-    """Label stored in ``openrouter_calls.source``."""
+    """Label stored in ``openrouter_usage.source``."""
     model: str
     """Default OpenRouter model id."""
     purpose: str
