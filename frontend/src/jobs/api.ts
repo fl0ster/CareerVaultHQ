@@ -50,7 +50,7 @@ export type EvaluatedJob = {
 
 export type JobDecision = 'accepted' | 'rejected'
 
-/** Undecided relevant jobs, best match first. */
+/** Undecided relevant jobs, oldest job first (new ones land at the bottom). */
 export type JobInbox = {
   items: EvaluatedJob[]
   count: number

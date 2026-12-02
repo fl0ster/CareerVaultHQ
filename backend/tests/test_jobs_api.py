@@ -168,12 +168,15 @@ def test_get_job_unparsed_is_404(client, db_session):
 # --- inbox / feed / decisions --------------------------------------------------------
 
 
-def test_inbox_lists_undecided_relevant_jobs_best_first(client, db_session):
+def test_inbox_lists_undecided_relevant_jobs_oldest_first(client, db_session):
     seed_evaluated(db_session, 10)  # new-profile scores 0.0 .. 0.8; threshold 0.6
 
     body = client.get("/api/jobs/inbox").json()
     assert body["count"] == 3
-    assert [i["evaluation"]["match_probability"] for i in body["items"]] == [0.8, 0.7, 0.6]
+    # Oldest job first, whatever the score, so new jobs never shift the rows above them.
+    assert [i["evaluation"]["match_probability"] for i in body["items"]] == [0.6, 0.7, 0.8]
+    ids = [i["id"] for i in body["items"]]
+    assert ids == sorted(ids)
     assert all(i["decision"] is None for i in body["items"])
 
     feed = client.get("/api/jobs/feed").json()
@@ -191,9 +194,9 @@ def test_inbox_includes_parsed_salary_and_work_mode(client, db_session):
     db_session.commit()
 
     items = client.get("/api/jobs/inbox").json()["items"]
-    assert items[0]["work_mode"] == "remote"
-    assert items[0]["salary"]["min"] == 15000 and items[0]["salary"]["currency"] == "PLN"
-    assert items[1]["salary"] is None and items[1]["work_mode"] is None
+    assert items[-1]["work_mode"] == "remote"
+    assert items[-1]["salary"]["min"] == 15000 and items[-1]["salary"]["currency"] == "PLN"
+    assert items[0]["salary"] is None and items[0]["work_mode"] is None
 
 
 def test_decisions_move_jobs_from_inbox_to_feed(client, db_session):
