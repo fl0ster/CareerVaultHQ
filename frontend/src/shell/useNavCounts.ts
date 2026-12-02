@@ -42,6 +42,7 @@ export function useNavCounts(refreshKey: unknown): { counts: NavCounts | null; f
             prev &&
             prev.jobs_inbox === next.jobs_inbox &&
             prev.applications === next.applications &&
+            prev.shortlisted === next.shortlisted &&
             prev.interviews === next.interviews &&
             prev.offers === next.offers &&
             prev.work_history === next.work_history &&
