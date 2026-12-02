@@ -267,8 +267,8 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
 
         {journal?.context_failed && !refreshing && journal.warnings.length === 0 && (
           <p className="journal-hint muted">
-            <ShieldAlert size={13} aria-hidden="true" /> The role description built from these notes did not pass the
-            truthfulness check{journal.journal_context ? ', so the previous one is kept' : ''}. It will be tried again
+            <ShieldAlert size={13} aria-hidden="true" /> No role description could be built from these
+            notes{journal.journal_context ? ', so the previous one is kept' : ''}. It will be tried again
             once your notes change.
           </p>
         )}
