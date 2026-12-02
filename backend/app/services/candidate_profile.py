@@ -43,13 +43,11 @@ Write a comprehensive candidate profile in plain prose (no markdown headings).
 Cover:
 
 - total years of experience and the overall career trajectory;
-- seniority level and the kinds of roles held (engineer, lead, architect, ...);
+- seniority level and the kinds of roles held;
 - the technology stack, grouped by how deep and how recent the experience is;
 - implied skills: technologies, protocols and practices that anyone holding these roles for
-  this long has almost certainly used even though the work history does not list them (for
-  example, years of mobile development imply consuming REST/HTTP APIs, JSON, asynchronous
-  networking, Git, app-store releases and CI; backend work implies SQL, REST APIs and
-  automated testing). List them in a separate paragraph, introduced as skills implied by the
+  this long has almost certainly used even though the work history does not list them.
+  List them in a separate paragraph, introduced as skills implied by the
   roles, so they are kept apart from the explicitly listed stack;
 - equivalent and transferable technologies the candidate could pick up quickly given their
   stack (e.g. another language or framework of the same family);
