@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    HISTORY_STAGE_RANK,
     Application,
     ApplicationEvent,
     ApplicationStatus,
@@ -122,17 +123,18 @@ def reject_out_of_order(
 ) -> None:
     """``EventRejected`` (``invalid``) when recording ``key`` at ``when`` (or moving
     ``event`` there) would date a state before ``APPLIED``, or ``APPLIED`` after a later
-    state. ``SHORTLISTED`` and planned rounds are not checked; neither is an unset time."""
+    state. ``SHORTLISTED`` and interview rounds (held or planned) may be dated any time, so
+    they are not checked; neither is an unset time."""
     key = key.upper()
-    if when is None or key == INITIAL_ONLY_STATUS:
+    if when is None or key in (INITIAL_ONLY_STATUS, INTERVIEW_STATUS):
         return
     when = _minute(when)
     dated = [e for e in application.history if e is not event and e.occurred_at is not None]
-    if key in (INTERVIEW_STATUS, APPLIED_STATUS):
+    if key == APPLIED_STATUS:
         shortlisted = next((e for e in dated if e.status.key == INITIAL_ONLY_STATUS), None)
         if shortlisted is not None and when < _minute(shortlisted.occurred_at):
             raise EventRejected(f"{key} cannot be dated before {INITIAL_ONLY_STATUS}", "invalid")
-    others = [e for e in dated if e.status.key != INITIAL_ONLY_STATUS]
+    others = [e for e in dated if e.status.key not in (INITIAL_ONLY_STATUS, INTERVIEW_STATUS)]
     if key == APPLIED_STATUS:
         if any(_minute(e.occurred_at) < when for e in others):
             raise EventRejected(f"{APPLIED_STATUS} cannot be dated after a later state", "invalid")
@@ -187,7 +189,7 @@ def record_event(
     if key == INTERVIEW_STATUS and plan and not entering:
         # Hold the next planned round instead of adding a new one.
         event = plan[0]
-        event.occurred_at = occurred_at or held_at(application, event)
+        event.occurred_at = occurred_at or held_at(event)
         event.planned = False
         event.note = note or event.note
         event.source = source
@@ -297,18 +299,10 @@ def _minute(moment: datetime) -> datetime:
     return _naive(moment).replace(second=0, microsecond=0)
 
 
-def held_at(application: Application, event: ApplicationEvent) -> datetime:
-    """When a planned round being held took place: its scheduled time when that is after
-    every state already recorded (so it never lands before ``APPLIED``), otherwise now."""
-    scheduled = event.occurred_at
-    if scheduled is not None:
-        latest = max(
-            (_naive(e.occurred_at) for e in application.history if e.occurred_at),
-            default=None,
-        )
-        if latest is None or _naive(scheduled) > latest:
-            return scheduled
-    return datetime.now(UTC)
+def held_at(event: ApplicationEvent) -> datetime:
+    """When a planned round being held took place: its scheduled time (any time, even in the
+    past), otherwise now."""
+    return event.occurred_at or datetime.now(UTC)
 
 
 def leave_interviews(session: Session, application: Application) -> None:
@@ -403,13 +397,16 @@ def current_stage_counts(session: Session) -> dict[str, int]:
     """``{status key: applications currently in it}``, counted in SQL.
 
     An application's current state is its latest held (not planned) event, ordered like
-    ``Application.history``: by ``occurred_at`` (undated last), then by id.
+    ``Application.history``: shortlisted, then applied, then the rest by ``occurred_at``
+    (undated last), then by id.
     """
+    stage = case(HISTORY_STAGE_RANK, value=ApplicationStatus.key, else_=len(HISTORY_STAGE_RANK))
     rank = (
         func.row_number()
         .over(
             partition_by=ApplicationEvent.application_id,
             order_by=(
+                stage.desc(),
                 ApplicationEvent.occurred_at.is_(None).desc(),
                 ApplicationEvent.occurred_at.desc(),
                 ApplicationEvent.id.desc(),
@@ -417,7 +414,12 @@ def current_stage_counts(session: Session) -> dict[str, int]:
         )
         .label("rank")
     )
-    latest = select(ApplicationEvent.status_id, rank).where(ApplicationEvent.planned.is_(False)).subquery()
+    latest = (
+        select(ApplicationEvent.status_id, rank)
+        .join(ApplicationStatus, ApplicationStatus.id == ApplicationEvent.status_id)
+        .where(ApplicationEvent.planned.is_(False))
+        .subquery()
+    )
     rows = session.execute(
         select(ApplicationStatus.key, func.count())
         .join(latest, latest.c.status_id == ApplicationStatus.id)

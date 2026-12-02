@@ -991,7 +991,7 @@ def update_event(
         event.duration_minutes = payload.duration_minutes or None
     if payload.planned is False and event.planned:
         _reject_if_final(application)
-        event.occurred_at = held_at(application, event)
+        event.occurred_at = held_at(event)
         event.planned = False
     session.commit()
     _assess_if_offer(session, queue, settings, application_id)

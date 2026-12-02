@@ -704,13 +704,20 @@ class Application(Base):
         return history[-1] if history else None
 
 
+# Shortlisting and applying always come first, whatever their dates: interview rounds may be
+# dated any time (even before applying), and must not make ``APPLIED`` the current state.
+HISTORY_STAGE_RANK = {"SHORTLISTED": 0, "APPLIED": 1}
+
+
 def _history_key(event: ApplicationEvent) -> tuple:
-    """Oldest first, then by id, even for events whose order changed in memory (a held
-    planned round keeps its old position in ``Application.events`` until reloaded)."""
+    """Shortlisted, then applied, then the rest oldest first, then by id, even for events whose
+    order changed in memory (a held planned round keeps its old position in
+    ``Application.events`` until reloaded)."""
     occurred = event.occurred_at
     if occurred is not None and occurred.tzinfo is not None:
         occurred = occurred.replace(tzinfo=None)
     return (
+        HISTORY_STAGE_RANK.get(event.status.key, len(HISTORY_STAGE_RANK)),
         occurred is None,
         occurred or datetime.min,
         event.id or 0,
