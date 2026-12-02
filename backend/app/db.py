@@ -3,18 +3,23 @@
 The schema is created with ``init_db()`` (``Base.metadata.create_all``) at API and
 worker startup; there is no Alembic migration history yet. ``create_all`` never alters an
 existing table, so ``init_db`` also adds the columns listed in ``ADDED_COLUMNS`` to
-tables created before those columns existed, and drops the ones in ``DROPPED_COLUMNS``.
+tables created before those columns existed, drops the ones in ``DROPPED_COLUMNS`` and then
+the tables in ``DROPPED_TABLES``.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, event, inspect
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
+
+log = logging.getLogger(__name__)
 
 
 class Base(DeclarativeBase):
@@ -49,6 +54,11 @@ def init_db(engine: Engine | None = None) -> None:
     Base.metadata.create_all(engine)
     _execute(engine, _missing_columns(engine))
     _execute(engine, _obsolete_columns(engine))
+    # After the columns: a foreign key column must not outlive the table it references.
+    dropped_tables = _obsolete_tables(engine)
+    _execute(engine, dropped_tables)
+    if dropped_tables:
+        _vacuum(engine)
 
 
 ADDED_COLUMNS: dict[str, dict[str, str]] = {
@@ -92,6 +102,7 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
     },
     "job_evaluations": {
         "explanation": "TEXT",
+        "model": "VARCHAR(128)",
     },
     "gmail_monitor_settings": {
         "interview_label": "VARCHAR(128) NOT NULL DEFAULT 'interview-steps-registered'",
@@ -115,10 +126,13 @@ def _missing_columns(engine: Engine) -> list[str]:
 DROPPED_COLUMNS: dict[str, list[str]] = {
     "candidate_details": ["education", "certifications", "consent_text"],
     "gmail_monitor_settings": ["email"],
+    "job_evaluations": ["openrouter_call_id"],
 }
-"""Columns no longer in the models; dropped from existing databases with ``ALTER TABLE``.
+"""Columns no longer in the models; dropped from existing databases with ``ALTER TABLE``,
+after the indexes on them (SQLite refuses to drop an indexed column).
 Education and certifications moved to ``work_history`` (``kind``); the Gmail monitor uses
-the e-mail of the personal details; the consent clause is in ``cv_settings``."""
+the e-mail of the personal details; the consent clause is in ``cv_settings``; job
+evaluations keep their ``model`` instead of a link to the dropped ``openrouter_calls``."""
 
 
 def _obsolete_columns(engine: Engine) -> list[str]:
@@ -128,8 +142,37 @@ def _obsolete_columns(engine: Engine) -> list[str]:
         if not inspector.has_table(table):
             continue
         existing = {column["name"] for column in inspector.get_columns(table)}
-        statements += [f"ALTER TABLE {table} DROP COLUMN {name}" for name in columns if name in existing]
+        dropped = {name for name in columns if name in existing}
+        statements += [
+            f"DROP INDEX IF EXISTS {index['name']}"
+            for index in inspector.get_indexes(table)
+            if index["name"] and dropped & set(index["column_names"])
+        ]
+        statements += [f"ALTER TABLE {table} DROP COLUMN {name}" for name in columns if name in dropped]
     return statements
+
+
+DROPPED_TABLES: list[str] = ["openrouter_calls"]
+"""Tables no longer in the models; dropped from existing databases together with their data.
+``openrouter_calls`` (one row per OpenRouter call, with its prompt and response) was replaced
+by the hourly totals in ``openrouter_usage``."""
+
+
+def _obsolete_tables(engine: Engine) -> list[str]:
+    inspector = inspect(engine)
+    return [f"DROP TABLE IF EXISTS {table}" for table in DROPPED_TABLES if inspector.has_table(table)]
+
+
+def _vacuum(engine: Engine) -> None:
+    """Give the space of dropped tables back to the file system (SQLite only). Best effort:
+    if another process holds the database, the space is only reused by later writes."""
+    if engine.dialect.name != "sqlite":
+        return
+    try:
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.exec_driver_sql("VACUUM")
+    except OperationalError as exc:
+        log.warning("VACUUM after dropping obsolete tables failed: %s", exc)
 
 
 def _execute(engine: Engine, statements: list[str]) -> None:

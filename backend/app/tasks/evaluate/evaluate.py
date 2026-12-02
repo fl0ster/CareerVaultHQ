@@ -148,7 +148,7 @@ def evaluate_one(service: OpenRouterService, profile: CandidateProfile, parsed: 
         job_parse_result_id=parsed.id,
         candidate_profile_id=profile.id,
         match_probability=decision.noul(QUESTION_NAME),
-        openrouter_call_id=decision.call_id,
+        model=decision.model,
     )
 
 

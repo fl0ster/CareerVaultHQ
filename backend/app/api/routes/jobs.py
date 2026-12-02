@@ -167,7 +167,7 @@ class EvaluationOut(BaseModel):
     """``match_probability`` mapped onto [-1, 1] around ``settings.relevant_job_threshold``
     (see ``relevance``): 0 at the threshold, positive above it. For display only."""
     model: str | None
-    """Model that produced the score (from the ``openrouter_calls`` row), if still known."""
+    """Model that produced the score, if known (not kept for older scores)."""
     outdated: bool = False
     """Scored against a profile built from an earlier work history than the latest profile;
     ``POST /api/jobs/{job_id}/rescore`` scores it again."""
@@ -179,13 +179,12 @@ class EvaluationOut(BaseModel):
 def _evaluation_out(evaluation: JobEvaluation | None, threshold: float, current_ids: set[int]) -> EvaluationOut | None:
     if evaluation is None:
         return None
-    call = evaluation.openrouter_call
     return EvaluationOut(
         id=evaluation.id,
         candidate_profile_id=evaluation.candidate_profile_id,
         match_probability=evaluation.match_probability,
         relevance=relevance(evaluation.match_probability, threshold),
-        model=call.model if call is not None else None,
+        model=evaluation.model,
         outdated=evaluation.candidate_profile_id not in current_ids,
         explanation=evaluation.explanation,
         created_at=evaluation.created_at,
@@ -325,7 +324,6 @@ def _evaluated_query(profile_id: int) -> Select:
         .options(
             joinedload(Job.source),
             joinedload(JobParseResult.company),
-            joinedload(JobEvaluation.openrouter_call),
         )
     )
 

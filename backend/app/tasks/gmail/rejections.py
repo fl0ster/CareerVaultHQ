@@ -277,7 +277,7 @@ def _mail_state(message: GmailMessage) -> dict[str, Any]:
 
 
 def rejection_probability(service: OpenRouterService, message: GmailMessage) -> float:
-    decision = service.decide(state=_mail_state(message), questions=QUESTIONS, call=llm_calls.GMAIL_REJECTION, private=True)
+    decision = service.decide(state=_mail_state(message), questions=QUESTIONS, call=llm_calls.GMAIL_REJECTION)
     return decision.noul(QUESTION_NAME)
 
 
@@ -296,7 +296,6 @@ def extract_company_and_role(
         temperature=0,
         call=llm_calls.MAIL_COMPANY_AND_ROLE,
         source=source,
-        private=True,
     ).text
     try:
         data = json.loads(_strip_fences(reply))
