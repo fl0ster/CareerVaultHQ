@@ -22,7 +22,7 @@ const DECK_DEPTH = 2
 const FLY_MS = 220
 
 type Props = {
-  /** The inbox, best match first; the first job is the card on top. */
+  /** The inbox, oldest job first; the first job is the card on top. */
   jobs: EvaluatedJob[]
   busy: Set<number>
   errors: Map<number, string>

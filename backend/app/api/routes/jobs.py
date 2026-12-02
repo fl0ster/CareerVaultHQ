@@ -14,8 +14,9 @@ progressively.
 The Jobs tab uses two views of the same evaluations:
 
 * ``GET /api/jobs/inbox`` - the *undecided relevant* jobs (score at or above
-  ``settings.relevant_job_threshold``, no ``job_decisions`` row and no application), best
-  match first. Its ``count`` drives the badge on the tab.
+  ``settings.relevant_job_threshold``, no ``job_decisions`` row and no application), oldest
+  job first so the list never shifts when new jobs arrive. Its ``count`` drives the badge
+  on the tab.
 * ``GET /api/jobs/feed`` - everything else, newest job first, keyset-paginated by job id
   (``before``) so pages stay stable while jobs move out of the inbox and a re-scored job
   keeps its place. Polling uses a separate cursor, the evaluation id (``scored_after``):
@@ -400,15 +401,14 @@ def jobs_inbox(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> InboxOut:
-    """Undecided relevant jobs against the latest profile, best match first."""
+    """Undecided relevant jobs against the latest profile, oldest job first: new jobs land at
+    the bottom, so the rows being decided never move."""
     profile_id = _latest_profile_id(session)
     if profile_id is None:
         return InboxOut(items=[], count=0, candidate_profile_id=None)
     query = _evaluated_query(profile_id).where(_undecided_relevant(settings.relevant_job_threshold))
     count = _count(session, query)
-    rows = session.execute(
-        query.order_by(JobEvaluation.match_probability.desc(), JobEvaluation.id.desc()).limit(INBOX_LIMIT)
-    ).all()
+    rows = session.execute(query.order_by(Job.id).limit(INBOX_LIMIT)).all()
     return InboxOut(
         items=_items(session, rows, settings.relevant_job_threshold),
         count=count,
