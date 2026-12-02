@@ -63,17 +63,6 @@
   }
 }
 
-.feed-sync {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-
-  .spin {
-    animation: spin 1s linear infinite;
-  }
-}
-
 /* Shown only when the job feed or the last sync has a problem. */
 .feed-issue {
   margin: 8px 0 12px;

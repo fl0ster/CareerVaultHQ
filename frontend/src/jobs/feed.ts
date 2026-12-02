@@ -1,6 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
-import { createStore, useStore } from '../shell/store.ts'
-import { isTerminal } from '../tools/api.ts'
+import { useEffect, useRef, useState } from 'react'
 
 const API = '/api/feed'
 
@@ -21,15 +19,6 @@ export type FeedStatus = {
   truncated: { source: string; at: string }[]
 }
 
-export type SyncJob = {
-  job_id: string
-  status: string
-  /** Postings read and jobs created, once finished. */
-  count: number | null
-  new: number | null
-  error: string | null
-}
-
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T
   let message = `HTTP ${res.status}`
@@ -44,57 +33,8 @@ async function parse<T>(res: Response): Promise<T> {
 
 export const feedApi = {
   status: (signal?: AbortSignal) => fetch(API, { signal }).then((r) => parse<FeedStatus>(r)),
-  sync: () => fetch(`${API}/sync`, { method: 'POST' }).then((r) => parse<SyncJob>(r)),
-  syncJob: (jobId: string) => fetch(`${API}/sync/${encodeURIComponent(jobId)}`).then((r) => parse<SyncJob>(r)),
-}
-
-type SyncState = { job: SyncJob | null; error: string | null; starting: boolean }
-
-/** The last sync, kept outside the page so leaving Jobs and coming back still follows it. */
-const syncStore = createStore<SyncState>({ job: null, error: null, starting: false })
-const update = (patch: Partial<SyncState>) => syncStore.set((prev) => ({ ...prev, ...patch }))
-
-/** Starts a feed sync and follows it until it ends; ``onDone`` runs once it finished. */
-export function useFeedSync(onDone: () => void) {
-  const { job, error, starting } = useStore(syncStore)
-  const jobId = job?.job_id
-  const done = job ? isTerminal(job.status) : false
-  const running = starting || (!!job && !done)
-
-  useEffect(() => {
-    if (!jobId || done) return
-    let cancelled = false
-    let timer: number | undefined
-    const poll = async () => {
-      try {
-        const info = await feedApi.syncJob(jobId)
-        if (cancelled) return
-        update({ job: info })
-        if (isTerminal(info.status)) onDone()
-        else timer = window.setTimeout(poll, 1500)
-      } catch (e) {
-        if (!cancelled) update({ error: `Could not follow the sync: ${String(e)}` })
-      }
-    }
-    timer = window.setTimeout(poll, 1000)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [jobId, done, onDone])
-
-  const start = useCallback(async () => {
-    update({ error: null, job: null, starting: true })
-    try {
-      update({ job: await feedApi.sync() })
-    } catch (e) {
-      update({ error: e instanceof Error ? e.message : String(e) })
-    } finally {
-      update({ starting: false })
-    }
-  }, [])
-
-  return { job, error, done, running, start }
+  /** Starts a feed sync now; the server reuses the scheduled one when it is already active. */
+  sync: () => fetch(`${API}/sync`, { method: 'POST' }).then((r) => parse<unknown>(r)),
 }
 
 /** How often the feed status is re-checked while the Jobs page is open. */
@@ -116,37 +56,44 @@ export function feedIssues(feed: FeedStatus): string[] {
   return out
 }
 
-/** Feed status and syncing for the Jobs page: ``problems`` is empty unless something is
- * wrong; ``onSynced`` (reloading the job list) runs after each finished sync. */
-export function useFeed(onSynced: () => void) {
+/** A sync older than this (the server syncs every 15 min) means the scheduler is not running
+ * it: the page then starts one itself, once per visit. */
+const STALE_SYNC_MS = 30 * 60_000
+
+/** Feed status for the Jobs page: ``problems`` is empty unless something is wrong. Syncing is
+ * done by the server's scheduler; as a safety net, a page opened on a stale feed starts one
+ * sync (its results arrive with the page's regular polling). */
+export function useFeed() {
   const [feed, setFeed] = useState<FeedStatus | null>(null)
-  const [refresh, setRefresh] = useState(0)
+  const nudged = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    const load = () =>
+    const load = () => {
+      if (document.hidden) return
       feedApi
         .status(controller.signal)
-        .then(setFeed)
+        .then((status) => {
+          setFeed(status)
+          const last = status.last_sync_at ? Date.parse(status.last_sync_at) : 0
+          if (!nudged.current && status.reachable && Date.now() - last > STALE_SYNC_MS) {
+            nudged.current = true
+            feedApi.sync().catch(() => {
+              /* the scheduler or the next visit tries again */
+            })
+          }
+        })
         .catch(() => {
           /* keep the last status; the next check tries again */
         })
+    }
     load()
     const timer = window.setInterval(load, STATUS_INTERVAL)
     return () => {
       controller.abort()
       window.clearInterval(timer)
     }
-  }, [refresh])
+  }, [])
 
-  const synced = useCallback(() => {
-    onSynced()
-    setRefresh((n) => n + 1)
-  }, [onSynced])
-  const { job, error, running, start } = useFeedSync(synced)
-
-  const problems = feed ? feedIssues(feed) : []
-  if (job?.status === 'failed') problems.unshift(`The sync failed: ${job.error ?? 'unknown error'}`)
-  if (error) problems.unshift(error)
-  return { feed, problems, running, sync: start }
+  return { feed, problems: feed ? feedIssues(feed) : [] }
 }
