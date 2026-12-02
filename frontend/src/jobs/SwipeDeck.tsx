@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type EvaluatedJob, type EvaluatedJobDetail, type JobDecision } from './api.ts'
 import RelevanceMeter from './RelevanceMeter.tsx'
 import JobLink from './JobLink.tsx'
+import SourcePostmark from './SourcePostmark.tsx'
 import { formatSalary, WORK_MODES } from '../applications/api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import EmptyState from '../mascot/EmptyState.tsx'
@@ -226,6 +227,7 @@ export default function SwipeDeck({
           <span className="swipe-stamp reject" aria-hidden="true">
             Pass
           </span>
+          <SourcePostmark source={top.source} />
           <div className="swipe-open" data-no-drag>
             <CardOpenButton label={`Open ${top.title ?? 'this job'}`} onOpen={() => onSelect(top)} />
           </div>
@@ -263,8 +265,6 @@ export default function SwipeDeck({
                 )}
               </span>
             )}
-            <span>{top.source}</span>
-            <span>evaluated {new Date(top.evaluation.created_at).toLocaleDateString()}</span>
           </div>
           {error && <p className="error">{error}</p>}
         </div>
