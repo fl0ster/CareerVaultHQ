@@ -3,8 +3,8 @@
 The schema is created with ``init_db()`` (``Base.metadata.create_all``) at API and
 worker startup; there is no Alembic migration history yet. ``create_all`` never alters an
 existing table, so ``init_db`` also adds the columns listed in ``ADDED_COLUMNS`` to
-tables created before those columns existed, drops the ones in ``DROPPED_COLUMNS`` and then
-the tables in ``DROPPED_TABLES``.
+tables created before those columns existed, drops the ones in ``DROPPED_COLUMNS`` (rebuilding
+the table when SQLite cannot drop one in place) and then the tables in ``DROPPED_TABLES``.
 """
 
 from __future__ import annotations
@@ -53,6 +53,8 @@ def init_db(engine: Engine | None = None) -> None:
     engine = engine or get_engine()
     Base.metadata.create_all(engine)
     _execute(engine, _missing_columns(engine))
+    for table in _tables_to_rebuild(engine):
+        _rebuild_table(engine, table)
     _execute(engine, _obsolete_columns(engine))
     # After the columns: a foreign key column must not outlive the table it references.
     dropped_tables = _obsolete_tables(engine)
@@ -133,6 +135,51 @@ after the indexes on them (SQLite refuses to drop an indexed column).
 Education and certifications moved to ``work_history`` (``kind``); the Gmail monitor uses
 the e-mail of the personal details; the consent clause is in ``cv_settings``; job
 evaluations keep their ``model`` instead of a link to the dropped ``openrouter_calls``."""
+
+
+def _tables_to_rebuild(engine: Engine) -> list[str]:
+    """Tables with an obsolete column in a table-level ``FOREIGN KEY`` clause: SQLite refuses
+    ``ALTER TABLE ... DROP COLUMN`` on those ("unknown column ... in foreign key definition")."""
+    inspector = inspect(engine)
+    tables = []
+    for table, columns in DROPPED_COLUMNS.items():
+        if not inspector.has_table(table):
+            continue
+        existing = {column["name"] for column in inspector.get_columns(table)}
+        in_foreign_keys = {c for fk in inspector.get_foreign_keys(table) for c in fk["constrained_columns"]}
+        if existing & in_foreign_keys & set(columns):
+            tables.append(table)
+    return tables
+
+
+def _rebuild_table(engine: Engine, name: str) -> None:
+    """Recreate ``name`` from its model and copy the rows of the columns the model still has
+    (SQLite's documented procedure for schema changes ``ALTER TABLE`` cannot do). Foreign key
+    enforcement is off meanwhile, so the rows of tables referencing this one are kept."""
+    table = Base.metadata.tables[name]
+    # In the same metadata, so the copy's foreign keys resolve; removed again in ``finally``.
+    staging = table.to_metadata(Base.metadata, name=f"{name}__rebuild")
+    staging.indexes.clear()  # the old table's indexes still hold the names until it is dropped
+    existing = {column["name"] for column in inspect(engine).get_columns(name)}
+    kept = ", ".join(c.name for c in table.columns if c.name in existing)
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        try:
+            conn.exec_driver_sql("BEGIN")
+            try:
+                staging.create(conn)
+                conn.exec_driver_sql(f"INSERT INTO {staging.name} ({kept}) SELECT {kept} FROM {name}")
+                conn.exec_driver_sql(f"DROP TABLE {name}")
+                conn.exec_driver_sql(f"ALTER TABLE {staging.name} RENAME TO {name}")
+                for index in table.indexes:
+                    index.create(conn)
+                conn.exec_driver_sql("COMMIT")
+            except Exception:
+                conn.exec_driver_sql("ROLLBACK")
+                raise
+        finally:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            Base.metadata.remove(staging)
 
 
 def _obsolete_columns(engine: Engine) -> list[str]:
