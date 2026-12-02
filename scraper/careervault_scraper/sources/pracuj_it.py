@@ -9,16 +9,12 @@ groups offers published in several cities (50 groups per page, ``&pn=<n>``); off
 
 from __future__ import annotations
 
-import json
-from functools import lru_cache
-
 import httpx
-from bs4 import BeautifulSoup
 from careervault_jobparse.text.salary import salary_from_text
 from careervault_jobparse.text.work_mode import work_mode_from_text
 
 from careervault_scraper.fetch import HEADERS
-from careervault_scraper.sources._helpers import join_fields, parse_pracuj_sections
+from careervault_scraper.sources._helpers import join_fields, next_data_props, parse_pracuj_sections
 
 NAME = "PracujIT"
 URL = "https://it.pracuj.pl/praca?wm=home-office&its=backend,mobile,fullstack,gamedev"
@@ -31,19 +27,9 @@ MAX_PAGES = 20
 _WORK_MODE_WORDS = {"home-office": "remote", "hybrid": "hybrid", "full-office": "onsite"}
 
 
-@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def _queries(html: str) -> list[dict]:
     """``state.data`` of every react-query query embedded in a page."""
-    script = BeautifulSoup(html, "html.parser").find("script", id="__NEXT_DATA__")
-    if not script:
-        return []
-    try:
-        data = json.loads(script.string or "")
-    except ValueError:
-        return []
-    if not isinstance(data, dict):
-        return []
-    queries = ((data.get("props") or {}).get("pageProps") or {}).get("dehydratedState", {}).get("queries") or []
+    queries = (next_data_props(html).get("dehydratedState") or {}).get("queries") or []
     states = [((q or {}).get("state") or {}).get("data") for q in queries]
     return [s for s in states if isinstance(s, dict)]
 

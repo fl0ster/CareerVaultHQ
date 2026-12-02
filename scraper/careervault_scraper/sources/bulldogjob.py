@@ -7,16 +7,12 @@ listing 50 offers per page plus the total count, offer pages the full job object
 
 from __future__ import annotations
 
-import json
-from functools import lru_cache
-
 import httpx
-from bs4 import BeautifulSoup
 from careervault_jobparse.text.salary import salary_from_text
 from careervault_jobparse.text.work_mode import work_mode_from_text
 
 from careervault_scraper.fetch import HEADERS
-from careervault_scraper.sources._helpers import html_to_text, join_fields
+from careervault_scraper.sources._helpers import html_to_text, join_fields, next_data_props
 
 NAME = "BulldogJob"
 BASE_URL = "https://bulldogjob.pl"
@@ -41,23 +37,9 @@ _WORK_MODE_WORDS = {
 }
 
 
-@lru_cache(maxsize=8)  # parsed once per page, not once per field
-def _next_data(html: str) -> dict:
-    script = BeautifulSoup(html, "html.parser").find("script", id="__NEXT_DATA__")
-    if not script:
-        return {}
-    try:
-        data = json.loads(script.string or "")
-    except ValueError:
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    return (data.get("props") or {}).get("pageProps") or {}
-
-
 def parse_jobs(html: str) -> tuple[list[dict], int]:
     """``(job links, total offer count)`` of one listing page."""
-    props = _next_data(html)
+    props = next_data_props(html)
     jobs = [{"link": f"{BASE_URL}/companies/jobs/{o['id']}"} for o in props.get("jobs") or [] if o.get("id")]
     return jobs, props.get("totalCount") or 0
 
@@ -80,7 +62,7 @@ def fetch_jobs() -> list[dict]:
 
 def _job(html: str) -> dict:
     """The job object of an offer page."""
-    return (_next_data(html).get("data") or {}).get("job") or {}
+    return (next_data_props(html).get("data") or {}).get("job") or {}
 
 
 def _salary_text(s: dict | None) -> str:

@@ -7,12 +7,10 @@ full offer object (skills, salaries, work mode, the HTML body) the same way.
 
 from __future__ import annotations
 
-from functools import lru_cache
-
 import httpx
 
 from careervault_scraper.fetch import HEADERS
-from careervault_scraper.sources._helpers import decode_rsc, html_to_blocks, join_fields, resolve_rsc_ref, rsc_object
+from careervault_scraper.sources._helpers import html_to_blocks, join_fields, resolve_rsc_ref, rsc_object, rsc_payload
 
 NAME = "JustJoin"
 BASE_URL = "https://justjoin.it"
@@ -30,7 +28,7 @@ _WORK_MODES = {"remote": "remote", "hybrid": "hybrid", "office": "office"}
 
 def parse_jobs(html: str) -> list[dict]:
     """Job links of one listing page (the ``{"offers":[...]}`` object of its RSC payload)."""
-    offers = rsc_object(decode_rsc(html), '{"offers":[').get("offers") or []
+    offers = rsc_object(rsc_payload(html), '{"offers":[').get("offers") or []
     return [{"link": f"{BASE_URL}/job-offer/{o['slug']}"} for o in offers if isinstance(o, dict) and o.get("slug")]
 
 
@@ -55,10 +53,9 @@ def fetch_jobs() -> list[dict]:
     return jobs
 
 
-@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def _offer(html: str) -> tuple[dict, str]:
     """The offer object embedded in an offer page, plus the decoded RSC payload."""
-    payload = decode_rsc(html)
+    payload = rsc_payload(html)
     return rsc_object(payload, '{"offer":{"slug":').get("offer") or {}, payload
 
 

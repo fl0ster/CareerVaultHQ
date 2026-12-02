@@ -7,16 +7,12 @@ offer pages the offer with the section model shared with pracuj.pl).
 
 from __future__ import annotations
 
-import json
-from functools import lru_cache
-
 import httpx
-from bs4 import BeautifulSoup
 from careervault_jobparse.text.salary import salary_from_text
 from careervault_jobparse.text.work_mode import work_mode_from_text
 
 from careervault_scraper.fetch import HEADERS
-from careervault_scraper.sources._helpers import join_fields, parse_pracuj_sections
+from careervault_scraper.sources._helpers import join_fields, next_data_props, parse_pracuj_sections
 
 NAME = "TheProtocol"
 BASE_URL = "https://theprotocol.it"
@@ -29,23 +25,9 @@ MAX_PAGES = 20
 _WORK_MODE_WORDS = {"home-office": "remote", "hybrid": "hybrid", "full-office": "onsite"}
 
 
-@lru_cache(maxsize=8)  # parsed once per page, not once per field
-def _next_data(html: str) -> dict:
-    script = BeautifulSoup(html, "html.parser").find("script", id="__NEXT_DATA__")
-    if not script:
-        return {}
-    try:
-        data = json.loads(script.string or "")
-    except ValueError:
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    return (data.get("props") or {}).get("pageProps") or {}
-
-
 def parse_jobs(html: str) -> tuple[list[dict], int]:
     """``(job links, page count)`` of one listing page."""
-    response = _next_data(html).get("offersResponse") or {}
+    response = next_data_props(html).get("offersResponse") or {}
     jobs = [
         {"link": f"{BASE_URL}/szczegoly/praca/{o['offerUrlName']}"}
         for o in response.get("offers") or []
@@ -73,7 +55,7 @@ def fetch_jobs() -> list[dict]:
 
 def _offer(html: str) -> dict:
     """The offer object of an offer page."""
-    offer = _next_data(html).get("offer")
+    offer = next_data_props(html).get("offer")
     return offer if isinstance(offer, dict) else {}
 
 
