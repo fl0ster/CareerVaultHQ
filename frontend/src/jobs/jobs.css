@@ -1035,3 +1035,91 @@ button.detail-back {
     transition: none;
   }
 }
+
+/* Opens the offer itself in a new tab: a small icon right after the job title. */
+.job-link {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  vertical-align: middle;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    color var(--t-fast) ease,
+    background var(--t-fast) ease;
+
+  &:hover {
+    background: var(--hover-tint);
+    color: var(--accent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+/* Work mode and salary on the swipe card: the terms worth seeing before deciding. */
+.swipe-terms {
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+/* The scrape source as the card's sender, top left: a little postage stamp (perforated
+ * edge) with "FROM: <source>" in plain, readable text overlapping it. */
+.swipe-postmark {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  pointer-events: none;
+  transform: rotate(-2deg);
+  transform-origin: left center;
+}
+
+.postmark-stamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  /* A dotted border in the card's colour over the tinted fill reads as perforations. */
+  border: 3px dotted var(--bg);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+/* "FROM:" and the source sit over the stamp's right half, as if written across it. */
+.postmark-from {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-left: -14px;
+  line-height: 1.15;
+}
+
+.postmark-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.postmark-source {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* Narrow cards: room above the gauge so the sender line does not run into it. */
+@media (max-width: 600px) {
+  .swipe-card.top {
+    padding-top: 64px;
+  }
+}

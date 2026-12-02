@@ -183,6 +183,19 @@ def test_inbox_lists_undecided_relevant_jobs_best_first(client, db_session):
     assert feed["has_more"] is False
 
 
+def test_inbox_includes_parsed_salary_and_work_mode(client, db_session):
+    seed_evaluated(db_session, 10)
+    top = db_session.query(JobParseResult).order_by(JobParseResult.id.desc()).offset(1).first()  # best score
+    top.salary = {"min": 15000, "max": 20000, "currency": "PLN", "period": "month", "gross": True, "raw": "x"}
+    top.work_mode = "remote"
+    db_session.commit()
+
+    items = client.get("/api/jobs/inbox").json()["items"]
+    assert items[0]["work_mode"] == "remote"
+    assert items[0]["salary"]["min"] == 15000 and items[0]["salary"]["currency"] == "PLN"
+    assert items[1]["salary"] is None and items[1]["work_mode"] is None
+
+
 def test_decisions_move_jobs_from_inbox_to_feed(client, db_session):
     seed_evaluated(db_session, 10)
     top = client.get("/api/jobs/inbox").json()["items"]

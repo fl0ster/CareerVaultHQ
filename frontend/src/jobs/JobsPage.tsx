@@ -13,6 +13,7 @@ import {
 import { processingStore } from './processingStore.ts'
 import JobView from './JobView.tsx'
 import RelevanceMeter from './RelevanceMeter.tsx'
+import JobLink from './JobLink.tsx'
 import AddJobComposer from './AddJobComposer.tsx'
 import SwipeDeck from './SwipeDeck.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
@@ -121,6 +122,7 @@ function JobRow({
             />
             <span className="job-title item-title" style={{ marginLeft: '10px' }}>
               {job.title ?? job.link}
+              <JobLink href={job.link} title={job.title} nested />
             </span>
             <div className="job-meta">
               {job.company && (
@@ -138,7 +140,6 @@ function JobRow({
                 </span>
               )}
               <span>{job.source}</span>
-              <span>evaluated {new Date(job.evaluation.created_at).toLocaleDateString()}</span>
             </div>
           </div>
         </button>
