@@ -375,7 +375,13 @@ function EventRow({
 
   const advance = async () => {
     if (!nextStatus) return
-    const updated = await run(() => applicationsApi.addEvent(application.id, { status: nextStatus.key }))
+    const updated = await run(async () => {
+      const entered = await applicationsApi.addEvent(application.id, { status: nextStatus.key })
+      // Entering the interview stage starts with its first round planned (not held).
+      return nextStatus.key === INTERVIEW_STATUS && entered.planned_events.length === 0
+        ? applicationsApi.setInterviewRounds(application.id, 1)
+        : entered
+    })
     if (updated) onChange(updated)
   }
 
@@ -581,6 +587,18 @@ function PlannedEventRow({
     if (updated) onChange(updated)
   }
 
+  // Before any round is held, the first round's revert leaves the interview stage: back to
+  // Applied, with this round removed.
+  const leaveStage = async () => {
+    if (!window.confirm(`Remove ${event.title ? `the "${event.title}"` : 'this'} round and go back to Applied?`)) return
+    const updated = await run(async () => {
+      await applicationsApi.addEvent(application.id, { status: APPLIED_STATUS })
+      return applicationsApi.removeEvent(application.id, event.id)
+    })
+    if (updated) onChange(updated)
+  }
+  const firstRound = !lastHeld && index === 0
+
   const dropClass = drag?.dropAt ? ` drop-${drag.dropAt}` : ''
   return (
     <li
@@ -638,10 +656,14 @@ function PlannedEventRow({
           <RoundPanel
             holdLabel={`Mark round ${index + 1} as held`}
             revertLabel={
-              lastHeld ? `Undo round ${index}: back to the planned rounds` : 'No held round to undo'
+              lastHeld
+                ? `Undo round ${index}: back to the planned rounds`
+                : firstRound
+                  ? 'Remove this round: back to Applied'
+                  : 'No held round to undo'
             }
             onHold={() => void save({ planned: false })}
-            onRevert={lastHeld ? () => void revert() : undefined}
+            onRevert={lastHeld ? () => void revert() : firstRound ? () => void leaveStage() : undefined}
             busy={busy}
           />
         )}
