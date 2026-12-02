@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { type Application, INTERVIEW_STATUS } from './api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import InterviewProgress from './InterviewProgress.tsx'
+import JobLink from '../jobs/JobLink.tsx'
 import RelevanceMeter from '../jobs/RelevanceMeter.tsx'
 import type { EvaluatedJobDetail } from '../jobs/api.ts'
 import { RowChevron } from '../shell/OpenChevron.tsx'
@@ -31,7 +32,10 @@ export default function ApplicationRow({ application: a, onOpen, onOpenCompany, 
               onRescored={onRescored}
             />
           )}
-          <span className="job-title item-title" style={{ marginLeft: '10px' }}>{a.job.title ?? a.job.link}</span>
+          <span className="job-title item-title" style={{ marginLeft: '10px' }}>
+            {a.job.title ?? a.job.link}
+            <JobLink href={a.job.link} title={a.job.title} nested />
+          </span>
           <div className="job-meta">
             {a.job.company && (
               <span className="job-company">

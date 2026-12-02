@@ -3,6 +3,8 @@ export type NavCounts = {
   /** Undecided relevant jobs (the Jobs inbox). */
   jobs_inbox: number
   applications: number
+  /** Applications shortlisted but not applied to yet. */
+  shortlisted: number
   /** Applications currently in the interview stage. */
   interviews: number
   /** Applications currently with an offer. */
