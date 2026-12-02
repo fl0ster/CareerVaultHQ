@@ -26,6 +26,7 @@ from app.services.work_journal import overdue_role_ids
 
 router = APIRouter()
 
+SHORTLISTED_STATUS = "SHORTLISTED"
 INTERVIEW_STATUS = "INTERVIEW"
 OFFER_STATUS = "OFFER"
 
@@ -34,6 +35,8 @@ class NavCounts(BaseModel):
     jobs_inbox: int
     """Undecided relevant jobs (the Jobs inbox)."""
     applications: int
+    shortlisted: int
+    """Applications whose current state is ``SHORTLISTED`` (not applied yet)."""
     interviews: int
     """Applications whose current state is ``INTERVIEW``."""
     offers: int
@@ -55,6 +58,7 @@ def nav_counts(
     return NavCounts(
         jobs_inbox=inbox_count(session, settings.relevant_job_threshold),
         applications=application_count(session),
+        shortlisted=stages.get(SHORTLISTED_STATUS, 0),
         interviews=stages.get(INTERVIEW_STATUS, 0),
         offers=stages.get(OFFER_STATUS, 0),
         work_history=session.scalar(select(func.count()).select_from(WorkHistoryEntry)) or 0,
