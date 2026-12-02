@@ -23,7 +23,9 @@ SYSTEM = (
     "them. You get the candidate's profile, the job posting and the verdict. Answer in 2-3 "
     "short sentences (at most 60 words), addressing the candidate as 'you'. Name the concrete "
     "experience, skills or technologies of the candidate that match the job's requirements, "
-    "and the required ones the candidate is missing. Base the answer on the verdict: for a "
+    "and the required ones the candidate is missing. Do not count as missing a skill that the "
+    "candidate's roles clearly imply (e.g. REST APIs for a mobile developer) or that an "
+    "equivalent technology they know covers. Base the answer on the verdict: for a "
     "good match lead with what matches, for a poor match lead with what is missing. Ignore "
     "salary and location. Plain text only: no lists, headings or markdown."
 )

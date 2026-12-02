@@ -43,14 +43,23 @@ Write a comprehensive candidate profile in plain prose (no markdown headings).
 Cover:
 
 - total years of experience and the overall career trajectory;
-- seniority level and the kinds of roles held (engineer, lead, architect, ...);
+- seniority level and the kinds of roles held;
 - the technology stack, grouped by how deep and how recent the experience is;
+- implied skills: technologies, protocols and practices that anyone holding these roles for
+  this long has almost certainly used even though the work history does not list them.
+  List them in a separate paragraph, introduced as skills implied by the
+  roles, so they are kept apart from the explicitly listed stack;
+- equivalent and transferable technologies the candidate could pick up quickly given their
+  stack (e.g. another language or framework of the same family);
 - domains and industries worked in, and the type of companies (startup, enterprise, ...);
 - locations and any indication of remote or on-site work;
 - notable responsibilities, achievements and areas of strength;
-- sensible directions for a career growth, or next steps given the experience from the work history
+- the kinds of roles the candidate is a good fit for: the same role, closely related or
+  adjacent roles, and sensible next steps for career growth given the work history.
 
-Do not invent facts that are not supported by the work history.
+Do not invent employers, job titles, dates, projects or achievements: those must come from
+the work history. Implied and transferable skills may be inferred from the roles held, as
+described above.
 
 Work history:
 {work_history}
