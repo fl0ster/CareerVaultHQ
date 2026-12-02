@@ -1068,55 +1068,74 @@ button.detail-back {
   color: var(--text-h);
 }
 
-/* The scrape source as a postmark in the top-left corner, like the sender's stamp on an
- * envelope: faint and tilted, a touch clearer while the card is hovered. */
+/* The scrape source as the card's sender, top left: a little postage stamp (perforated
+ * edge, cancellation waves) and "Sent via <source>" in plain, readable text. */
 .swipe-postmark {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  color: var(--text);
-  opacity: 0.32;
-  transform: rotate(-12deg);
-  transform-origin: 32px 32px;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
   pointer-events: none;
-  transition:
-    opacity var(--t-fast) ease,
-    transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transform: rotate(-2deg);
+  transform-origin: left center;
+}
 
-  svg {
-    display: block;
-    overflow: visible;
-  }
-  .postmark-ring {
+.postmark-stamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  /* A dotted border in the card's colour over the tinted fill reads as perforations. */
+  border: 3px dotted var(--bg);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.postmark-waves {
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  overflow: visible;
+  color: var(--text);
+  opacity: 0.55;
+
+  path {
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.4;
-    &.inner {
-      stroke-dasharray: 2 2.5;
-    }
-  }
-  .postmark-waves path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.2;
+    stroke-width: 1.1;
     stroke-linecap: round;
   }
-  .postmark-text {
-    fill: currentColor;
-    font-size: 7px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-  }
-  .postmark-icon {
-    position: absolute;
-    top: 25px;
-    left: 25px;
-  }
 }
-.swipe-card.top:hover .swipe-postmark {
-  opacity: 0.55;
-  transform: rotate(-8deg);
+
+.postmark-from {
+  display: flex;
+  flex-direction: column;
+  padding-left: 6px;
+  line-height: 1.15;
 }
-.swipe-card.top.dragging .swipe-postmark {
-  opacity: 0.32;
+
+.postmark-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.postmark-source {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* Narrow cards: room above the gauge so the sender line does not run into it. */
+@media (max-width: 600px) {
+  .swipe-card.top {
+    padding-top: 64px;
+  }
 }
