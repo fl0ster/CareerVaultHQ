@@ -1,24 +1,7 @@
-import { RefreshCw } from 'lucide-react'
 import type { FeedStatus } from './feed.ts'
 
 function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : 'never'
-}
-
-/** The "Sync" button of the Jobs toolbar: pulls new postings from the job feed now. */
-export function SyncButton({ running, onSync }: { running: boolean; onSync: () => void }) {
-  return (
-    <button
-      type="button"
-      className="secondary small feed-sync"
-      disabled={running}
-      onClick={onSync}
-      title="Pull new jobs from the job feed now"
-    >
-      <RefreshCw size={14} className={running ? 'spin' : undefined} aria-hidden="true" />
-      {running ? 'Syncing…' : 'Sync'}
-    </button>
-  )
 }
 
 /** Shown under the Jobs toolbar only when the job feed or the last sync has a problem. */

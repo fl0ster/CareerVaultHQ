@@ -27,15 +27,16 @@ import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import { useStuck } from '../shell/useStuck.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
-import { FeedNotice, SyncButton } from './FeedBar.tsx'
+import { FeedNotice } from './FeedBar.tsx'
 import { useFeed } from './feed.ts'
 import { useStoredState } from '../shell/useStoredState.ts'
 
 const PAGE_SIZE = 50
 /** Rows per request while polling for newly scored jobs (the API maximum). */
 const POLL_PAGE_SIZE = 200
-/** How often the tab checks for newly evaluated jobs, in ms. */
-const POLL_INTERVAL = 30_000
+/** How often the tab checks for newly evaluated jobs, in ms. Only a fallback: a change in the
+ * menu's inbox count, focus and visibility changes check right away. */
+const POLL_INTERVAL = 120_000
 const SEARCH_MIN_CHARS = 3
 const SEARCH_DEBOUNCE_MS = 300
 /** How often a manually added job's parse / evaluation is checked, in ms. */
@@ -628,8 +629,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     return () => window.clearInterval(timer)
   }, [hasProcessing, poll])
 
-  // Feed status (shown only when something is wrong) and the Sync button.
-  const feedState = useFeed(poll)
+  // Feed status, shown only when something is wrong. Syncing is automatic (see useFeed).
+  const feedState = useFeed()
 
   const searching = search !== ''
   const inboxIds = new Set(inbox.map((j) => j.id))
@@ -700,7 +701,6 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
-          <SyncButton running={feedState.running} onSync={feedState.sync} />
         </div>
         </div>
 
