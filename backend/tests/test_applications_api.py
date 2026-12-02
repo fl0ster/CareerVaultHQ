@@ -140,11 +140,12 @@ def test_events_notes_and_listing(client, db_session):
     past = (datetime.now(UTC) - timedelta(days=30)).isoformat()
     res = client.post(f"{BASE}/{a_id}/events", json={"status": "OFFER", "occurred_at": past})
     assert res.json()["status"]["key"] == "INTERVIEW"
-    assert res.json()["events"][0]["status"]["key"] == "OFFER"
-    offer_id = res.json()["events"][0]["id"]
+    # Shortlisting stays first, whatever the dates.
+    assert [e["status"]["key"] for e in res.json()["events"]] == ["SHORTLISTED", "OFFER", "INTERVIEW"]
+    offer_id = res.json()["events"][1]["id"]
 
     res = client.patch(f"{BASE}/{a_id}/events/{offer_id}", json={"note": "verbal"})
-    assert res.json()["events"][0]["note"] == "verbal"
+    assert res.json()["events"][1]["note"] == "verbal"
     res = client.delete(f"{BASE}/{a_id}/events/{offer_id}")
     assert len(res.json()["events"]) == 2
     assert client.delete(f"{BASE}/{a_id}/events/{offer_id}").status_code == 404
@@ -536,6 +537,23 @@ def test_entering_the_interview_stage_holds_no_round(client, db_session):
     assert body["status"]["key"] == "APPLIED" and _rounds(body) == (0, ["", ""])
 
 
+def test_undoing_the_first_round_goes_back_to_applied_keeping_the_rounds(client, db_session):
+    # The status history's panel: entering interviews plans round 1 (more may be added);
+    # reverting the first round (none held) goes back to APPLIED with every round kept, and
+    # entering again plans nothing new.
+    app_id = _new_application(client, db_session, "APPLIED", "INTERVIEW")
+    url = f"{BASE}/{app_id}"
+    body = client.patch(url, json={"interview_rounds": 2}).json()
+    assert body["status"]["key"] == "INTERVIEW" and _rounds(body) == (0, ["", ""])
+
+    body = client.post(f"{url}/events", json={"status": "APPLIED"}).json()
+    assert body["status"]["key"] == "APPLIED" and _rounds(body) == (0, ["", ""])
+    assert [e["status"]["key"] for e in body["events"]] == ["SHORTLISTED", "APPLIED"]
+
+    body = client.post(f"{url}/events", json={"status": "INTERVIEW"}).json()
+    assert body["status"]["key"] == "INTERVIEW" and _rounds(body) == (0, ["", ""])
+
+
 def test_picking_applied_again_leaves_the_interview_stage(client, db_session):
     app_id = _new_application(client, db_session, "APPLIED")
     url = f"{BASE}/{app_id}"
@@ -695,29 +713,53 @@ def test_states_cannot_be_dated_before_applied(client, db_session):
     applied_id = next(e["id"] for e in applied.json()["events"] if e["status"]["key"] == "APPLIED")
 
     before = (now - timedelta(days=1)).isoformat()
-    res = client.post(url, json={"status": "INTERVIEW", "occurred_at": before})
-    assert res.status_code == 422
+    assert client.post(url, json={"status": "REJECTED", "occurred_at": before}).status_code == 422
 
     after = (now + timedelta(hours=1)).isoformat()
-    res = client.post(url, json={"status": "INTERVIEW", "occurred_at": after})
+    res = client.post(url, json={"status": "REJECTED", "occurred_at": after})
     assert res.status_code == 201
-    interview_id = next(e["id"] for e in res.json()["events"] if e["status"]["key"] == "INTERVIEW")
+    rejected_id = next(e["id"] for e in res.json()["events"] if e["status"]["key"] == "REJECTED")
 
-    # Moving the interview before APPLIED, or APPLIED after the interview, is refused.
-    assert client.patch(f"{url}/{interview_id}", json={"occurred_at": before}).status_code == 422
+    # Moving the state before APPLIED, or APPLIED after the state, is refused.
+    assert client.patch(f"{url}/{rejected_id}", json={"occurred_at": before}).status_code == 422
     later = (now + timedelta(days=1)).isoformat()
     assert client.patch(f"{url}/{applied_id}", json={"occurred_at": later}).status_code == 422
     keys = [e["status"]["key"] for e in client.get(f"{BASE}/{app_id}").json()["events"]]
-    assert keys == ["SHORTLISTED", "APPLIED", "INTERVIEW"]
+    assert keys == ["SHORTLISTED", "APPLIED", "REJECTED"]
 
 
-def test_rounds_and_applied_cannot_be_dated_before_shortlisted(client, db_session):
+def test_interview_rounds_can_be_dated_any_time(client, db_session):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    url = f"{BASE}/{app_id}/events"
+    now = datetime.now(UTC)
+    client.post(url, json={"status": "APPLIED", "occurred_at": now.isoformat()})
+
+    # Even before shortlisting and applying: still listed after them, and the current state.
+    long_ago = (now - timedelta(days=60)).isoformat()
+    res = client.post(url, json={"status": "INTERVIEW", "occurred_at": long_ago})
+    assert res.status_code == 201
+    body = res.json()
+    assert [e["status"]["key"] for e in body["events"]] == ["SHORTLISTED", "APPLIED", "INTERVIEW"]
+    assert body["status"]["key"] == "INTERVIEW"
+    interview_id = body["events"][-1]["id"]
+
+    # Moving it, or APPLIED after it, is allowed too.
+    assert client.patch(f"{url}/{interview_id}", json={"occurred_at": long_ago}).status_code == 200
+    applied_id = body["events"][1]["id"]
+    later = (now + timedelta(days=1)).isoformat()
+    assert client.patch(f"{url}/{applied_id}", json={"occurred_at": later}).status_code == 200
+    body = client.get(f"{BASE}/{app_id}").json()
+    assert [e["status"]["key"] for e in body["events"]] == ["SHORTLISTED", "APPLIED", "INTERVIEW"]
+    assert body["status"]["key"] == "INTERVIEW"
+
+
+def test_applied_cannot_be_dated_before_shortlisted(client, db_session):
     seed_cv_inputs(client, db_session)
     body = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()
     url = f"{BASE}/{body['id']}/events"
     before = (datetime.now(UTC) - timedelta(days=1)).isoformat()
     assert client.post(url, json={"status": "APPLIED", "occurred_at": before}).status_code == 422
-    assert client.post(url, json={"status": "INTERVIEW", "occurred_at": before}).status_code == 422
 
 
 def test_no_parsed_interview_steps_means_no_planned_rounds(client, db_session):

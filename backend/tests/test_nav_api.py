@@ -10,6 +10,7 @@ def test_counts_are_zero_on_an_empty_database(client):
     assert client.get(URL).json() == {
         "jobs_inbox": 0,
         "applications": 0,
+        "shortlisted": 0,
         "interviews": 0,
         "offers": 0,
         "work_history": 0,
@@ -40,15 +41,18 @@ def test_application_counts_follow_the_current_stage(client, db_session):
     application(0, "APPLIED")
     interview = application(1, "APPLIED", "INTERVIEW")
     application(2, "APPLIED", "INTERVIEW", "OFFER")
+    shortlisted = application(3)
 
     counts = client.get(URL).json()
-    assert (counts["applications"], counts["interviews"], counts["offers"]) == (3, 1, 1)
+    assert (counts["applications"], counts["shortlisted"]) == (4, 1)
+    assert (counts["interviews"], counts["offers"]) == (1, 1)
     # Applications are not inbox jobs.
     assert counts["jobs_inbox"] == 0
 
     client.post(f"{BASE}/{interview}/events", json={"status": "OFFER"})
+    client.post(f"{BASE}/{shortlisted}/events", json={"status": "APPLIED"})
     counts = client.get(URL).json()
-    assert (counts["interviews"], counts["offers"]) == (0, 2)
+    assert (counts["shortlisted"], counts["interviews"], counts["offers"]) == (0, 0, 2)
 
 
 def test_stage_counts_use_the_latest_held_event(client, db_session):

@@ -274,6 +274,10 @@ class WorkHistoryEntry(Base):
     """For a position only: ``TRANSITION_PROMOTION`` or ``TRANSITION_ROLE_CHANGE`` when the role
     continues the candidate's previous position at the same employer (see
     ``app.services.career``); ``None`` for a new employment."""
+    exclude_from_cv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    """Keep the entry off generated CVs (e.g. a private project or a recent course). It still
+    counts as experience and knowledge wherever jobs are scored and matched (see
+    ``app.services.candidate_profile.scoring_entries``)."""
     application_id: Mapped[int | None] = mapped_column(
         ForeignKey("applications.id", ondelete="SET NULL"), unique=True, index=True
     )
@@ -394,11 +398,15 @@ class CandidateProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
-class OpenRouterCall(Base):
-    """One request made to OpenRouter through ``app.services.openrouter``. Every call is
-    recorded, including failed ones, so spend and prompts can be audited."""
+class OpenRouterUsage(Base):
+    """OpenRouter spend summed per UTC hour and per (``source``, ``kind``, ``model``,
+    ``status``). Each call made through ``app.services.openrouter`` adds itself to its row
+    with one upsert (``record_usage``), so the table grows by at most one row per hour and
+    combination; no prompt or response is stored. Replaces the per-call ``openrouter_calls``
+    log, which ``init_db`` drops."""
 
-    __tablename__ = "openrouter_calls"
+    __tablename__ = "openrouter_usage"
+    __table_args__ = (UniqueConstraint("hour", "source", "kind", "model", "status", name="uq_openrouter_usage_bucket"),)
 
     KIND_CHAT = "chat"
     KIND_DECISION = "decision"
@@ -406,26 +414,21 @@ class OpenRouterCall(Base):
     STATUS_FAILED = "failed"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    source: Mapped[str] = mapped_column(String(128), index=True)
-    """Who made the call, e.g. ``api.openrouter.chat`` or ``tasks.parse``."""
-    kind: Mapped[str] = mapped_column(String(16), index=True)
+    hour: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    """Start of the UTC hour the calls were made in."""
+    source: Mapped[str] = mapped_column(String(128))
+    """Who made the calls, e.g. ``api.openrouter.chat`` or ``tasks.parse``."""
+    kind: Mapped[str] = mapped_column(String(16))
     """``chat`` (free text) or ``decision`` (structured JSON)."""
-    model: Mapped[str] = mapped_column(String(128), index=True)
-    status: Mapped[str] = mapped_column(String(16), default=STATUS_OK, index=True)
-    input: Mapped[dict] = mapped_column(JSON)
-    """Request body sent to OpenRouter (messages, response_format, ...)."""
-    output: Mapped[dict | None] = mapped_column(JSON)
-    """Raw response body returned by OpenRouter (``None`` when the request failed)."""
-    cost: Mapped[float | None] = mapped_column(Float)
-    """Cost in USD as reported in ``usage.cost`` by the API."""
-    prompt_tokens: Mapped[int | None] = mapped_column(Integer)
-    completion_tokens: Mapped[int | None] = mapped_column(Integer)
-    total_tokens: Mapped[int | None] = mapped_column(Integer)
-    generation_id: Mapped[str | None] = mapped_column(String(128))
-    """OpenRouter's ``id`` for the completion."""
-    latency_ms: Mapped[int | None] = mapped_column(Integer)
-    error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    model: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(16))
+    """``ok`` or ``failed``."""
+    calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cost: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    """USD, summed from ``usage.cost`` as reported by the API."""
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class JobEvaluation(Base):
@@ -445,10 +448,8 @@ class JobEvaluation(Base):
     )
     match_probability: Mapped[float] = mapped_column(Float, nullable=False)
     """Probability (0-1) that the job is a good match, from the ``noul`` answer."""
-    openrouter_call_id: Mapped[int | None] = mapped_column(
-        ForeignKey("openrouter_calls.id", ondelete="SET NULL"), index=True
-    )
-    """The ``openrouter_calls`` row that produced the score (prompt, cost, raw answer, model)."""
+    model: Mapped[str | None] = mapped_column(String(128))
+    """OpenRouter model that produced the score (``None`` for scores made before it was kept)."""
     explanation: Mapped[str | None] = mapped_column(Text)
     """Short LLM-written reason for the score (matching and missing experience), generated on
     request (``POST /api/jobs/{job_id}/explanation``) and kept with this (job, profile) pair."""
@@ -456,7 +457,6 @@ class JobEvaluation(Base):
 
     job_parse_result: Mapped[JobParseResult] = relationship()
     candidate_profile: Mapped[CandidateProfile] = relationship()
-    openrouter_call: Mapped[OpenRouterCall | None] = relationship()
 
 
 class JobDecision(Base):
@@ -700,13 +700,20 @@ class Application(Base):
         return history[-1] if history else None
 
 
+# Shortlisting and applying always come first, whatever their dates: interview rounds may be
+# dated any time (even before applying), and must not make ``APPLIED`` the current state.
+HISTORY_STAGE_RANK = {"SHORTLISTED": 0, "APPLIED": 1}
+
+
 def _history_key(event: ApplicationEvent) -> tuple:
-    """Oldest first, then by id, even for events whose order changed in memory (a held
-    planned round keeps its old position in ``Application.events`` until reloaded)."""
+    """Shortlisted, then applied, then the rest oldest first, then by id, even for events whose
+    order changed in memory (a held planned round keeps its old position in
+    ``Application.events`` until reloaded)."""
     occurred = event.occurred_at
     if occurred is not None and occurred.tzinfo is not None:
         occurred = occurred.replace(tzinfo=None)
     return (
+        HISTORY_STAGE_RANK.get(event.status.key, len(HISTORY_STAGE_RANK)),
         occurred is None,
         occurred or datetime.min,
         event.id or 0,

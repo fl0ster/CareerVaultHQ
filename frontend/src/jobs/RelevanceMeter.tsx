@@ -110,8 +110,8 @@ type Explanation = { relevance: number; text: string }
 
 /** Small segmented half-gauge for a relevance in [-1, 1]: the threshold is the top of the
  * arc, segments light up from it rightwards above the threshold and leftwards below, and a
- * needle points at the exact value. Any score off the threshold lights at least one segment,
- * so a near-threshold score still reads at a glance. No numbers; those are in the tooltip.
+ * needle points at the exact value. Every score lights at least one segment (a score
+ * exactly at the threshold lights the first one above it), so it still reads at a glance. No numbers; those are in the tooltip.
  * An outdated score is drawn faded over a hatched track; clicking it re-scores the job.
  * Clicking a current score shows a short LLM-written explanation of it. */
 export default function RelevanceMeter({
@@ -163,9 +163,9 @@ export default function RelevanceMeter({
 
   const value = Math.max(-1, Math.min(1, relevance))
   const above = value > 0
-  /** Segments lit on the score's side: at least one for any score off the threshold. */
-  const lit = value === 0 ? 0 : Math.max(1, Math.ceil(Math.abs(value) * SEGMENTS - 1e-9))
-  const litSide = above ? 1 : 0
+  /** Segments lit on the score's side: at least one, even at the threshold (above side). */
+  const lit = Math.max(1, Math.ceil(Math.abs(value) * SEGMENTS - 1e-9))
+  const litSide = value >= 0 ? 1 : 0
   const label = above ? 'Above the relevance threshold' : value < 0 ? 'Below the relevance threshold' : 'At the relevance threshold'
   const score = `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
 
@@ -178,7 +178,7 @@ export default function RelevanceMeter({
       : storedExplanation
 
   const classes = ['relevance']
-  if (above) classes.push('above')
+  if (value >= 0) classes.push('above')
   if (outdated) classes.push('outdated')
   if (running && rescoreMode) classes.push('rescoring')
 

@@ -94,8 +94,8 @@ app/
   integrations/gmail/  Apps Script web app (apps_script.gs, pasted into the monitored Google
                    account) and its HTTP client; setup instructions live in Settings > Gmail monitor
   services/
-    openrouter.py  OpenRouter client (chat completions + Jev decisions); logs every call to
-                   the openrouter_calls table. Routes/tasks use OpenRouterService directly;
+    openrouter.py  OpenRouter client (chat completions + Jev decisions); sums every call into
+                   hourly totals (openrouter_usage). Routes/tasks use OpenRouterService directly;
                    /api/openrouter/* exposes it over HTTP
     companies.py   companies by deterministic id: company_key(name) (shared with the scraper),
                    so feed jobs, manual jobs, the career and e-mails meet on the same rows

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.config import Settings
 from app.llm_calls import ChatCall, DecisionCall
 from app.main import app
-from app.models import OpenRouterCall
+from app.models import OpenRouterUsage
 from app.services.openrouter import (
     OpenRouterError,
     OpenRouterNotConfigured,
@@ -17,6 +17,13 @@ from app.services.openrouter import (
 )
 
 BASE = "/api/openrouter"
+
+
+def _usage(session) -> list[OpenRouterUsage]:
+    """Every ``openrouter_usage`` row, freshly read (other sessions write them)."""
+    session.expire_all()
+    return list(session.scalars(select(OpenRouterUsage).order_by(OpenRouterUsage.id)))
+
 
 TEST_CHAT = ChatCall(key="test_chat", source="tests.chat", model="test/chat-default", purpose="tests", used_in="tests")
 TEST_DECIDE = DecisionCall(
@@ -100,31 +107,41 @@ def test_chat_returns_text_and_records_call(service_factory, db_session, request
         {"role": "user", "content": "hi"},
     ]
 
-    call = db_session.get(OpenRouterCall, result.call_id)
-    assert call.source == "tests.chat"
-    assert call.kind == "chat"
-    assert call.status == "ok"
-    assert call.model == "test/model"  # model as reported by the API
-    assert call.cost == pytest.approx(0.0042)
-    assert call.prompt_tokens == 10 and call.completion_tokens == 5 and call.total_tokens == 15
-    assert call.generation_id == "gen-1"
-    assert call.input["messages"][1]["content"] == "hi"
-    assert call.output["choices"][0]["message"]["content"] == "hello there"
-    assert call.latency_ms is not None
+    [row] = _usage(db_session)
+    assert row.source == "tests.chat"
+    assert row.kind == "chat"
+    assert row.status == "ok"
+    assert row.model == "test/model"  # model as reported by the API
+    assert row.calls == 1
+    assert row.cost == pytest.approx(0.0042)
+    assert row.prompt_tokens == 10 and row.completion_tokens == 5 and row.total_tokens == 15
+    assert row.hour.minute == 0 and row.hour.second == 0 and row.hour.microsecond == 0
+
+
+def test_calls_in_the_same_hour_add_up_in_one_row(service_factory, db_session):
+    service = service_factory(lambda req: httpx.Response(200, json=_completion("x")))
+    service.chat("a", call=TEST_CHAT)
+    service.chat("b", call=TEST_CHAT)
+    service.chat("c", call=TEST_CHAT, source="tests.other")
+
+    rows = _usage(db_session)
+    assert [(r.source, r.calls) for r in rows] == [("tests.chat", 2), ("tests.other", 1)]
+    assert rows[0].cost == pytest.approx(0.0084)
+    assert rows[0].total_tokens == 30
 
 
 def test_chat_uses_the_calls_model_and_source(service_factory, requests_seen, db_session):
     service = service_factory(lambda req: httpx.Response(200, json=_completion("x")))
-    result = service.chat("hi", call=TEST_CHAT)
+    service.chat("hi", call=TEST_CHAT)
     assert json.loads(requests_seen[0].content)["model"] == "test/chat-default"
-    assert db_session.get(OpenRouterCall, result.call_id).source == "tests.chat"
+    assert [r.source for r in _usage(db_session)] == ["tests.chat"]
 
 
 def test_source_override_keeps_the_calls_model(service_factory, requests_seen, db_session):
     service = service_factory(lambda req: httpx.Response(200, json=_completion("x")))
-    result = service.chat("hi", call=TEST_CHAT, source="tests.other")
+    service.chat("hi", call=TEST_CHAT, source="tests.other")
     assert json.loads(requests_seen[0].content)["model"] == "test/chat-default"
-    assert db_session.get(OpenRouterCall, result.call_id).source == "tests.other"
+    assert [r.source for r in _usage(db_session)] == ["tests.other"]
 
 
 def test_call_kind_must_match_the_method(service_factory, db_session):
@@ -133,7 +150,7 @@ def test_call_kind_must_match_the_method(service_factory, db_session):
         service.chat("hi", call=TEST_DECIDE)  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="'chat' call"):
         service.decide(state="x", questions=NOUL_QUESTIONS, call=TEST_CHAT)  # type: ignore[arg-type]
-    assert db_session.scalars(select(OpenRouterCall)).first() is None
+    assert _usage(db_session) == []
 
 
 def test_decide_calls_jev_decisions_api(service_factory, db_session, requests_seen, settings):
@@ -178,15 +195,13 @@ def test_decide_calls_jev_decisions_api(service_factory, db_session, requests_se
     }
     assert "messages" not in body and "usage" not in body
 
-    call = db_session.get(OpenRouterCall, result.call_id)
-    assert call.kind == "decision"
-    assert call.status == "ok"
-    assert call.model == "typesafe/jev-1.13-20260917"
-    assert call.cost == pytest.approx(0.001)
-    assert call.prompt_tokens == 120 and call.completion_tokens == 0 and call.total_tokens == 120
-    assert call.generation_id == "gen-dec-1"
-    assert call.input["questions"] == questions
-    assert call.output["answers"]["is_match"]["noul"] == 0.82
+    [row] = _usage(db_session)
+    assert row.kind == "decision"
+    assert row.status == "ok"
+    assert row.model == "typesafe/jev-1.13-20260917"
+    assert row.calls == 1
+    assert row.cost == pytest.approx(0.001)
+    assert row.prompt_tokens == 120 and row.completion_tokens == 0 and row.total_tokens == 120
 
 
 def test_decide_model_override_and_extra(service_factory, requests_seen):
@@ -216,8 +231,8 @@ def test_decide_without_answers_marks_call_failed(service_factory, db_session):
     service = service_factory(lambda req: httpx.Response(200, json={"id": "x", "usage": {}}))
     with pytest.raises(OpenRouterError, match="no answers"):
         service.decide(state="x", questions=NOUL_QUESTIONS, call=TEST_DECIDE)
-    call = db_session.scalars(select(OpenRouterCall)).one()
-    assert call.status == "failed"
+    [row] = _usage(db_session)
+    assert (row.status, row.calls) == ("failed", 1)
 
 
 def test_decide_requires_questions(service_factory):
@@ -231,10 +246,17 @@ def test_http_error_is_recorded(service_factory, db_session):
     with pytest.raises(OpenRouterError, match="402") as exc_info:
         service.chat("hi", call=TEST_CHAT)
     assert exc_info.value.status_code == 402
-    call = db_session.scalars(select(OpenRouterCall)).one()
-    assert call.status == "failed"
-    assert "Insufficient credits" in call.error
-    assert call.cost is None
+    assert "Insufficient credits" in str(exc_info.value)
+    [row] = _usage(db_session)
+    assert (row.status, row.calls, row.cost) == ("failed", 1, 0)
+    assert row.model == "test/chat-default"  # no response model: the requested one
+
+
+def test_200_with_error_object_is_recorded_as_failed(service_factory, db_session):
+    service = service_factory(lambda req: httpx.Response(200, json={"error": {"message": "provider down"}}))
+    with pytest.raises(OpenRouterError, match="provider down"):
+        service.chat("hi", call=TEST_CHAT)
+    assert [r.status for r in _usage(db_session)] == ["failed"]
 
 
 def test_transport_error_is_recorded(service_factory, db_session):
@@ -244,15 +266,14 @@ def test_transport_error_is_recorded(service_factory, db_session):
     service = service_factory(boom)
     with pytest.raises(OpenRouterError, match="no network"):
         service.chat("hi", call=TEST_CHAT)
-    call = db_session.scalars(select(OpenRouterCall)).one()
-    assert call.status == "failed"
+    assert [r.status for r in _usage(db_session)] == ["failed"]
 
 
 def test_missing_api_key(db_session):
     service = OpenRouterService(db_session, Settings(openrouter_api_key="", cors_origins=[]))
     with pytest.raises(OpenRouterNotConfigured):
         service.chat("hi", call=TEST_CHAT)
-    assert db_session.scalars(select(OpenRouterCall)).first() is None
+    assert _usage(db_session) == []
 
 
 # --- API -------------------------------------------------------------------------------
@@ -278,33 +299,30 @@ def api(client, engine, settings, requests_seen):
     return client
 
 
-def test_post_chat(api, requests_seen):
+def test_post_chat(api, requests_seen, db_session):
     res = api.post(f"{BASE}/chat", json={"prompt": "hello", "model": "a/b"})
     assert res.status_code == 200, res.text
     data = res.json()
     assert data["text"] == "api says hi"
     assert data["usage"]["cost"] == pytest.approx(0.0042)
     assert json.loads(requests_seen[0].content)["model"] == "a/b"
-
-    detail = api.get(f"{BASE}/calls/{data['call_id']}").json()
-    assert detail["source"] == "api.openrouter.chat"
-    assert detail["input"]["messages"][0]["content"] == "hello"
+    assert [r.source for r in _usage(db_session)] == ["api.openrouter.chat"]
 
 
 def test_post_chat_requires_prompt_or_messages(api):
     assert api.post(f"{BASE}/chat", json={}).status_code == 422
 
 
-def test_post_chat_with_messages(api, requests_seen):
+def test_post_chat_with_messages(api, requests_seen, db_session):
     res = api.post(
         f"{BASE}/chat",
         json={"messages": [{"role": "user", "content": "x"}], "source": "frontend"},
     )
     assert res.status_code == 200
-    assert api.get(f"{BASE}/calls/{res.json()['call_id']}").json()["source"] == "frontend"
+    assert [r.source for r in _usage(db_session)] == ["frontend"]
 
 
-def test_post_decide(api, requests_seen):
+def test_post_decide(api, requests_seen, db_session):
     api.state["handler"] = lambda req: httpx.Response(200, json=_decision({"is_match": {"type": "noul", "noul": 0.7}}))
     res = api.post(
         f"{BASE}/decide",
@@ -315,7 +333,7 @@ def test_post_decide(api, requests_seen):
     assert data["answers"]["is_match"]["noul"] == pytest.approx(0.7)
     assert data["usage"]["cost"] == pytest.approx(0.001)
     assert requests_seen[0].url.path == "/api/alpha/decisions"
-    assert api.get(f"{BASE}/calls/{data['call_id']}").json()["source"] == "api.openrouter.decide"
+    assert [r.source for r in _usage(db_session)] == ["api.openrouter.decide"]
 
 
 def test_post_decide_requires_questions(api):
@@ -340,21 +358,8 @@ def test_missing_key_maps_to_503(client, engine):
     assert client.post(f"{BASE}/chat", json={"prompt": "x"}).status_code == 503
 
 
-def test_list_calls_with_filters_and_totals(api):
-    api.post(f"{BASE}/chat", json={"prompt": "1"})
-    api.post(f"{BASE}/chat", json={"prompt": "2", "source": "other"})
-    api.state["handler"] = lambda req: httpx.Response(500, text="boom")
-    api.post(f"{BASE}/chat", json={"prompt": "3"})
-
-    page = api.get(f"{BASE}/calls").json()
-    assert page["total"] == 3
-    assert page["total_cost"] == pytest.approx(0.0084)
-    assert [c["status"] for c in page["items"]] == ["failed", "ok", "ok"]
-
-    assert api.get(f"{BASE}/calls", params={"source": "other"}).json()["total"] == 1
-    assert api.get(f"{BASE}/calls", params={"status": "failed"}).json()["total"] == 1
-    assert api.get(f"{BASE}/calls", params={"kind": "decision"}).json()["total"] == 0
-    assert api.get(f"{BASE}/calls/999").status_code == 404
+def test_per_call_endpoints_are_gone(api):
+    assert api.get(f"{BASE}/calls").status_code in (404, 405)
 
 
 def test_cost_report_series_and_breakdowns(api, db_session):
@@ -365,9 +370,10 @@ def test_cost_report_series_and_breakdowns(api, db_session):
     api.state["handler"] = lambda req: httpx.Response(500, text="boom")
     api.post(f"{BASE}/chat", json={"prompt": "3"})
 
-    # Move the second call two days back so the series spans three daily buckets.
-    calls = db_session.scalars(select(OpenRouterCall).order_by(OpenRouterCall.id)).all()
-    calls[1].created_at = calls[0].created_at.replace(tzinfo=UTC) - timedelta(days=2)
+    # Move the second source's hour two days back so the series spans three daily buckets.
+    rows = _usage(db_session)
+    other = next(r for r in rows if r.source == "other")
+    other.hour = other.hour.replace(tzinfo=UTC) - timedelta(days=2)
     db_session.commit()
 
     report = api.get(f"{BASE}/cost").json()
@@ -397,6 +403,13 @@ def test_cost_report_series_and_breakdowns(api, db_session):
     monthly = api.get(f"{BASE}/cost", params={"granularity": "month"}).json()
     assert len(monthly["series"]) in (1, 2)
     assert monthly["series"][-1]["cumulative_cost"] == pytest.approx(0.0084)
+
+    hourly = api.get(f"{BASE}/cost", params={"since": since, "granularity": "hour"}).json()
+    assert [b["calls"] for b in hourly["series"]] == [2]
+    assert hourly["first_call_at"] == hourly["last_call_at"] == hourly["series"][0]["bucket"]
+    # ``since`` in the middle of an hour still counts that whole hour.
+    mid_hour = (datetime.now(UTC).replace(minute=0, second=0, microsecond=0) + timedelta(minutes=1)).isoformat()
+    assert api.get(f"{BASE}/cost", params={"since": mid_hour}).json()["total_calls"] == 2
 
     empty = api.get(f"{BASE}/cost", params={"source": "nope"}).json()
     assert empty["series"] == [] and empty["first_call_at"] is None

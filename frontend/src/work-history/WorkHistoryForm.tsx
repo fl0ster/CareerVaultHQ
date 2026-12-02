@@ -184,6 +184,18 @@ export default function WorkHistoryForm({ initial, seed, heading, entries, onSub
         </p>
       )}
 
+      <label className="wh-check wh-off-cv-check">
+        <input
+          type="checkbox"
+          checked={draft.exclude_from_cv}
+          onChange={(e) => set('exclude_from_cv', e.target.checked)}
+        />
+        <span>
+          Keep out of CV{' '}
+          <span className="muted">— never listed on a generated CV, but still counts toward job scoring and the technology match</span>
+        </span>
+      </label>
+
       {error && <p className="error">{error}</p>}
 
       <div className="wh-actions">

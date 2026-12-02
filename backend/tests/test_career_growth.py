@@ -213,6 +213,35 @@ def test_technologies_are_matched_against_the_work_history(client, db_session):
     assert tech == {"matched": ["Python", "React.js"], "missing": ["Kafka"]}
 
 
+def test_courses_and_entries_kept_out_of_the_cv_count_toward_the_technology_match(client, db_session):
+    app_id = _offer(client, db_session)
+    application = db_session.get(Application, app_id)
+    application.job_parse_result.technologies = [
+        {"name": "Python", "key": "python"},
+        {"name": "React", "key": "react"},
+        {"name": "Kafka", "key": "kafka"},
+    ]
+    db_session.add_all(
+        [
+            WorkHistoryEntry(
+                date_start=date(2021, 1, 1), employer="Own", role="Side project", tech=["python"], exclude_from_cv=True
+            ),
+            WorkHistoryEntry(
+                kind=WorkHistoryEntry.KIND_CERTIFICATE,
+                date_start=date(2025, 1, 1),
+                employer="",
+                role="React course",
+                tech=["React"],
+                exclude_from_cv=True,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    tech = client.get(f"{BASE}/{app_id}").json()["technologies"]
+    assert tech == {"matched": ["Python", "React"], "missing": ["Kafka"]}
+
+
 def test_parse_reply_accepts_fenced_json_and_whole_floats():
     reply = '```json\n{"score": 7.0, "verdict": "Step up", "recommendation": "Recommended: yes."}\n```'
     assert parse_reply(reply) == {"score": 7, "verdict": "Step up", "recommendation": "Recommended: yes."}

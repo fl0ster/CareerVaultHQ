@@ -16,6 +16,8 @@ type Props = {
   onAccepted: (application: Application) => void
   onOpenCompany: (companyId: string) => void
   onBack: () => void
+  /** The application was deleted from its status history (Shortlisted reverted). */
+  onRemoved?: () => void
   /** The job was re-scored from the relevance meter. */
   onRescored?: (job: EvaluatedJobDetail) => void
 }
@@ -28,6 +30,7 @@ export default function ApplicationView({
   onAccepted,
   onOpenCompany,
   onBack,
+  onRemoved,
   onRescored,
 }: Props) {
   const { job, evaluation } = application
@@ -104,6 +107,7 @@ export default function ApplicationView({
           description={description}
           onChange={onChange}
           onAccepted={onAccepted}
+          onRemoved={onRemoved}
         />
       </div>
     </article>

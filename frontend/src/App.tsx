@@ -123,7 +123,7 @@ function App() {
   const detailOf = (id: PageId) => (route.page === id ? route.detail : null)
 
   // A change in the counts (possibly made by a background task) also refreshes the open list.
-  const countsVersion = counts ? `${counts.applications}/${counts.interviews}/${counts.offers}` : ''
+  const countsVersion = counts ? `${counts.applications}/${counts.shortlisted}/${counts.interviews}/${counts.offers}` : ''
   /** Only the page on screen is created; entering a page mounts it, so it always loads fresh. */
   const renderPage = (id: PageId): ReactNode => {
     switch (id) {
@@ -211,6 +211,7 @@ function App() {
         onOpenSettings={() => navigate(settingsTab)}
         badges={{
           jobs: { count: jobsInbox, title: `${jobsInbox} relevant jobs to review`, magpie: true },
+          applications: { count: counts?.shortlisted ?? 0, title: 'Shortlisted, not applied yet' },
           interviews: { count: counts?.interviews ?? 0, title: 'Applications in the interview stage' },
           offers: { count: counts?.offers ?? 0, title: 'Applications with an offer' },
           employment: {

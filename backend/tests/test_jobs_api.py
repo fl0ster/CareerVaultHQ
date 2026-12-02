@@ -11,7 +11,6 @@ from app.models import (
     Job,
     JobEvaluation,
     JobParseResult,
-    OpenRouterCall,
     ScrapeRun,
     WorkHistoryEntry,
 )
@@ -37,10 +36,6 @@ def seed(db_session, n: int) -> ScrapeRun:
     return run
 
 
-def _call() -> OpenRouterCall:
-    return OpenRouterCall(source="tests", kind=OpenRouterCall.KIND_DECISION, model="m", input={})
-
-
 def seed_evaluated(db_session, n: int) -> tuple[CandidateProfile, CandidateProfile]:
     """``n`` jobs, all parsed, scored against an old and a new profile. Job ``i`` scores
     ``i / n`` against the new profile and ``0.5`` against the old one. The last job is
@@ -63,7 +58,7 @@ def seed_evaluated(db_session, n: int) -> tuple[CandidateProfile, CandidateProfi
                     job_parse_result_id=parsed.id,
                     candidate_profile_id=old.id,
                     match_probability=0.5,
-                    openrouter_call=_call(),
+                    model="m",
                 )
             )
             db_session.add(
@@ -71,7 +66,7 @@ def seed_evaluated(db_session, n: int) -> tuple[CandidateProfile, CandidateProfi
                     job_parse_result_id=parsed.id,
                     candidate_profile_id=new.id,
                     match_probability=i / n,
-                    openrouter_call=_call(),
+                    model="m",
                 )
             )
     db_session.commit()
@@ -168,12 +163,15 @@ def test_get_job_unparsed_is_404(client, db_session):
 # --- inbox / feed / decisions --------------------------------------------------------
 
 
-def test_inbox_lists_undecided_relevant_jobs_best_first(client, db_session):
+def test_inbox_lists_undecided_relevant_jobs_oldest_first(client, db_session):
     seed_evaluated(db_session, 10)  # new-profile scores 0.0 .. 0.8; threshold 0.6
 
     body = client.get("/api/jobs/inbox").json()
     assert body["count"] == 3
-    assert [i["evaluation"]["match_probability"] for i in body["items"]] == [0.8, 0.7, 0.6]
+    # Oldest job first, whatever the score, so new jobs never shift the rows above them.
+    assert [i["evaluation"]["match_probability"] for i in body["items"]] == [0.6, 0.7, 0.8]
+    ids = [i["id"] for i in body["items"]]
+    assert ids == sorted(ids)
     assert all(i["decision"] is None for i in body["items"])
 
     feed = client.get("/api/jobs/feed").json()
@@ -181,6 +179,19 @@ def test_inbox_lists_undecided_relevant_jobs_best_first(client, db_session):
     ids = [i["evaluation"]["id"] for i in feed["items"]]
     assert ids == sorted(ids, reverse=True)
     assert feed["has_more"] is False
+
+
+def test_inbox_includes_parsed_salary_and_work_mode(client, db_session):
+    seed_evaluated(db_session, 10)
+    top = db_session.query(JobParseResult).order_by(JobParseResult.id.desc()).offset(1).first()  # best score
+    top.salary = {"min": 15000, "max": 20000, "currency": "PLN", "period": "month", "gross": True, "raw": "x"}
+    top.work_mode = "remote"
+    db_session.commit()
+
+    items = client.get("/api/jobs/inbox").json()["items"]
+    assert items[-1]["work_mode"] == "remote"
+    assert items[-1]["salary"]["min"] == 15000 and items[-1]["salary"]["currency"] == "PLN"
+    assert items[0]["salary"] is None and items[0]["work_mode"] is None
 
 
 def test_decisions_move_jobs_from_inbox_to_feed(client, db_session):
@@ -265,7 +276,7 @@ def _score(db_session, job_id: int, profile: CandidateProfile, probability: floa
         job_parse_result_id=parsed.id,
         candidate_profile_id=profile.id,
         match_probability=probability,
-        openrouter_call=_call(),
+        model="m",
     )
     db_session.add(evaluation)
     db_session.commit()
@@ -380,7 +391,7 @@ def test_jobs_fall_back_to_the_newest_evaluation_of_an_older_profile(client, db_
             job_parse_result_id=last.id,
             candidate_profile_id=old.id,
             match_probability=0.9,
-            openrouter_call=_call(),
+            model="m",
         )
     )
     db_session.commit()
@@ -415,7 +426,7 @@ def _seed_outdated(db_session) -> tuple[JobParseResult, JobParseResult, Candidat
             job_parse_result_id=parsed[-1].id,
             candidate_profile_id=old.id,
             match_probability=0.9,
-            openrouter_call=_call(),
+            model="m",
         )
     )
     db_session.commit()

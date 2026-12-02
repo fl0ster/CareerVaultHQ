@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from functools import lru_cache
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from careervault_scraper.config import get_settings
-from careervault_scraper.store import Base
+from careervault_scraper.store import Base, Run
 
 
 def make_engine(url: str) -> Engine:
@@ -37,4 +38,16 @@ def session_factory() -> sessionmaker[Session]:
 
 
 def init_db(engine: Engine | None = None) -> None:
-    Base.metadata.create_all(engine or get_engine())
+    """Create the schema, add columns newer than an existing database, and fail the runs a
+    restart interrupted (they would otherwise stay ``running`` forever)."""
+    engine = engine or get_engine()
+    Base.metadata.create_all(engine)
+    columns = {column["name"] for column in inspect(engine).get_columns("runs")}
+    with engine.begin() as conn:
+        if "unfetched_count" not in columns:
+            conn.execute(text("ALTER TABLE runs ADD COLUMN unfetched_count INTEGER NOT NULL DEFAULT 0"))
+        conn.execute(
+            update(Run)
+            .where(Run.status == "running")
+            .values(status="failed", error="interrupted (the scraper restarted)", finished_at=datetime.now(UTC))
+        )

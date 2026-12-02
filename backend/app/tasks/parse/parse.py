@@ -72,7 +72,7 @@ def extract_interview_steps(
     private: bool = False,
 ) -> InterviewStepsResult:
     """``careervault_jobparse.enrich.extract_interview_steps`` through the app's
-    ``OpenRouterService`` (its models and ``openrouter_calls`` log)."""
+    ``OpenRouterService`` (its models and ``openrouter_usage`` totals)."""
     return _extract_interview_steps(OpenRouterLlm(service), text, source=source, private=private)
 
 

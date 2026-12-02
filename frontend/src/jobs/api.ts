@@ -1,3 +1,5 @@
+import type { Salary, WorkMode } from '../applications/api.ts'
+
 const API = '/api/jobs'
 
 /** Fired on `window` when a job leaves or enters the inbox here (a decision, a re-score, a
@@ -40,11 +42,15 @@ export type EvaluatedJob = {
   application_id: number | null
   /** The user's call on the Jobs tab; `null` while undecided. */
   decision: JobDecision | null
+  /** Salary found by parsing the job, `null` when none was found. */
+  salary: Salary | null
+  /** `remote` / `hybrid` / `office` found by parsing the job, if any. */
+  work_mode: WorkMode | null
 }
 
 export type JobDecision = 'accepted' | 'rejected'
 
-/** Undecided relevant jobs, best match first. */
+/** Undecided relevant jobs, oldest job first (new ones land at the bottom). */
 export type JobInbox = {
   items: EvaluatedJob[]
   count: number

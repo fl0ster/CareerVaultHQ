@@ -54,6 +54,8 @@ export type WorkHistoryEntry = {
   last_journal_on: string | null
   /** A current position without a journal note for a week. */
   journal_overdue: boolean
+  /** Kept off generated CVs; still counts toward job scoring and the technology match. */
+  exclude_from_cv: boolean
 }
 
 export type WorkHistoryInput = Omit<
@@ -87,6 +89,8 @@ export type WorkHistoryExport = {
   context: string | null
   /** Missing in older exports: a new employment. */
   transition?: Transition | null
+  /** Missing in older exports: listed on CVs. */
+  exclude_from_cv?: boolean
 }
 
 async function parse<T>(res: Response): Promise<T> {

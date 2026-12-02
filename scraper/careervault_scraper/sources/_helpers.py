@@ -7,6 +7,7 @@ import html
 import json
 import re
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 
 from bs4 import BeautifulSoup, NavigableString
 
@@ -84,15 +85,76 @@ def join_fields(fields: list[tuple[str, object]]) -> str:
     return "\n".join(lines)
 
 
+# --- cached page data -------------------------------------------------------------------
+# A source's parse_<field>(html) hooks are called one after another with the same page, so
+# the helpers below cache what they extract (keyed by the page text): each page is scanned
+# and its JSON decoded once, however many fields a source picks out of it. The returned
+# objects are shared between calls: read them, never modify them.
+
+_PAGE_CACHE = 8
+"""Pages each helper remembers (the pipeline parses one page at a time)."""
+
+_SCRIPT_RE = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.S | re.I)
+_ATTR_RE = re.compile(r"""([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?""")
+
+
+@lru_cache(maxsize=_PAGE_CACHE)
+def page_scripts(html: str) -> tuple[tuple[dict[str, str], str], ...]:
+    """Every ``<script>`` of the page as ``(attributes, text)``, attribute names lowercased.
+    A regex scan: much cheaper than parsing a large page with BeautifulSoup."""
+    scripts = []
+    for match in _SCRIPT_RE.finditer(html):
+        attrs = {
+            name.lower(): _unescape_attr("".join(values))  # one of the three value forms matched
+            for name, *values in _ATTR_RE.findall(match.group(1))
+        }
+        scripts.append((attrs, match.group(2)))
+    return tuple(scripts)
+
+
+def _unescape_attr(value: str) -> str:
+    return html.unescape(value) if "&" in value else value
+
+
+@lru_cache(maxsize=_PAGE_CACHE)
+def script_json(html: str, script_id: str):
+    """The JSON in the page's ``<script id="<script_id>">`` (``__NEXT_DATA__``, Angular's
+    ``serverApp-state``); ``None`` when there is no such script or it is not JSON."""
+    for attrs, text in page_scripts(html):
+        if attrs.get("id") == script_id:
+            try:
+                return json.loads(text)
+            except ValueError:
+                return None
+    return None
+
+
+def next_data_props(html: str) -> dict:
+    """``props.pageProps`` of a Next.js page's ``__NEXT_DATA__``; ``{}`` when absent."""
+    data = script_json(html, "__NEXT_DATA__")
+    if not isinstance(data, dict):
+        return {}
+    props = (data.get("props") or {}).get("pageProps")
+    return props if isinstance(props, dict) else {}
+
+
+@lru_cache(maxsize=_PAGE_CACHE)
+def rsc_payload(html: str) -> str:
+    """``decode_rsc(html)``, decoded once per page."""
+    return decode_rsc(html)
+
+
+@lru_cache(maxsize=_PAGE_CACHE)
 def jsonld_jobposting(html: str) -> dict | None:
     """Return the first schema.org JobPosting object embedded in the page."""
-    soup = BeautifulSoup(html, "html.parser")
-    for script in soup.find_all("script", type="application/ld+json"):
-        try:
-            data = json.loads(script.string or "")
-        except (TypeError, ValueError):
+    for attrs, text in page_scripts(html):
+        if attrs.get("type") != "application/ld+json":
             continue
-        items = data if isinstance(data, list) else [data]
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue
+        items = list(data) if isinstance(data, list) else [data]
         for item in items:
             if isinstance(item, dict) and "@graph" in item:
                 items.extend(g for g in item["@graph"] if isinstance(g, dict))
@@ -224,6 +286,7 @@ def decode_rsc(html: str) -> str:
     return "\n".join(parts)
 
 
+@lru_cache(maxsize=_PAGE_CACHE)
 def rsc_object(payload: str, prefix: str) -> dict:
     """The first JSON object in a decoded RSC payload that starts with ``prefix``
     (e.g. ``'{"offers":['``); ``{}`` when absent or malformed."""

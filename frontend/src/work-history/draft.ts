@@ -15,6 +15,8 @@ export type Draft = {
   context: string
   /** A promotion / role change within the employer of the previous position; '' for a new employment. */
   transition: '' | Transition
+  /** Keep the entry off generated CVs (it still counts toward job scoring). */
+  exclude_from_cv: boolean
 }
 
 export function toDraft(entry?: WorkHistoryEntry): Draft {
@@ -29,6 +31,7 @@ export function toDraft(entry?: WorkHistoryEntry): Draft {
     tech: entry?.tech.join(', ') ?? '',
     context: entry?.context ?? '',
     transition: entry?.transition ?? '',
+    exclude_from_cv: entry?.exclude_from_cv ?? false,
   }
 }
 
@@ -67,6 +70,7 @@ export function toInput(d: Draft): WorkHistoryInput {
     tech: info.showTech ? d.tech.split(/[,\n]/).map((t) => t.trim()).filter(Boolean) : [],
     context: d.context.trim() || null,
     transition: d.kind === 'job' && d.transition ? d.transition : null,
+    exclude_from_cv: d.exclude_from_cv,
   }
 }
 

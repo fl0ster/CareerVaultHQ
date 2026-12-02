@@ -1,6 +1,6 @@
-"""OpenRouter: free-text chat (``POST /chat``), Jev decisions (``POST /decide``),
-the audit log of every call made through ``app.services.openrouter``
-(``GET /calls``, ``GET /calls/{id}``) and spend aggregates for the Cost page (``GET /cost``).
+"""OpenRouter: free-text chat (``POST /chat``), Jev decisions (``POST /decide``) and
+spend aggregates for the Cost page (``GET /cost``), read from the hourly totals that
+``app.services.openrouter`` keeps in ``openrouter_usage``.
 
 Other routes/tasks should not go through HTTP; they use ``OpenRouterService`` directly.
 """
@@ -12,13 +12,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from pydantic import BaseModel, Field
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from app import llm_calls
 from app.db import get_session
-from app.models import OpenRouterCall
+from app.models import OpenRouterUsage
 from app.services.openrouter import (
     OpenRouterError,
     OpenRouterNotConfigured,
@@ -60,7 +60,6 @@ class ChatRequest(_RequestBase):
 
 
 class ChatResponse(BaseModel):
-    call_id: int
     model: str
     text: str
     usage: UsageOut
@@ -81,39 +80,9 @@ class DecideRequest(BaseModel):
 
 
 class DecideResponse(BaseModel):
-    call_id: int
     model: str
     answers: dict[str, dict[str, Any]]
     usage: UsageOut
-
-
-class OpenRouterCallOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    source: str
-    kind: str
-    model: str
-    status: str
-    cost: float | None
-    prompt_tokens: int | None
-    completion_tokens: int | None
-    total_tokens: int | None
-    generation_id: str | None
-    latency_ms: int | None
-    error: str | None
-    created_at: datetime
-
-
-class OpenRouterCallDetailOut(OpenRouterCallOut):
-    input: dict[str, Any]
-    output: dict[str, Any] | None
-
-
-class OpenRouterCallsPage(BaseModel):
-    total: int
-    total_cost: float
-    items: list[OpenRouterCallOut]
 
 
 Granularity = Literal["hour", "day", "week", "month"]
@@ -137,7 +106,7 @@ class CostBreakdown(BaseModel):
 
 
 class CostFacets(BaseModel):
-    """Distinct values across *all* calls, for the filter controls."""
+    """Distinct values across *all* recorded usage, for the filter controls."""
 
     sources: list[str]
     models: list[str]
@@ -152,7 +121,9 @@ class CostReport(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     first_call_at: datetime | None
+    """Start of the UTC hour of the first call (usage is kept per hour)."""
     last_call_at: datetime | None
+    """Start of the UTC hour of the last call."""
     granularity: Granularity
     series: list[CostBucket]
     by_source: list[CostBreakdown]
@@ -196,7 +167,6 @@ def chat(payload: ChatRequest, service: Annotated[OpenRouterService, Depends(get
     except OpenRouterError as exc:
         raise _http_error(exc) from exc
     return ChatResponse(
-        call_id=result.call_id,
         model=result.model,
         text=result.text,
         usage=_usage(result.usage),
@@ -217,41 +187,9 @@ def decide(payload: DecideRequest, service: Annotated[OpenRouterService, Depends
     except OpenRouterError as exc:
         raise _http_error(exc) from exc
     return DecideResponse(
-        call_id=result.call_id,
         model=result.model,
         answers=result.answers,
         usage=_usage(result.usage),
-    )
-
-
-@router.get("/calls", response_model=OpenRouterCallsPage)
-def list_calls(
-    session: Annotated[Session, Depends(get_session)],
-    source: str | None = None,
-    kind: str | None = None,
-    status_: Annotated[str | None, Query(alias="status")] = None,
-    limit: int = Query(default=50, ge=1, le=500),
-    offset: int = Query(default=0, ge=0),
-) -> OpenRouterCallsPage:
-    """Calls newest first, with the total count and summed cost of the filtered set."""
-    filters = []
-    if source:
-        filters.append(OpenRouterCall.source == source)
-    if kind:
-        filters.append(OpenRouterCall.kind == kind)
-    if status_:
-        filters.append(OpenRouterCall.status == status_)
-
-    total, total_cost = session.execute(
-        select(func.count(OpenRouterCall.id), func.coalesce(func.sum(OpenRouterCall.cost), 0.0)).where(*filters)
-    ).one()
-    items = session.scalars(
-        select(OpenRouterCall).where(*filters).order_by(OpenRouterCall.id.desc()).limit(limit).offset(offset)
-    ).all()
-    return OpenRouterCallsPage(
-        total=total,
-        total_cost=float(total_cost),
-        items=[OpenRouterCallOut.model_validate(c) for c in items],
     )
 
 
@@ -268,19 +206,25 @@ def _bucket_start(ts: datetime, granularity: Granularity) -> datetime:
     return ts.replace(day=1)
 
 
-def _breakdown(rows: list[OpenRouterCall], key: str) -> list[CostBreakdown]:
-    groups: dict[str, list[OpenRouterCall]] = defaultdict(list)
-    for row in rows:
-        groups[getattr(row, key)].append(row)
-    out = [
-        CostBreakdown(
-            key=k,
-            cost=sum(r.cost or 0.0 for r in rs),
-            calls=len(rs),
-            total_tokens=sum(r.total_tokens or 0 for r in rs),
-        )
-        for k, rs in groups.items()
-    ]
+def _next_bucket(start: datetime, granularity: Granularity) -> datetime:
+    if granularity == "hour":
+        return start + timedelta(hours=1)
+    if granularity == "day":
+        return start + timedelta(days=1)
+    if granularity == "week":
+        return start + timedelta(weeks=1)
+    year, month = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+    return start.replace(year=year, month=month)
+
+
+_COST = func.coalesce(func.sum(OpenRouterUsage.cost), 0.0)
+_CALLS = func.coalesce(func.sum(OpenRouterUsage.calls), 0)
+_TOKENS = func.coalesce(func.sum(OpenRouterUsage.total_tokens), 0)
+
+
+def _breakdown(session: Session, filters: list[ColumnElement[bool]], column) -> list[CostBreakdown]:
+    rows = session.execute(select(column, _COST, _CALLS, _TOKENS).where(*filters).group_by(column)).all()
+    out = [CostBreakdown(key=key, cost=cost, calls=calls, total_tokens=tokens) for key, cost, calls, tokens in rows]
     return sorted(out, key=lambda b: (-b.cost, -b.calls, b.key))
 
 
@@ -300,87 +244,76 @@ def cost_report(
     granularity: Granularity = "day",
 ) -> CostReport:
     """Spend of the filtered calls: totals, a time series with a running cumulative
-    cost, and breakdowns by source / model / kind. Buckets are UTC; empty buckets
-    between the first and last call are included so charts have a regular axis.
+    cost, and breakdowns by source / model / kind. Usage is kept per UTC hour, so
+    ``since`` / ``until`` have hour precision (``since`` includes its whole hour) and so do
+    the buckets; empty buckets between the first and last call are included so charts have
+    a regular axis. Everything is summed in SQL over the small ``openrouter_usage`` table.
     """
-    filters = []
+    filters: list[ColumnElement[bool]] = []
     if source:
-        filters.append(OpenRouterCall.source == source)
+        filters.append(OpenRouterUsage.source == source)
     if kind:
-        filters.append(OpenRouterCall.kind == kind)
+        filters.append(OpenRouterUsage.kind == kind)
     if model:
-        filters.append(OpenRouterCall.model == model)
+        filters.append(OpenRouterUsage.model == model)
     if status_:
-        filters.append(OpenRouterCall.status == status_)
+        filters.append(OpenRouterUsage.status == status_)
     if since:
-        filters.append(OpenRouterCall.created_at >= since)
+        filters.append(OpenRouterUsage.hour >= _bucket_start(since, "hour"))
     if until:
-        filters.append(OpenRouterCall.created_at < until)
+        filters.append(OpenRouterUsage.hour < until)
 
-    # The audit log is small (one row per LLM call), so bucketing in Python keeps the
+    totals = session.execute(
+        select(
+            _COST,
+            _CALLS,
+            _TOKENS,
+            func.coalesce(func.sum(OpenRouterUsage.prompt_tokens), 0),
+            func.coalesce(func.sum(OpenRouterUsage.completion_tokens), 0),
+            func.min(OpenRouterUsage.hour),
+            func.max(OpenRouterUsage.hour),
+        ).where(*filters)
+    ).one()
+    total_cost, total_calls, total_tokens, prompt_tokens, completion_tokens, first, last = totals
+
+    # One row per hour from SQL; folding hours into days/weeks/months in Python keeps the
     # date math portable across SQLite and Postgres.
-    rows = list(session.scalars(select(OpenRouterCall).where(*filters).order_by(OpenRouterCall.created_at)).all())
-
-    per_bucket: dict[datetime, list[OpenRouterCall]] = defaultdict(list)
-    for row in rows:
-        per_bucket[_bucket_start(row.created_at, granularity)].append(row)
+    per_bucket: dict[datetime, list[float]] = defaultdict(lambda: [0.0, 0, 0])
+    hourly = select(OpenRouterUsage.hour, _COST, _CALLS, _TOKENS).where(*filters).group_by(OpenRouterUsage.hour)
+    for hour, cost, calls, tokens in session.execute(hourly):
+        bucket = per_bucket[_bucket_start(hour, granularity)]
+        bucket[0] += cost
+        bucket[1] += calls
+        bucket[2] += tokens
 
     series: list[CostBucket] = []
     if per_bucket:
         running = 0.0
         current = min(per_bucket)
-        last = max(per_bucket)
-        while current <= last:
-            in_bucket = per_bucket.get(current, [])
-            cost = sum(r.cost or 0.0 for r in in_bucket)
+        end = max(per_bucket)
+        while current <= end:
+            cost, calls, tokens = per_bucket.get(current, (0.0, 0, 0))
             running += cost
-            series.append(
-                CostBucket(
-                    bucket=current,
-                    cost=cost,
-                    cumulative_cost=running,
-                    calls=len(in_bucket),
-                    total_tokens=sum(r.total_tokens or 0 for r in in_bucket),
-                )
-            )
+            series.append(CostBucket(bucket=current, cost=cost, cumulative_cost=running, calls=calls, total_tokens=tokens))
             current = _next_bucket(current, granularity)
 
     return CostReport(
-        total_cost=sum(r.cost or 0.0 for r in rows),
-        total_calls=len(rows),
-        total_tokens=sum(r.total_tokens or 0 for r in rows),
-        prompt_tokens=sum(r.prompt_tokens or 0 for r in rows),
-        completion_tokens=sum(r.completion_tokens or 0 for r in rows),
-        first_call_at=rows[0].created_at if rows else None,
-        last_call_at=rows[-1].created_at if rows else None,
+        total_cost=total_cost,
+        total_calls=total_calls,
+        total_tokens=total_tokens,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        first_call_at=_bucket_start(first, "hour") if first else None,
+        last_call_at=_bucket_start(last, "hour") if last else None,
         granularity=granularity,
         series=series,
-        by_source=_breakdown(rows, "source"),
-        by_model=_breakdown(rows, "model"),
-        by_kind=_breakdown(rows, "kind"),
+        by_source=_breakdown(session, filters, OpenRouterUsage.source),
+        by_model=_breakdown(session, filters, OpenRouterUsage.model),
+        by_kind=_breakdown(session, filters, OpenRouterUsage.kind),
         facets=CostFacets(
-            sources=_distinct(session, OpenRouterCall.source),
-            models=_distinct(session, OpenRouterCall.model),
-            kinds=_distinct(session, OpenRouterCall.kind),
-            statuses=_distinct(session, OpenRouterCall.status),
+            sources=_distinct(session, OpenRouterUsage.source),
+            models=_distinct(session, OpenRouterUsage.model),
+            kinds=_distinct(session, OpenRouterUsage.kind),
+            statuses=_distinct(session, OpenRouterUsage.status),
         ),
     )
-
-
-def _next_bucket(start: datetime, granularity: Granularity) -> datetime:
-    if granularity == "hour":
-        return start + timedelta(hours=1)
-    if granularity == "day":
-        return start + timedelta(days=1)
-    if granularity == "week":
-        return start + timedelta(weeks=1)
-    year, month = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
-    return start.replace(year=year, month=month)
-
-
-@router.get("/calls/{call_id}", response_model=OpenRouterCallDetailOut)
-def get_call(call_id: int, session: Annotated[Session, Depends(get_session)]) -> OpenRouterCall:
-    call = session.get(OpenRouterCall, call_id)
-    if call is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown openrouter call")
-    return call
