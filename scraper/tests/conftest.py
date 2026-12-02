@@ -27,6 +27,14 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         cached.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def no_page_delay(monkeypatch: pytest.MonkeyPatch):
+    """Tests do not pace job-page fetches."""
+    from careervault_scraper import pipeline
+
+    monkeypatch.setattr(pipeline, "PAGE_DELAY", 0)
+
+
 @pytest.fixture
 def session():
     with db.session_factory()() as s:

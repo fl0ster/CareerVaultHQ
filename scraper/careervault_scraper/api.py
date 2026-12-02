@@ -175,6 +175,7 @@ class RunOut(BaseModel):
     scraped_count: int
     new_count: int
     duplicate_count: int
+    unfetched_count: int
     error: str | None
 
 
@@ -382,6 +383,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 scraped_count=r.scraped_count,
                 new_count=r.new_count,
                 duplicate_count=r.duplicate_count,
+                unfetched_count=r.unfetched_count or 0,
                 error=r.error,
             )
             for r in runs

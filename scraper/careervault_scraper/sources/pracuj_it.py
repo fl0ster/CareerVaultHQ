@@ -10,6 +10,7 @@ groups offers published in several cities (50 groups per page, ``&pn=<n>``); off
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 
 import httpx
 from bs4 import BeautifulSoup
@@ -30,6 +31,7 @@ MAX_PAGES = 20
 _WORK_MODE_WORDS = {"home-office": "remote", "hybrid": "hybrid", "full-office": "onsite"}
 
 
+@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def _queries(html: str) -> list[dict]:
     """``state.data`` of every react-query query embedded in a page."""
     script = BeautifulSoup(html, "html.parser").find("script", id="__NEXT_DATA__")

@@ -87,6 +87,8 @@ class Run(Base):
     scraped_count: Mapped[int] = mapped_column(Integer, default=0)
     new_count: Mapped[int] = mapped_column(Integer, default=0)
     duplicate_count: Mapped[int] = mapped_column(Integer, default=0)
+    unfetched_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    """New links whose page could not be fetched (rate limit, errors): retried next run."""
     error: Mapped[str | None] = mapped_column(Text)
 
 

@@ -7,6 +7,7 @@ import html
 import json
 import re
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 
 from bs4 import BeautifulSoup, NavigableString
 
@@ -84,6 +85,7 @@ def join_fields(fields: list[tuple[str, object]]) -> str:
     return "\n".join(lines)
 
 
+@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def jsonld_jobposting(html: str) -> dict | None:
     """Return the first schema.org JobPosting object embedded in the page."""
     soup = BeautifulSoup(html, "html.parser")

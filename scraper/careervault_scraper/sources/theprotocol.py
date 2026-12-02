@@ -8,6 +8,7 @@ offer pages the offer with the section model shared with pracuj.pl).
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 
 import httpx
 from bs4 import BeautifulSoup
@@ -28,6 +29,7 @@ MAX_PAGES = 20
 _WORK_MODE_WORDS = {"home-office": "remote", "hybrid": "hybrid", "full-office": "onsite"}
 
 
+@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def _next_data(html: str) -> dict:
     script = BeautifulSoup(html, "html.parser").find("script", id="__NEXT_DATA__")
     if not script:

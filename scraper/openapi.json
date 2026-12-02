@@ -510,6 +510,10 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "unfetched_count": {
+            "title": "Unfetched Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -521,6 +525,7 @@
           "scraped_count",
           "new_count",
           "duplicate_count",
+          "unfetched_count",
           "error"
         ],
         "title": "RunOut",

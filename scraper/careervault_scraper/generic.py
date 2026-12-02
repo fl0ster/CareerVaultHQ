@@ -9,6 +9,7 @@ the page, then ``<h1>`` / OpenGraph / ``<title>`` for the title and the main con
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from bs4 import BeautifulSoup
 from careervault_jobparse.text.salary import salary_from_jobposting, salary_from_text
@@ -64,6 +65,7 @@ def parse_company(html: str) -> str:
     return _meta(BeautifulSoup(html, "html.parser"), "og:site_name")
 
 
+@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def parse_description(html: str) -> str:
     ld = jsonld_jobposting(html)
     if ld:

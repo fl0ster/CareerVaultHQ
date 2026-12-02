@@ -27,6 +27,10 @@ Optional:
   e.g. ``_helpers.jobposting_page`` built from API data. ``""`` (or raising) leaves
   the link unfetched, so it is retried on the next run. Scrapes only: ``POST
   /v1/extract`` always fetches the user's URL through ``safe_fetch``
+- ``JOB_PAGE_DELAY: float`` - seconds the pipeline waits between two job-page fetches
+  (default ``careervault_scraper.pipeline.PAGE_DELAY``); ``0`` when ``fetch_page`` needs
+  no pacing. A page answered with HTTP 429 (``fetch.RateLimited``, or an
+  ``httpx.HTTPStatusError`` raised by ``fetch_page``) stops the run's page fetching
 - ``fetch_description(url) -> str`` - when an API is better than HTML (``POST
   /v1/extract`` only)
 - ``parse_salary(html) -> dict | None`` - see ``careervault_jobparse.text.salary``; without

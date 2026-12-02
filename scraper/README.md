@@ -43,7 +43,7 @@ and `arm/v7`.
 - **Sources:** turn scheduled scrapes on or off, set a source's interval (empty uses the default),
   "Run now" (it also runs a disabled source and ignores `SCRAPER_ALLOW_RUN_NOW`), health, and
   last and next runs.
-- **Recent runs:** status, duration, listed, new and known counts, and errors.
+- **Recent runs:** status, duration, listed, new, known and unfetched counts (updated while a run is going), and errors.
 - **Service:** the effective settings and feed size. Secrets appear only as "set" or "not set".
   These settings come from the environment, so change them there and restart.
 

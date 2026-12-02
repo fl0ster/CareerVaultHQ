@@ -7,6 +7,8 @@ full offer object (skills, salaries, work mode, the HTML body) the same way.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import httpx
 
 from careervault_scraper.fetch import HEADERS
@@ -53,6 +55,7 @@ def fetch_jobs() -> list[dict]:
     return jobs
 
 
+@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def _offer(html: str) -> tuple[dict, str]:
     """The offer object embedded in an offer page, plus the decoded RSC payload."""
     payload = decode_rsc(html)

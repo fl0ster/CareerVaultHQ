@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
 
 import httpx
 
@@ -18,16 +19,32 @@ HEADERS = {
 }
 
 
+class RateLimited(Exception):
+    """The board answered HTTP 429 (Too Many Requests) for this URL."""
+
+
+@lru_cache
+def _client() -> httpx.Client:
+    """One client for the process: kept-alive connections save a TCP + TLS handshake per page."""
+    return httpx.Client(headers=HEADERS, follow_redirects=True, timeout=FETCH_TIMEOUT)
+
+
 def fetch_html(url: str) -> str:
-    resp = httpx.get(url, headers=HEADERS, follow_redirects=True, timeout=FETCH_TIMEOUT)
+    resp = _client().get(url)
     resp.raise_for_status()
     return resp.text
 
 
 def fetch_page(url: str) -> str:
-    """Raw HTML of a job page; ``""`` when it could not be fetched."""
+    """Raw HTML of a job page; ``""`` when it could not be fetched. Raises ``RateLimited``
+    on HTTP 429, so a scrape stops instead of hammering the board."""
     try:
         return fetch_html(url)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 429:
+            raise RateLimited(url) from exc
+        log.warning("fetch %s: %s", url, exc)
+        return ""
     except Exception as exc:  # noqa: BLE001 - a missing page must not fail the run
         log.warning("fetch %s: %s", url, exc)
         return ""

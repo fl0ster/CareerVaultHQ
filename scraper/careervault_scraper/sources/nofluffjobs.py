@@ -8,6 +8,7 @@ The listing comes from the public search API (``POST /api/search/posting``), pag
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 
 import httpx
 from bs4 import BeautifulSoup
@@ -58,6 +59,7 @@ def fetch_jobs() -> list[dict]:
     return jobs
 
 
+@lru_cache(maxsize=8)  # parsed once per page, not once per field
 def _posting(html: str) -> dict:
     """The posting object of a posting page's Angular state (``/posting/<id>`` entry)."""
     script = BeautifulSoup(html, "html.parser").find("script", id="serverApp-state")
