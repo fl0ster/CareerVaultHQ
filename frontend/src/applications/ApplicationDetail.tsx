@@ -151,15 +151,15 @@ function IconButton({
 const stepTone = (key: string) => `tone-${key.toLowerCase()}`
 
 /** Earliest `datetime-local` value a state of `key` may be dated at (`undefined`: no limit):
- * not before APPLIED once it is recorded, and an interview round or APPLIED itself not before
- * SHORTLISTED. `self` is the event being edited, left out of the reference points. */
+ * not before APPLIED once it is recorded, and APPLIED itself not before SHORTLISTED. Interview
+ * rounds (held or planned) may be dated any time, even before applying. `self` is the event being edited, left out of the reference points. */
 function earliestFor(application: Application, key: string, self?: number): string | undefined {
-  if (key === INITIAL_ONLY_STATUS) return undefined
+  if (key === INITIAL_ONLY_STATUS || key === INTERVIEW_STATUS) return undefined
   const at = (status: string) =>
     application.events.find((e) => e.id !== self && e.status.key === status && e.occurred_at)?.occurred_at
   const applied = key === APPLIED_STATUS ? undefined : at(APPLIED_STATUS)
   if (applied) return toLocalInput(applied)
-  if (key !== INTERVIEW_STATUS && key !== APPLIED_STATUS) return undefined
+  if (key !== APPLIED_STATUS) return undefined
   const shortlisted = at(INITIAL_ONLY_STATUS)
   return shortlisted ? toLocalInput(shortlisted) : undefined
 }
@@ -559,8 +559,6 @@ function PlannedEventRow({
   const [when, setWhen] = useState(event.occurred_at ? toLocalInput(event.occurred_at) : '')
   const { busy, error, run } = useAction()
   const final = isFinalStatus(application.status)
-  const min = earliestFor(application, INTERVIEW_STATUS)
-  const dateError = tooEarly(when, min)
 
   const save = async (changes: EventUpdate) => {
     const updated = await run(() => applicationsApi.updateEvent(application.id, event.id, changes))
@@ -573,7 +571,7 @@ function PlannedEventRow({
   }
   const saveWhen = () => {
     const stored = event.occurred_at ? toLocalInput(event.occurred_at) : ''
-    if (when !== stored && !tooEarly(when, min)) void save({ occurred_at: when ? fromLocalInput(when) : null })
+    if (when !== stored) void save({ occurred_at: when ? fromLocalInput(when) : null })
   }
 
   const revert = async () => {
@@ -680,7 +678,6 @@ function PlannedEventRow({
           <input
             type="datetime-local"
             value={when}
-            min={min}
             onChange={(e) => setWhen(e.target.value)}
             onBlur={saveWhen}
             aria-label={`Round ${index + 1}: scheduled for`}
@@ -697,7 +694,7 @@ function PlannedEventRow({
           rows={1}
           disabled={busy}
         />
-        {(dateError || error) && <p className="error">{dateError || error}</p>}
+        {error && <p className="error">{error}</p>}
       </div>
     </li>
   )
