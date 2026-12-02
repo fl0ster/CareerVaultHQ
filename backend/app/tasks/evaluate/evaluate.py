@@ -59,18 +59,28 @@ QUESTIONS: dict[str, dict[str, Any]] = {
     QUESTION_NAME: {
         "type": "noul",
         "instructions": (
-            "Is this job a good match for the candidate? Consider the candidate's skills, "
-            "technologies, seniority and experience against what the job description "
-            "requires. Ignore the salary and the location."
+            "Is this job a good match for the candidate? Judge the fit the way an experienced "
+            "recruiter who argues for the candidate would, not by matching keywords. Look at "
+            "the kind of work, the field and the seniority the role needs, and compare them "
+            "with the candidate's experience as a whole. Give credit for skills that are "
+            "implied by the roles the candidate has held (e.g. years of mobile development "
+            "imply working with REST APIs), for equivalent or transferable technologies "
+            "(e.g. Kotlin and Java, PostgreSQL and MySQL, one frontend framework and another) "
+            "and for closely related roles. A technology or tool missing from the profile is "
+            "not a reason to reject the job when the candidate's background implies it or "
+            "makes it quick to learn, and nice-to-have requirements do not count against the "
+            "candidate. Ignore the salary and the location."
         ),
         "criteria": {
             "true": (
-                "The candidate meets the core requirements of the role and the role is "
-                "consistent with the candidate's experience and skill set."
+                "The role is in the candidate's field or a closely related one, at a roughly "
+                "matching seniority, and the candidate could do it well with a short ramp-up, "
+                "even if some of the listed technologies are not named in the profile."
             ),
             "false": (
-                "The job requires skills, seniority or a specialisation the candidate "
-                "clearly lacks, or the role is in a different field."
+                "A fundamental mismatch: the role is in a different profession or field, needs "
+                "seniority well beyond the candidate's, or centres on a specialisation the "
+                "candidate has no related experience in at all."
             ),
         },
     }
