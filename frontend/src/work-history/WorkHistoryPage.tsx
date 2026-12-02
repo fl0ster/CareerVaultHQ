@@ -7,7 +7,7 @@ import { orderForList, tenureOf, tenures, type Tenures } from './tenure.ts'
 import { useScrollPointer } from './useScrollPointer.ts'
 import AddPositionComposer from './AddPositionComposer.tsx'
 import WorkHistoryTimeline from './WorkHistoryTimeline.tsx'
-import EntryDetail, { EntryPeriod, Organisation, PrefillStatus, TransitionChip } from './EntryDetail.tsx'
+import EntryDetail, { EntryPeriod, OffCvBadge, Organisation, PrefillStatus, TransitionChip } from './EntryDetail.tsx'
 import type { Crumb } from '../shell/nav.ts'
 import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
@@ -95,6 +95,7 @@ function EntryCard({
               Pending
             </span>
           )}
+          {entry.exclude_from_cv && <OffCvBadge />}
           <span className="wh-meta">
             <EntryPeriod entry={entry} bar={bar} />
             {entry.location && <span>{entry.location}</span>}

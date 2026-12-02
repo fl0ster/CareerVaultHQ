@@ -74,6 +74,7 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "journal_failed_hash": "VARCHAR(64)",
         "journal_warnings": "JSON",
         "journal_failed_months": "JSON",
+        "exclude_from_cv": "BOOLEAN NOT NULL DEFAULT 0",
     },
     "application_events": {
         "source": "VARCHAR(16) NOT NULL DEFAULT 'manual'",

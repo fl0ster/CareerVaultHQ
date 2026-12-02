@@ -60,6 +60,8 @@ class WorkHistoryCreate(BaseModel):
     context: str | None = None
     transition: Transition | None = None
     """A promotion or role change within the employer of the previous position; positions only."""
+    exclude_from_cv: bool = False
+    """Keep the entry off generated CVs; it still counts toward job scoring and matching."""
 
     @model_validator(mode="after")
     def _validate(self) -> WorkHistoryCreate:
@@ -84,6 +86,7 @@ class WorkHistoryUpdate(BaseModel):
     tech: list[str] | None = None
     context: str | None = None
     transition: Transition | None = None
+    exclude_from_cv: bool | None = None
 
     @model_validator(mode="after")
     def _validate(self) -> WorkHistoryUpdate:
@@ -127,13 +130,15 @@ class WorkHistoryExport(BaseModel):
     tech: str
     context: str | None
     transition: Transition | None
+    exclude_from_cv: bool
 
 
 class WorkHistoryImport(BaseModel):
     """One entry of an import payload. Same shape as :class:`WorkHistoryExport`, so an
-    export can be fed straight back in; ``tech`` may be either a comma separated string
-    or a list. ``kind`` defaults to ``job`` and ``transition`` to none, so older exports still
-    import (and older versions importing a newer export ignore ``transition``)."""
+        export can be fed straight back in; ``tech`` may be either a comma separated string
+        or a list. ``kind`` defaults to ``job`` and ``transition`` to none, so older exports still
+        import (and older versions importing a newer export ignore ``transition``); the same goes for
+    ``exclude_from_cv``, which defaults to ``False``."""
 
     kind: EntryKind = "job"
     date_start: str
@@ -144,6 +149,7 @@ class WorkHistoryImport(BaseModel):
     tech: str | list[str] = ""
     context: str | None = None
     transition: Transition | None = None
+    exclude_from_cv: bool = False
 
     @field_validator("transition", mode="before")
     @classmethod
@@ -166,4 +172,5 @@ class WorkHistoryImport(BaseModel):
             tech=tech,
             context=self.context,
             transition=self.transition,
+            exclude_from_cv=self.exclude_from_cv,
         )

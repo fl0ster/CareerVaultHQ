@@ -83,7 +83,9 @@ Assess the offered role against the candidate's work history and answer with a J
   CV or the growth it offers compared with the work history, and what it does not. Plain text,
   no lists or markdown.
 
-Candidate's work history (newest first):
+Candidate's work history (newest first; an entry with a "kind" of "education" or
+"certificate" is a degree, course or certificate, not a position: it shows knowledge, not work
+experience):
 {work_history}
 
 Offered role: {title}

@@ -1,3 +1,4 @@
+import { EyeOff } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStuck } from '../shell/useStuck.ts'
 import type { WorkHistoryEntry } from './api.ts'
@@ -335,7 +336,10 @@ export default function WorkHistoryTimeline({
               onMouseEnter: () => setHoverId(entry.id),
               onMouseLeave: () => setHoverId(null),
             }
-            const state = `${isActive ? ' selected' : ''}${dim ? ' dim' : ''}`
+            const offCv = entry.exclude_from_cv
+            const state = `${isActive ? ' selected' : ''}${dim ? ' dim' : ''}${offCv ? ' off-cv' : ''}`
+            const offCvLabel = offCv ? ', not on CV' : ''
+            const offCvIcon = offCv && <EyeOff size={11} aria-label="Not on CV" className="wh-tl-off-cv" />
 
             if (bar.point) {
               // Room for the label up to the next entry in the lane, or the end of the canvas.
@@ -346,16 +350,21 @@ export default function WorkHistoryTimeline({
                   {...common}
                   className={`wh-tl-mark kind-${bar.kind} tone-${bar.tone}${state}`}
                   style={{ left: x(bar.start + 0.5) - MARKER / 2, top, height: LANE_H }}
-                  aria-label={`${kindLabel}: ${title}, ${monthLabel(bar.start)}`}
-                  title={`${title} (${monthLabel(bar.start)})`}
+                  aria-label={`${kindLabel}: ${title}, ${monthLabel(bar.start)}${offCvLabel}`}
+                  title={`${title} (${monthLabel(bar.start)})${offCv ? ' · not on CV' : ''}`}
                 >
                   <span className="wh-tl-mark-gem" aria-hidden="true">
                     <Icon size={11} />
                   </span>
                   {room > 40 && (
                     <span className="wh-tl-pos-label" style={{ maxWidth: room }}>
-                      <strong>{entry.role}</strong>
-                      <small>{[entry.employer, monthLabel(bar.start)].filter(Boolean).join(' · ')}</small>
+                      <strong>
+                        {offCvIcon}
+                        {entry.role}
+                      </strong>
+                      <small>
+                        {[offCv && 'Not on CV', entry.employer, monthLabel(bar.start)].filter(Boolean).join(' · ')}
+                      </small>
                     </span>
                   )}
                 </button>
@@ -379,17 +388,18 @@ export default function WorkHistoryTimeline({
                 style={{ left: x(bar.start), width: w, top: top + inset, height: LANE_H - 2 * inset }}
                 aria-label={
                   bar.pending
-                    ? `${kindLabel}: ${title}, pending, starts ${monthLabel(bar.start)}`
-                    : `${kindLabel}: ${title}, ${monthLabel(bar.start)} to ${bar.ongoing ? 'present' : monthLabel(bar.end - 1)}, ${formatDuration(bar.end - bar.start)}`
+                    ? `${kindLabel}: ${title}, pending, starts ${monthLabel(bar.start)}${offCvLabel}`
+                    : `${kindLabel}: ${title}, ${monthLabel(bar.start)} to ${bar.ongoing ? 'present' : monthLabel(bar.end - 1)}, ${formatDuration(bar.end - bar.start)}${offCvLabel}`
                 }
-                title={`${title}${bar.pending ? ' (pending)' : ''}`}
+                title={`${title}${bar.pending ? ' (pending)' : ''}${offCv ? ' · not on CV' : ''}`}
               >
                 <span className="wh-tl-pos-label">
                   <strong>
+                    {offCvIcon}
                     {bar.kind !== 'job' && <Icon size={12} aria-hidden="true" />}
                     {entry.role}
                   </strong>
-                  <small>{[org, period].filter(Boolean).join(' · ')}</small>
+                  <small>{[offCv && 'Not on CV', org, period].filter(Boolean).join(' · ')}</small>
                 </span>
               </button>
             )

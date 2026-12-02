@@ -11,6 +11,9 @@ Pipeline (a port of the ``building_cv`` reference scripts):
 0. **Work journal.** Positions whose work journal changed get their monthly summaries and
    journal-built description regenerated first (``app.services.work_journal``); a role's
    context and technologies are the user's own, or the journal's while the user's are blank.
+Entries marked ``exclude_from_cv`` never reach a CV: they are left out of every step below
+(they still count toward job scoring, see ``app.services.candidate_profile``).
+
 1. **Relevance.** Every ``work_history`` row is scored against the job description with
    one Jev decision (``OpenRouterService.decide``) - the probability that the role is
    relevant experience for the job.
@@ -110,8 +113,10 @@ def job_description_text(parsed: JobParseResult) -> str:
 
 def load_roles(session: Session, today: date | None = None) -> list[Role]:
     """The positions of the work history as ``Role``s, newest first; pending positions
-    (starting after ``today``), education and certificates are left out. Roles that continue
-    an earlier one at the same employer carry its ``tenure`` (``None`` for a lone role)."""
+    (starting after ``today``), positions kept out of the CV, education and certificates are
+    left out. Roles that continue an earlier one at the same employer carry its ``tenure``
+    (``None`` for a lone role); a role kept out of the CV is skipped, so its successor continues
+    the latest earlier role that is listed."""
     entries = _started(session, WorkHistoryEntry.KIND_JOB, today)
     previous = previous_role_ids(entries)
     tenures = tenure_ids(entries)
@@ -134,27 +139,34 @@ def load_roles(session: Session, today: date | None = None) -> list[Role]:
     ]
 
 
-def _started(session: Session, kind: str, today: date | None, *options: ORMOption) -> Sequence[WorkHistoryEntry]:
+def _started(
+    session: Session, kind: str, today: date | None, *options: ORMOption, include_hidden: bool = False
+) -> Sequence[WorkHistoryEntry]:
     """Timeline entries of ``kind`` that started by ``today``, newest first; ``options`` are
-    loader options for the query (e.g. eager loading)."""
+    loader options for the query (e.g. eager loading). Entries kept out of the CV
+    (``exclude_from_cv``) are left out unless ``include_hidden``."""
+    stmt = select(WorkHistoryEntry).where(
+        WorkHistoryEntry.kind == kind, WorkHistoryEntry.date_start <= (today or date.today())
+    )
+    if not include_hidden:
+        stmt = stmt.where(WorkHistoryEntry.exclude_from_cv.is_(False))
     return session.scalars(
-        select(WorkHistoryEntry)
-        .where(WorkHistoryEntry.kind == kind, WorkHistoryEntry.date_start <= (today or date.today()))
-        .order_by(WorkHistoryEntry.date_start.desc(), WorkHistoryEntry.id.desc())
-        .options(*options)
+        stmt.order_by(WorkHistoryEntry.date_start.desc(), WorkHistoryEntry.id.desc()).options(*options)
     ).all()
 
 
 def load_journal_roles(session: Session, today: date | None = None) -> Sequence[WorkHistoryEntry]:
     """The started positions with their journal notes and monthly summaries loaded up front
     (two ``SELECT ... IN`` queries in all), so checking every one for staleness does not
-    lazy-load per position."""
+    lazy-load per position. Positions kept out of the CV are included: their journal still
+    feeds job scoring."""
     return _started(
         session,
         WorkHistoryEntry.KIND_JOB,
         today,
         selectinload(WorkHistoryEntry.journal_entries),
         selectinload(WorkHistoryEntry.journal_months),
+        include_hidden=True,
     )
 
 
@@ -174,7 +186,8 @@ def certificate_line(entry: WorkHistoryEntry) -> str:
 
 def load_education(session: Session, today: date | None = None) -> dict[str, list]:
     """The ``education`` / ``certifications`` blocks of the CV details, built from the
-    education and certificate entries of the career timeline that started by ``today``."""
+    education and certificate entries of the career timeline that started by ``today`` and
+    are not kept out of the CV."""
     education = [
         {
             "degree": e.role,

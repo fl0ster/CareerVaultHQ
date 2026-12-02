@@ -274,6 +274,10 @@ class WorkHistoryEntry(Base):
     """For a position only: ``TRANSITION_PROMOTION`` or ``TRANSITION_ROLE_CHANGE`` when the role
     continues the candidate's previous position at the same employer (see
     ``app.services.career``); ``None`` for a new employment."""
+    exclude_from_cv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    """Keep the entry off generated CVs (e.g. a private project or a recent course). It still
+    counts as experience and knowledge wherever jobs are scored and matched (see
+    ``app.services.candidate_profile.scoring_entries``)."""
     application_id: Mapped[int | None] = mapped_column(
         ForeignKey("applications.id", ondelete="SET NULL"), unique=True, index=True
     )
