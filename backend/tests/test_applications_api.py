@@ -536,19 +536,21 @@ def test_entering_the_interview_stage_holds_no_round(client, db_session):
     assert body["status"]["key"] == "APPLIED" and _rounds(body) == (0, ["", ""])
 
 
-def test_first_planned_round_can_be_undone_back_to_applied(client, db_session):
-    # The status history's panel: entering interviews plans round 1; reverting that round
-    # (none held) goes back to APPLIED and drops it.
+def test_undoing_the_first_round_goes_back_to_applied_keeping_the_rounds(client, db_session):
+    # The status history's panel: entering interviews plans round 1 (more may be added);
+    # reverting the first round (none held) goes back to APPLIED with every round kept, and
+    # entering again plans nothing new.
     app_id = _new_application(client, db_session, "APPLIED", "INTERVIEW")
     url = f"{BASE}/{app_id}"
-    body = client.patch(url, json={"interview_rounds": 1}).json()
-    assert body["status"]["key"] == "INTERVIEW" and _rounds(body) == (0, [""])
-    planned = body["planned_events"][0]["id"]
+    body = client.patch(url, json={"interview_rounds": 2}).json()
+    assert body["status"]["key"] == "INTERVIEW" and _rounds(body) == (0, ["", ""])
 
-    assert client.post(f"{url}/events", json={"status": "APPLIED"}).status_code == 201
-    body = client.delete(f"{url}/events/{planned}").json()
-    assert body["status"]["key"] == "APPLIED" and _rounds(body) == (0, [])
+    body = client.post(f"{url}/events", json={"status": "APPLIED"}).json()
+    assert body["status"]["key"] == "APPLIED" and _rounds(body) == (0, ["", ""])
     assert [e["status"]["key"] for e in body["events"]] == ["SHORTLISTED", "APPLIED"]
+
+    body = client.post(f"{url}/events", json={"status": "INTERVIEW"}).json()
+    assert body["status"]["key"] == "INTERVIEW" and _rounds(body) == (0, ["", ""])
 
 
 def test_picking_applied_again_leaves_the_interview_stage(client, db_session):

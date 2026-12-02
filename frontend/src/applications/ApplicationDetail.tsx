@@ -588,13 +588,9 @@ function PlannedEventRow({
   }
 
   // Before any round is held, the first round's revert leaves the interview stage: back to
-  // Applied, with this round removed.
+  // Applied, with every planned round kept.
   const leaveStage = async () => {
-    if (!window.confirm(`Remove ${event.title ? `the "${event.title}"` : 'this'} round and go back to Applied?`)) return
-    const updated = await run(async () => {
-      await applicationsApi.addEvent(application.id, { status: APPLIED_STATUS })
-      return applicationsApi.removeEvent(application.id, event.id)
-    })
+    const updated = await run(() => applicationsApi.addEvent(application.id, { status: APPLIED_STATUS }))
     if (updated) onChange(updated)
   }
   const firstRound = !lastHeld && index === 0
@@ -659,7 +655,7 @@ function PlannedEventRow({
               lastHeld
                 ? `Undo round ${index}: back to the planned rounds`
                 : firstRound
-                  ? 'Remove this round: back to Applied'
+                  ? 'Back to Applied (the planned rounds are kept)'
                   : 'No held round to undo'
             }
             onHold={() => void save({ planned: false })}
