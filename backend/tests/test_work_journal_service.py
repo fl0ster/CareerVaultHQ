@@ -85,7 +85,7 @@ def test_refresh_summarises_each_month_then_builds_the_description(db_session, l
 
     assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
 
-    assert _kinds(llm) == ["month", "faithful", "month", "faithful", "context", "faithful"]
+    assert _kinds(llm) == ["month", "faithful", "month", "faithful", "context"]
     october, november = sorted(role.journal_months, key=lambda m: m.month)
     assert october.summary == MONTH_REPLY["summary"]
     assert october.accomplishments == ["Shipped the retry queue"]
@@ -114,7 +114,7 @@ def test_only_stale_months_are_regenerated(db_session, llm):
     assert work_journal.stale_months(role) == [date(2026, 11, 1)]
     llm["month"] = MONTH_REPLY | {"summary": "Different words."}
     work_journal.refresh_journal(db_session, role, llm["service"])
-    assert _kinds(llm) == ["month", "faithful", "context", "faithful"]
+    assert _kinds(llm) == ["month", "faithful", "context"]
 
 
 def test_unchanged_summaries_keep_the_description(db_session, llm):
@@ -199,7 +199,7 @@ def test_a_failed_month_does_not_hold_back_the_others(db_session, llm):
     llm["calls"].clear()
     assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
     # Only November is summarised; October keeps waiting for its notes to change.
-    assert _kinds(llm) == ["month", "faithful", "context", "faithful"]
+    assert _kinds(llm) == ["month", "faithful", "context"]
     assert [m.month for m in role.journal_months] == [date(2026, 11, 1)]
     assert list(role.journal_failed_months) == ["2026-10-01"]
 
@@ -236,51 +236,26 @@ def test_an_unfaithful_retry_that_passes_is_used(db_session, llm):
     _note(db_session, role, date(2026, 11, 2), "Python work.")
     llm["faithful"] = [0.1]
     assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
-    assert _kinds(llm) == ["month", "faithful", "month", "faithful", "context", "faithful"]
+    assert _kinds(llm) == ["month", "faithful", "month", "faithful", "context"]
     assert role.journal_months[0].summary == MONTH_REPLY["summary"]
 
 
-def test_an_unfaithful_description_is_not_saved_nor_retried_until_the_summaries_change(db_session, llm):
+def test_the_description_is_not_judged_again(db_session, llm):
     role = _role(db_session)
     _note(db_session, role, date(2026, 11, 2), "Python work.")
+    # Only the month summary is checked; a low score afterwards would not matter.
     llm["faithful"] = [0.9, 0.1, 0.1]
-    warnings = work_journal.refresh_journal(db_session, role, llm["service"])
-    assert warnings == [
-        "No description built from your journal passed the truthfulness check; "
-        "it will be tried again once your notes change."
-    ]
-    assert role.journal_context is None and role.journal_hash is None
-    assert role.journal_failed_hash == work_journal.months_hash(role.journal_months)
-    # The technologies need no LLM, so they are saved anyway.
-    assert role.journal_tech == ["Python"]
-
-    # Nothing changed: not stale, and a refresh (e.g. by a CV generation) makes no call.
-    assert not work_journal.is_stale(role)
-    llm["calls"].clear()
     assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
-    assert llm["calls"] == []
-
-    # New notes that change the month's summary: the description is tried again.
-    _note(db_session, role, date(2026, 11, 9), "More Python work.")
-    llm["month"] = MONTH_REPLY | {"summary": "Built more of the queue in Python."}
-    assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
-    assert _kinds(llm) == ["month", "faithful", "context", "faithful"]
+    assert _kinds(llm) == ["month", "faithful", "context"]
     assert role.journal_context == CONTEXT_REPLY and role.journal_failed_hash is None
 
 
-def test_the_description_check_is_more_lenient_than_the_month_check(db_session, llm):
+def test_a_month_check_is_lenient(db_session, llm):
     role = _role(db_session)
     _note(db_session, role, date(2026, 11, 2), "Python work.")
-    between = (work_journal.CONTEXT_FAITHFUL_THRESHOLD + work_journal.FAITHFUL_THRESHOLD) / 2
-    # The month summary at that score is rejected twice; the description is accepted.
-    llm["faithful"] = [between, between]
-    work_journal.refresh_journal(db_session, role, llm["service"])
-    assert role.journal_months == []
-
-    _note(db_session, role, date(2026, 11, 3), "More Python work.")
-    llm["faithful"] = [0.9, between]
+    llm["faithful"] = [work_journal.FAITHFUL_THRESHOLD + 0.05]
     assert work_journal.refresh_journal(db_session, role, llm["service"]) == []
-    assert role.journal_context == CONTEXT_REPLY
+    assert role.journal_months[0].summary == MONTH_REPLY["summary"]
 
 
 def test_a_failing_model_is_a_warning(db_session, llm):

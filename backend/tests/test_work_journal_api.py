@@ -128,6 +128,21 @@ def test_deleting_the_role_deletes_its_journal(client, db_session):
     assert db_session.query(WorkJournalEntry).count() == 0
 
 
+def test_changing_a_note_queues_the_refresh(client, llm, monkeypatch):
+    queued = []
+    monkeypatch.setattr(
+        "app.api.routes.work_journal.enqueue_journal_refresh", lambda queue, role_id, settings: queued.append(role_id)
+    )
+    role = _role(client)
+    url = f"{BASE}/{role['id']}/journal"
+    note = client.post(url, json={"body": "Shipped the API in Python."}).json()
+    client.patch(f"{url}/{note['id']}", json={"body": "Shipped the API in Go."})
+    assert client.delete(f"{url}/{note['id']}").status_code == 204
+    # Deleting the only note leaves nothing to regenerate (no summaries were built yet).
+    assert queued == [role["id"]] * 2
+    assert llm["calls"] == []
+
+
 def test_refresh_is_queued_on_the_worker_once_and_fills_the_journal(client, llm, fake_queue):
     role = _role(client)
     url = f"{BASE}/{role['id']}/journal"
@@ -143,7 +158,7 @@ def test_refresh_is_queued_on_the_worker_once_and_fills_the_journal(client, llm,
     assert client.get(url).json()["refreshing"]
 
     _run_refresh(fake_queue, role["id"])
-    assert llm["calls"] == ["month", "faithful", "context", "faithful"]
+    assert llm["calls"] == ["month", "faithful", "context"]
 
     journal = client.get(url).json()
     assert not journal["refreshing"] and not journal["stale"] and journal["warnings"] == []

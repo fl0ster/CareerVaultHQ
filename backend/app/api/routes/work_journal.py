@@ -5,8 +5,9 @@ polished monthly summaries and the description built from them (see
 ``app.services.work_journal``) are generated lazily: ``GET`` answers at once from what is
 stored and says what is ``stale``; ``POST .../refresh`` queues their regeneration on the RQ
 worker (``app.tasks.work_history.journal``: many sequential LLM calls, never run in a request).
-The UI calls it when the journal is opened and something is stale, then polls ``GET`` while
-``refreshing``.
+Adding, editing or deleting a note also queues it (best effort), so the description is ready
+without opening the journal; the UI still calls it when the journal is opened and something is
+stale, then polls ``GET`` while ``refreshing``.
 """
 
 from __future__ import annotations
@@ -209,9 +210,26 @@ def refresh_journal(
     return _journal(role, True)
 
 
+def _queue_refresh(session: Session, role_id: int, queue: Queue, settings: Settings) -> None:
+    """Queue the journal's regeneration after a note changed; never fails the request."""
+    if not settings.openrouter_api_key:
+        return
+    role = session.get(WorkHistoryEntry, role_id)
+    if role is None or not work_journal.is_stale(role):
+        return
+    try:
+        enqueue_journal_refresh(queue, role.id, settings)
+    except Exception:
+        log.exception("Could not enqueue the journal refresh of work-history entry %d", role.id)
+
+
 @router.post("/{role_id}/journal", response_model=JournalEntryOut, status_code=status.HTTP_201_CREATED)
 def add_note(
-    role_id: int, payload: JournalEntryCreate, session: Annotated[Session, Depends(get_session)]
+    role_id: int,
+    payload: JournalEntryCreate,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> JournalEntryOut:
     """Log a note on the position (dated today unless ``logged_on`` says otherwise)."""
     role = _role_or_404(session, role_id)
@@ -221,12 +239,18 @@ def add_note(
     session.add(note)
     session.commit()
     session.refresh(note)
+    _queue_refresh(session, role_id, queue, settings)
     return JournalEntryOut.model_validate(note)
 
 
 @router.patch("/{role_id}/journal/{note_id}", response_model=JournalEntryOut)
 def update_note(
-    role_id: int, note_id: int, payload: JournalEntryUpdate, session: Annotated[Session, Depends(get_session)]
+    role_id: int,
+    note_id: int,
+    payload: JournalEntryUpdate,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> JournalEntryOut:
     role = _role_or_404(session, role_id)
     note = _note_or_404(session, role, note_id)
@@ -237,12 +261,21 @@ def update_note(
         note.body = payload.body
     session.commit()
     session.refresh(note)
+    _queue_refresh(session, role_id, queue, settings)
     return JournalEntryOut.model_validate(note)
 
 
 @router.delete("/{role_id}/journal/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_note(role_id: int, note_id: int, session: Annotated[Session, Depends(get_session)]) -> Response:
+def delete_note(
+    role_id: int,
+    note_id: int,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Response:
     role = _role_or_404(session, role_id)
     session.delete(_note_or_404(session, role, note_id))
     session.commit()
+    session.expire(role)
+    _queue_refresh(session, role_id, queue, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

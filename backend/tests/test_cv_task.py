@@ -588,8 +588,8 @@ def test_generate_cv_first_brings_the_work_journal_up_to_date(task_engine, reque
         assert vgw["original_context"] == "Built the VGW app in TypeScript."
         # Its own technologies are kept: the journal's are used only while they are empty.
         assert vgw["original_tech"] == "React Native, TypeScript, Jest"
-    # month + faithful, description + faithful, then the usual pipeline
-    assert len(requests_seen) == 4 + 3 + 4 + 1 + 4
+    # month + faithful, description, then the usual pipeline
+    assert len(requests_seen) == 3 + 3 + 4 + 1 + 4
 
 
 def test_generate_cv_marks_failure_and_reraises(task_engine):
