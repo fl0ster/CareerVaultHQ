@@ -82,19 +82,46 @@ def test_latest_generates_profile_lazily(client, db_session):
     assert call.source == "candidate_profile.create"
 
 
-def test_education_and_certificates_are_not_part_of_the_profile(client):
+def test_education_and_certificates_are_part_of_the_profile(client, db_session):
+    from app.services.candidate_profile import _work_history_payload
+
     _add_entry(client)
     seen = []
     _mock_openrouter(client, "profile", seen)
     first = client.get(f"{BASE}/latest").json()
+    assert "kind" not in _work_history_payload(db_session)[0]  # plain positions keep their hash
 
-    for kind, role in (("education", "MSc Physics"), ("certificate", "CKA")):
-        res = client.post(WORK_HISTORY, json={"kind": kind, "date_start": "2019-01-01", "role": role})
+    for kind, role in (("education", "MSc Physics"), ("certificate", "React course")):
+        res = client.post(WORK_HISTORY, json={"kind": kind, "date_start": "2019-01-01", "role": role, "tech": ["React"]})
         assert res.status_code == 201, res.text
-    # the profile describes the work experience only: unchanged, so it is reused
+    # what the candidate studied counts toward scoring: the profile is built again with it
+    assert client.get(f"{BASE}/latest").json()["id"] != first["id"]
+    assert len(seen) == 2
+    prompt = seen[1]["messages"][-1]["content"]
+    assert "MSc Physics" in prompt and '"kind": "certificate"' in prompt
+
+
+def test_entries_kept_out_of_the_cv_still_count_toward_the_profile(client, db_session):
+    from app.services.candidate_profile import _work_history_payload
+
+    entry = _add_entry(client)
+    hidden = client.post(
+        WORK_HISTORY,
+        json={"kind": "certificate", "date_start": "2025-01-01", "role": "React course", "exclude_from_cv": True},
+    ).json()
+    seen = []
+    _mock_openrouter(client, "profile", seen)
+    first = client.get(f"{BASE}/latest").json()
+    assert "React course" in seen[0]["messages"][-1]["content"]
+
+    # Keeping an entry out of the CV (or putting it back) changes nothing about the candidate.
+    before = _work_history_payload(db_session)
+    for entry_id in (entry["id"], hidden["id"]):
+        client.patch(f"{WORK_HISTORY}/{entry_id}", json={"exclude_from_cv": entry_id == entry["id"]})
+    db_session.expire_all()
+    assert _work_history_payload(db_session) == before
     assert client.get(f"{BASE}/latest").json()["id"] == first["id"]
     assert len(seen) == 1
-    assert "MSc Physics" not in seen[0]["messages"][-1]["content"]
 
 
 def test_latest_reuses_profile_while_work_history_unchanged(client):

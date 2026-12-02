@@ -666,3 +666,52 @@ def test_load_roles_groups_promotions_into_a_tenure(db_session):
         "Engineer": (first.id, None),
         "Dev": (None, None),
     }
+
+
+def test_entries_kept_out_of_the_cv_are_left_out_of_it(db_session):
+    def entry(kind, start, role, *, hidden=False, end=None, employer="Acme", transition=None):
+        return models.WorkHistoryEntry(
+            kind=kind,
+            date_start=start,
+            date_end=end,
+            employer=employer,
+            role=role,
+            tech=[],
+            transition=transition,
+            exclude_from_cv=hidden,
+        )
+
+    job = models.WorkHistoryEntry.KIND_JOB
+    first = entry(job, date(2018, 1, 1), "Engineer", end=date(2020, 12, 31))
+    middle = entry(job, date(2021, 1, 1), "Senior", hidden=True, end=date(2022, 12, 31), transition="promotion")
+    third = entry(job, date(2023, 1, 1), "Lead", transition="promotion")
+    side_project = entry(job, date(2024, 1, 1), "Maintainer", hidden=True, employer="Own project")
+    db_session.add_all(
+        [
+            first,
+            middle,
+            third,
+            side_project,
+            entry("education", date(2010, 1, 1), "BSc CS", end=date(2014, 1, 1)),
+            entry("education", date(2015, 1, 1), "Bootcamp", hidden=True, end=date(2015, 6, 1)),
+            entry("certificate", date(2019, 1, 1), "CKA", employer=""),
+            entry("certificate", date(2025, 6, 1), "React course", hidden=True),
+        ]
+    )
+    db_session.commit()
+    today = date(2026, 1, 1)
+
+    roles = generate_task.load_roles(db_session, today=today)
+    # The hidden role is skipped: the lead role continues the latest listed role at Acme.
+    assert {r.role: (r.tenure, r.transition) for r in roles} == {
+        "Lead": (first.id, "promotion"),
+        "Engineer": (first.id, None),
+    }
+
+    blocks = generate_task.load_education(db_session, today=today)
+    assert [e["degree"] for e in blocks["education"]] == ["BSc CS"]
+    assert blocks["certifications"] == ["CKA (Jan 2019)"]
+
+    # Their work journals still feed job scoring, so they are still refreshed.
+    journal_ids = {r.id for r in generate_task.load_journal_roles(db_session, today=today)}
+    assert {middle.id, side_project.id} <= journal_ids

@@ -371,18 +371,19 @@ export default function WorkHistoryTimeline({
             // A role joined to the previous one at its employer says how it got there instead.
             const org = bar.joinedBefore && bar.transition ? TRANSITIONS[bar.transition].past : entry.employer
             const joined = `${bar.joinedBefore ? ' joined-before' : ''}${bar.joinedAfter ? ' joined-after' : ''}`
+            const offCv = entry.exclude_from_cv ? ', not on CV' : ''
             return (
               <button
                 key={entry.id}
                 {...common}
-                className={`wh-tl-pos kind-${bar.kind} tone-${bar.tone}${bar.pending ? ' pending' : bar.ongoing ? ' ongoing' : ''}${joined}${state}`}
+                className={`wh-tl-pos kind-${bar.kind} tone-${bar.tone}${bar.pending ? ' pending' : bar.ongoing ? ' ongoing' : ''}${entry.exclude_from_cv ? ' off-cv' : ''}${joined}${state}`}
                 style={{ left: x(bar.start), width: w, top: top + inset, height: LANE_H - 2 * inset }}
                 aria-label={
                   bar.pending
-                    ? `${kindLabel}: ${title}, pending, starts ${monthLabel(bar.start)}`
-                    : `${kindLabel}: ${title}, ${monthLabel(bar.start)} to ${bar.ongoing ? 'present' : monthLabel(bar.end - 1)}, ${formatDuration(bar.end - bar.start)}`
+                    ? `${kindLabel}: ${title}, pending, starts ${monthLabel(bar.start)}${offCv}`
+                    : `${kindLabel}: ${title}, ${monthLabel(bar.start)} to ${bar.ongoing ? 'present' : monthLabel(bar.end - 1)}, ${formatDuration(bar.end - bar.start)}${offCv}`
                 }
-                title={`${title}${bar.pending ? ' (pending)' : ''}`}
+                title={`${title}${bar.pending ? ' (pending)' : ''}${entry.exclude_from_cv ? ' (not on CV)' : ''}`}
               >
                 <span className="wh-tl-pos-label">
                   <strong>

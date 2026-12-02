@@ -88,6 +88,7 @@ def test_json_shape(client):
     assert isinstance(items, list) and len(items) == 2
     assert list(items[0].keys()) == [
         "kind", "date_start", "date_end", "employer", "role", "location", "tech", "context", "transition",
+        "exclude_from_cv",
     ]  # fmt: skip
     assert items[0]["kind"] == "job"
     assert items[0]["date_start"] == "Jan 2024"
@@ -96,6 +97,7 @@ def test_json_shape(client):
     assert items[0]["tech"] == "Python, FastAPI"
     assert items[0]["context"] == ENTRY["context"]
     assert items[0]["transition"] is None
+    assert items[0]["exclude_from_cv"] is False
 
 
 # --- JSON import ----------------------------------------------------------------------
@@ -125,14 +127,34 @@ def test_import_json_round_trips_export(client):
     assert created[0]["tech"] == ["python", "sql"]
 
     exported = client.get(f"{BASE}/json").json()
-    # An import without ``kind`` is a job, without ``transition`` a new employment.
-    assert exported == _import_payload(kind="job", transition=None)
+    # An import without ``kind`` is a job, without ``transition`` a new employment, without
+    # ``exclude_from_cv`` listed on CVs.
+    assert exported == _import_payload(kind="job", transition=None, exclude_from_cv=False)
 
     # Export output can be imported again unchanged; merging skips the entry already there.
     res = client.post(f"{BASE}/json", json=exported)
     assert res.status_code == 201
     assert res.json() == []
     assert len(client.get(BASE).json()) == 1
+
+
+def test_exclude_from_cv_is_stored_updated_and_round_trips(client):
+    res = client.post(BASE, json={**ENTRY, "exclude_from_cv": True})
+    assert res.status_code == 201, res.text
+    entry = res.json()
+    assert entry["exclude_from_cv"] is True
+    assert client.post(BASE, json={**ENTRY, "role": "Other"}).json()["exclude_from_cv"] is False
+
+    # ``null`` leaves the flag untouched; a value changes it.
+    assert client.patch(f"{BASE}/{entry['id']}", json={"exclude_from_cv": None}).json()["exclude_from_cv"] is True
+    assert client.patch(f"{BASE}/{entry['id']}", json={"exclude_from_cv": False}).json()["exclude_from_cv"] is False
+    client.patch(f"{BASE}/{entry['id']}", json={"exclude_from_cv": True})
+
+    exported = client.get(f"{BASE}/json").json()
+    assert sorted(e["exclude_from_cv"] for e in exported) == [False, True]
+    res = client.post(f"{BASE}/json?replace=true", json=exported)
+    assert res.status_code == 201, res.text
+    assert sorted(e["exclude_from_cv"] for e in res.json()) == [False, True]
 
 
 def test_import_json_merge_skips_duplicates(client):

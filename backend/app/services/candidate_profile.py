@@ -29,8 +29,11 @@ PROFILE_SYSTEM_PROMPT = (
 )
 
 PROFILE_PROMPT = """\
-Below is the candidate's full work history as JSON (newest position first; a null date_end
-means a current position). A position with a "transition" continues the candidate's previous
+Below is the candidate's full work history as JSON (newest entry first; a null date_end
+means a current position). An entry with a "kind" of "education" or "certificate" is a
+degree, course or certificate, not a position: count its subjects and technologies as
+knowledge the candidate has, not as years of work experience (a certificate with a null
+date_end was obtained on a single date). A position with a "transition" continues the candidate's previous
 position at the same employer: "promotion" for a promotion, "role_change" for another internal
 move. Count such consecutive roles as one continuous employment at that employer (not as
 changing jobs), and treat promotions as evidence of growth when judging seniority and the
@@ -75,17 +78,31 @@ def started_positions(session: Session) -> list[WorkHistoryEntry]:
     )
 
 
+def scoring_entries(session: Session) -> list[WorkHistoryEntry]:
+    """Every entry that counts when jobs are scored and matched, newest first: positions,
+    education and certificates that started by today. Entries kept out of the CV
+    (``exclude_from_cv``) count all the same: the flag only hides them from generated CVs."""
+    return list(
+        session.scalars(
+            select(WorkHistoryEntry)
+            .where(WorkHistoryEntry.date_start <= date.today())
+            .order_by(WorkHistoryEntry.date_start.desc(), WorkHistoryEntry.id.desc())
+        ).all()
+    )
+
+
 def _work_history_payload(session: Session) -> list[dict]:
-    """The work history (``started_positions``) in the shape of ``GET /api/work-history/json``."""
-    return work_history_payload(started_positions(session))
+    """The work history (``scoring_entries``) in the shape of ``GET /api/work-history/json``."""
+    return work_history_payload(scoring_entries(session))
 
 
 def work_history_payload(entries: list[WorkHistoryEntry]) -> list[dict]:
-    """``entries`` (see ``started_positions``) in the shape of ``GET /api/work-history/json``.
+    """``entries`` (see ``scoring_entries``) in the shape of ``GET /api/work-history/json``.
     A position's context and technologies are the user's own, or those built from its work
     journal while the user's are blank (``effective_context`` / ``effective_tech``).
-    ``transition`` is included only when set, so a work history without promotions keeps the
-    hash it always had."""
+    ``kind`` is included for education and certificates only and ``transition`` only when set,
+    so a work history of plain positions keeps the hash it always had. ``exclude_from_cv`` is
+    left out: it does not change what the candidate knows, so toggling it re-scores nothing."""
     payload = []
     for e in entries:
         item = {
@@ -97,6 +114,8 @@ def work_history_payload(entries: list[WorkHistoryEntry]) -> list[dict]:
             "tech": ", ".join(e.effective_tech),
             "context": e.effective_context,
         }
+        if e.kind != WorkHistoryEntry.KIND_JOB:
+            item["kind"] = e.kind
         if e.transition:
             item["transition"] = e.transition
         payload.append(item)

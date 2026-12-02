@@ -319,6 +319,15 @@
   padding: 0 8px;
 }
 
+/* An entry kept out of generated CVs (it still counts toward job scoring). */
+.wh-off-cv {
+  border-style: dotted;
+}
+
+.wh-off-cv-check {
+  align-self: start;
+}
+
 .wh-origin {
   color: var(--success-fg);
   font-weight: 600;
@@ -630,6 +639,12 @@ a.wh-origin {
     border-radius: var(--r-sm) 0 0 var(--r-sm);
     background: color-mix(in srgb, var(--tone-bg) 45%, transparent);
     overflow: visible;
+  }
+
+  /* Kept out of generated CVs: a dotted outline, still counted everywhere else. */
+  &.off-cv {
+    border-style: dotted;
+    border-width: 1.5px;
   }
 
   &:hover,

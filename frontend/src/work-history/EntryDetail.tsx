@@ -249,6 +249,14 @@ export default function EntryDetail({
                     Pending
                   </span>
                 )}
+                {entry.exclude_from_cv && (
+                  <span
+                    className="badge wh-pending wh-off-cv"
+                    title="Kept out of your CVs: it still counts toward job scoring and the technology match."
+                  >
+                    Not on CV
+                  </span>
+                )}
                 <h2 id={`wh-entry-${entry.id}`}>{entry.role}</h2>
                 <Organisation entry={entry} onOpenCompany={onOpenCompany} />
               </div>

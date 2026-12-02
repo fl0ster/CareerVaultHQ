@@ -123,6 +123,7 @@ from app.services.applications import (
 )
 from app.services.candidate_profile import (
     current_profile_ids,
+    scoring_entries,
     started_positions,
     work_history_id,
     work_history_payload,
@@ -481,16 +482,17 @@ class _HistoryContext:
     """What the work history contributes to every application: computed once per request."""
 
     tech: list[list[str]]
-    """Technologies of every position (``effective_tech``), for the job's technology match."""
+    """Technologies of every entry that counts toward scoring (``effective_tech``), for the
+    job's technology match."""
     work_history_id: str | None
     """Hash of the work history (``candidate_profile.work_history_id``), to tell whether a
     career-growth assessment is outdated."""
 
 
 def _history_context(session: Session) -> _HistoryContext:
-    # One query for both: the positions that started already, like the profile's work
-    # history (an accepted offer's pending position does not count as experience yet).
-    entries = started_positions(session)
+    # One query for both: the entries that started already, like the profile's work history
+    # (an accepted offer's pending position does not count as experience yet).
+    entries = scoring_entries(session)
     return _HistoryContext(
         tech=[e.effective_tech for e in entries],
         work_history_id=work_history_id(work_history_payload(entries)),

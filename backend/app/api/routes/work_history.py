@@ -12,6 +12,8 @@ company scraped from a job page): ``company_id`` and ``company_tag`` name it.
 A position may continue the previous one at the same employer (``transition``: a promotion
 or a role change, see ``app.services.career``); ``previous_role_id`` names that role, and
 saving such a position ends the previous role when it is still ongoing.
+An entry with ``exclude_from_cv`` is never listed on a generated CV, but still counts toward
+job scoring and the technology match (see ``app.services.candidate_profile``).
 """
 
 from __future__ import annotations
@@ -85,6 +87,8 @@ class WorkHistoryOut(BaseModel):
     """The day of the latest journal note (the day it is dated, not when it was saved)."""
     journal_overdue: bool = False
     """A current position without a journal note for a week."""
+    exclude_from_cv: bool = False
+    """Kept off generated CVs; still counts toward job scoring and matching."""
 
     @field_validator("journal_tech", mode="before")
     @classmethod
@@ -136,7 +140,7 @@ def list_entries(session: Annotated[Session, Depends(get_session)]) -> list[Work
 @router.get("/json", response_model=list[WorkHistoryExport])
 def export_entries(session: Annotated[Session, Depends(get_session)]) -> list[WorkHistoryExport]:
     """Work history as a bare JSON array with exactly the keys
-    ``kind, date_start, date_end, employer, role, location, tech, context, transition``."""
+    ``kind, date_start, date_end, employer, role, location, tech, context, transition, exclude_from_cv``."""
     return [
         WorkHistoryExport(
             kind=e.kind,
@@ -148,6 +152,7 @@ def export_entries(session: Annotated[Session, Depends(get_session)]) -> list[Wo
             tech=str.join(", ", e.tech),
             context=e.context,
             transition=e.transition,
+            exclude_from_cv=e.exclude_from_cv,
         )
         for e in _all_entries(session)
     ]
@@ -226,8 +231,9 @@ def update_entry(
     ``"transition": null`` to make it a new employment again."""
     entry = _get_or_404(session, entry_id)
     changes = payload.model_dump(exclude_unset=True)
-    if changes.get("kind", "") is None:
-        del changes["kind"]
+    for field in ("kind", "exclude_from_cv"):
+        if field in changes and changes[field] is None:
+            del changes[field]
     if "employer" in changes:
         changes["employer"] = (changes["employer"] or "").strip()
 
