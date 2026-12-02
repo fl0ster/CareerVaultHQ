@@ -4,6 +4,7 @@ import { describeError, overrideCount } from '../cv/api.ts'
 import '../cv/cv.css'
 import '../interviews/interviews.css'
 import TechPills from '../jobs/TechPills.tsx'
+import { jobsApi, notifyJobsChanged } from '../jobs/api.ts'
 import {
   type Application,
   type ApplicationEvent,
@@ -28,6 +29,7 @@ import {
   heldRounds,
   historyEvents,
   isAutoEvent,
+  notifyApplicationsChanged,
   serverDate,
   toLocalInput,
 } from './api.ts'
@@ -51,6 +53,8 @@ type Props = {
   onChange: (application: Application) => void
   /** The offer was accepted (the application is now `ACCEPTED`). */
   onAccepted: (application: Application) => void
+  /** The application was deleted (Shortlisted reverted in the status history). */
+  onRemoved?: () => void
 }
 
 /** Runs an API call, tracking busy state and turning failures into an error message. */
@@ -224,21 +228,19 @@ function RoundName({
   )
 }
 
-/** Confirmation asked before a held round goes back to the planned rounds. */
-const undoRoundQuestion = (event: ApplicationEvent) =>
-  `Mark ${event.title ? `the "${event.title}"` : 'this'} round as not held? It goes back to the planned rounds.`
-
 /** The current round's controls: a rounded rectangle running down from under its dot, with
  * "mark as held" (check) and "undo the latest held round" (revert). Only the current step has
  * it, so it is always visible what can be changed and where. A missing handler disables its
  * button. */
 function RoundPanel({
+  label = 'Round status',
   holdLabel,
   revertLabel,
   onHold,
   onRevert,
   busy,
 }: {
+  label?: string
   holdLabel: string
   revertLabel: string
   onHold?: () => void
@@ -246,7 +248,7 @@ function RoundPanel({
   busy: boolean
 }) {
   return (
-    <span className="app-round-panel" role="group" aria-label="Round status">
+    <span className="app-round-panel" role="group" aria-label={label}>
       <button
         type="button"
         className="app-round-panel-btn hold"
@@ -282,9 +284,12 @@ function EventRow({
   panel,
   statuses,
   onChange,
+  onRemoved,
 }: {
   application: Application
   event: ApplicationEvent
+  /** The application was deleted (Shortlisted reverted from its panel). */
+  onRemoved?: () => void
   /** The last held round once every round is held: shows the round panel (revert only). */
   panel?: boolean
   /** "Applied", "Technical"… */
@@ -344,19 +349,49 @@ function EventRow({
     if (updated) onChange(updated)
   }
 
-  const remove = async () => {
-    const question = isHeldRound
-      ? undoRoundQuestion(event)
-      : event.status.key === ACCEPTED_STATUS
+  // The panel's revert (a held round, or Applied as the current state) needs no confirmation;
+  // the Remove button asks first.
+  const remove = async (ask = true) => {
+    const question =
+      event.status.key === ACCEPTED_STATUS
         ? `Undo accepting the offer? The application goes back to "Offer" and the position it added to My Career is deleted.`
         : event.status.key === DECLINED_STATUS
           ? `Undo declining the offer? The application goes back to "Offer".`
-          : event.status.key === APPLIED_STATUS && application.events.some((e) => e.status.key !== APPLIED_STATUS && e.status.key !== INITIAL_ONLY_STATUS)
-            ? `Remove the "Applied" state? Every later state (interviews, offer, rejection…) is undone: held rounds go back to planned and the job back to Jobs.`
-            : `Remove the "${event.status.label}" state?`
-    if (!window.confirm(question)) return
+          : `Remove the "${event.status.label}" state?`
+    if (ask && !window.confirm(question)) return
     const updated = await run(() => applicationsApi.removeEvent(application.id, event.id))
     if (updated) onChange(updated)
+  }
+
+  // The current Shortlisted / Applied state gets the same panel: advance to the state's default
+  // successor, or revert (Applied back to Shortlisted; Shortlisted out of the applications).
+  const stage = current && (event.status.key === INITIAL_ONLY_STATUS || event.status.key === APPLIED_STATUS)
+  const nextStatus = stage ? statuses.find((s) => s.key === event.status.next_key) : undefined
+
+  const advance = async () => {
+    if (!nextStatus) return
+    const updated = await run(async () => {
+      const entered = await applicationsApi.addEvent(application.id, { status: nextStatus.key })
+      // Entering the interview stage starts with its first round planned (not held).
+      return nextStatus.key === INTERVIEW_STATUS && entered.planned_events.length === 0
+        ? applicationsApi.setInterviewRounds(application.id, 1)
+        : entered
+    })
+    if (updated) onChange(updated)
+  }
+
+  const unshortlist = async () => {
+    if (!window.confirm('Remove from applications? Its notes and history are deleted and the job goes back to the Jobs inbox.')) return
+    const done = await run(async () => {
+      await applicationsApi.remove(application.id)
+      await jobsApi.clearDecision(application.job.id)
+      return true
+    })
+    if (done) {
+      notifyApplicationsChanged()
+      notifyJobsChanged()
+      onRemoved?.()
+    }
   }
 
   const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}`
@@ -369,7 +404,17 @@ function EventRow({
         <RoundPanel
           holdLabel="Every round is held: record the outcome below"
           revertLabel={`Undo ${name}: back to the planned rounds`}
-          onRevert={() => void remove()}
+          onRevert={() => void remove(false)}
+          busy={busy}
+        />
+      )}
+      {stage && !editing && (
+        <RoundPanel
+          label="Status steps"
+          holdLabel={nextStatus ? `Move to ${nextStatus.label}` : 'No next status'}
+          revertLabel={locked ? 'Remove from applications' : 'Back to Shortlisted'}
+          onHold={nextStatus ? () => void advance() : undefined}
+          onRevert={() => void (locked ? unshortlist() : remove(false))}
           busy={busy}
         />
       )}
@@ -451,9 +496,9 @@ function EventRow({
             <IconButton label="Edit" onClick={startEdit} disabled={busy}>
               <Pencil size={14} aria-hidden="true" />
             </IconButton>
-            {/* A held round is undone only from the current step's panel. */}
-            {!locked && !isHeldRound && (
-              <IconButton label="Remove" onClick={remove} disabled={busy} danger>
+            {/* A held round and Applied are undone only from the current step's panel. */}
+            {!locked && !isHeldRound && event.status.key !== APPLIED_STATUS && (
+              <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
                 <Trash2 size={14} aria-hidden="true" />
               </IconButton>
             )}
@@ -532,10 +577,18 @@ function PlannedEventRow({
   }
 
   const revert = async () => {
-    if (!lastHeld || !window.confirm(undoRoundQuestion(lastHeld))) return
+    if (!lastHeld) return
     const updated = await run(() => applicationsApi.removeEvent(application.id, lastHeld.id))
     if (updated) onChange(updated)
   }
+
+  // Before any round is held, the first round's revert leaves the interview stage: back to
+  // Applied, with every planned round kept.
+  const leaveStage = async () => {
+    const updated = await run(() => applicationsApi.addEvent(application.id, { status: APPLIED_STATUS }))
+    if (updated) onChange(updated)
+  }
+  const firstRound = !lastHeld && index === 0
 
   const dropClass = drag?.dropAt ? ` drop-${drag.dropAt}` : ''
   return (
@@ -594,10 +647,14 @@ function PlannedEventRow({
           <RoundPanel
             holdLabel={`Mark round ${index + 1} as held`}
             revertLabel={
-              lastHeld ? `Undo round ${index}: back to the planned rounds` : 'No held round to undo'
+              lastHeld
+                ? `Undo round ${index}: back to the planned rounds`
+                : firstRound
+                  ? 'Back to Applied (the planned rounds are kept)'
+                  : 'No held round to undo'
             }
             onHold={() => void save({ planned: false })}
-            onRevert={lastHeld ? () => void revert() : undefined}
+            onRevert={lastHeld ? () => void revert() : firstRound ? () => void leaveStage() : undefined}
             busy={busy}
           />
         )}
@@ -875,6 +932,7 @@ export default function ApplicationDetail({
   description,
   onChange,
   onAccepted,
+  onRemoved,
 }: Props) {
   const [paneChoice, setPane] = useState<'history' | 'recommendation' | 'cv' | 'notes' | 'description'>('history')
   const isOffer = application.status?.key === OFFER_STATUS
@@ -1084,6 +1142,7 @@ export default function ApplicationDetail({
               panel={roundsDone && i === history.length - 1}
               statuses={statuses}
               onChange={onChange}
+              onRemoved={onRemoved}
             />
           ))}
           {application.planned_events.map((event, i) => (

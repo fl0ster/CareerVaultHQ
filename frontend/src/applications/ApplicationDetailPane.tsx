@@ -20,6 +20,10 @@ export default function ApplicationDetailPane({ list, onOpenCompany, onBack }: P
         onAccepted={list.acceptedInView}
         onOpenCompany={onOpenCompany}
         onBack={onBack}
+        onRemoved={() => {
+          list.setApplications((prev) => prev?.filter((a) => a.id !== selected.id) ?? prev)
+          onBack()
+        }}
         onRescored={list.rescored}
       />
     )
