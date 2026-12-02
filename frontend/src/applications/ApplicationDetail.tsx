@@ -228,10 +228,6 @@ function RoundName({
   )
 }
 
-/** Confirmation asked before a held round goes back to the planned rounds. */
-const undoRoundQuestion = (event: ApplicationEvent) =>
-  `Mark ${event.title ? `the "${event.title}"` : 'this'} round as not held? It goes back to the planned rounds.`
-
 /** The current round's controls: a rounded rectangle running down from under its dot, with
  * "mark as held" (check) and "undo the latest held round" (revert). Only the current step has
  * it, so it is always visible what can be changed and where. A missing handler disables its
@@ -353,17 +349,18 @@ function EventRow({
     if (updated) onChange(updated)
   }
 
-  const remove = async () => {
-    const question = isHeldRound
-      ? undoRoundQuestion(event)
-      : event.status.key === ACCEPTED_STATUS
+  // The panel's revert (a held round, or Applied as the current state) needs no confirmation;
+  // the Remove button asks first.
+  const remove = async (ask = true) => {
+    const question =
+      event.status.key === ACCEPTED_STATUS
         ? `Undo accepting the offer? The application goes back to "Offer" and the position it added to My Career is deleted.`
         : event.status.key === DECLINED_STATUS
           ? `Undo declining the offer? The application goes back to "Offer".`
           : event.status.key === APPLIED_STATUS && application.events.some((e) => e.status.key !== APPLIED_STATUS && e.status.key !== INITIAL_ONLY_STATUS)
             ? `Remove the "Applied" state? Every later state (interviews, offer, rejection…) is undone: held rounds go back to planned and the job back to Jobs.`
             : `Remove the "${event.status.label}" state?`
-    if (!window.confirm(question)) return
+    if (ask && !window.confirm(question)) return
     const updated = await run(() => applicationsApi.removeEvent(application.id, event.id))
     if (updated) onChange(updated)
   }
@@ -409,7 +406,7 @@ function EventRow({
         <RoundPanel
           holdLabel="Every round is held: record the outcome below"
           revertLabel={`Undo ${name}: back to the planned rounds`}
-          onRevert={() => void remove()}
+          onRevert={() => void remove(false)}
           busy={busy}
         />
       )}
@@ -419,7 +416,7 @@ function EventRow({
           holdLabel={nextStatus ? `Move to ${nextStatus.label}` : 'No next status'}
           revertLabel={locked ? 'Remove from applications' : 'Back to Shortlisted'}
           onHold={nextStatus ? () => void advance() : undefined}
-          onRevert={() => void (locked ? unshortlist() : remove())}
+          onRevert={() => void (locked ? unshortlist() : remove(false))}
           busy={busy}
         />
       )}
@@ -503,7 +500,7 @@ function EventRow({
             </IconButton>
             {/* A held round is undone only from the current step's panel. */}
             {!locked && !isHeldRound && (
-              <IconButton label="Remove" onClick={remove} disabled={busy} danger>
+              <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
                 <Trash2 size={14} aria-hidden="true" />
               </IconButton>
             )}
@@ -582,7 +579,7 @@ function PlannedEventRow({
   }
 
   const revert = async () => {
-    if (!lastHeld || !window.confirm(undoRoundQuestion(lastHeld))) return
+    if (!lastHeld) return
     const updated = await run(() => applicationsApi.removeEvent(application.id, lastHeld.id))
     if (updated) onChange(updated)
   }
