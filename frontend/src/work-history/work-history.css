@@ -319,9 +319,42 @@
   padding: 0 8px;
 }
 
-/* An entry kept out of generated CVs (it still counts toward job scoring). */
+/* An entry kept out of generated CVs (it still counts toward job scoring): an outlined,
+   crossed-out-eye badge in the muted ink, so it reads as "hidden", not as a state colour. */
 .wh-off-cv {
-  border-style: dotted;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: 1px;
+  padding: 0 8px;
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.wh-off-cv-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+
+  svg {
+    flex: none;
+    margin-top: 1px;
+    color: var(--text-h);
+  }
+
+  strong {
+    color: var(--text-h);
+  }
 }
 
 .wh-off-cv-check {
@@ -641,10 +674,13 @@ a.wh-origin {
     overflow: visible;
   }
 
-  /* Kept out of generated CVs: a dotted outline, still counted everywhere else. */
+  /* Kept out of generated CVs: drained of its tone and outlined, so it reads as
+     "there, but not on the CV" at a glance (the label says so too). */
   &.off-cv {
-    border-style: dotted;
-    border-width: 1.5px;
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--tone-fg) 60%, transparent);
+    background-color: color-mix(in srgb, var(--tone-bg) 45%, transparent);
+    filter: saturate(0.3);
   }
 
   &:hover,
@@ -722,6 +758,21 @@ a.wh-origin {
   &.dim {
     opacity: 0.45;
   }
+
+  /* Kept out of generated CVs: a hollow, drained gem (the label says so too). */
+  &.off-cv .wh-tl-mark-gem {
+    background: var(--canvas);
+    border: 1.5px dashed var(--tone-fg);
+    color: var(--tone-fg);
+    filter: saturate(0.3);
+  }
+}
+
+/* The crossed-out eye in front of the label of an entry kept out of the CV. */
+.wh-tl-off-cv {
+  margin-right: 4px;
+  vertical-align: -1px;
+  opacity: 0.9;
 }
 
 .wh-tl-mark-gem {

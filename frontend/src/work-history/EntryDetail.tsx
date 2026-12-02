@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRightLeft, BookOpen, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, BookOpen, EyeOff, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import '../jobs/jobs.css'
 import { pageHref } from '../shell/nav.ts'
@@ -43,6 +43,19 @@ export function Organisation({
       <span className="badge company-tag none wh-org-plain" title="Not among the known companies">
         {entry.employer}
       </span>
+    </span>
+  )
+}
+
+/** Marks an entry kept out of generated CVs (it still counts toward job scoring). */
+export function OffCvBadge() {
+  return (
+    <span
+      className="badge wh-off-cv"
+      title="Kept out of your CVs: never listed on a generated CV. It still counts toward job scoring and the technology match."
+    >
+      <EyeOff size={12} aria-hidden="true" />
+      Not on CV
     </span>
   )
 }
@@ -249,14 +262,7 @@ export default function EntryDetail({
                     Pending
                   </span>
                 )}
-                {entry.exclude_from_cv && (
-                  <span
-                    className="badge wh-pending wh-off-cv"
-                    title="Kept out of your CVs: it still counts toward job scoring and the technology match."
-                  >
-                    Not on CV
-                  </span>
-                )}
+                {entry.exclude_from_cv && <OffCvBadge />}
                 <h2 id={`wh-entry-${entry.id}`}>{entry.role}</h2>
                 <Organisation entry={entry} onOpenCompany={onOpenCompany} />
               </div>
@@ -286,6 +292,16 @@ export default function EntryDetail({
                 </button>
               </div>
             </header>
+
+            {entry.exclude_from_cv && (
+              <p className="wh-off-cv-note">
+                <EyeOff size={16} aria-hidden="true" />
+                <span>
+                  <strong>Kept out of your CV.</strong> This {kindLabel.toLowerCase()} never appears on a generated CV. It
+                  still counts toward job scoring and the technology match.
+                </span>
+              </p>
+            )}
 
             <div className="wh-meta">
               <EntryPeriod entry={entry} bar={bar} />
