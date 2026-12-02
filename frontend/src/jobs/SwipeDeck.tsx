@@ -2,6 +2,8 @@ import { Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { type EvaluatedJob, type EvaluatedJobDetail, type JobDecision } from './api.ts'
 import RelevanceMeter from './RelevanceMeter.tsx'
+import JobLink from './JobLink.tsx'
+import { formatSalary, WORK_MODES } from '../applications/api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import EmptyState from '../mascot/EmptyState.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
@@ -185,6 +187,8 @@ export default function SwipeDeck({
   const lean = Math.max(-1, Math.min(1, offset / THRESHOLD))
   const hint = lean > 0.25 ? 'accept' : lean < -0.25 ? 'reject' : null
   const error = errors.get(top.id)
+  const mode = WORK_MODES.find((m) => m.key === top.work_mode)?.label
+  const salary = formatSalary(top.salary)
 
   return (
     <div className="swipe-deck">
@@ -234,7 +238,16 @@ export default function SwipeDeck({
               onRescored={onRescored}
             />
           </div>
-          <h3 className="job-title item-title swipe-title">{top.title ?? top.link}</h3>
+          <h3 className="job-title item-title swipe-title">
+            {top.title ?? top.link}
+            <JobLink href={top.link} title={top.title} />
+          </h3>
+          {(mode || salary) && (
+            <div className="job-meta swipe-meta swipe-terms">
+              {mode && <span>{mode}</span>}
+              {salary && <span>{salary}</span>}
+            </div>
+          )}
           <div className="job-meta swipe-meta">
             {top.company && (
               <span className="job-company" data-no-drag>

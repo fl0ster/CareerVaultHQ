@@ -1035,3 +1035,35 @@ button.detail-back {
     transition: none;
   }
 }
+
+/* Opens the offer itself in a new tab: a small icon right after the job title. */
+.job-link {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  vertical-align: middle;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    color var(--t-fast) ease,
+    background var(--t-fast) ease;
+
+  &:hover {
+    background: var(--hover-tint);
+    color: var(--accent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+/* Work mode and salary on the swipe card: the terms worth seeing before deciding. */
+.swipe-terms {
+  font-weight: 500;
+  color: var(--text-h);
+}

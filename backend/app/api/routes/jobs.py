@@ -48,6 +48,7 @@ from rq import Queue
 from sqlalchemy import ColumnElement, Select, and_, func, not_, or_, select
 from sqlalchemy.orm import Session, aliased, joinedload
 
+from app.api.routes.applications import SalaryOut
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.integrations.scraper import ScraperClient, ScraperError, get_scraper
@@ -211,6 +212,10 @@ class EvaluatedJobOut(BaseModel):
     """``applications.id`` when an application was already created for the job."""
     decision: str | None = None
     """``accepted`` / ``rejected`` (``JobDecision``), ``None`` while undecided."""
+    salary: SalaryOut | None = None
+    """Salary found by parsing the job, ``None`` when none was found."""
+    work_mode: str | None = None
+    """``remote`` / ``hybrid`` / ``office`` found by parsing the job, if any."""
 
 
 class EvaluatedJobDetail(EvaluatedJobOut):
@@ -283,6 +288,8 @@ def _evaluated(
         "evaluation": _evaluation_out(evaluation, threshold, current_ids),
         "application_id": application_id,
         "decision": decision,
+        "salary": parsed.salary or None,
+        "work_mode": parsed.work_mode,
     }
     if description:
         data["description"] = parsed.description
