@@ -82,3 +82,16 @@ def test_failed_explanation_is_not_stored(client, db_session, explainer):
     explainer["status"] = 200
     assert client.post(f"/api/jobs/{first.job_id}/explanation").status_code == 200
     assert len(explainer["requests"]) == 2
+
+
+def test_job_excluded_by_location_gets_a_fixed_explanation(client, db_session, explainer):
+    first, _, new = _seed_outdated(db_session)
+    evaluation = db_session.query(JobEvaluation).filter_by(job_parse_result_id=first.id, candidate_profile_id=new.id).one()
+    evaluation.match_probability = 0.0
+    evaluation.location_probability = 0.1
+    db_session.commit()
+
+    res = client.post(f"/api/jobs/{first.job_id}/explanation")
+    assert res.status_code == 200, res.text
+    assert "only accepts candidates living or authorised to work" in res.json()["explanation"]
+    assert explainer["requests"] == []

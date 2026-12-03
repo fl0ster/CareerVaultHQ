@@ -48,6 +48,8 @@ export type CandidateDetailsInput = {
   github: string
   linkedin: string
   location: string
+  /** Country the candidate lives in; job scoring drops postings that only hire elsewhere. */
+  country: string
   /** Profile picture as an image `data:` URL; empty when none is set. */
   photo: string
   languages: LanguageEntry[]
