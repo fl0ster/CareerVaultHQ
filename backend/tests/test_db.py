@@ -59,6 +59,22 @@ def test_init_db_adopts_a_database_created_before_alembic(tmp_path):
         assert conn.exec_driver_sql("SELECT name FROM companies").scalar() == "Acme"
 
 
+def test_init_db_skips_columns_a_pre_alembic_run_already_added(tmp_path):
+    """A database the old ``init_db`` patched from newer models, then stamped at the baseline:
+    the later revisions must not add those columns again."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'patched.db'}")
+    _baseline_metadata().create_all(engine)
+    with engine.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE companies ADD COLUMN filtered_out BOOLEAN DEFAULT '0' NOT NULL")
+        conn.exec_driver_sql("ALTER TABLE job_evaluations ADD COLUMN growth_reach INTEGER")
+        conn.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)")
+        conn.exec_driver_sql("INSERT INTO alembic_version VALUES ('0001')")
+
+    init_db(engine)
+
+    assert_matches_models(engine)
+
+
 def test_init_db_moves_education_off_the_candidate_details(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path / 'old.db'}")
     with engine.begin() as conn:
