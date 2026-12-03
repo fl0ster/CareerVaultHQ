@@ -4,14 +4,14 @@ export type FlowKind = 'stage' | 'drop' | 'rejected' | 'pending' | 'accepted'
 export type FlowNode = {
   id: string
   label: string
-  /** 0 = relevant jobs; each stage (applied, interview round 1, 2, ...) one column further right. */
+  /** 0 = applied; each interview round (1, 2, ...) one column further right. */
   column: number
   kind: FlowKind
 }
 
 export type FlowLink = { source: string; target: string; value: number }
 
-/** Sankey graph of the search, from relevant jobs through each interview round to outcomes. */
+/** Sankey graph of the search, from applications through each interview round to outcomes. */
 export type Flow = { nodes: FlowNode[]; links: FlowLink[] }
 
 export type WeekCount = {

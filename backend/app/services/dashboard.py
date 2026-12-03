@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from typing import Literal
 
-from sqlalchemy import ColumnElement, and_, case, func, not_, or_, select
+from sqlalchemy import ColumnElement, and_, case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Application, ApplicationEvent, ApplicationStatus, Company, JobEvaluation, JobParseResult
+from app.models import Application, ApplicationEvent, ApplicationStatus, Company, JobParseResult
 from app.schemas.dashboard import DashboardStats, Flow, FlowKind, FlowLink, FlowNode, UpcomingRound, WeekCount
 from app.services.applications import (
     ACCEPTED_STATUS,
@@ -123,25 +123,6 @@ def interview_outcomes(session: Session) -> dict[tuple[int, RoundOutcome], int]:
     return {(int(r), o): n for r, o, n in rows}
 
 
-def relevant_count(session: Session, threshold: float) -> int:
-    """Relevant jobs by each job's newest evaluation; a job with an application counts as
-    relevant even if a later re-score dropped it."""
-    newer = aliased(JobEvaluation)
-    latest = (
-        select(JobEvaluation.job_parse_result_id, JobEvaluation.match_probability)
-        .where(
-            not_(
-                select(newer.id)
-                .where(newer.job_parse_result_id == JobEvaluation.job_parse_result_id, newer.id > JobEvaluation.id)
-                .exists()
-            )
-        )
-        .subquery()
-    )
-    has_application = select(Application.id).where(Application.job_parse_result_id == latest.c.job_parse_result_id).exists()
-    return session.execute(select(_count_where(or_(latest.c.match_probability >= threshold, has_application)))).scalar_one()
-
-
 def weekly_applied(session: Session, now: datetime, weeks: int = WEEKS) -> list[WeekCount]:
     """Applications per week of first reaching ``APPLIED``, the last ``weeks`` weeks (UTC,
     Monday-based), oldest first. One aggregate row, one column per week."""
@@ -241,20 +222,13 @@ def _round_label(n: int) -> str:
     return f"{n}{suffix} Round"
 
 
-def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, RoundOutcome], int]) -> Flow:
-    """The Sankey graph from relevant jobs through applying and each interview round to where
-    every application stopped. Offers from every round meet in one Offer node after the last
+def build_flow(o: Outcomes, rounds: dict[tuple[int, RoundOutcome], int]) -> Flow:
+    """The Sankey graph from applications through each interview round to where every
+    application stopped. Offers from every round meet in one Offer node after the last
     round, which splits into accepted, deciding and declined; rejections and closures after
-    applying meet in one Rejected and one Closed node in the last column. The relevant count
-    is made consistent with the application counts (each node passes on at most what reaches
-    it), e.g. for an application whose job lost its evaluation."""
-    relevant = max(relevant, o.total + inbox)
-    not_applied_open = inbox + o.total - o.applied - o.not_applied_closed
+    applying meet in one Rejected and one Closed node in the last column."""
     # (column of the source, source, target, target label, target kind, count)
     steps: list[tuple[int, str, str, str, FlowKind, int]] = [
-        (0, "relevant", "applied", "Applied", "stage", o.applied),
-        (0, "relevant", "relevant:waiting", "Not applied yet", "pending", not_applied_open),
-        (0, "relevant", "relevant:drop", "Passed on", "drop", relevant - o.applied - not_applied_open),
         (1, "applied", "round:1", _round_label(1), "stage", o.interviewed),
         (
             1,
@@ -291,8 +265,8 @@ def build_flow(relevant: int, inbox: int, o: Outcomes, rounds: dict[tuple[int, R
     for column, source, target, label, kind, value in steps:
         if value <= 0:
             continue
-        nodes.setdefault(source, FlowNode(id=source, label="Relevant", column=0, kind="stage"))
-        nodes[target] = FlowNode(id=target, label=label, column=column + 1, kind=kind)
+        nodes.setdefault(source, FlowNode(id=source, label="Applied", column=0, kind="stage"))
+        nodes[target] = FlowNode(id=target, label=label, column=column, kind=kind)
         links.append(FlowLink(source=source, target=target, value=value))
     order: dict[FlowKind, int] = {"stage": 0, "accepted": 1, "pending": 2, "rejected": 3, "drop": 4}
     return Flow(nodes=sorted(nodes.values(), key=lambda n: (n.column, order[n.kind])), links=links)
@@ -302,7 +276,7 @@ def dashboard_stats(session: Session, *, threshold: float, jobs_inbox: int, now:
     outcomes = application_outcomes(session)
     stages = current_stage_counts(session)
     return DashboardStats(
-        flow=build_flow(relevant_count(session, threshold), jobs_inbox, outcomes, interview_outcomes(session)),
+        flow=build_flow(outcomes, interview_outcomes(session)),
         jobs_inbox=jobs_inbox,
         active=outcomes.total - sum(stages.get(key, 0) for key in FINAL_STATUSES),
         interviews=stages.get(INTERVIEW_STATUS, 0),
