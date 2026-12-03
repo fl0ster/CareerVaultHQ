@@ -172,3 +172,14 @@ def test_init_db_drops_a_column_named_in_a_table_level_foreign_key(tmp_path):
         assert row == (7, 0.5, "fits", "m")
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         conn.exec_driver_sql("DELETE FROM job_evaluations")
+
+
+def test_init_db_leaves_foreign_keys_enforced_on_pooled_connections(tmp_path):
+    """Migrations run with foreign keys off; that connection must not go back to the pool."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'fk.db'}")
+    init_db(engine)  # applies the revisions
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+    init_db(engine)  # nothing to apply
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1

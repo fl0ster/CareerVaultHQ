@@ -54,10 +54,17 @@ def init_db(engine: Engine | None = None) -> None:
     the upgrade holds an exclusive lock on a file next to the database."""
     engine = engine or get_engine()
     with _migration_lock(engine), engine.connect() as connection:
-        config = alembic_config()
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
-        connection.commit()
+        try:
+            config = alembic_config()
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+            connection.commit()
+        finally:
+            # Migrations run with foreign keys off (see migrations/env.py), and SQLite ignores
+            # turning them back on inside the transaction a migration leaves open: discard the
+            # connection instead of returning it to the pool. The next one gets the pragmas
+            # from make_engine's connect listener.
+            connection.invalidate()
 
 
 def alembic_config() -> Config:

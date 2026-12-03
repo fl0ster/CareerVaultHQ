@@ -18,25 +18,23 @@ target_metadata = Base.metadata
 
 
 def _run(connection: Connection) -> None:
-    sqlite = connection.dialect.name == "sqlite"
-    if sqlite:
+    if connection.dialect.name == "sqlite":
         # Batch mode drops and recreates tables: with foreign keys enforced that would delete
         # (ON DELETE CASCADE) or refuse to drop the rows referencing them. SQLite ignores this
         # pragma inside a transaction, so it is set before the migration's transaction begins.
+        # It cannot be reliably turned back on afterwards (the alembic_version write leaves a
+        # transaction open), so the connection is discarded instead: init_db invalidates it,
+        # the CLI path disposes of its engine.
         connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
-    try:
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            # SQLite cannot ALTER most of a table: batch mode recreates the table instead.
-            render_as_batch=True,
-            compare_type=True,
-        )
-        with context.begin_transaction():
-            context.run_migrations()
-    finally:
-        if sqlite:
-            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        # SQLite cannot ALTER most of a table: batch mode recreates the table instead.
+        render_as_batch=True,
+        compare_type=True,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 def run_migrations_offline() -> None:
