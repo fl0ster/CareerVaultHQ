@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.services.openrouter import OpenRouterService
 from app.tasks.cv_import.extract import CvImportError, CvImportResult, extract_cv, extract_pdf
 
@@ -43,7 +43,6 @@ def import_cv(path: str) -> dict[str, Any]:
             max_chars=settings.cv_import_max_chars,
             min_chars=settings.cv_import_min_text_chars,
         )
-        init_db()
         with session_factory()() as session:
             result = extract_cv(OpenRouterService(session, settings), pdf, settings)
     finally:

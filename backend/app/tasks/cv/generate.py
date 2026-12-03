@@ -60,7 +60,7 @@ from sqlalchemy.orm.interfaces import ORMOption
 
 from app import llm_calls
 from app.config import Settings, get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.llm_calls import ChatCall, DecisionCall
 from app.models import (
     Application,
@@ -633,7 +633,6 @@ def tailor_moved_role(application_id: int, role_id: int, placement: str) -> dict
     application's ``cv_overrides.tailored`` (``status: done``), or the failure (``failed``,
     then re-raised so RQ records it too). A result nobody waits for any more (the edits were
     removed meanwhile) is dropped."""
-    init_db()
     with session_factory()() as session:
         application = session.get(Application, application_id)
         if application is None:
@@ -934,7 +933,6 @@ def generate_cv(generated_cv_id: int) -> dict[str, Any]:
     Returns ``{"generated_cv_id", "status", "pdf_path", "warnings"}``. Raises after marking
     the row ``failed`` so RQ records the failure too.
     """
-    init_db()
     with session_factory()() as session:
         cv = session.get(GeneratedCV, generated_cv_id)
         if cv is None:

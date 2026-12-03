@@ -46,7 +46,7 @@ from sqlalchemy.orm import Session
 
 from app import llm_calls
 from app.config import get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.models import CandidateDetails, CandidateProfile, JobEvaluation, JobEvaluationFailure, JobParseResult
 from app.services.candidate_profile import current_profile
 from app.services.openrouter import (
@@ -266,7 +266,6 @@ def evaluate_pending_jobs(limit: int | None = None) -> dict[str, Any]:
     """Score every parsed job not yet evaluated against the latest candidate profile.
     ``limit`` caps how many jobs are scored in this run (``None`` = all of them).
     Returns the summary described in :func:`_evaluate`."""
-    init_db()
     with session_factory()() as session:
         profile = _current_profile(session)
         pending = pending_parse_results(session, profile.id, limit=limit)
@@ -277,7 +276,6 @@ def evaluate_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:
     """Score the given ``job_parse_results`` rows against the latest candidate profile.
     Rows already evaluated against that profile are left alone, so re-enqueueing the same
     ids is a no-op. Returns the summary described in :func:`_evaluate`."""
-    init_db()
     with session_factory()() as session:
         profile = _current_profile(session)
         pending = unevaluated_among(session, profile.id, parse_result_ids)
@@ -288,7 +286,6 @@ def rescore_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:
     """Score the given ``job_parse_results`` rows against the latest candidate profile on
     the user's request, regardless of their age or earlier failed attempts. Rows already
     scored against that profile are left alone. Returns the summary of :func:`_evaluate`."""
-    init_db()
     with session_factory()() as session:
         profile = _current_profile(session)
         pending = unevaluated_among(session, profile.id, parse_result_ids, limits=False)

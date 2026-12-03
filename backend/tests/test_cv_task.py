@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app import models
 from app.config import Settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.services.openrouter import OpenRouterService
 from tests.conftest import ensure_source
 
@@ -89,7 +89,6 @@ def task_engine(engine, monkeypatch, tmp_path, requests_seen):
         requests_seen.append(request)
         return state["handler"](request)
 
-    monkeypatch.setattr(generate_task, "init_db", lambda: init_db(engine))
     monkeypatch.setattr(generate_task, "session_factory", lambda: session_factory(engine))
     monkeypatch.setattr(generate_task, "get_settings", lambda: settings)
     monkeypatch.setattr(
