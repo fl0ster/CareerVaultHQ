@@ -175,7 +175,8 @@
   color: var(--text-h);
 }
 
-.cd-photo-hint {
+.cd-photo-hint,
+.cd-field-hint {
   font-size: 13px;
 }
 

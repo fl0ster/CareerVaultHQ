@@ -4,7 +4,8 @@ The score itself comes from the decisions API (``app.tasks.evaluate``), which an
 a probability only. ``explain_evaluation`` asks the chat model why the job scored the way
 it did against the candidate profile the score was made with, and stores the answer on the
 ``JobEvaluation`` row: one explanation per (parsed job, candidate profile) pair, reused
-until the work history changes and the job is re-scored.
+until the work history changes and the job is re-scored. A job the location check scored 0
+(``JobEvaluation.location_probability``) gets a fixed explanation without a chat call.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app import llm_calls
+from app.config import get_settings
 from app.models import JobEvaluation
 from app.services.openrouter import OpenRouterError, OpenRouterService
 
@@ -28,6 +30,11 @@ SYSTEM = (
     "equivalent technology they know covers. Base the answer on the verdict: for a "
     "good match lead with what matches, for a poor match lead with what is missing. Ignore "
     "salary and location. Plain text only: no lists, headings or markdown."
+)
+
+LOCATION_EXPLANATION = (
+    "This posting only accepts candidates living or authorised to work in certain countries, "
+    "and the country in your personal details is not among them, so it was not scored on skills."
 )
 
 
@@ -58,6 +65,14 @@ def explain_evaluation(session: Session, service: OpenRouterService, evaluation:
     Raises ``OpenRouterError`` when the chat call fails."""
     if evaluation.explanation:
         return evaluation.explanation
+    if (
+        evaluation.location_probability is not None
+        and evaluation.location_probability < get_settings().location_match_threshold
+    ):
+        # Scored 0 by the location check without judging the skills: no LLM call needed.
+        evaluation.explanation = LOCATION_EXPLANATION
+        session.commit()
+        return LOCATION_EXPLANATION
     reply = service.chat(
         build_prompt(evaluation, threshold),
         system=SYSTEM,

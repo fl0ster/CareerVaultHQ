@@ -101,10 +101,12 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
     },
     "candidate_details": {
         "photo": "TEXT NOT NULL DEFAULT ''",
+        "country": "VARCHAR(128) NOT NULL DEFAULT ''",
     },
     "job_evaluations": {
         "explanation": "TEXT",
         "model": "VARCHAR(128)",
+        "location_probability": "FLOAT",
     },
     "gmail_monitor_settings": {
         "interview_label": "VARCHAR(128) NOT NULL DEFAULT 'interview-steps-registered'",

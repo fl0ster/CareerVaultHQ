@@ -54,3 +54,9 @@ def test_photo_is_saved_and_cleared(client):
 def test_photo_must_be_an_image_data_url(client):
     for bad in ["https://example.com/me.png", "data:text/html;base64,PGI+", "data:image/png;base64,<b>"]:
         assert client.put(BASE, json={**DETAILS, "photo": bad}).status_code == 422
+
+
+def test_country_is_saved_trimmed(client):
+    body = client.put(BASE, json={**DETAILS, "country": " Poland "}).json()
+    assert body["country"] == "Poland"
+    assert client.put(BASE, json=DETAILS).json()["country"] == ""

@@ -17,6 +17,7 @@ function toDraft(details: CandidateDetails | null): Draft {
     github: details?.github ?? '',
     linkedin: details?.linkedin ?? '',
     location: details?.location ?? '',
+    country: details?.country ?? '',
     photo: details?.photo ?? '',
     languages: details?.languages.map((l) => ({ ...EMPTY_LANGUAGE, ...l })) ?? [],
   }
@@ -202,6 +203,18 @@ export default function CandidateDetailsForm() {
         <label>
           Location
           <input value={draft.location} onChange={(e) => set('location', e.target.value)} />
+        </label>
+        <label>
+          Country
+          <input
+            value={draft.country}
+            onChange={(e) => set('country', e.target.value)}
+            placeholder="Poland"
+            aria-describedby="cd-country-hint"
+          />
+          <span id="cd-country-hint" className="cd-field-hint">
+            Not printed on the CV. Jobs that only hire from other countries are scored 0.
+          </span>
         </label>
       </div>
 

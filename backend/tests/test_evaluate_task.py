@@ -1,4 +1,5 @@
 import importlib
+import json
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -425,3 +426,67 @@ def test_rescore_ignores_parse_age_and_failure_backoff(task_engine, requests_see
     # Already scored against the latest profile: re-scoring again is a no-op.
     assert evaluate_task.rescore_parse_results([stale, failing])["pending"] == 0
     assert len(requests_seen) == 2
+
+
+def _set_country(engine, country):
+    with session_factory(engine)() as session:
+        session.add(models.CandidateDetails(first_name="Jane", last_name="Doe", country=country))
+        session.commit()
+
+
+def _by_question(location, match):
+    """Answer the location question with ``location`` and the skill-fit one with ``match``."""
+
+    def handle(request):
+        body = json.loads(request.content)
+        if "accepts_location" in body["questions"]:
+            assert body["state"]["candidate_country"] == "Poland"
+            return httpx.Response(
+                200, json={**_decision(0), "answers": {"accepts_location": {"type": "noul", "noul": location}}}
+            )
+        return httpx.Response(200, json=_decision(match))
+
+    return handle
+
+
+def test_location_check_runs_first_when_a_country_is_set(task_engine, requests_seen):
+    seeded = _seed(task_engine, jobs=1)
+    _set_country(task_engine, "Poland")
+    task_engine.set_handler(_by_question(0.95, 0.8))
+
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert [e["match_probability"] for e in result["evaluations"]] == [0.8]
+    assert len(requests_seen) == 2
+    with session_factory(task_engine)() as session:
+        row = session.scalars(select(models.JobEvaluation)).one()
+        assert row.job_parse_result_id == seeded["parsed_ids"][0]
+        assert (row.match_probability, row.location_probability) == (0.8, 0.95)
+        sources = {u.source for u in session.scalars(select(models.OpenRouterUsage))}
+        assert sources == {"tasks.evaluate", "tasks.evaluate.location"}
+
+
+def test_job_not_accepting_the_country_scores_zero_without_the_match_call(task_engine, requests_seen):
+    _seed(task_engine, jobs=1)
+    _set_country(task_engine, "Poland")
+    task_engine.set_handler(_by_question(0.05, 0.9))
+
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert [e["match_probability"] for e in result["evaluations"]] == [0.0]
+    assert len(requests_seen) == 1
+    with session_factory(task_engine)() as session:
+        row = session.scalars(select(models.JobEvaluation)).one()
+        assert row.location_probability == 0.05
+
+
+def test_no_location_check_without_a_country(task_engine, requests_seen):
+    _seed(task_engine, jobs=1)
+    _set_country(task_engine, "  ")
+    task_engine.set_handler(lambda req: httpx.Response(200, json=_decision(0.7)))
+
+    evaluate_task.evaluate_pending_jobs()
+
+    assert len(requests_seen) == 1
+    with session_factory(task_engine)() as session:
+        assert session.scalars(select(models.JobEvaluation)).one().location_probability is None

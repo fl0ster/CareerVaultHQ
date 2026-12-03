@@ -24,6 +24,8 @@ class CandidateDetailsIn(BaseModel):
     github: str = Field(default="", max_length=512)
     linkedin: str = Field(default="", max_length=512)
     location: str = Field(default="", max_length=256)
+    country: str = Field(default="", max_length=128)
+    """Country the candidate lives in; jobs that only hire elsewhere are scored 0."""
     photo: str = Field(default="", max_length=MAX_PHOTO_LENGTH, pattern=PHOTO_PATTERN)
     """Profile picture as a base64 image ``data:`` URL; blank = none."""
     languages: list[LanguageEntry] = Field(default_factory=list)

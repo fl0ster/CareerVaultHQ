@@ -447,7 +447,13 @@ class JobEvaluation(Base):
         ForeignKey("candidate_profiles.id", ondelete="CASCADE"), index=True, nullable=False
     )
     match_probability: Mapped[float] = mapped_column(Float, nullable=False)
-    """Probability (0-1) that the job is a good match, from the ``noul`` answer."""
+    """Probability (0-1) that the job is a good match, from the ``noul`` answer. ``0`` when
+    the posting does not accept candidates from the candidate's country (see
+    ``location_probability``)."""
+    location_probability: Mapped[float | None] = mapped_column(Float)
+    """Probability (0-1) that the posting accepts candidates living in
+    ``CandidateDetails.country``; ``None`` when no country was set (or for scores made
+    before the check existed)."""
     model: Mapped[str | None] = mapped_column(String(128))
     """OpenRouter model that produced the score (``None`` for scores made before it was kept)."""
     explanation: Mapped[str | None] = mapped_column(Text)
@@ -523,6 +529,10 @@ class CandidateDetails(Base):
     github: Mapped[str] = mapped_column(String(512), default="")
     linkedin: Mapped[str] = mapped_column(String(512), default="")
     location: Mapped[str] = mapped_column(String(256), default="")
+    country: Mapped[str] = mapped_column(String(128), default="")
+    """Country the candidate lives in; not printed on the CV. Job scoring
+    (``app.tasks.evaluate``) drops postings that only accept candidates from elsewhere.
+    Blank = no location check."""
     photo: Mapped[str] = mapped_column(Text, default="")
     """Profile picture as a ``data:image/...;base64,`` URL (scaled down in the browser); blank = none."""
     languages: Mapped[list[dict]] = mapped_column(JSON, default=list)
