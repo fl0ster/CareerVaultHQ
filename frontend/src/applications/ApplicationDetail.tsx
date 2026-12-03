@@ -381,10 +381,11 @@ function EventRow({
   }
 
   const unshortlist = async () => {
-    if (!window.confirm('Remove from applications? Its notes and history are deleted and the job goes back to the Jobs inbox.')) return
+    if (!window.confirm('Remove from applications? Its notes and history are deleted and the job counts as rejected (it does not go back to To decide).')) return
     const done = await run(async () => {
       await applicationsApi.remove(application.id)
-      await jobsApi.clearDecision(application.job.id)
+      // As if it had been rejected in To decide: it must not come back to the inbox.
+      await jobsApi.decide(application.job.id, 'rejected')
       return true
     })
     if (done) {

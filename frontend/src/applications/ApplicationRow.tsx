@@ -28,6 +28,8 @@ export default function ApplicationRow({ application: a, onOpen, onOpenCompany, 
               relevance={a.evaluation.relevance}
               outdated={a.evaluation.outdated}
               explanation={a.evaluation.explanation}
+              growthReach={a.evaluation.growth_reach}
+              workModeExcluded={a.evaluation.work_mode_excluded}
               jobId={a.job.id}
               onRescored={onRescored}
             />

@@ -8,7 +8,7 @@ from rq import Queue
 from sqlalchemy import select
 
 from app import models
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.services.applications import INTERVIEW_STATUS, status_by_key
 from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured
 from tests.conftest import ensure_source
@@ -43,7 +43,6 @@ def llm(monkeypatch):
 
 @pytest.fixture
 def task_engine(engine, monkeypatch, llm):
-    monkeypatch.setattr(enrich_task, "init_db", lambda: init_db(engine))
     monkeypatch.setattr(enrich_task, "session_factory", lambda: session_factory(engine))
     return engine
 

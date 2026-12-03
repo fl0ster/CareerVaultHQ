@@ -117,7 +117,11 @@ function JobRow({
               relevance={job.evaluation.relevance}
               outdated={job.evaluation.outdated}
               explanation={job.evaluation.explanation}
+              growthReach={job.evaluation.growth_reach}
+              workModeExcluded={job.evaluation.work_mode_excluded}
               jobId={job.id}
+              companyId={job.company_id}
+              filteredOut={job.company_filtered_out}
               onRescored={onRescored}
             />
             <span className="job-title item-title">
@@ -131,6 +135,7 @@ function JobRow({
                     <CompanyTagBadge
                       companyId={job.company_id}
                       tag={job.company_tag}
+                      filteredOut={job.company_filtered_out}
                       name={job.company}
                       onOpenCompany={onOpenCompany}
                     />

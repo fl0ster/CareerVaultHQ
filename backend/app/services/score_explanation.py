@@ -4,7 +4,11 @@ The score itself comes from the decisions API (``app.tasks.evaluate``), which an
 a probability only. ``explain_evaluation`` asks the chat model why the job scored the way
 it did against the candidate profile the score was made with, and stores the answer on the
 ``JobEvaluation`` row: one explanation per (parsed job, candidate profile) pair, reused
-until the work history changes and the job is re-scored.
+until the work history changes and the job is re-scored. A job the location check scored 0
+(``JobEvaluation.location_probability``) or the work-mode filter scored 0
+(``JobEvaluation.work_mode_excluded``) gets a fixed explanation without a chat call; the
+career-growth level the job was scored with (``JobEvaluation.growth_reach``) is passed on
+so the explanation judges by the same standard.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app import llm_calls
+from app.config import get_settings
 from app.models import JobEvaluation
 from app.services.openrouter import OpenRouterError, OpenRouterService
 
@@ -29,6 +34,32 @@ SYSTEM = (
     "good match lead with what matches, for a poor match lead with what is missing. Ignore "
     "salary and location. Plain text only: no lists, headings or markdown."
 )
+
+LOCATION_EXPLANATION = (
+    "This posting only accepts candidates living or authorised to work in certain countries, "
+    "and the country in your personal details is not among them, so it was not scored on skills."
+)
+
+WORK_MODE_LABELS = {"remote": "remote", "hybrid": "hybrid", "office": "on-site"}
+
+GROWTH_REACH_STANDARDS = {
+    0: "The candidate asked for roles matching their current skills exactly: judge strictly "
+    "and do not credit skills they would still have to learn.",
+    1: "The candidate asked for roles close to their current skills: credit only direct "
+    "equivalents of the technologies they know.",
+    2: "The candidate asked for a balance between their current skills and quick ramp-up.",
+    3: "The candidate is open to roles their experience transfers to with a short ramp-up.",
+    4: "The candidate is open to reskilling: credit transferable experience and adjacent roles "
+    "they could grow into within a few months.",
+}
+
+
+def work_mode_explanation(work_mode: str | None) -> str:
+    label = WORK_MODE_LABELS.get(work_mode or "", work_mode or "this kind of")
+    return (
+        f"This is a {label} role, and {label} work is unchecked in the job-matching settings of your "
+        "personal details, so it was filtered out without being scored on skills."
+    )
 
 
 def _verdict(probability: float, threshold: float) -> str:
@@ -49,8 +80,14 @@ def build_prompt(evaluation: JobEvaluation, threshold: float) -> str:
         f"Company: {company}\n"
         f"Job description:\n{description}\n\n"
         f"Verdict: {_verdict(evaluation.match_probability, threshold)}.\n"
+        f"{_standard(evaluation)}"
         "Explain why."
     )
+
+
+def _standard(evaluation: JobEvaluation) -> str:
+    standard = GROWTH_REACH_STANDARDS.get(evaluation.growth_reach) if evaluation.growth_reach is not None else None
+    return f"{standard}\n" if standard else ""
 
 
 def explain_evaluation(session: Session, service: OpenRouterService, evaluation: JobEvaluation, threshold: float) -> str:
@@ -58,6 +95,19 @@ def explain_evaluation(session: Session, service: OpenRouterService, evaluation:
     Raises ``OpenRouterError`` when the chat call fails."""
     if evaluation.explanation:
         return evaluation.explanation
+    if evaluation.work_mode_excluded:
+        # Filtered out by the candidate's work modes before any LLM call.
+        evaluation.explanation = work_mode_explanation(evaluation.job_parse_result.work_mode)
+        session.commit()
+        return evaluation.explanation
+    if (
+        evaluation.location_probability is not None
+        and evaluation.location_probability < get_settings().location_match_threshold
+    ):
+        # Scored 0 by the location check without judging the skills: no LLM call needed.
+        evaluation.explanation = LOCATION_EXPLANATION
+        session.commit()
+        return LOCATION_EXPLANATION
     reply = service.chat(
         build_prompt(evaluation, threshold),
         system=SYSTEM,

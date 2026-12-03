@@ -54,3 +54,25 @@ def test_photo_is_saved_and_cleared(client):
 def test_photo_must_be_an_image_data_url(client):
     for bad in ["https://example.com/me.png", "data:text/html;base64,PGI+", "data:image/png;base64,<b>"]:
         assert client.put(BASE, json={**DETAILS, "photo": bad}).status_code == 422
+
+
+def test_country_is_saved_trimmed(client):
+    body = client.put(BASE, json={**DETAILS, "country": " Poland "}).json()
+    assert body["country"] == "Poland"
+    assert client.put(BASE, json=DETAILS).json()["country"] == ""
+
+
+def test_job_matching_preferences_default_and_round_trip(client):
+    body = client.put(BASE, json=DETAILS).json()
+    assert body["growth_reach"] == 2
+    assert body["work_modes"] == ["remote", "hybrid", "office"]
+
+    body = client.put(BASE, json={**DETAILS, "growth_reach": 4, "work_modes": ["remote", "remote"]}).json()
+    assert (body["growth_reach"], body["work_modes"]) == (4, ["remote"])
+    assert client.get(BASE).json()["work_modes"] == ["remote"]
+    assert client.put(BASE, json={**DETAILS, "work_modes": []}).json()["work_modes"] == []
+
+
+def test_job_matching_preferences_are_validated(client):
+    for bad in [{"growth_reach": 5}, {"growth_reach": -1}, {"work_modes": ["moon"]}]:
+        assert client.put(BASE, json={**DETAILS, **bad}).status_code == 422

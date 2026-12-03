@@ -29,7 +29,7 @@ from rq import Queue
 from sqlalchemy import select
 
 from app.config import Settings, get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.integrations.scraper import ScraperClient, ScraperError
 from app.models import Application, JobParseResult
 from app.services.applications import FINAL_STATUSES, plan_parsed_rounds
@@ -69,7 +69,6 @@ def enrich_job(job_parse_result_id: int, client: ScraperClient | None = None) ->
             "planned_rounds": <rounds planned on the job's application>,
         }
     """
-    init_db()
     with session_factory()() as session:
         parsed = session.get(JobParseResult, job_parse_result_id)
         if parsed is None:

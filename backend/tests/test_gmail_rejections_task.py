@@ -348,7 +348,6 @@ def test_company_similarity(a, b, matches):
 def test_check_rejection_mails_records_failure_when_not_configured(engine, monkeypatch):
     from app.db import session_factory
 
-    monkeypatch.setattr(rejections, "init_db", lambda: None)
     monkeypatch.setattr(rejections, "session_factory", lambda: session_factory(engine))
 
     with pytest.raises(rejections.NotConfigured):

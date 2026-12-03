@@ -20,7 +20,7 @@ from rq import Queue
 from rq.job import Job
 
 from app.config import Settings, get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.models import WorkHistoryEntry
 from app.scheduler.common import fetch_job, free_job_id, is_active
 from app.services.openrouter import OpenRouterNotConfigured, OpenRouterService
@@ -45,7 +45,6 @@ def is_refreshing(queue: Queue, role_id: int) -> bool:
 
 def refresh_work_journal(role_id: int) -> dict[str, Any]:
     """RQ entry point: :func:`refresh_journal` the position ``role_id`` and keep its warnings."""
-    init_db()
     with session_factory()() as session:
         role = session.get(WorkHistoryEntry, role_id)
         if role is None or role.kind != WorkHistoryEntry.KIND_JOB:

@@ -40,9 +40,10 @@
 
 ## Database & Schema Rules
 
-- **No Alembic Migrations:** The project is in active development and recreates schemas via `init_db()` (`Base.metadata.create_all`).
-  - Do **not** flag missing Alembic migration files for model changes in `models.py`.
-  - Flag unnecessary Alembic migration scripts or unrequested entries added to `ADDED_COLUMNS` in `db.py`.
+- **Alembic Migrations Required:** The backend schema is managed by Alembic (`backend/app/migrations/`); `init_db()` runs `upgrade head` at startup.
+  - Flag changes to `backend/app/models.py` without a matching new revision in `backend/app/migrations/versions/`.
+  - Flag edits to an existing (already merged) revision instead of a new one, and hand-written schema patching (`create_all`, raw `ALTER TABLE`) outside migrations.
+  - On SQLite, schema changes to existing tables must use `op.batch_alter_table`; renames and data moves need hand-written steps (autogenerate does not detect them).
 
 ## Code Quality, Testing & Security Checklist
 

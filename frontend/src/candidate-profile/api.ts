@@ -1,4 +1,17 @@
+import type { WorkMode } from '../applications/api.ts'
+
 const API = '/api/candidate-profile'
+
+/** Labels of the career-growth slider stops (`growth_reach` 0-4), from current skills to reskilling. */
+export const GROWTH_REACH_LABELS = [
+  'Current skills only',
+  'Close to current skills',
+  'Balanced',
+  'Transferable skills',
+  'Open to reskilling',
+] as const
+
+export const DEFAULT_GROWTH_REACH = 2
 
 export type CandidateProfile = {
   id: number
@@ -48,6 +61,13 @@ export type CandidateDetailsInput = {
   github: string
   linkedin: string
   location: string
+  /** Country the candidate lives in; job scoring drops postings that only hire elsewhere. */
+  country: string
+  /** Career-growth slider for job scoring: 0 = roles matching the current skills exactly,
+   * 4 = roles the experience transfers to (reskilling). Applies to newly scored jobs. */
+  growth_reach: number
+  /** Work modes the candidate accepts; jobs with another known work mode are scored 0. */
+  work_modes: WorkMode[]
   /** Profile picture as an image `data:` URL; empty when none is set. */
   photo: string
   languages: LanguageEntry[]

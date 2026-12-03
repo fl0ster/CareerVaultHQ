@@ -35,6 +35,7 @@
 # Probability that a parsed job is a good match for the candidate profile (the job's score).
 # kind: decision | used in: app.tasks.evaluate.evaluate
 # job_evaluation = "typesafe/jev-1.14"
+# job_location = "typesafe/jev-1.14"
 
 # Short human-readable explanation of why a job got its score (on demand from the job page).
 # kind: chat | used in: app.services.score_explanation

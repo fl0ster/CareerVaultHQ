@@ -5,6 +5,7 @@ import json
 
 import httpx
 import pytest
+from sqlalchemy import select
 
 from app.config import Settings
 from app.db import session_factory
@@ -82,3 +83,50 @@ def test_failed_explanation_is_not_stored(client, db_session, explainer):
     explainer["status"] = 200
     assert client.post(f"/api/jobs/{first.job_id}/explanation").status_code == 200
     assert len(explainer["requests"]) == 2
+
+
+def test_job_excluded_by_location_gets_a_fixed_explanation(client, db_session, explainer):
+    first, _, new = _seed_outdated(db_session)
+    evaluation = db_session.scalars(
+        select(JobEvaluation).filter_by(job_parse_result_id=first.id, candidate_profile_id=new.id)
+    ).one()
+    evaluation.match_probability = 0.0
+    evaluation.location_probability = 0.1
+    db_session.commit()
+
+    res = client.post(f"/api/jobs/{first.job_id}/explanation")
+    assert res.status_code == 200, res.text
+    assert "only accepts candidates living or authorised to work" in res.json()["explanation"]
+    assert explainer["requests"] == []
+
+
+def test_job_excluded_by_work_mode_gets_a_fixed_explanation(client, db_session, explainer):
+    first, _, new = _seed_outdated(db_session)
+    first.work_mode = "office"
+    evaluation = db_session.scalars(
+        select(JobEvaluation).filter_by(job_parse_result_id=first.id, candidate_profile_id=new.id)
+    ).one()
+    evaluation.match_probability = 0.0
+    evaluation.work_mode_excluded = True
+    evaluation.growth_reach = 1
+    db_session.commit()
+
+    evaluation_out = client.get(f"/api/jobs/{first.job_id}").json()["evaluation"]
+    assert (evaluation_out["work_mode_excluded"], evaluation_out["growth_reach"]) == (True, 1)
+    res = client.post(f"/api/jobs/{first.job_id}/explanation")
+    assert res.status_code == 200, res.text
+    assert "on-site role" in res.json()["explanation"]
+    assert explainer["requests"] == []
+
+
+def test_explanation_prompt_states_the_growth_level(client, db_session, explainer):
+    first, _, new = _seed_outdated(db_session)
+    evaluation = db_session.scalars(
+        select(JobEvaluation).filter_by(job_parse_result_id=first.id, candidate_profile_id=new.id)
+    ).one()
+    evaluation.growth_reach = 4
+    db_session.commit()
+
+    assert client.post(f"/api/jobs/{first.job_id}/explanation").status_code == 200
+    (request,) = explainer["requests"]
+    assert "open to reskilling" in request["messages"][-1]["content"]

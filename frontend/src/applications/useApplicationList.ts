@@ -112,6 +112,8 @@ export function useApplicationList({
               relevance: score.relevance,
               outdated: score.outdated,
               explanation: score.explanation,
+              growth_reach: score.growth_reach,
+              work_mode_excluded: score.work_mode_excluded,
             },
           }
         : a

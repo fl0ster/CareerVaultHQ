@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app import llm_calls
 from app.config import Settings, get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.models import Application, WorkHistoryEntry
 from app.services.applications import seeded_role, seeded_tech
 from app.services.openrouter import OpenRouterError, OpenRouterService
@@ -162,7 +162,6 @@ def prefill(session: Session, entry: WorkHistoryEntry, service: OpenRouterServic
 
 def prefill_work_entry(entry_id: int) -> dict[str, Any]:
     """RQ entry point: :func:`prefill` the ``work_history`` row ``entry_id``."""
-    init_db()
     with session_factory()() as session:
         entry = session.get(WorkHistoryEntry, entry_id)
         if entry is not None:

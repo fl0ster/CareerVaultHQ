@@ -36,7 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app import llm_calls
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.integrations.gmail import AppsScriptClient, AppsScriptError, GmailMessage
 from app.models import (
     Application,
@@ -505,7 +505,6 @@ class NotConfigured(RuntimeError):
 def check_rejection_mails() -> dict[str, Any]:
     """RQ entry point; returns the run summary (see ``RunSummary.as_dict``). The outcome is
     also stored on the settings row (``last_run_at``, ``last_status``, ``last_error``)."""
-    init_db()
     with session_factory()() as session:
         settings = get_monitor_settings(session)
         started = datetime.now(UTC)

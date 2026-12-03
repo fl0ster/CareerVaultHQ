@@ -236,7 +236,11 @@ export default function SwipeDeck({
               relevance={top.evaluation.relevance}
               outdated={top.evaluation.outdated}
               explanation={top.evaluation.explanation}
+              growthReach={top.evaluation.growth_reach}
+              workModeExcluded={top.evaluation.work_mode_excluded}
               jobId={top.id}
+              companyId={top.company_id}
+              filteredOut={top.company_filtered_out}
               onRescored={onRescored}
             />
           </div>
@@ -257,6 +261,7 @@ export default function SwipeDeck({
                   <CompanyTagBadge
                     companyId={top.company_id}
                     tag={top.company_tag}
+                    filteredOut={top.company_filtered_out}
                     name={top.company}
                     onOpenCompany={onOpenCompany}
                   />

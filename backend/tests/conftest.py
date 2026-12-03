@@ -1,3 +1,5 @@
+import shutil
+
 import pytest
 from fakeredis import FakeStrictRedis
 from fastapi.testclient import TestClient
@@ -63,11 +65,24 @@ def fake_queue():
     return Queue("jobs", connection=FakeStrictRedis())
 
 
-@pytest.fixture
-def engine(tmp_path, monkeypatch):
-    """Temporary SQLite database; ``app.db.get_engine`` is redirected to it."""
-    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
+@pytest.fixture(scope="session")
+def migrated_db(tmp_path_factory):
+    """A SQLite file migrated to the latest revision once per test run; each test copies it."""
+    path = tmp_path_factory.mktemp("template") / "template.db"
+    engine = make_engine(f"sqlite:///{path}")
     init_db(engine)
+    with engine.connect() as conn:
+        conn.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")  # everything in the main file
+    engine.dispose()
+    return path
+
+
+@pytest.fixture
+def engine(tmp_path, monkeypatch, migrated_db):
+    """Temporary SQLite database; ``app.db.get_engine`` is redirected to it."""
+    path = tmp_path / "test.db"
+    shutil.copyfile(migrated_db, path)
+    engine = make_engine(f"sqlite:///{path}")
     monkeypatch.setattr("app.db.get_engine", lambda: engine)
     return engine
 

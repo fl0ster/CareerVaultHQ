@@ -1,10 +1,78 @@
-"""``init_db`` brings databases created by older versions up to the current models."""
+"""``init_db`` migrates databases to the latest Alembic revision: fresh ones, and the ones
+created by older versions (before Alembic) with their data kept."""
 
 import sqlite3
 
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect
 
-from app.db import init_db, make_engine
+import app.models  # noqa: F401 - register the models on Base.metadata
+from app.db import Base, alembic_config, init_db, make_engine
+
+
+def assert_at_head(engine) -> None:
+    head = ScriptDirectory.from_config(alembic_config()).get_current_head()
+    with engine.connect() as conn:
+        assert MigrationContext.configure(conn).get_current_revision() == head
+
+
+def assert_matches_models(engine) -> None:
+    """The database is at the head revision and its schema is what ``app.models`` describes."""
+    assert_at_head(engine)
+    with engine.connect() as conn:
+        context = MigrationContext.configure(conn, opts={"compare_type": True})
+        assert compare_metadata(context, Base.metadata) == []
+
+
+def test_migrations_match_the_models(tmp_path):
+    """Fails when a model changed without a migration: add one with
+    ``alembic revision --autogenerate -m "..."`` (see backend/README.md)."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'fresh.db'}")
+    init_db(engine)
+    assert_matches_models(engine)
+
+
+def _baseline_metadata():
+    """The frozen tables of the baseline revision (the models when Alembic was introduced)."""
+    script = ScriptDirectory.from_config(alembic_config()).get_revision("0001")
+    return script.module.metadata
+
+
+def test_init_db_adopts_a_database_created_before_alembic(tmp_path):
+    """A database ``create_all`` made from the models of the baseline: migrated to the head
+    revision, and the rows stay."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'current.db'}")
+    _baseline_metadata().create_all(engine)
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO companies (id, name, notes, created_at, updated_at)"
+            " VALUES ('acme', 'Acme', '', '2026-12-01', '2026-12-01')"
+        )
+
+    init_db(engine)
+    init_db(engine)  # idempotent
+
+    assert_matches_models(engine)
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT name FROM companies").scalar() == "Acme"
+
+
+def test_init_db_skips_columns_a_pre_alembic_run_already_added(tmp_path):
+    """A database the old ``init_db`` patched from newer models, then stamped at the baseline:
+    the later revisions must not add those columns again."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'patched.db'}")
+    _baseline_metadata().create_all(engine)
+    with engine.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE companies ADD COLUMN filtered_out BOOLEAN DEFAULT '0' NOT NULL")
+        conn.exec_driver_sql("ALTER TABLE job_evaluations ADD COLUMN growth_reach INTEGER")
+        conn.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)")
+        conn.exec_driver_sql("INSERT INTO alembic_version VALUES ('0001')")
+
+    init_db(engine)
+
+    assert_matches_models(engine)
 
 
 def test_init_db_moves_education_off_the_candidate_details(tmp_path):
@@ -27,6 +95,7 @@ def test_init_db_moves_education_off_the_candidate_details(tmp_path):
     init_db(engine)
     init_db(engine)  # idempotent
 
+    assert_at_head(engine)
     columns = {c["name"] for c in inspect(engine).get_columns("candidate_details")}
     assert not {"education", "certifications", "consent_text"} & columns
     assert {"first_name", "photo"} <= columns
@@ -64,6 +133,7 @@ def test_init_db_drops_the_per_call_openrouter_log(tmp_path):
     init_db(engine)
     init_db(engine)  # idempotent
 
+    assert_at_head(engine)
     inspector = inspect(engine)
     assert not inspector.has_table("openrouter_calls")
     assert inspector.has_table("openrouter_usage")
@@ -111,9 +181,9 @@ def test_init_db_drops_a_column_named_in_a_table_level_foreign_key(tmp_path):
     init_db(engine)
     init_db(engine)  # idempotent
 
+    assert_at_head(engine)
     inspector = inspect(engine)
     assert not inspector.has_table("openrouter_calls")
-    assert not inspector.has_table("job_evaluations__rebuild")
     assert "openrouter_call_id" not in {c["name"] for c in inspector.get_columns("job_evaluations")}
     assert {i["name"] for i in inspector.get_indexes("job_evaluations")} >= {
         "ix_job_evaluations_job_parse_result_id",
@@ -124,3 +194,14 @@ def test_init_db_drops_a_column_named_in_a_table_level_foreign_key(tmp_path):
         assert row == (7, 0.5, "fits", "m")
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         conn.exec_driver_sql("DELETE FROM job_evaluations")
+
+
+def test_init_db_leaves_foreign_keys_enforced_on_pooled_connections(tmp_path):
+    """Migrations run with foreign keys off; that connection must not go back to the pool."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'fk.db'}")
+    init_db(engine)  # applies the revisions
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+    init_db(engine)  # nothing to apply
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1

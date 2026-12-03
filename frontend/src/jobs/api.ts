@@ -23,6 +23,10 @@ export type JobEvaluation = {
   outdated: boolean
   /** Stored explanation of the score, once generated (`jobsApi.explain`). */
   explanation: string | null
+  /** Career-growth level (0-4) the job was scored with; null for scores made before the setting existed. */
+  growth_reach: number | null
+  /** Scored 0 because the job's work mode is unchecked in the personal details. */
+  work_mode_excluded: boolean
   created_at: string
 }
 
@@ -36,6 +40,8 @@ export type EvaluatedJob = {
   company: string | null
   company_id: string | null
   company_tag: string | null
+  /** The company is filtered out: the job never enters the inbox ("To decide"). */
+  company_filtered_out?: boolean
   parsed_at: string
   evaluation: JobEvaluation
   /** Set when an application was already created for this job. */

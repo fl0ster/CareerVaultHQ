@@ -135,6 +135,15 @@ JOB_EVALUATION = DecisionCall(
     used_in="app.tasks.evaluate.evaluate",
 )
 
+JOB_LOCATION = DecisionCall(
+    key="job_location",
+    source="tasks.evaluate.location",
+    model=DEFAULT_DECISION_MODEL,
+    purpose="Yes/no: does the job accept candidates living in the candidate's country? A job restricted to "
+    "other countries is scored 0 without the job_evaluation call.",
+    used_in="app.tasks.evaluate.evaluate",
+)
+
 JOB_SCORE_EXPLANATION = ChatCall(
     key="job_score_explanation",
     source="api.jobs.explanation",
@@ -312,6 +321,7 @@ ALL_CALLS: tuple[LlmCall, ...] = (
     INTERVIEW_STEPS_FAITHFUL,
     PARSE_TECHNOLOGIES,
     JOB_EVALUATION,
+    JOB_LOCATION,
     JOB_SCORE_EXPLANATION,
     OFFER_CAREER_GROWTH,
     WORK_HISTORY_PREFILL,

@@ -62,11 +62,33 @@ If `frontend/dist` does not exist the SPA mount is skipped and only the API runs
 pytest
 ```
 
+## Database migrations
+
+The schema is managed by [Alembic](https://alembic.sqlalchemy.org/) (`app/migrations/`). The
+API, the worker and the scheduler upgrade the database to the latest revision on startup
+(`app.db.init_db`), so a deploy needs no separate migration step. Pre-Alembic databases are
+adopted by the baseline revision (`0001`), which only creates or patches what is missing.
+
+Every change to `app/models.py` needs a revision; `tests/test_db.py` fails until the
+migrations produce the models' schema. From `backend/` (uses `DATABASE_URL`):
+
+```bash
+alembic revision --autogenerate -m "add foo to bar"   # then review the generated script
+alembic upgrade head                                   # apply locally (startup does it too)
+alembic check                                          # models and migrations agree
+```
+
+SQLite cannot alter most of a table, so scripts use batch mode
+(`with op.batch_alter_table(...)`), which rebuilds the table; foreign keys are off while a
+migration runs. Autogenerate does not see renames or data moves: write those by hand.
+
 ## Layout
 
 ```
 app/
   main.py          app factory, middleware, router wiring
+  db.py            engine/sessions; init_db() runs the Alembic migrations
+  migrations/      Alembic environment and revisions (versions/)
   config.py        settings loaded from env / .env
   spa.py           static + SPA fallback for the Vite build
   queue.py         Redis connection + RQ queue (API side)
