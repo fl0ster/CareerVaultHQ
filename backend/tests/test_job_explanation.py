@@ -5,6 +5,7 @@ import json
 
 import httpx
 import pytest
+from sqlalchemy import select
 
 from app.config import Settings
 from app.db import session_factory
