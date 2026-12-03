@@ -3,7 +3,7 @@ import CompanyLink from '../applications/CompanyLink.tsx'
 import { PickerPill } from '../applications/StatusBadge.tsx'
 import { describeError } from '../cv/api.ts'
 import { OUTCOMES, useCompanyApplicationStats } from './applicationStats.ts'
-import { COMPANY_TAGS, nextTag, setCompanyTag, tagInfo, useCompanyTag } from './tags.ts'
+import { COMPANY_TAGS, nextTag, setCompanyTag, tagInfo, useCompanyFilteredOut, useCompanyTag } from './tags.ts'
 import './tags.css'
 
 type Props = {
@@ -14,6 +14,9 @@ type Props = {
   name?: string
   /** Opens the company popup when the name is clicked. */
   onOpenCompany?: (companyId: string) => void
+  /** The company's "filter out" flag as loaded from the server (changes made in this session
+   * take precedence): the name is crossed out. */
+  filteredOut?: boolean
 }
 
 const NONE = ''
@@ -41,8 +44,9 @@ const OPTIONS = [...COMPANY_TAGS.map((t) => t.key), NONE].map((key) => ({
  * the tag cycles the tag (none → each tag → none); the right part counts the applications to the
  * company by outcome and the positions held there (💼), when there are any. Safe to use inside
  * another button. Renders nothing without a company id. */
-export function CompanyTagBadge({ companyId, tag, name, onOpenCompany }: Props) {
+export function CompanyTagBadge({ companyId, tag, name, onOpenCompany, filteredOut }: Props) {
   const current = useCompanyTag(companyId, tag)
+  const isFilteredOut = useCompanyFilteredOut(companyId, filteredOut)
   const [error, setError] = useState<string | null>(null)
   const stats = useCompanyApplicationStats(companyId)
   if (companyId == null) return null
@@ -72,7 +76,10 @@ export function CompanyTagBadge({ companyId, tag, name, onOpenCompany }: Props) 
   ) : null
   const nameEl =
     name != null ? (
-      <span className="company-tag-name" title={name}>
+      <span
+        className={isFilteredOut ? 'company-tag-name filtered-out' : 'company-tag-name'}
+        title={isFilteredOut ? `${name} — filtered out of To decide` : name}
+      >
         {onOpenCompany ? <CompanyLink name={name} companyId={companyId} onOpen={onOpenCompany} /> : name}
       </span>
     ) : null

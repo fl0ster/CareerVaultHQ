@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { type Company, updateCompany } from './api.ts'
+import { notifyJobsChanged } from '../jobs/api.ts'
 
 export type CompanyTag = 'favourite' | 'interested' | 'ghosted' | 'avoid'
 
@@ -59,5 +60,40 @@ export async function setCompanyTag(companyId: string, tag: string | null, previ
   } catch (e) {
     setOverride(companyId, previous)
     throw e
+  }
+}
+
+/* "Filter out" flags changed in this browser session, by company id: like the tag overrides,
+ * so job rows loaded before the change show it (crossed-out name, negative meter) right away. */
+let filteredOverrides: ReadonlyMap<string, boolean> = new Map()
+
+function setFilteredOverride(companyId: string, filteredOut: boolean) {
+  filteredOverrides = new Map(filteredOverrides).set(companyId, filteredOut)
+  listeners.forEach((l) => l())
+}
+
+const getFilteredSnapshot = () => filteredOverrides
+
+/** Whether the company is filtered out (its jobs kept out of To decide): the latest value set
+ * in this session, else ``serverValue``. */
+export function useCompanyFilteredOut(companyId: string | null | undefined, serverValue: boolean | null | undefined) {
+  const current = useSyncExternalStore(subscribe, getFilteredSnapshot)
+  if (companyId != null && current.has(companyId)) return current.get(companyId) ?? false
+  return serverValue ?? false
+}
+
+/** Saves the flag, updating every place the company is shown right away (rolled back on
+ * error), and tells the jobs inbox it changed. */
+export async function setCompanyFilteredOut(companyId: string, filteredOut: boolean, previous: boolean): Promise<Company> {
+  setFilteredOverride(companyId, filteredOut)
+  try {
+    const updated = await updateCompany(companyId, { filtered_out: filteredOut })
+    setFilteredOverride(companyId, updated.filtered_out)
+    return updated
+  } catch (e) {
+    setFilteredOverride(companyId, previous)
+    throw e
+  } finally {
+    notifyJobsChanged()
   }
 }

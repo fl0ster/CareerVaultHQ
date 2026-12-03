@@ -231,6 +231,8 @@ class Company(Base):
     """Free-text notes about the company, edited by hand (also from its applications)."""
     tag: Mapped[str | None] = mapped_column(String(32))
     """One of ``TAGS`` set by hand, or ``None``; shown next to the company's jobs too."""
+    filtered_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    """Set by hand: the company's jobs are kept out of the jobs inbox ("To decide")."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

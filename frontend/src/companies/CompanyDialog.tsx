@@ -5,6 +5,8 @@ import { CompanyTagBadge } from './CompanyTag.tsx'
 import './companies.css'
 import './tags.css'
 import { getCompany, updateCompanyNotes, type CompanyDetail } from './api.ts'
+import { setCompanyFilteredOut, useCompanyFilteredOut } from './tags.ts'
+import { describeError } from '../cv/api.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 
 const JOBS_LIMIT = 10
@@ -24,6 +26,9 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [detail, setDetail] = useState<CompanyDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [savingFilter, setSavingFilter] = useState(false)
+  const [filterError, setFilterError] = useState<string | null>(null)
+  const filteredOut = useCompanyFilteredOut(companyId, detail?.filtered_out)
 
   useEffect(() => {
     const dialog = ref.current
@@ -52,7 +57,7 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
           <h2>{detail?.name ?? 'Company'}</h2>
           {detail && (
             <div className="company-dialog-meta">
-              <CompanyTagBadge companyId={detail.id} tag={detail.tag} />
+              <CompanyTagBadge companyId={detail.id} tag={detail.tag} filteredOut={detail.filtered_out} />
               <span>
                 {detail.job_count} {detail.job_count === 1 ? 'job' : 'jobs'} · first seen{' '}
                 {formatDate(detail.created_at)}
@@ -89,6 +94,36 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
                   notifyApplicationsChanged()
                 }}
               />
+            </section>
+
+            <section>
+              <h3>To decide</h3>
+              <label className="company-filter-out">
+                <input
+                  type="checkbox"
+                  checked={filteredOut}
+                  disabled={savingFilter}
+                  onChange={async (e) => {
+                    const next = e.target.checked
+                    setSavingFilter(true)
+                    setFilterError(null)
+                    try {
+                      await setCompanyFilteredOut(detail.id, next, filteredOut)
+                    } catch (err) {
+                      setFilterError(describeError(err))
+                    } finally {
+                      setSavingFilter(false)
+                    }
+                  }}
+                />
+                <span>
+                  Filter out
+                  <span className="company-filter-out-hint">
+                    Keep this company's jobs out of To decide. They stay in the job list, with the company crossed out.
+                  </span>
+                </span>
+              </label>
+              {filterError && <p className="error">Not saved: {filterError}</p>}
             </section>
 
             <section>

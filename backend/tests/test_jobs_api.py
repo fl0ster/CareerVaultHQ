@@ -242,6 +242,25 @@ def test_clearing_a_decision_puts_the_job_back_in_the_inbox(client, db_session):
     assert client.delete("/api/jobs/999/decision").status_code == 404
 
 
+def test_filtered_out_company_keeps_its_jobs_out_of_the_inbox(client, db_session):
+    seed_evaluated(db_session, 10)
+    top = client.get("/api/jobs/inbox").json()["items"]
+    assert all(i["company_filtered_out"] is False for i in top)
+    company_id = top[0]["company_id"]
+
+    assert client.patch(f"/api/companies/{company_id}", json={"filtered_out": True}).status_code == 200
+    inbox = client.get("/api/jobs/inbox").json()
+    assert inbox["count"] == 2
+    assert [i["id"] for i in inbox["items"]] == [top[1]["id"], top[2]["id"]]
+    assert client.get("/api/nav/counts").json()["jobs_inbox"] == 2
+    feed = {i["id"]: i for i in client.get("/api/jobs/feed").json()["items"]}
+    assert feed[top[0]["id"]]["company_filtered_out"] is True
+    assert feed[top[0]["id"]]["evaluation"]["match_probability"] == top[0]["evaluation"]["match_probability"]
+
+    client.patch(f"/api/companies/{company_id}", json={"filtered_out": False})
+    assert client.get("/api/jobs/inbox").json()["count"] == 3
+
+
 def test_feed_keyset_pagination_and_polling(client, db_session):
     seed_evaluated(db_session, 10)
 

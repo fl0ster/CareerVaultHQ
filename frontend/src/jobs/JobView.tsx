@@ -169,6 +169,8 @@ export default function JobView({
                   outdated={evaluation.outdated}
                   explanation={evaluation.explanation}
                   jobId={job.id}
+                  companyId={job.company_id}
+                  filteredOut={job.company_filtered_out}
                   onRescored={(fresh) => {
                     setDetail(fresh)
                     onRescored(fresh)
@@ -184,6 +186,7 @@ export default function JobView({
                     <CompanyTagBadge
                       companyId={job.company_id}
                       tag={job.company_tag}
+                      filteredOut={job.company_filtered_out}
                       name={job.company}
                       onOpenCompany={onOpenCompany}
                     />

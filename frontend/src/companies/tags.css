@@ -94,6 +94,14 @@
   white-space: nowrap;
 }
 
+/* The company is filtered out of To decide: its name is crossed out (the name link is an
+   atomic inline, which an ancestor's decoration does not reach, so it gets its own) */
+.company-tag-name.filtered-out,
+.company-tag-name.filtered-out * {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
 /* Tag label for screen readers only; the pill shows just the icon */
 .company-tag .visually-hidden {
   position: absolute;

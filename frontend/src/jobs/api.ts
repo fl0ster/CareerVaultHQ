@@ -36,6 +36,8 @@ export type EvaluatedJob = {
   company: string | null
   company_id: string | null
   company_tag: string | null
+  /** The company is filtered out: the job never enters the inbox ("To decide"). */
+  company_filtered_out?: boolean
   parsed_at: string
   evaluation: JobEvaluation
   /** Set when an application was already created for this job. */

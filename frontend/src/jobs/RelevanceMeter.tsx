@@ -2,6 +2,7 @@ import { type CSSProperties, type SyntheticEvent, useEffect, useId, useRef, useS
 import { createPortal } from 'react-dom'
 import { type EvaluatedJobDetail, jobsApi } from './api.ts'
 import { describeError } from '../cv/api.ts'
+import { useCompanyFilteredOut } from '../companies/tags.ts'
 
 /** How often a re-scored job is checked, in ms. */
 const RESCORE_POLL_MS = 2_500
@@ -85,6 +86,11 @@ type Props = {
   /** The score's stored explanation, if one was generated already: shown on hover
    * straight away, without asking the server. */
   explanation?: string | null
+  /** The job's company (`companies.id`), to follow "filter out" changes made in this session. */
+  companyId?: string | null
+  /** The company is filtered out of To decide (as loaded): the lit segments take the
+   * below-threshold colour even for a positive score. */
+  filteredOut?: boolean
 }
 
 /** Enqueue a re-score of `jobId` and poll the job until its score is current. */
@@ -120,6 +126,8 @@ export default function RelevanceMeter({
   jobId,
   onRescored,
   explanation: storedExplanation = null,
+  companyId,
+  filteredOut,
 }: Props) {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -166,7 +174,9 @@ export default function RelevanceMeter({
   /** Segments lit on the score's side: at least one, even at the threshold (above side). */
   const lit = Math.max(1, Math.ceil(Math.abs(value) * SEGMENTS - 1e-9))
   const litSide = value >= 0 ? 1 : 0
-  const label = above ? 'Above the relevance threshold' : value < 0 ? 'Below the relevance threshold' : 'At the relevance threshold'
+  const isFilteredOut = useCompanyFilteredOut(companyId, filteredOut)
+  const threshold = above ? 'Above the relevance threshold' : value < 0 ? 'Below the relevance threshold' : 'At the relevance threshold'
+  const label = isFilteredOut ? `${threshold}, company filtered out` : threshold
   const score = `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
 
   const rescoreMode = outdated && jobId !== undefined && onRescored !== undefined
@@ -178,7 +188,9 @@ export default function RelevanceMeter({
       : storedExplanation
 
   const classes = ['relevance']
-  if (value >= 0) classes.push('above')
+  // A filtered-out company's job is lit in the below-threshold colour whatever its score
+  // (the needle still shows the real value).
+  if (value >= 0 && !isFilteredOut) classes.push('above')
   if (outdated) classes.push('outdated')
   if (running && rescoreMode) classes.push('rescoring')
 
