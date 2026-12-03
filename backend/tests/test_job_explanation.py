@@ -86,7 +86,9 @@ def test_failed_explanation_is_not_stored(client, db_session, explainer):
 
 def test_job_excluded_by_location_gets_a_fixed_explanation(client, db_session, explainer):
     first, _, new = _seed_outdated(db_session)
-    evaluation = db_session.query(JobEvaluation).filter_by(job_parse_result_id=first.id, candidate_profile_id=new.id).one()
+    evaluation = db_session.scalars(
+        select(JobEvaluation).filter_by(job_parse_result_id=first.id, candidate_profile_id=new.id)
+    ).one()
     evaluation.match_probability = 0.0
     evaluation.location_probability = 0.1
     db_session.commit()
