@@ -36,6 +36,7 @@ backend/static/cv_import
 *.db-journal
 *.db-wal
 *.db-shm
+*.db.migrate.lock
 
 # IDE
 .idea/

@@ -8,7 +8,7 @@ from rq import Queue
 from sqlalchemy import func, select
 
 from app import models
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.services.sources import manual_source
 from app.tasks.parse import manual
 from tests.conftest import add_company
@@ -27,7 +27,6 @@ def evaluate_queue(monkeypatch):
 
 @pytest.fixture
 def task_engine(engine, monkeypatch, evaluate_queue):
-    monkeypatch.setattr(parse_task, "init_db", lambda: init_db(engine))
     monkeypatch.setattr(parse_task, "session_factory", lambda: session_factory(engine))
     return engine
 

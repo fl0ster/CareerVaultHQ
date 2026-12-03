@@ -42,7 +42,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.models import Company, Job, JobParseResult, PendingJobParseRun
 from app.queue import get_queue
 from app.services.companies import company_for
@@ -194,7 +194,6 @@ def parse_job(pending_id: int) -> dict[str, Any]:
     Raises on failure after marking the pending row ``FAILED`` so RQ records the job as
     failed and the error is visible in the database as well.
     """
-    init_db()
     with session_factory()() as session:
         pending = session.get(PendingJobParseRun, pending_id)
 

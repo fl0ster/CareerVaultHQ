@@ -31,7 +31,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.integrations.scraper import ScraperClient, ScraperError
 from app.integrations.scraper.models import Posting
 from app.models import FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
@@ -160,7 +160,6 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
     A scraper failure is recorded on the ``origin`` feed state (shown in the UI) and
     re-raised, so the RQ job fails too.
     """
-    init_db()
     settings = get_settings()
     client = client or ScraperClient(settings)
     with session_factory()() as session:

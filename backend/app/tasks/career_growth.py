@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from app import llm_calls
 from app.config import Settings, get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.models import Application
 from app.services.applications import OFFER_STATUS
 from app.services.candidate_profile import _work_history_payload, work_history_id
@@ -183,7 +183,6 @@ def assess(session: Session, application: Application, service: OpenRouterServic
 
 def assess_career_growth(application_id: int, rq_job_id: str) -> dict[str, Any]:
     """RQ entry point: :func:`assess` the application ``application_id``."""
-    init_db()
     with session_factory()() as session:
         application = session.get(Application, application_id)
         if application is not None:

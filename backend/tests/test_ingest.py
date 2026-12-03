@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from app import models
 from app.config import get_settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.integrations.scraper import ScraperError
 from app.integrations.scraper.models import Enrichment
 from tests.fake_scraper import NOW, FakeScraper
@@ -28,7 +28,6 @@ def queue(monkeypatch):
 
 @pytest.fixture
 def task_engine(engine, monkeypatch, queue):
-    monkeypatch.setattr(ingest, "init_db", lambda: init_db(engine))
     monkeypatch.setattr(ingest, "session_factory", lambda: session_factory(engine))
     monkeypatch.setenv("FEED_PAGE_SIZE", "2")
     monkeypatch.setenv("SCRAPER_URL", "http://scraper:8100")

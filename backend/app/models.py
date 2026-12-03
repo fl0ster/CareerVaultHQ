@@ -403,7 +403,7 @@ class OpenRouterUsage(Base):
     ``status``). Each call made through ``app.services.openrouter`` adds itself to its row
     with one upsert (``record_usage``), so the table grows by at most one row per hour and
     combination; no prompt or response is stored. Replaces the per-call ``openrouter_calls``
-    log, which ``init_db`` drops."""
+    log, which the baseline migration drops."""
 
     __tablename__ = "openrouter_usage"
     __table_args__ = (UniqueConstraint("hour", "source", "kind", "model", "status", name="uq_openrouter_usage_bucket"),)

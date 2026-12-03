@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app import models
 from app.config import Settings
-from app.db import init_db, session_factory
+from app.db import session_factory
 from app.services.openrouter import OpenRouterService
 from tests.conftest import ensure_source
 
@@ -32,7 +32,6 @@ def requests_seen():
 @pytest.fixture
 def task_engine(engine, monkeypatch, requests_seen):
     """Redirect the task to the temporary database and a mocked OpenRouter."""
-    monkeypatch.setattr(evaluate_task, "init_db", lambda: init_db(engine))
     monkeypatch.setattr(evaluate_task, "session_factory", lambda: session_factory(engine))
     settings = Settings(openrouter_api_key="sk-test", cors_origins=[])
     state = {"handler": lambda req: httpx.Response(200, json=_decision(0.5))}
