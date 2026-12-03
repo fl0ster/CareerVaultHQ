@@ -66,16 +66,29 @@ function withOutdated(jobs: EvaluatedJob[], current: Set<number>): EvaluatedJob[
   })
 }
 
-/** The inbox as the server returned it, except that re-scored jobs pinned to a section stay
- * where they were: pinned-to-inbox jobs keep their previous index (with fresh data when the
- * server still lists them), pinned-to-feed jobs are left out. */
-function placeInbox(server: EvaluatedJob[], previous: EvaluatedJob[], pinned: Map<number, Section>): EvaluatedJob[] {
-  const result = server.filter((j) => !pinned.has(j.id))
+/** The inbox to show after a poll, newest job first, without moving what is on screen: the
+ * jobs already shown keep their order (with fresh data from the server), whatever the server
+ * now says. Newly arrived jobs go in newest first: at the top of the list, or, while swiping
+ * (`keepTop`), right under the card being decided so the top card never changes. Jobs pinned
+ * to the inbox stay even when the server no longer lists them; jobs pinned to the feed are
+ * left out. */
+function placeInbox(
+  server: EvaluatedJob[],
+  previous: EvaluatedJob[],
+  pinned: Map<number, Section>,
+  keepTop: boolean,
+): EvaluatedJob[] {
   const byId = new Map(server.map((j) => [j.id, j]))
-  previous.forEach((job, index) => {
-    if (pinned.get(job.id) === 'inbox') result.splice(Math.min(index, result.length), 0, byId.get(job.id) ?? job)
+  const known = new Set(previous.map((j) => j.id))
+  const kept = previous.flatMap((job) => {
+    const pin = pinned.get(job.id)
+    if (pin === 'feed') return []
+    const fresh = byId.get(job.id)
+    return fresh ? [fresh] : pin === 'inbox' ? [job] : []
   })
-  return result
+  const arrived = server.filter((j) => !known.has(j.id) && !pinned.has(j.id)).sort(byIdDesc)
+  const at = keepTop && kept.length > 0 ? 1 : 0
+  return [...kept.slice(0, at), ...arrived, ...kept.slice(at)]
 }
 
 function JobRow({
@@ -237,6 +250,10 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   useEffect(() => {
     inboxRef.current = inbox
   }, [inbox])
+  const inboxModeRef = useRef(inboxMode)
+  useEffect(() => {
+    inboxModeRef.current = inboxMode
+  }, [inboxMode])
 
   const detailOpen = detailId != null
   const openId = detailId != null && /^\d+$/.test(detailId) ? Number(detailId) : null
@@ -339,7 +356,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       // Rows loaded earlier carry the `outdated` flag of when they were fetched; recompute it
       // so a work history edit shows on every row without reloading them.
       const current = new Set(box.current_profile_ids)
-      const nextInbox = withOutdated(placeInbox(box.items, inboxRef.current, pinnedRef.current), current)
+      const nextInbox = withOutdated(placeInbox(box.items, inboxRef.current, pinnedRef.current, inboxModeRef.current === 'swipe'), current)
       const stillThere = new Set(nextInbox.map((j) => j.id))
       setFeed((prev) =>
         withOutdated(prev.some((j) => stillThere.has(j.id)) ? prev.filter((j) => !stillThere.has(j.id)) : prev, current),
