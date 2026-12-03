@@ -489,3 +489,68 @@ def test_no_location_check_without_a_country(task_engine, requests_seen):
     assert len(requests_seen) == 1
     with session_factory(task_engine)() as session:
         assert session.scalars(select(models.JobEvaluation)).one().location_probability is None
+
+
+def _set_preferences(engine, *, growth_reach=2, work_modes=("remote", "hybrid", "office")):
+    with session_factory(engine)() as session:
+        session.add(models.CandidateDetails(growth_reach=growth_reach, work_modes=list(work_modes)))
+        session.commit()
+
+
+def _set_work_modes(engine, modes):
+    with session_factory(engine)() as session:
+        rows = session.scalars(select(models.JobParseResult).order_by(models.JobParseResult.id)).all()
+        for row, mode in zip(rows, modes, strict=True):
+            row.work_mode = mode
+        session.commit()
+
+
+def test_unchecked_work_mode_scores_zero_without_any_call(task_engine, requests_seen):
+    seeded = _seed(task_engine, jobs=3)
+    _set_work_modes(task_engine, ["office", "remote", None])
+    _set_preferences(task_engine, work_modes=["remote", "hybrid"])
+    task_engine.set_handler(lambda req: httpx.Response(200, json=_decision(0.9)))
+
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert result["evaluated"] == 3
+    # Only the remote job and the one without a known work mode reach OpenRouter.
+    assert len(requests_seen) == 2
+    with session_factory(task_engine)() as session:
+        rows = {r.job_parse_result_id: r for r in session.scalars(select(models.JobEvaluation))}
+        office, remote, unknown = (rows[i] for i in seeded["parsed_ids"])
+        assert (office.match_probability, office.work_mode_excluded, office.model) == (0.0, True, None)
+        assert (remote.match_probability, remote.work_mode_excluded) == (0.9, False)
+        assert (unknown.match_probability, unknown.work_mode_excluded) == (0.9, False)
+
+
+def test_growth_reach_picks_the_question_and_is_stored(task_engine, requests_seen):
+    _seed(task_engine, jobs=1)
+    _set_preferences(task_engine, growth_reach=0)
+
+    evaluate_task.evaluate_pending_jobs()
+
+    body = json.loads(requests_seen[0].content)
+    assert body["questions"] == evaluate_task.build_questions(0)
+    assert "exact match" in body["questions"]["is_match"]["instructions"]
+    with session_factory(task_engine)() as session:
+        assert session.scalars(select(models.JobEvaluation)).one().growth_reach == 0
+
+
+def test_without_saved_details_the_defaults_apply(task_engine, requests_seen):
+    _seed(task_engine, jobs=1)
+    _set_work_modes(task_engine, ["office"])
+
+    evaluate_task.evaluate_pending_jobs()
+
+    body = json.loads(requests_seen[0].content)
+    assert body["questions"] == evaluate_task.build_questions(evaluate_task.DEFAULT_GROWTH_REACH)
+    with session_factory(task_engine)() as session:
+        row = session.scalars(select(models.JobEvaluation)).one()
+        assert (row.growth_reach, row.work_mode_excluded) == (evaluate_task.DEFAULT_GROWTH_REACH, False)
+
+
+def test_questions_differ_per_growth_level():
+    texts = {evaluate_task.build_questions(level)["is_match"]["instructions"] for level in range(5)}
+    assert len(texts) == 5
+    assert evaluate_task.build_questions(9) == evaluate_task.build_questions(4)

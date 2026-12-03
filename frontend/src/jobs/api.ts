@@ -23,6 +23,10 @@ export type JobEvaluation = {
   outdated: boolean
   /** Stored explanation of the score, once generated (`jobsApi.explain`). */
   explanation: string | null
+  /** Career-growth level (0-4) the job was scored with; null for scores made before the setting existed. */
+  growth_reach: number | null
+  /** Scored 0 because the job's work mode is unchecked in the personal details. */
+  work_mode_excluded: boolean
   created_at: string
 }
 

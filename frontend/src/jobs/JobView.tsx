@@ -168,6 +168,8 @@ export default function JobView({
                   relevance={evaluation.relevance}
                   outdated={evaluation.outdated}
                   explanation={evaluation.explanation}
+                  growthReach={evaluation.growth_reach}
+                  workModeExcluded={evaluation.work_mode_excluded}
                   jobId={job.id}
                   companyId={job.company_id}
                   filteredOut={job.company_filtered_out}

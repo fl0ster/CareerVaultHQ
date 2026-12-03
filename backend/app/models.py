@@ -456,6 +456,13 @@ class JobEvaluation(Base):
     """Probability (0-1) that the posting accepts candidates living in
     ``CandidateDetails.country``; ``None`` when no country was set (or for scores made
     before the check existed)."""
+    growth_reach: Mapped[int | None] = mapped_column(Integer)
+    """``CandidateDetails.growth_reach`` the job was scored with (0 = current skills only,
+    4 = transferable skills and reskilling count); ``None`` for scores made before the
+    setting existed."""
+    work_mode_excluded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    """The job's work mode is not in ``CandidateDetails.work_modes``, so it was scored 0 without
+    an OpenRouter call."""
     model: Mapped[str | None] = mapped_column(String(128))
     """OpenRouter model that produced the score (``None`` for scores made before it was kept)."""
     explanation: Mapped[str | None] = mapped_column(Text)
@@ -535,6 +542,15 @@ class CandidateDetails(Base):
     """Country the candidate lives in; not printed on the CV. Job scoring
     (``app.tasks.evaluate``) drops postings that only accept candidates from elsewhere.
     Blank = no location check."""
+    growth_reach: Mapped[int] = mapped_column(Integer, default=2, server_default="2", nullable=False)
+    """Career-growth slider for job scoring (``app.tasks.evaluate``), 0-4: 0 = roles matching
+    the current skillset exactly, 4 = roles where experience transfers or is quickly gained.
+    Applies to jobs scored after it changes."""
+    work_modes: Mapped[list[str]] = mapped_column(
+        JSON, default=lambda: ["remote", "hybrid", "office"], server_default='["remote", "hybrid", "office"]', nullable=False
+    )
+    """Work modes the candidate accepts (``remote``, ``hybrid``, ``office``); job scoring gives
+    0 to jobs with another known work mode. Jobs without a work mode are always kept."""
     photo: Mapped[str] = mapped_column(Text, default="")
     """Profile picture as a ``data:image/...;base64,`` URL (scaled down in the browser); blank = none."""
     languages: Mapped[list[dict]] = mapped_column(JSON, default=list)
