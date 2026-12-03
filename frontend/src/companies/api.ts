@@ -6,6 +6,8 @@ export type Company = {
   name: string
   notes: string
   tag: string | null
+  /** Its jobs are kept out of the jobs inbox ("To decide"). */
+  filtered_out: boolean
   created_at: string
   updated_at: string
   job_count: number
@@ -41,7 +43,10 @@ export function getCompany(id: string, jobsLimit = 20, signal?: AbortSignal): Pr
 }
 
 /** Changes only the fields given; ``tag: null`` clears the tag. */
-export function updateCompany(id: string, changes: { notes?: string; tag?: string | null }): Promise<Company> {
+export function updateCompany(
+  id: string,
+  changes: { notes?: string; tag?: string | null; filtered_out?: boolean },
+): Promise<Company> {
   return fetch(`${API}/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

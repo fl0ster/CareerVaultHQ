@@ -136,3 +136,19 @@ def test_update_company_tag(client, db_session):
     assert client.patch(url, json={"tag": None}).json()["tag"] is None
     assert client.patch(url, json={"tag": "bogus"}).status_code == 422
     assert client.patch(url, json={"notes": None}).status_code == 422
+
+
+def test_update_company_filtered_out(client, db_session):
+    ids = seed(db_session)
+    url = f"/api/companies/{ids['techland']}"
+
+    assert client.get(url).json()["filtered_out"] is False
+    client.patch(url, json={"tag": "avoid"})
+    res = client.patch(url, json={"filtered_out": True})
+    assert res.status_code == 200
+    assert res.json()["filtered_out"] is True
+    assert res.json()["tag"] == "avoid"  # untouched when not sent
+    assert client.get(url).json()["filtered_out"] is True
+
+    assert client.patch(url, json={"filtered_out": False}).json()["filtered_out"] is False
+    assert client.patch(url, json={"filtered_out": None}).status_code == 422

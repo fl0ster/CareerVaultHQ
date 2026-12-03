@@ -34,11 +34,17 @@ def test_migrations_match_the_models(tmp_path):
     assert_matches_models(engine)
 
 
+def _baseline_metadata():
+    """The frozen tables of the baseline revision (the models when Alembic was introduced)."""
+    script = ScriptDirectory.from_config(alembic_config()).get_revision("0001")
+    return script.module.metadata
+
+
 def test_init_db_adopts_a_database_created_before_alembic(tmp_path):
-    """A database ``create_all`` made from the models of the baseline: nothing to change but
-    the revision, and the rows stay."""
+    """A database ``create_all`` made from the models of the baseline: migrated to the head
+    revision, and the rows stay."""
     engine = make_engine(f"sqlite:///{tmp_path / 'current.db'}")
-    Base.metadata.create_all(engine)
+    _baseline_metadata().create_all(engine)
     with engine.begin() as conn:
         conn.exec_driver_sql(
             "INSERT INTO companies (id, name, notes, created_at, updated_at)"

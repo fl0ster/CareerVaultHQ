@@ -14,7 +14,8 @@ progressively.
 The Jobs tab uses two views of the same evaluations:
 
 * ``GET /api/jobs/inbox`` - the *undecided relevant* jobs (score at or above
-  ``settings.relevant_job_threshold``, no ``job_decisions`` row and no application), oldest
+  ``settings.relevant_job_threshold``, no ``job_decisions`` row, no application and not of a
+  company marked ``filtered_out``), oldest
   job first so the list never shifts when new jobs arrive. Its ``count`` drives the badge
   on the tab.
 * ``GET /api/jobs/feed`` - everything else, newest job first, keyset-paginated by job id
@@ -206,6 +207,8 @@ class EvaluatedJobOut(BaseModel):
     """``companies.id`` of the resolved company."""
     company_tag: str | None = None
     """The company's tag (``Company.TAGS``), if any."""
+    company_filtered_out: bool = False
+    """The company is filtered out: its jobs never enter the inbox."""
     parsed_at: datetime
     evaluation: EvaluationOut
     application_id: int | None = None
@@ -284,6 +287,7 @@ def _evaluated(
         "company": parsed.company.name if parsed.company is not None else None,
         "company_id": parsed.company.id if parsed.company is not None else None,
         "company_tag": parsed.company.tag if parsed.company is not None else None,
+        "company_filtered_out": bool(parsed.company is not None and parsed.company.filtered_out),
         "parsed_at": parsed.parsed_at,
         "evaluation": _evaluation_out(evaluation, threshold, current_ids),
         "application_id": application_id,
@@ -351,13 +355,16 @@ def _items(session: Session, rows, threshold: float) -> list[EvaluatedJobOut]:
 
 
 def _undecided_relevant(threshold: float) -> ColumnElement[bool]:
-    """Relevant, not decided on and without an application: the inbox condition."""
+    """Relevant, not decided on, without an application and not of a filtered-out company:
+    the inbox condition."""
     decided = select(JobDecision.id).where(JobDecision.job_parse_result_id == JobParseResult.id)
     applied = select(Application.id).where(Application.job_parse_result_id == JobParseResult.id)
+    filtered = select(Company.id).where(Company.id == JobParseResult.company_id, Company.filtered_out.is_(True))
     return and_(
         JobEvaluation.match_probability >= threshold,
         not_(decided.exists()),
         not_(applied.exists()),
+        not_(filtered.exists()),
     )
 
 

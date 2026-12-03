@@ -5,7 +5,8 @@ id is the deterministic key of its name (``company_key``, e.g. ``cd-projekt-red`
 with how many parsed jobs reference each one. ``GET /api/companies/{id}?jobs_limit=10`` adds
 its latest parsed jobs.
 ``PATCH /api/companies/{id}`` with ``{"notes": "..."}`` and/or ``{"tag": "favourite" | null}``
-updates the company's notes / tag (``GET /api/companies/tags`` lists the allowed tags).
+updates the company's notes / tag (``GET /api/companies/tags`` lists the allowed tags);
+``{"filtered_out": true}`` keeps the company's jobs out of the jobs inbox ("To decide").
 ``GET /api/companies/application-stats`` counts each company's applications by outcome.
 """
 
@@ -46,6 +47,8 @@ class CompanyOut(BaseModel):
     notes: str = ""
     tag: str | None = None
     """One of ``Company.TAGS`` or ``None``."""
+    filtered_out: bool = False
+    """The company's jobs are kept out of the jobs inbox."""
     created_at: datetime
     updated_at: datetime
     job_count: int = 0
@@ -82,6 +85,7 @@ class CompanyUpdate(BaseModel):
 
     notes: str | None = None
     tag: str | None = None
+    filtered_out: bool | None = None
 
     @field_validator("tag")
     @classmethod
@@ -92,10 +96,12 @@ class CompanyUpdate(BaseModel):
 
     @model_validator(mode="after")
     def _something_to_update(self) -> CompanyUpdate:
-        if not self.model_fields_set & {"notes", "tag"}:
-            raise ValueError("nothing to update: send notes and/or tag")
+        if not self.model_fields_set & {"notes", "tag", "filtered_out"}:
+            raise ValueError("nothing to update: send notes, tag and/or filtered_out")
         if "notes" in self.model_fields_set and self.notes is None:
             raise ValueError("notes cannot be null")
+        if "filtered_out" in self.model_fields_set and self.filtered_out is None:
+            raise ValueError("filtered_out cannot be null")
         return self
 
 
@@ -246,7 +252,7 @@ def update_company(
     payload: CompanyUpdate,
     session: Annotated[Session, Depends(get_session)],
 ) -> CompanyOut:
-    """Change the company's notes and/or tag."""
+    """Change the company's notes, tag and/or filtered-out flag."""
     company = session.get(Company, company_id)
     if company is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown company")
@@ -254,5 +260,7 @@ def update_company(
         company.notes = payload.notes
     if "tag" in payload.model_fields_set:
         company.tag = payload.tag
+    if "filtered_out" in payload.model_fields_set:
+        company.filtered_out = payload.filtered_out
     session.commit()
     return _to_out(company, _job_count(session, company.id))
