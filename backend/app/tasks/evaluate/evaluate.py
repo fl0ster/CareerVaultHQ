@@ -11,6 +11,16 @@ living or authorised to work elsewhere (e.g. "US only") is stored with a score o
 probability in ``location_probability``, without the skill-fit call. Scores made before the
 country was set are not rechecked.
 
+The other job-matching settings in the personal details also apply only to jobs scored after
+they change:
+
+* ``CandidateDetails.work_modes`` - a job whose parsed work mode is not among them is stored
+  with a score of 0 and ``work_mode_excluded`` set, without any OpenRouter call. Jobs with no
+  known work mode are scored as usual.
+* ``CandidateDetails.growth_reach`` - the career-growth slider (0-4) picks the wording of the
+  skill-fit question (``build_questions``), from roles matching the current skillset exactly
+  to roles the experience transfers to. The level used is stored on the evaluation.
+
 The entry points:
 
 * ``evaluate_pending_jobs(limit)`` - every ``JobParseResult`` without a ``JobEvaluation``
@@ -37,9 +47,11 @@ retried after an exponential backoff (``evaluate_retry_backoff_seconds``), at mo
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from careervault_jobparse.text.work_mode import WORK_MODES
 from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -63,9 +75,71 @@ MAX_PARSE_AGE = timedelta(days=7)
 OpenRouter call would be wasted."""
 
 QUESTION_NAME = "is_match"
-QUESTIONS: dict[str, dict[str, Any]] = {
-    QUESTION_NAME: {
-        "type": "noul",
+
+DEFAULT_GROWTH_REACH = 2
+"""``CandidateDetails.growth_reach``: 0 = only roles matching the current skillset, 4 = also
+roles where the experience transfers or is quickly gained (reskilling)."""
+
+_IGNORE = " Ignore the salary and the location."
+_GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
+    0: {
+        "instructions": (
+            "Is this job an exact match for the candidate's current skills? The candidate only "
+            "wants roles they could do from day one. The role must be the same kind of work, in "
+            "the same field and at the seniority the candidate already has, and its core "
+            "technologies and responsibilities must appear in the candidate's experience. Do not "
+            "credit transferable or quickly learnable skills; a core requirement missing from "
+            "the profile is a reason to reject the job. Nice-to-have requirements do not count "
+            "against the candidate." + _IGNORE
+        ),
+        "true": (
+            "The candidate has already done this kind of role at this seniority, and the core "
+            "technologies and responsibilities of the posting are in the profile."
+        ),
+        "false": (
+            "The role differs in kind, field or seniority, or a core technology or responsibility "
+            "is missing from the profile, even if it could be learned."
+        ),
+    },
+    1: {
+        "instructions": (
+            "Is this job a close match for the candidate's current skills? The candidate wants "
+            "roles very near to what they already do. The role must be in the candidate's field at "
+            "a matching seniority, and most of its core technologies must appear in the profile. "
+            "Give credit only for direct equivalents (e.g. Kotlin and Java, PostgreSQL and MySQL), "
+            "not for skills the candidate would have to learn. Nice-to-have requirements do not "
+            "count against the candidate." + _IGNORE
+        ),
+        "true": (
+            "The role is in the candidate's field at a matching seniority and the core "
+            "requirements are in the profile or have a direct equivalent there."
+        ),
+        "false": (
+            "The role is in another field or seniority, or several core requirements are neither "
+            "in the profile nor directly equivalent to something in it."
+        ),
+    },
+    2: {
+        "instructions": (
+            "Is this job a good match for the candidate? Judge the fit the way an experienced "
+            "recruiter would, not by matching keywords. Look at the kind of work, the field and "
+            "the seniority the role needs, and compare them with the candidate's experience as a "
+            "whole. Give credit for skills implied by the roles the candidate has held (e.g. years "
+            "of mobile development imply working with REST APIs) and for equivalent technologies "
+            "(e.g. Kotlin and Java, PostgreSQL and MySQL). A missing technology counts against "
+            "the candidate only when it is central to the role and nothing in the profile is "
+            "close to it. Nice-to-have requirements do not count against the candidate." + _IGNORE
+        ),
+        "true": (
+            "The role is in the candidate's field at a roughly matching seniority, and the "
+            "candidate could do it well with a short ramp-up."
+        ),
+        "false": (
+            "The role is in a different field, needs a different seniority, or centres on "
+            "technologies or responsibilities the candidate has no close experience with."
+        ),
+    },
+    3: {
         "instructions": (
             "Is this job a good match for the candidate? Judge the fit the way an experienced "
             "recruiter who argues for the candidate would, not by matching keywords. Look at "
@@ -77,22 +151,59 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "and for closely related roles. A technology or tool missing from the profile is "
             "not a reason to reject the job when the candidate's background implies it or "
             "makes it quick to learn, and nice-to-have requirements do not count against the "
-            "candidate. Ignore the salary and the location."
+            "candidate." + _IGNORE
         ),
-        "criteria": {
-            "true": (
-                "The role is in the candidate's field or a closely related one, at a roughly "
-                "matching seniority, and the candidate could do it well with a short ramp-up, "
-                "even if some of the listed technologies are not named in the profile."
-            ),
-            "false": (
-                "A fundamental mismatch: the role is in a different profession or field, needs "
-                "seniority well beyond the candidate's, or centres on a specialisation the "
-                "candidate has no related experience in at all."
-            ),
-        },
-    }
+        "true": (
+            "The role is in the candidate's field or a closely related one, at a roughly "
+            "matching seniority, and the candidate could do it well with a short ramp-up, "
+            "even if some of the listed technologies are not named in the profile."
+        ),
+        "false": (
+            "A fundamental mismatch: the role is in a different profession or field, needs "
+            "seniority well beyond the candidate's, or centres on a specialisation the "
+            "candidate has no related experience in at all."
+        ),
+    },
+    4: {
+        "instructions": (
+            "Could the candidate grow into this job quickly? The candidate is open to reskilling "
+            "and wants roles their experience transfers to, not only roles they already do. Judge "
+            "the fit the way a recruiter who argues for the candidate would. Give credit for "
+            "transferable skills and domain knowledge, for equivalent technologies, for adjacent "
+            "roles (e.g. backend to platform engineering, QA automation to development, developer "
+            "to solutions engineer) and for requirements the candidate's background makes quick "
+            "to learn. Missing technologies and nice-to-have requirements do not count against "
+            "the candidate." + _IGNORE
+        ),
+        "true": (
+            "The candidate's experience transfers to the role: it is in their field or an "
+            "adjacent one, at a seniority within reach, and the gaps could be closed within a "
+            "few months on the job."
+        ),
+        "false": (
+            "Little of the candidate's experience transfers: the role is in an unrelated "
+            "profession, needs seniority far beyond theirs, or would take years of retraining."
+        ),
+    },
 }
+
+
+def clamp_growth_reach(value: int | None) -> int:
+    """``value`` limited to 0-4; the default when it is ``None``."""
+    return DEFAULT_GROWTH_REACH if value is None else max(0, min(4, value))
+
+
+def build_questions(growth_reach: int = DEFAULT_GROWTH_REACH) -> dict[str, dict[str, Any]]:
+    """The skill-fit ``noul`` question worded for a career-growth level (see
+    ``CandidateDetails.growth_reach``)."""
+    level = _GROWTH_REACH_QUESTIONS[clamp_growth_reach(growth_reach)]
+    return {
+        QUESTION_NAME: {
+            "type": "noul",
+            "instructions": level["instructions"],
+            "criteria": {"true": level["true"], "false": level["false"]},
+        }
+    }
 
 
 LOCATION_QUESTION_NAME = "accepts_location"
@@ -182,36 +293,66 @@ def build_location_state(country: str, parsed: JobParseResult) -> dict[str, Any]
     return {"candidate_country": country, "job": _job_state(parsed)}
 
 
-def candidate_country(session: Session) -> str:
-    """``CandidateDetails.country`` of the saved details; blank when none are saved."""
-    country = session.scalar(select(CandidateDetails.country).order_by(CandidateDetails.id.desc()).limit(1))
-    return (country or "").strip()
+@dataclass(frozen=True)
+class CandidatePreferences:
+    """Job-matching settings from ``CandidateDetails``; the defaults apply when none are saved."""
+
+    country: str = ""
+    growth_reach: int = DEFAULT_GROWTH_REACH
+    work_modes: tuple[str, ...] = WORK_MODES
+
+
+def candidate_preferences(session: Session) -> CandidatePreferences:
+    """The job-matching settings of the saved ``CandidateDetails``."""
+    details = session.scalar(select(CandidateDetails).order_by(CandidateDetails.id.desc()).limit(1))
+    if details is None:
+        return CandidatePreferences()
+    return CandidatePreferences(
+        country=(details.country or "").strip(),
+        growth_reach=clamp_growth_reach(details.growth_reach),
+        work_modes=WORK_MODES if details.work_modes is None else tuple(details.work_modes),
+    )
 
 
 def evaluate_one(
-    service: OpenRouterService, profile: CandidateProfile, parsed: JobParseResult, country: str = ""
+    service: OpenRouterService,
+    profile: CandidateProfile,
+    parsed: JobParseResult,
+    prefs: CandidatePreferences | None = None,
 ) -> JobEvaluation:
-    """Ask OpenRouter about one job and return the (unsaved) ``JobEvaluation``. With a
-    ``country`` the location question is asked first; a job that does not accept candidates
-    from there gets a score of 0 without the skill-fit call."""
+    """Ask OpenRouter about one job and return the (unsaved) ``JobEvaluation``.
+
+    A job whose (known) work mode is not in ``prefs.work_modes`` gets a score of 0 without any
+    call. With a ``prefs.country`` the location question is asked next; a job that does not
+    accept candidates from there gets a score of 0 without the skill-fit call. The skill-fit
+    question is worded for ``prefs.growth_reach``, which is stored on the row."""
+    prefs = prefs or CandidatePreferences()
+    pair = {
+        "job_parse_result_id": parsed.id,
+        "candidate_profile_id": profile.id,
+        "growth_reach": prefs.growth_reach,
+    }
+    if parsed.work_mode and parsed.work_mode not in prefs.work_modes:
+        return JobEvaluation(**pair, match_probability=0.0, work_mode_excluded=True)
     location_probability = None
-    if country:
+    if prefs.country:
         location = service.decide(
-            state=build_location_state(country, parsed), questions=LOCATION_QUESTIONS, call=llm_calls.JOB_LOCATION
+            state=build_location_state(prefs.country, parsed),
+            questions=LOCATION_QUESTIONS,
+            call=llm_calls.JOB_LOCATION,
         )
         location_probability = location.noul(LOCATION_QUESTION_NAME)
         if location_probability < get_settings().location_match_threshold:
             return JobEvaluation(
-                job_parse_result_id=parsed.id,
-                candidate_profile_id=profile.id,
-                match_probability=0.0,
-                location_probability=location_probability,
-                model=location.model,
+                **pair, match_probability=0.0, location_probability=location_probability, model=location.model
             )
-    decision = service.decide(state=build_state(profile, parsed), questions=QUESTIONS, call=llm_calls.JOB_EVALUATION)
+    decision = service.decide(
+        state=build_state(profile, parsed),
+        questions=build_questions(prefs.growth_reach),
+        call=llm_calls.JOB_EVALUATION,
+    )
     return JobEvaluation(
-        job_parse_result_id=parsed.id,
-        candidate_profile_id=profile.id,
+        **pair,
         match_probability=decision.noul(QUESTION_NAME),
         location_probability=location_probability,
         model=decision.model,
@@ -314,14 +455,14 @@ def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobPars
     """
     log.info("Evaluating %d parsed job(s) against candidate profile %d", len(pending), profile.id)
     service = OpenRouterService(session)
-    country = candidate_country(session)
+    prefs = candidate_preferences(session)
 
     evaluations: list[dict[str, Any]] = []
     failed = 0
     skipped = 0
     for parsed in pending:
         try:
-            evaluation = evaluate_one(service, profile, parsed, country)
+            evaluation = evaluate_one(service, profile, parsed, prefs)
         except OpenRouterNotConfigured:
             raise  # OPENROUTER_API_KEY missing: nothing will succeed, bail out
         except OpenRouterError as exc:

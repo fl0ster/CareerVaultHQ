@@ -221,6 +221,25 @@
   }
 }
 
+/* Scored with the job-matching settings (career-growth slider) of the personal details. */
+.relevance .relevance-pip {
+  fill: var(--accent);
+}
+
+/* Filtered out by an unchecked work mode: a dimmed gauge, struck through. */
+.relevance.mode-excluded {
+  .relevance-seg,
+  .relevance-needle {
+    opacity: 0.4;
+  }
+  .relevance-slash {
+    fill: none;
+    stroke: var(--sun);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+  }
+}
+
 /* Scored against an earlier work history: the needle takes the unlit segment colour. */
 .relevance.outdated .relevance-needle {
   fill: var(--seg-off);
@@ -324,6 +343,11 @@
   }
   .relevance-tip-loading {
     font-style: italic;
+  }
+  /* Which job-matching settings the score was made with. */
+  .relevance-tip-basis {
+    color: var(--tip-action);
+    font-size: 12px;
   }
   .relevance-tip-error {
     color: var(--tip-danger);

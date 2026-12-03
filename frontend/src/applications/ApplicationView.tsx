@@ -69,6 +69,8 @@ export default function ApplicationView({
                   relevance={evaluation.relevance}
                   outdated={evaluation.outdated}
                   explanation={evaluation.explanation}
+                  growthReach={evaluation.growth_reach}
+                  workModeExcluded={evaluation.work_mode_excluded}
                   jobId={job.id}
                   onRescored={onRescored}
                 />
