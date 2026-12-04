@@ -1,9 +1,8 @@
 """Tenant isolation: every per-user table has a ``tenant_id`` (``TenantMixin``).
 
-The current tenant is a context variable: the API sets it from the trusted ``X-Tenant-ID``
-header when ``Settings.multitenant`` is on (``app.api.tenant``), RQ jobs carry it in their
-meta (``app.queue``), the scheduler ticks each tenant in turn. Self-hosted (the default),
-everything is the ``default`` tenant.
+The current tenant is a context variable: the API sets it to the signed-in user's tenant
+(``app.api.auth``), RQ jobs carry it in their meta (``app.queue``), the scheduler ticks each
+tenant in turn. Self-hosted (the default), everything is the ``default`` tenant.
 
 Two layers keep tenants apart:
 
@@ -15,7 +14,6 @@ Two layers keep tenants apart:
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -24,9 +22,6 @@ from sqlalchemy import String, event, text
 from sqlalchemy.orm import Mapped, ORMExecuteState, Session, mapped_column, with_loader_criteria
 
 DEFAULT_TENANT = "default"
-TENANT_HEADER = "X-Tenant-ID"
-TENANT_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
-"""Valid tenant ids (also safe in RQ job ids)."""
 
 current_tenant: ContextVar[str] = ContextVar("current_tenant", default=DEFAULT_TENANT)
 

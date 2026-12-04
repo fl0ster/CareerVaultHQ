@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends
 
+from app.api.auth import require_user
+from app.api.auth import router as auth_router
 from app.api.routes import (
     applications,
     candidate_details,
@@ -22,13 +24,13 @@ from app.api.routes import (
     work_history,
     work_journal,
 )
-from app.api.tenant import use_tenant
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
+api_router.include_router(auth_router, prefix="/auth", tags=["auth"])
 
-# Everything but the health check runs as the request's tenant.
-tenant_router = APIRouter(dependencies=[Depends(use_tenant)])
+# Everything else needs a signed-in user, and runs as their tenant.
+tenant_router = APIRouter(dependencies=[Depends(require_user)])
 tenant_router.include_router(latex.router, prefix="/latex", tags=["latex"])
 tenant_router.include_router(feed.router, prefix="/feed", tags=["feed"])
 tenant_router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])

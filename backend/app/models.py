@@ -34,14 +34,45 @@ def _default_occurred_at(context) -> datetime | None:
 
 
 class Tenant(Base):
-    """A tenant of the managed service (``Settings.multitenant``), added by its first API request
-    (``app.api.tenant``) so the scheduler runs its periodic jobs. Not tenant-scoped itself;
-    self-hosted installs leave it empty and run as the ``default`` tenant."""
+    """A tenant: one user's data. Added with its user by ``app.services.auth.register``; the
+    scheduler runs the periodic jobs of each (in the managed service). Not tenant-scoped
+    itself; a self-hosted install has the one ``default`` tenant."""
 
     __tablename__ = "tenants"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class User(Base):
+    """An account (``app.services.auth``), owning one tenant. Self-hosted there is one, created
+    on the first visit for the ``default`` tenant; in the managed service each sign-up gets a
+    tenant of its own. Not tenant-scoped: it is read before the tenant is known."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    """Lower case, as typed at sign-up."""
+    password_hash: Mapped[str] = mapped_column(String(256))
+    """``scrypt$n$r$p$<salt hex>$<hash hex>``."""
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserSession(Base):
+    """A signed-in browser. The cookie holds a random token; only its SHA-256 is stored, so the
+    table leaks no usable session. Deleted on sign-out and on a password reset."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+    user: Mapped[User] = relationship()
 
 
 class ScrapeSource(TenantMixin, Base):

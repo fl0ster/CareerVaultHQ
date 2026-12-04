@@ -6,6 +6,7 @@ from fakeredis import FakeStrictRedis
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.api.auth import require_user
 from app.config import Settings, get_settings
 from app.db import Base, get_engine, get_session, init_db, make_engine, session_factory
 from app.integrations.scraper import get_scraper
@@ -140,6 +141,8 @@ def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine, 
     app.dependency_overrides[get_engine] = lambda: engine
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_scraper] = lambda: scraper
+    # Signed in as the default tenant (tests/test_auth.py signs in for real).
+    app.dependency_overrides[require_user] = lambda: None
     try:
         with TestClient(app) as test_client:
             yield test_client
@@ -152,3 +155,24 @@ def add_company(session, name: str):
     from app.services.companies import company_for
 
     return company_for(session, name)
+
+
+@pytest.fixture
+def managed(client, monkeypatch):
+    """The API with ``MULTITENANT`` on (also for code reading the settings directly) and real
+    sign-in: use ``sign_up`` for each user."""
+    settings = app.dependency_overrides[get_settings]().model_copy(update={"multitenant": True})
+    app.dependency_overrides[get_settings] = lambda: settings
+    del app.dependency_overrides[require_user]
+    monkeypatch.setenv("MULTITENANT", "true")
+    get_settings.cache_clear()
+    return client
+
+
+def sign_up(username: str) -> TestClient:
+    """A browser of its own (cookie jar), signed up as ``username``. HTTPS: the managed
+    service's session cookie is Secure."""
+    browser = TestClient(app, base_url="https://testserver")
+    res = browser.post("/api/auth/register", json={"username": username, "password": "correct horse"})
+    assert res.status_code == 201, res.text
+    return browser

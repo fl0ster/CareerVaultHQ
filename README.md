@@ -25,6 +25,21 @@ and `arm/v7` (Raspberry Pi 2):
 | `tools` | `sqlite-web` (:8080) and `redis-commander` (:8081) for debugging | off, to save memory on the Pi |
 
 For one-off debugging, run `docker compose --profile tools up -d`, then `docker compose --profile tools down`.
+The tools have no sign-in and expose the whole database to anyone on your network, so keep
+them off.
+
+### Signing in
+
+Anyone on your Wi-Fi can reach the Pi, so the app has a sign-in. The first visit to
+`http://<pi>:8000` creates the account. Visit it right after installing or upgrading, because
+until then the first visitor gets to create it. After that the account is the only one, and
+there is nothing to set in `.env`.
+
+Forgot the password? This prints a new one and signs out every browser:
+
+```sh
+docker compose exec careervaulthq python -m app.services.auth reset-password <username>
+```
 
 ### Adding a job board
 
@@ -89,12 +104,10 @@ docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
   amd64 and arm64 images (it has no armv7 wheels). Locally, use `pip install -e ".[postgres]"`.
 - The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
   `MULTITENANT=true`, it refuses to start otherwise. `scripts/postgres-init.sh` creates one.
-- `MULTITENANT=true` makes every API request name its tenant in the `X-Tenant-ID` header
-  (lower case letters, digits, `-` and `_`). Requests without one get 400. The app does not
-  log anyone in: put an auth gateway in front of it that authenticates the user, removes any
-  `X-Tenant-ID` the client sent, and sets the user's own. The override file therefore
-  publishes no port. A tenant is registered on its first request, and the scheduler then runs
-  its periodic jobs.
+- `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own, and the
+  scheduler runs the periodic jobs for every tenant. The session cookie is marked Secure, so
+  the service must be served over HTTPS. Put a TLS-terminating reverse proxy in front of it,
+  which is why the override file publishes no port.
 - Upgrading a self-hosted database moves all existing data to the `default` tenant, which is
   what a single-tenant install uses.
 

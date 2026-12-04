@@ -6,9 +6,8 @@
 # ordinary role (scripts/postgres-init.sh): row-level security does not apply to superusers,
 # and the app refuses to start as one. Each tenant only ever sees its own rows.
 #
-# The API is not published: put an auth gateway in front of it (same network) that
-# authenticates the user, strips any X-Tenant-ID the client sent and sets its own (the
-# user's tenant id: lower case letters, digits, "-" and "_"). The app trusts that header.
+# Anyone can sign up; each account gets a tenant of its own. The port is not published: put
+# an HTTPS reverse proxy in front (same network), since the session cookie is Secure.
 x-managed-env: &managed-env
   DATABASE_URL: postgresql+psycopg://careervault:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@postgres:5432/careervault
   MULTITENANT: "true"
