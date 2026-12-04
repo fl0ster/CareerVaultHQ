@@ -1,19 +1,23 @@
+import os
 import shutil
 
 import pytest
 from fakeredis import FakeStrictRedis
 from fastapi.testclient import TestClient
-from rq import Queue
 from sqlalchemy import select
 
 from app.config import Settings, get_settings
-from app.db import get_engine, get_session, init_db, make_engine, session_factory
+from app.db import Base, get_engine, get_session, init_db, make_engine, session_factory
 from app.integrations.scraper import get_scraper
 from app.llm_calls import load_model_overrides
 from app.main import app
 from app.models import ScrapeSource
-from app.queue import get_queue
+from app.queue import TenantQueue, get_queue
 from tests.fake_scraper import FakeScraper
+
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+"""Run the tests on this Postgres database instead of temporary SQLite files (CI does both).
+Its role must own the database and not be a superuser, or row-level security is not tested."""
 
 
 def ensure_source(session, key: str = "skillshot", **fields) -> ScrapeSource:
@@ -62,24 +66,41 @@ def cv_import_root(tmp_path):
 @pytest.fixture
 def fake_queue():
     # is_async=False would run jobs inline; keep them queued so tests exercise the API only.
-    return Queue("jobs", connection=FakeStrictRedis())
+    return TenantQueue("jobs", connection=FakeStrictRedis())
 
 
 @pytest.fixture(scope="session")
 def migrated_db(tmp_path_factory):
-    """A SQLite file migrated to the latest revision once per test run; each test copies it."""
+    """A SQLite file migrated to the latest revision once per test run; each test copies it.
+    With ``TEST_DATABASE_URL``: that database, emptied and migrated once (an engine)."""
+    if TEST_DATABASE_URL:
+        engine = make_engine(TEST_DATABASE_URL)
+        with engine.begin() as conn:
+            conn.exec_driver_sql("DROP SCHEMA public CASCADE")
+            conn.exec_driver_sql("CREATE SCHEMA public")
+        init_db(engine)
+        yield engine
+        engine.dispose()
+        return
     path = tmp_path_factory.mktemp("template") / "template.db"
     engine = make_engine(f"sqlite:///{path}")
     init_db(engine)
     with engine.connect() as conn:
         conn.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")  # everything in the main file
     engine.dispose()
-    return path
+    yield path
 
 
 @pytest.fixture
 def engine(tmp_path, monkeypatch, migrated_db):
-    """Temporary SQLite database; ``app.db.get_engine`` is redirected to it."""
+    """Temporary SQLite database (or the emptied Postgres one); ``app.db.get_engine`` is
+    redirected to it."""
+    if TEST_DATABASE_URL:
+        tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+        with migrated_db.begin() as conn:  # TRUNCATE is not subject to row-level security
+            conn.exec_driver_sql(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
+        monkeypatch.setattr("app.db.get_engine", lambda: migrated_db)
+        return migrated_db
     path = tmp_path / "test.db"
     shutil.copyfile(migrated_db, path)
     engine = make_engine(f"sqlite:///{path}")
@@ -107,7 +128,7 @@ def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine, 
         cv_root=cv_root,
         cv_import_upload_root=cv_import_root,
         cors_origins=[],
-        database_url=str(engine.url),
+        database_url=engine.url.render_as_string(hide_password=False),
     )
 
     def override_session():

@@ -20,6 +20,7 @@ from rq.job import Job, JobStatus
 from app.config import Settings, get_settings
 from app.scheduler.common import EPOCH, fetch_job, free_job_id, is_active
 from app.tasks.evaluate import evaluate_pending_jobs
+from app.tenancy import tenant_job_id
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ class EvaluationScheduler:
         if now < self.next_run_at:
             return "waiting"
 
-        previous = fetch_job(self.queue, EVALUATE_JOB_ID)
+        previous = fetch_job(self.queue, tenant_job_id(EVALUATE_JOB_ID))
         if is_active(previous):
             log.info("Catch-up evaluation %s is still %s", previous.id, previous.get_status())
             return "active"
@@ -72,7 +73,7 @@ class EvaluationScheduler:
         self.queue.enqueue(
             evaluate_pending_jobs,
             self.settings.evaluate_batch_size,
-            job_id=EVALUATE_JOB_ID,
+            job_id=tenant_job_id(EVALUATE_JOB_ID),
             job_timeout=EVALUATE_TIMEOUT,
             result_ttl=self.settings.job_result_ttl,
             failure_ttl=self.settings.job_result_ttl,

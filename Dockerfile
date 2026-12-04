@@ -94,6 +94,11 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
     && pip install -r requirements.txt \
     && rm requirements.txt
 
+# The Postgres driver (the "postgres" extra) for the managed service, where DATABASE_URL is
+# postgresql+psycopg://...; it has no armv7 wheels, and the Pi runs on SQLite anyway.
+ARG TARGETARCH
+RUN if [ "$TARGETARCH" != "arm" ]; then pip install "psycopg[binary]>=3.2"; fi
+
 COPY backend/app ./app
 COPY backend/llm_models.example.toml ./
 COPY --from=frontend /src/dist ./frontend/dist
@@ -107,6 +112,7 @@ ENV HOST=0.0.0.0 \
     LATEX_UPLOAD_ROOT=/data/static/uploads/latex \
     LATEX_JOBS_ROOT=/data/static/jobs/latex \
     CV_ROOT=/data/cv \
+    CV_IMPORT_UPLOAD_ROOT=/data/cv_import \
     OPENROUTER_CHAT_MODEL=openai/gpt-4o-mini \
     OPENROUTER_DECISION_MODEL=typesafe/jev-1.14
 

@@ -413,14 +413,14 @@ def jobs_inbox(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> InboxOut:
-    """Undecided relevant jobs against the latest profile, oldest job first: new jobs land at
-    the bottom, so the rows being decided never move."""
+    """Undecided relevant jobs against the latest profile, newest job first. The client keeps
+    the rows already shown in place and slots new arrivals in without moving them."""
     profile_id = _latest_profile_id(session)
     if profile_id is None:
         return InboxOut(items=[], count=0, candidate_profile_id=None)
     query = _evaluated_query(profile_id).where(_undecided_relevant(settings.relevant_job_threshold))
     count = _count(session, query)
-    rows = session.execute(query.order_by(Job.id).limit(INBOX_LIMIT)).all()
+    rows = session.execute(query.order_by(Job.id.desc()).limit(INBOX_LIMIT)).all()
     return InboxOut(
         items=_items(session, rows, settings.relevant_job_threshold),
         count=count,

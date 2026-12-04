@@ -3,13 +3,16 @@ created by older versions (before Alembic) with their data kept."""
 
 import sqlite3
 
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select
 
 import app.models  # noqa: F401 - register the models on Base.metadata
-from app.db import Base, alembic_config, init_db, make_engine
+from app.db import Base, alembic_config, init_db, make_engine, session_factory
+from app.models import FeedState, JobParseResult
+from app.services.cv_settings import get_cv_settings
 
 
 def assert_at_head(engine) -> None:
@@ -205,3 +208,44 @@ def test_init_db_leaves_foreign_keys_enforced_on_pooled_connections(tmp_path):
     init_db(engine)  # nothing to apply
     with engine.connect() as conn:
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+
+
+def test_test_database_matches_the_models(engine):
+    """The database the suite runs on (Postgres with ``TEST_DATABASE_URL``) is migrated right."""
+    assert_matches_models(engine)
+
+
+def test_existing_data_becomes_the_default_tenants(tmp_path):
+    """A self-hosted database from before tenants: every row is the ``default`` tenant's, the
+    single-row settings stay found, and jobs still point at their companies."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'pi.db'}")
+    with engine.connect() as conn:
+        config = alembic_config()
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0003")
+        conn.commit()
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO companies (id, name, notes, filtered_out, created_at, updated_at)"
+            " VALUES ('acme', 'Acme', 'mine', 0, '2026-12-01', '2026-12-01')"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO scrape_sources (key, name, enabled, health, created_at, updated_at)"
+            " VALUES ('manual', 'Manual', 1, 'unknown', '2026-12-01', '2026-12-01')"
+        )
+        conn.exec_driver_sql("INSERT INTO jobs (link, source_id) VALUES ('https://x.io/1', 1)")
+        conn.exec_driver_sql(
+            "INSERT INTO job_parse_results (job_id, company_id, parsed_at) VALUES (1, 'acme', '2026-12-01')"
+        )
+        conn.exec_driver_sql("INSERT INTO feed_state (stream, cursor) VALUES ('origin', 0)")
+        conn.exec_driver_sql("INSERT INTO cv_settings (id, consent_text, updated_at) VALUES (1, 'I agree', '2026-12-01')")
+
+    init_db(engine)
+
+    assert_matches_models(engine)
+    with session_factory(engine)() as session:
+        parsed = session.scalar(select(JobParseResult))
+        assert parsed.tenant_id == "default"
+        assert parsed.company.notes == "mine"
+        assert session.scalar(select(FeedState.tenant_id)) == "default"
+        assert get_cv_settings(session).consent_text == "I agree"

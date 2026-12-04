@@ -15,8 +15,8 @@ def inflow(stats):
     totals: dict[str, int] = {}
     for (source, target), value in links(stats).items():
         totals[target] = totals.get(target, 0) + value
-        if source == "relevant":
-            totals["relevant"] = totals.get("relevant", 0) + value
+        if source == "applied":
+            totals["applied"] = totals.get("applied", 0) + value
     return totals
 
 
@@ -32,14 +32,9 @@ def test_empty_database(client):
 def test_scored_jobs_use_the_newest_evaluation(client, db_session):
     seed_evaluated(db_session, 10)  # nine scored, three at or above the 0.6 threshold
     stats = client.get(URL).json()
-    # Scored but not relevant jobs are left out of the flow.
-    assert links(stats) == {("relevant", "relevant:waiting"): 3}
+    # The flow starts at applying: jobs not applied to are left out.
+    assert stats["flow"] == {"nodes": [], "links": []}
     assert stats["jobs_inbox"] == 3
-    nodes = {n["id"]: (n["label"], n["column"], n["kind"]) for n in stats["flow"]["nodes"]}
-    assert nodes == {
-        "relevant": ("Relevant", 0, "stage"),
-        "relevant:waiting": ("Not applied yet", 1, "pending"),
-    }
 
 
 def test_funnel_counts_stages_reached(client, db_session):
@@ -60,8 +55,6 @@ def test_funnel_counts_stages_reached(client, db_session):
 
     stats = client.get(URL).json()
     assert links(stats) == {
-        ("relevant", "applied"): 4,
-        ("relevant", "relevant:waiting"): 1,
         ("applied", "round:1"): 2,
         ("applied", "applied:waiting"): 1,
         ("applied", "rejected"): 1,
@@ -71,7 +64,7 @@ def test_funnel_counts_stages_reached(client, db_session):
     }
     # Every node passes on what reaches it.
     totals = inflow(stats)
-    for node in ("relevant", "applied", "round:1"):
+    for node in ("applied", "round:1"):
         assert sum(v for (s, _), v in links(stats).items() if s == node) == totals[node]
     # Shortlisted, applied and interviewing are still open.
     assert (stats["active"], stats["interviews"], stats["offers"]) == (3, 1, 0)
@@ -123,8 +116,6 @@ def test_flow_splits_every_way_an_application_can_stop(client, db_session):
 
     stats = client.get(URL).json()
     assert links(stats) == {
-        ("relevant", "applied"): 4,
-        ("relevant", "relevant:drop"): 1,
         ("applied", "round:1"): 3,
         ("applied", "closed"): 1,
         ("round:1", "rejected"): 1,
@@ -152,7 +143,6 @@ def test_flow_splits_interviews_by_rounds_held(client, db_session):
 
     stats = client.get(URL).json()
     assert links(stats) == {
-        ("relevant", "applied"): 5,
         ("applied", "round:1"): 5,
         ("round:1", "round:2"): 3,
         ("round:1", "offer"): 1,
@@ -167,11 +157,11 @@ def test_flow_splits_interviews_by_rounds_held(client, db_session):
     }
     columns = {n["id"]: n["column"] for n in stats["flow"]["nodes"]}
     assert (columns["round:1"], columns["round:3"], columns["offer"], columns["offer:offer"], columns["rejected"]) == (
-        2,
+        1,
+        3,
         4,
         5,
-        6,
-        6,
+        5,
     )
     labels = {n["id"]: n["label"] for n in stats["flow"]["nodes"]}
     assert (labels["round:2"], labels["offer"], labels["offer:offer"]) == ("2nd Round", "Offer", "Deciding")

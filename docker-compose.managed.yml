@@ -1,0 +1,53 @@
+# The managed (multi-tenant) service: Postgres instead of SQLite, one tenant per user.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
+#
+# Set POSTGRES_PASSWORD and APP_DB_PASSWORD in .env. The app connects as "careervault", an
+# ordinary role (scripts/postgres-init.sh): row-level security does not apply to superusers,
+# and the app refuses to start as one. Each tenant only ever sees its own rows.
+#
+# The API is not published: put an auth gateway in front of it (same network) that
+# authenticates the user, strips any X-Tenant-ID the client sent and sets its own (the
+# user's tenant id: lower case letters, digits, "-" and "_"). The app trusts that header.
+x-managed-env: &managed-env
+  DATABASE_URL: postgresql+psycopg://careervault:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@postgres:5432/careervault
+  MULTITENANT: "true"
+
+services:
+  careervaulthq:
+    ports: !reset []
+    expose:
+      - "8000"
+    environment: *managed-env
+    depends_on:
+      - redis
+      - postgres
+
+  worker:
+    environment: *managed-env
+    depends_on:
+      - redis
+      - postgres
+
+  scheduler:
+    environment: *managed-env
+    depends_on:
+      - redis
+      - worker
+      - postgres
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: careervaulthq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - careervaulthq-postgres:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sh:/docker-entrypoint-initdb.d/postgres-init.sh:ro
+    networks:
+      - careervaulthq-net
+
+volumes:
+  careervaulthq-postgres:

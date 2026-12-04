@@ -15,7 +15,9 @@ from rq import Queue
 from rq.job import Job
 from rq.registry import StartedJobRegistry
 
+from app.config import get_settings
 from app.queue import get_queue
+from app.tenancy import DEFAULT_TENANT, current_tenant
 
 router = APIRouter()
 
@@ -65,14 +67,37 @@ def _to_out(job: Job) -> QueueJob:
     )
 
 
+CHUNK = 500
+
+
+def _own_ids(queue: Queue, job_ids: list[str], tenant: str) -> list[str]:
+    """The current tenant's ids among ``job_ids``, reading only each job's meta, a chunk at a time."""
+    own = []
+    for start in range(0, len(job_ids), CHUNK):
+        chunk = job_ids[start : start + CHUNK]
+        with queue.connection.pipeline() as pipe:
+            for job_id in chunk:
+                pipe.hget(Job.key_for(job_id), "meta")
+            metas = pipe.execute()
+        for job_id, raw in zip(chunk, metas, strict=True):
+            # Jobs from before tenants (no meta) are the default tenant's, as in ``job_tenant``.
+            meta = queue.serializer.loads(raw) if raw else {}
+            if meta.get("tenant", DEFAULT_TENANT) == tenant:
+                own.append(job_id)
+    return own
+
+
 @router.get("", response_model=QueueStatus)
 def queue_status(queue: Annotated[Queue, Depends(get_queue)], limit: int = 50) -> QueueStatus:
     registry = StartedJobRegistry(queue=queue)
-    started = Job.fetch_many(registry.get_job_ids(), connection=queue.connection)
+    started_ids, pending_ids = registry.get_job_ids(), queue.get_job_ids()
+    if get_settings().multitenant:
+        tenant = current_tenant.get()
+        started_ids, pending_ids = _own_ids(queue, started_ids, tenant), _own_ids(queue, pending_ids, tenant)
+    started = Job.fetch_many(started_ids, connection=queue.connection)
     # A single worker processes one job at a time; anything else here is a stale entry
     # from a crashed worker, which the registry cleans up on its own.
     current = next((_to_out(j) for j in started if j is not None), None)
 
-    pending_ids = queue.get_job_ids()
     pending = [_to_out(j) for j in Job.fetch_many(pending_ids[:limit], connection=queue.connection) if j is not None]
     return QueueStatus(current=current, pending=pending, pending_count=len(pending_ids))

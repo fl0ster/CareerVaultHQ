@@ -42,7 +42,7 @@ log = logging.getLogger(__name__)
 
 
 def _state(session: Session, stream: str) -> FeedState:
-    state = session.get(FeedState, stream)
+    state = session.scalar(select(FeedState).where(FeedState.stream == stream))
     if state is None:
         state = FeedState(stream=stream, cursor=0)
         session.add(state)

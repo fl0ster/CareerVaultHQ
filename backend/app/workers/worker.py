@@ -14,12 +14,12 @@ from __future__ import annotations
 import logging
 import sys
 
-from rq import Queue, Worker
+from rq import Worker
 
 from app.config import get_settings
 from app.db import init_db
 from app.llm_calls import load_model_overrides
-from app.queue import get_redis
+from app.queue import TenantJob, TenantQueue, get_redis
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -32,8 +32,8 @@ def main(argv: list[str] | None = None) -> None:
     init_db()
     load_model_overrides(settings.openrouter_models_file)  # fail fast on an invalid override file
     connection = get_redis()
-    queue = Queue(settings.queue_name, connection=connection)
-    worker = Worker([queue], connection=connection)
+    queue = TenantQueue(settings.queue_name, connection=connection)
+    worker = Worker([queue], connection=connection, job_class=TenantJob)  # runs each job as its tenant
     worker.work(burst=burst, with_scheduler=False)
 
 

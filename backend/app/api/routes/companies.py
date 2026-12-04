@@ -30,7 +30,7 @@ from app.models import (
     JobParseResult,
     WorkHistoryEntry,
 )
-from app.services.companies import normalize_company_name, resolve_career_companies
+from app.services.companies import company_by_id, normalize_company_name, resolve_career_companies
 
 router = APIRouter()
 
@@ -219,7 +219,7 @@ def get_company(
     jobs_limit: Annotated[int, Query(ge=0, le=MAX_COMPANY_JOBS)] = 10,
 ) -> CompanyFull:
     """A single company with its ``jobs_limit`` latest jobs."""
-    company = session.get(Company, company_id)
+    company = company_by_id(session, company_id)
     if company is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown company")
     job_count = _job_count(session, company.id)
@@ -253,7 +253,7 @@ def update_company(
     session: Annotated[Session, Depends(get_session)],
 ) -> CompanyOut:
     """Change the company's notes, tag and/or filtered-out flag."""
-    company = session.get(Company, company_id)
+    company = company_by_id(session, company_id)
     if company is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown company")
     if "notes" in payload.model_fields_set:
