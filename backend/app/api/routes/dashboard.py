@@ -27,10 +27,8 @@ def dashboard_stats(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> DashboardStats:
-    threshold = settings.relevant_job_threshold
     return dashboard.dashboard_stats(
         session,
-        threshold=threshold,
-        jobs_inbox=inbox_count(session, threshold),
+        jobs_inbox=inbox_count(session, settings.relevant_job_threshold),
         now=datetime.now(UTC),
     )
