@@ -37,6 +37,8 @@ def no_model_overrides(tmp_path, monkeypatch):
     """Ignore a developer's local ``llm_models.toml``: every test sees the defaults from
     ``app.llm_calls`` unless it writes its own override file."""
     monkeypatch.setenv("OPENROUTER_MODELS_FILE", str(tmp_path / "no-llm-models.toml"))
+    # Nor a developer's real key from ``backend/.env``: tests that need one set it themselves.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
     get_settings.cache_clear()
     load_model_overrides.cache_clear()
     yield
