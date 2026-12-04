@@ -48,7 +48,6 @@ class Outcomes:
     applied: int
     responded: int
     """Applied and heard back: interviewed (or further) or rejected."""
-    not_applied_closed: int
     interviewed: int
     applied_rejected: int
     """Rejected without an interview."""
@@ -93,7 +92,6 @@ def application_outcomes(session: Session) -> Outcomes:
         select(
             _count_where(f.applied == 1),
             _count_where(f.applied == 1, or_(f.interview == 1, f.rejected == 1)),
-            _count_where(f.applied == 0, f.closed == 1),
             _count_where(f.interview == 1),
             _count_where(f.applied == 1, f.interview == 0, f.rejected == 1),
             _count_where(f.applied == 1, f.interview == 0, f.rejected == 0, f.closed == 1),
@@ -272,7 +270,7 @@ def build_flow(o: Outcomes, rounds: dict[tuple[int, RoundOutcome], int]) -> Flow
     return Flow(nodes=sorted(nodes.values(), key=lambda n: (n.column, order[n.kind])), links=links)
 
 
-def dashboard_stats(session: Session, *, threshold: float, jobs_inbox: int, now: datetime) -> DashboardStats:
+def dashboard_stats(session: Session, *, jobs_inbox: int, now: datetime) -> DashboardStats:
     outcomes = application_outcomes(session)
     stages = current_stage_counts(session)
     return DashboardStats(

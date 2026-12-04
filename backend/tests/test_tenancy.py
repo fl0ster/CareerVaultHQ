@@ -5,10 +5,13 @@ from datetime import date
 
 import pytest
 from fakeredis import FakeStrictRedis
+from rq import Queue
 from rq.exceptions import NoSuchJobError
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 
+from app.api import tenant as api_tenant
+from app.api.routes import queue_status
 from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import ApplicationStatus, FeedState, OpenRouterUsage, Tenant, User, WorkHistoryEntry
@@ -106,6 +109,21 @@ def test_queue_status_lists_only_the_tenants_jobs(managed, fake_queue, db_sessio
         fake_queue.enqueue(whoami)
     assert alice.get("/api/queue").json()["pending_count"] == 1
     assert bob.get("/api/queue").json() == {"current": None, "pending": [], "pending_count": 0}
+
+
+def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, monkeypatch):
+    monkeypatch.setattr(queue_status, "CHUNK", 2)
+    # Enqueued before tenants existed (no meta): the default tenant's.
+    Queue("jobs", connection=fake_queue.connection).enqueue(whoami, job_id="old")
+    for i in range(5):
+        for name in ("a", "b"):
+            with tenant_context(name):
+                fake_queue.enqueue(whoami, job_id=f"{name}{i}")
+
+    body = managed.get("/api/queue?limit=2", headers=tenant("b")).json()
+    assert [j["job_id"] for j in body["pending"]] == ["b0", "b1"]
+    assert body["pending_count"] == 5
+    assert managed.get("/api/queue", headers=tenant("default")).json()["pending_count"] == 1
 
 
 def test_scheduler_ticks_every_registered_tenant(engine, monkeypatch):
