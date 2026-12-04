@@ -75,7 +75,7 @@ def test_an_expired_or_forged_session_is_refused(browser, db_session):
 def test_reset_password_signs_every_browser_out(browser, db_session):
     browser.post("/api/auth/register", json=ADMIN)
 
-    password = auth.reset_password(db_session, "admin")
+    password = auth.reset_password(db_session, " Admin ")  # typed as at sign-up
 
     assert browser.get("/api/work-history").status_code == 401
     assert browser.post("/api/auth/login", json=ADMIN).status_code == 401

@@ -122,7 +122,9 @@ def end_session(session: Session, token: str) -> None:
 
 
 def reset_password(session: Session, username: str) -> str:
-    """Give ``username`` a new random password (returned) and sign out all its sessions."""
+    """Give ``username`` a new random password (returned) and sign out all its sessions.
+    ``username`` is matched as sign-in matches it: stripped and lower-cased."""
+    username = username.strip().lower()
     user = session.scalar(select(User).where(User.username == username))
     if user is None:
         raise LookupError(f"no user named {username!r}")
