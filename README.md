@@ -73,6 +73,31 @@ Always set `SCRAPER_TOKEN` when the service is reachable from outside, and put i
 HTTPS. Set a separate `SCRAPER_ADMIN_TOKEN` for its config page (`/`), because clients share
 `SCRAPER_TOKEN`. See `scraper/README.md` for all the settings.
 
+## Run it as a managed service (multi-tenant, Postgres)
+
+The self-hosted install above is a single user on SQLite, and stays that way. The same image
+can also serve many users from one Postgres database. Each user is a tenant, every row carries
+its `tenant_id`, and Postgres row-level security keeps tenants apart even if a query forgot
+to filter. Each tenant pulls and matches the job feed on its own.
+
+```sh
+# .env: POSTGRES_PASSWORD=<secret>  APP_DB_PASSWORD=<another secret>
+docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
+```
+
+- `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is in the
+  amd64 and arm64 images (it has no armv7 wheels). Locally, use `pip install -e ".[postgres]"`.
+- The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
+  `MULTITENANT=true`, it refuses to start otherwise. `scripts/postgres-init.sh` creates one.
+- `MULTITENANT=true` makes every API request name its tenant in the `X-Tenant-ID` header
+  (lower case letters, digits, `-` and `_`). Requests without one get 400. The app does not
+  log anyone in: put an auth gateway in front of it that authenticates the user, removes any
+  `X-Tenant-ID` the client sent, and sets the user's own. The override file therefore
+  publishes no port. A tenant is registered on its first request, and the scheduler then runs
+  its periodic jobs.
+- Upgrading a self-hosted database moves all existing data to the `default` tenant, which is
+  what a single-tenant install uses.
+
 ## Development
 
 - Backend: `backend/README.md`

@@ -37,7 +37,7 @@ from app.integrations.gmail import (
     script_source,
 )
 from app.models import Application, GmailInterviewMail, GmailMonitorSettings, GmailProcessedMail, JobParseResult
-from app.queue import get_queue
+from app.queue import fetch_tenant_job, get_queue
 from app.scheduler.gmail import GMAIL_JOB_ID, MIN_INTERVAL_SECONDS, enqueue_gmail_check
 from app.services.gmail_monitor import (
     client_for,
@@ -47,6 +47,7 @@ from app.services.gmail_monitor import (
     new_secret,
     same_address,
 )
+from app.tenancy import tenant_job_id
 
 router = APIRouter()
 
@@ -168,7 +169,7 @@ def _settings_out(session: Session, row: GmailMonitorSettings) -> MonitorSetting
         last_status=row.last_status,
         last_error=row.last_error,
         last_summary=row.last_summary,
-        job_id=GMAIL_JOB_ID,
+        job_id=tenant_job_id(GMAIL_JOB_ID),
     )
 
 
@@ -273,7 +274,7 @@ def run_now(
 @router.get("/jobs/{job_id}", response_model=MonitorJobInfo)
 def job_status(job_id: str, queue: Annotated[Queue, Depends(get_queue)]) -> MonitorJobInfo:
     try:
-        job = Job.fetch(job_id, connection=queue.connection)
+        job = fetch_tenant_job(job_id, queue)
     except NoSuchJobError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job") from exc
     return _job_info(job)

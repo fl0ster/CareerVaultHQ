@@ -15,7 +15,8 @@ from rq import Queue
 from rq.job import Job
 from rq.registry import StartedJobRegistry
 
-from app.queue import get_queue
+from app.queue import get_queue, job_tenant
+from app.tenancy import current_tenant
 
 router = APIRouter()
 
@@ -68,11 +69,15 @@ def _to_out(job: Job) -> QueueJob:
 @router.get("", response_model=QueueStatus)
 def queue_status(queue: Annotated[Queue, Depends(get_queue)], limit: int = 50) -> QueueStatus:
     registry = StartedJobRegistry(queue=queue)
-    started = Job.fetch_many(registry.get_job_ids(), connection=queue.connection)
+    tenant = current_tenant.get()
+
+    def own(job_ids: list[str]) -> list[Job]:
+        """The current tenant's jobs among ``job_ids``."""
+        return [j for j in Job.fetch_many(job_ids, connection=queue.connection) if j is not None and job_tenant(j) == tenant]
+
     # A single worker processes one job at a time; anything else here is a stale entry
     # from a crashed worker, which the registry cleans up on its own.
-    current = next((_to_out(j) for j in started if j is not None), None)
+    current = next((_to_out(j) for j in own(registry.get_job_ids())), None)
 
-    pending_ids = queue.get_job_ids()
-    pending = [_to_out(j) for j in Job.fetch_many(pending_ids[:limit], connection=queue.connection) if j is not None]
-    return QueueStatus(current=current, pending=pending, pending_count=len(pending_ids))
+    pending = own(queue.get_job_ids())
+    return QueueStatus(current=current, pending=[_to_out(j) for j in pending[:limit]], pending_count=len(pending))

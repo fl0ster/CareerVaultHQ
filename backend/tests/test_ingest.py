@@ -90,7 +90,7 @@ def test_cursors_resume_and_known_links_are_skipped(task_engine, scraper):
     result = ingest.ingest_postings(scraper)
     assert (result["new"], result["duplicates"]) == (1, 1)
     with _session(task_engine) as s:
-        assert s.get(models.FeedState, "postings:skillshot").cursor == 3
+        assert s.get(models.FeedState, ("default", "postings:skillshot")).cursor == 3
     assert _count(task_engine, models.Job) == 2
 
 
@@ -120,7 +120,7 @@ def test_truncated_feed_is_recorded(task_engine, scraper):
     scraper.pruned_through = 5
     ingest.ingest_postings(scraper)
     with _session(task_engine) as s:
-        assert s.get(models.FeedState, "postings:skillshot").truncated_at is not None
+        assert s.get(models.FeedState, ("default", "postings:skillshot")).truncated_at is not None
 
 
 def test_evaluations_are_queued_newest_first(task_engine, scraper, queue):
@@ -139,12 +139,12 @@ def test_scraper_failure_is_recorded_and_raised(task_engine, scraper):
     with pytest.raises(ScraperError):
         ingest.ingest_postings(scraper)
     with _session(task_engine) as s:
-        assert "unreachable" in s.get(models.FeedState, models.FeedState.ORIGIN).last_error
+        assert "unreachable" in s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).last_error
         assert s.scalar(select(models.ScrapeRun)).status == "failed"
     scraper.down = False
     ingest.ingest_postings(scraper)
     with _session(task_engine) as s:
-        assert s.get(models.FeedState, models.FeedState.ORIGIN).last_error is None
+        assert s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).last_error is None
 
 
 def test_switching_scraper_keeps_companies_and_tags(task_engine, scraper, monkeypatch):
@@ -152,7 +152,7 @@ def test_switching_scraper_keeps_companies_and_tags(task_engine, scraper, monkey
     scraper.add_posting(company="ACME Sp. z o.o.")
     ingest.ingest_postings(scraper)
     with _session(task_engine) as s:
-        s.get(models.Company, "acme").tag = "favourite"
+        s.get(models.Company, ("default", "acme")).tag = "favourite"
         s.commit()
 
     monkeypatch.setenv("SCRAPER_URL", "https://managed.example")
@@ -165,6 +165,6 @@ def test_switching_scraper_keeps_companies_and_tags(task_engine, scraper, monkey
     assert result["reset"] is True and result["new"] == 1
     with _session(task_engine) as s:
         assert s.scalar(select(func.count()).select_from(models.Company)) == 1
-        acme = s.get(models.Company, "acme")
+        acme = s.get(models.Company, ("default", "acme"))
         assert acme.tag == "favourite" and len(acme.parse_results) == 2
-        assert s.get(models.FeedState, models.FeedState.ORIGIN).value == "https://managed.example"
+        assert s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).value == "https://managed.example"

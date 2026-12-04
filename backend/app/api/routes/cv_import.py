@@ -30,7 +30,7 @@ from rq.exceptions import NoSuchJobError
 from rq.job import Job
 
 from app.config import Settings, get_settings
-from app.queue import get_queue
+from app.queue import fetch_tenant_job, get_queue
 from app.tasks.cv_import import CvImportResult, import_cv
 
 log = logging.getLogger(__name__)
@@ -130,7 +130,7 @@ def start_import(
 def job_status(job_id: str, queue: Annotated[Queue, Depends(get_queue)]) -> CvImportJob:
     """State of an import; ``result`` once finished, ``error`` once failed."""
     try:
-        job = Job.fetch(job_id, connection=queue.connection)
+        job = fetch_tenant_job(job_id, queue)
     except NoSuchJobError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job") from exc
     if job.meta.get("kind") != JOB_KIND:

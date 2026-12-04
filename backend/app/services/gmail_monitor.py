@@ -1,4 +1,4 @@
-"""Settings of the Gmail rejection monitor (``gmail_monitor_settings``, a single row)."""
+"""Settings of the Gmail rejection monitor (``gmail_monitor_settings``, one row per tenant)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.integrations.gmail import AppsScriptClient
 from app.models import CandidateDetails, GmailMonitorSettings
 
-SETTINGS_ID = 1
 MAX_MESSAGES_PER_RUN = 30
 """Messages fetched from Gmail per run; the rest are picked up by the next run."""
 
@@ -21,10 +20,9 @@ def new_secret() -> str:
 
 def get_monitor_settings(session: Session) -> GmailMonitorSettings:
     """The settings row, created with defaults (and a fresh secret) on first use."""
-    row = session.get(GmailMonitorSettings, SETTINGS_ID)
+    row = session.scalar(select(GmailMonitorSettings))
     if row is None:
         row = GmailMonitorSettings(
-            id=SETTINGS_ID,
             enabled=False,
             script_url="",
             secret=new_secret(),

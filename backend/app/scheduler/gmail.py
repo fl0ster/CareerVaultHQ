@@ -22,6 +22,7 @@ from app.db import session_factory
 from app.scheduler.common import aware, fetch_job, free_job_id, is_active
 from app.services.gmail_monitor import get_monitor_settings, is_configured
 from app.tasks.gmail import check_rejection_mails
+from app.tenancy import tenant_job_id
 
 log = logging.getLogger(__name__)
 
@@ -33,13 +34,13 @@ MIN_INTERVAL_SECONDS = 60
 def enqueue_gmail_check(queue: Queue, settings: Settings, *, scheduled: bool) -> Job:
     """Enqueue ``check_rejection_mails`` under the fixed id, or return the job already
     queued/running under it."""
-    previous = fetch_job(queue, GMAIL_JOB_ID)
+    previous = fetch_job(queue, tenant_job_id(GMAIL_JOB_ID))
     if is_active(previous):
         return previous  # type: ignore[return-value]
     free_job_id(previous)
     return queue.enqueue(
         check_rejection_mails,
-        job_id=GMAIL_JOB_ID,
+        job_id=tenant_job_id(GMAIL_JOB_ID),
         job_timeout=GMAIL_TIMEOUT,
         result_ttl=settings.job_result_ttl,
         failure_ttl=settings.job_result_ttl,
@@ -71,7 +72,7 @@ class GmailMonitorScheduler:
             next_at = aware(row.next_run_at)
             if next_at is not None and now < next_at:
                 return "waiting"
-            if is_active(fetch_job(self.queue, GMAIL_JOB_ID)):
+            if is_active(fetch_job(self.queue, tenant_job_id(GMAIL_JOB_ID))):
                 return "active"
             enqueue_gmail_check(self.queue, self.settings, scheduled=True)
             interval = max(row.interval_seconds or 0, MIN_INTERVAL_SECONDS)

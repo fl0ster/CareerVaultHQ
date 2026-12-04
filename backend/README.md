@@ -62,6 +62,29 @@ If `frontend/dist` does not exist the SPA mount is skipped and only the API runs
 pytest
 ```
 
+By default every test gets a temporary SQLite file. CI also runs the suite on Postgres, which
+is the only place row-level security is tested. To do the same locally, use an empty database
+owned by an ordinary role (not a superuser, or RLS does not apply):
+
+```bash
+pip install -e ".[postgres]"
+TEST_DATABASE_URL=postgresql+psycopg://careervault:careervault@localhost/careervault_test pytest
+```
+
+## Tenants
+
+Every per-user table has a `tenant_id` (`app.tenancy.TenantMixin`). The ORM filters every
+select, update and delete to the current tenant, and fills in `tenant_id` on new rows. On
+Postgres, row-level security enforces the same rule in the database. The current tenant comes
+from:
+
+- the `X-Tenant-ID` header (`app.api.tenant`) when `MULTITENANT=true`, otherwise `default`;
+- an RQ job's `meta["tenant"]` (`app.queue.TenantQueue` and `TenantJob`);
+- the scheduler, which ticks each tenant in turn.
+
+Code that runs outside these (a new thread, or a script) must call `tenant_context(...)`.
+Natural keys (a job's link, a company id, a mail's message id) are unique per tenant only.
+
 ## Database migrations
 
 The schema is managed by [Alembic](https://alembic.sqlalchemy.org/) (`app/migrations/`). The

@@ -1,16 +1,15 @@
-"""CV settings (``cv_settings``, a single row): the consent clause printed on the CV and
+"""CV settings (``cv_settings``, one row per tenant): the consent clause printed on the CV and
 overrides of the timeline rules, whose defaults are the ``cv_*`` values of ``Settings``."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.models import CVSettings
-
-SETTINGS_ID = 1
 
 DEFAULT_CONSENT = (
     "I consent to the processing of my personal data for recruitment purposes in accordance with GDPR "
@@ -24,9 +23,9 @@ TIMELINE_FIELDS = ("max_entries", "min_entries", "high_relevance", "irrelevant_r
 def get_cv_settings(session: Session) -> CVSettings:
     """The settings row, created on first use with the default consent clause and no rule
     overrides."""
-    row = session.get(CVSettings, SETTINGS_ID)
+    row = session.scalar(select(CVSettings))
     if row is None:
-        row = CVSettings(id=SETTINGS_ID, consent_text=DEFAULT_CONSENT)
+        row = CVSettings(consent_text=DEFAULT_CONSENT)
         session.add(row)
         session.commit()
     return row

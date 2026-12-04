@@ -186,7 +186,7 @@ def test_lazy_generation_enqueues_evaluation_batch(client, fake_queue):
     jobs = _evaluation_jobs(fake_queue)
     assert len(jobs) == 1
     assert jobs[0].args == (Settings().evaluate_batch_size,)
-    assert jobs[0].meta == {"candidate_profile_id": res.json()["id"]}
+    assert jobs[0].meta == {"candidate_profile_id": res.json()["id"], "tenant": "default"}
 
     # Reading the unchanged profile again enqueues nothing.
     client.get(f"{BASE}/latest")

@@ -29,7 +29,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.integrations.scraper import ScraperClient, ScraperError, get_scraper
 from app.models import FeedState
-from app.queue import get_queue
+from app.queue import fetch_tenant_job, get_queue
 from app.scheduler.feed import enqueue_feed_sync
 
 router = APIRouter()
@@ -85,7 +85,7 @@ def feed_status(
     settings: Annotated[Settings, Depends(get_settings)],
     scraper: Annotated[ScraperClient, Depends(get_scraper)],
 ) -> FeedStatus:
-    origin = session.get(FeedState, FeedState.ORIGIN)
+    origin = session.scalar(select(FeedState).where(FeedState.stream == FeedState.ORIGIN))
     since = datetime.now(UTC) - TRUNCATION_NOTICE
     truncated = [
         Truncated(source=row.stream.removeprefix("postings:"), at=_utc(row.truncated_at))
@@ -137,6 +137,6 @@ def sync_now(
 @router.get("/sync/{job_id}", response_model=SyncJob)
 def sync_status(job_id: str, queue: Annotated[Queue, Depends(get_queue)]) -> SyncJob:
     try:
-        return _sync_job(Job.fetch(job_id, connection=queue.connection))
+        return _sync_job(fetch_tenant_job(job_id, queue))
     except NoSuchJobError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job") from exc

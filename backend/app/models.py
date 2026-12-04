@@ -11,6 +11,8 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     Integer,
     String,
     Text,
@@ -19,6 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
+from app.tenancy import TenantMixin, current_tenant
 
 
 def utcnow() -> datetime:
@@ -30,7 +33,18 @@ def _default_occurred_at(context) -> datetime | None:
     return None if context.get_current_parameters().get("planned") else utcnow()
 
 
-class ScrapeSource(Base):
+class Tenant(Base):
+    """A tenant of the managed service (``Settings.multitenant``), added by its first API request
+    (``app.api.tenant``) so the scheduler runs its periodic jobs. Not tenant-scoped itself;
+    self-hosted installs leave it empty and run as the ``default`` tenant."""
+
+    __tablename__ = "tenants"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ScrapeSource(TenantMixin, Base):
     """One row per source the job feed (the scraper service) offers; ``key`` is the
     scraper's source key. Rows are mirrored from ``GET /v1/sources`` by
     ``app.services.sources.sync_sources`` and never deleted (``jobs`` reference them): a
@@ -39,6 +53,7 @@ class ScrapeSource(Base):
     scraper's config page. The ``manual`` row holds hand-entered jobs and is not a feed source."""
 
     __tablename__ = "scrape_sources"
+    __table_args__ = (Index("uq_scrape_sources_tenant_key", "tenant_id", "key", unique=True),)
 
     HEALTH_UNKNOWN = "unknown"
     HEALTH_BROKEN = "broken"
@@ -46,7 +61,7 @@ class ScrapeSource(Base):
     """``module_error`` of a row whose source the feed no longer lists."""
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    key: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    key: Mapped[str] = mapped_column(String(64))
     """The scraper's source key."""
     name: Mapped[str] = mapped_column(String(128))
     url: Mapped[str | None] = mapped_column(String(2048))
@@ -72,7 +87,7 @@ class ScrapeSource(Base):
     jobs: Mapped[list[Job]] = relationship(back_populates="source")
 
 
-class FeedState(Base):
+class FeedState(TenantMixin, Base):
     """Cursor of one stream of the job feed: ``postings:<source key>`` (one per source, so
     subscribing to a source backfills it on its own). The ``origin`` row remembers which
     scraper (``Settings.scraper_url``) the cursors and posting ids belong to."""
@@ -85,6 +100,7 @@ class FeedState(Base):
     def postings(source_key: str) -> str:
         return f"postings:{source_key}"
 
+    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), primary_key=True)
     stream: Mapped[str] = mapped_column(String(128), primary_key=True)
     cursor: Mapped[int] = mapped_column(Integer, default=0)
     value: Mapped[str | None] = mapped_column(Text)
@@ -96,7 +112,7 @@ class FeedState(Base):
     """Last sync at which the feed said this cursor had missed pruned postings."""
 
 
-class ScrapeRun(Base):
+class ScrapeRun(TenantMixin, Base):
     """One feed sync (``app.tasks.ingest.ingest_postings``); ``jobs`` reference the sync
     that brought them in, and its ``started_at`` dates them for ``app.services.cleanup``."""
 
@@ -124,13 +140,14 @@ class ScrapeRun(Base):
     jobs: Mapped[list[Job]] = relationship(back_populates="scrape_run")
 
 
-class Job(Base):
+class Job(TenantMixin, Base):
     """A scraped job listing. ``link`` identifies the job across runs."""
 
     __tablename__ = "jobs"
+    __table_args__ = (Index("uq_jobs_tenant_link", "tenant_id", "link", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    link: Mapped[str] = mapped_column(String(2048), unique=True, index=True)
+    link: Mapped[str] = mapped_column(String(2048))
     source_id: Mapped[int] = mapped_column(ForeignKey("scrape_sources.id", ondelete="RESTRICT"), index=True, nullable=False)
     """The ``ScrapeSource`` (feed source, or ``manual``) the job came from."""
     html: Mapped[str | None] = mapped_column(Text)
@@ -143,7 +160,7 @@ class Job(Base):
     scrape_run: Mapped[ScrapeRun | None] = relationship(back_populates="jobs")
 
 
-class PendingJobParseRun(Base):
+class PendingJobParseRun(TenantMixin, Base):
     """A request to parse one manually entered ``Job`` (feed jobs arrive parsed). Created
     by ``POST /api/jobs/manual``; the parse task flips ``status`` and records ``parsed_at``."""
 
@@ -166,11 +183,17 @@ class PendingJobParseRun(Base):
     job: Mapped[Job] = relationship()
 
 
-class JobParseResult(Base):
+class JobParseResult(TenantMixin, Base):
     """Structured data of a ``Job``: from the job feed (parsed by the scraper) or from the
     manual parse. One row per job."""
 
     __tablename__ = "job_parse_results"
+    # No ON DELETE: SET NULL would null tenant_id too (companies are never deleted).
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "company_id"], ["companies.tenant_id", "companies.id"], name="fk_job_parse_results_company"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
@@ -179,7 +202,7 @@ class JobParseResult(Base):
     job is requested from the scraper by this id."""
     title: Mapped[str | None] = mapped_column(String(512))
     """Job title."""
-    company_id: Mapped[str | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), index=True)
+    company_id: Mapped[str | None] = mapped_column(String(256), index=True)
     """The ``Company`` (its deterministic key; ``None`` when no company was named)."""
     description: Mapped[str | None] = mapped_column(Text)
     """Plain-text job description."""
@@ -209,10 +232,13 @@ class JobParseResult(Base):
     parsed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     job: Mapped[Job] = relationship()
-    company: Mapped[Company | None] = relationship(back_populates="parse_results")
+    company: Mapped[Company | None] = relationship(
+        # Only company_id is written through the relationship: tenant_id stays the row's own.
+        primaryjoin="and_(JobParseResult.tenant_id == Company.tenant_id, foreign(JobParseResult.company_id) == Company.id)",
+    )
 
 
-class Company(Base):
+class Company(TenantMixin, Base):
     """A hiring company (or a past employer from the work history). ``id`` is
     ``careervault_jobparse.text.company.company_key`` of its name, the same id every scraper
     assigns, so jobs from any job feed and local names (manual jobs, the career, e-mails)
@@ -223,6 +249,7 @@ class Company(Base):
     TAGS = ("favourite", "interested", "ghosted", "avoid")
     """Allowed values of ``tag``, in the order the UI cycles through them."""
 
+    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), primary_key=True)
     id: Mapped[str] = mapped_column(String(256), primary_key=True)
     """``company_key(name)``, e.g. ``"cd-projekt-red"``."""
     name: Mapped[str] = mapped_column(String(256), nullable=False)
@@ -236,10 +263,13 @@ class Company(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
-    parse_results: Mapped[list[JobParseResult]] = relationship(back_populates="company")
+    parse_results: Mapped[list[JobParseResult]] = relationship(
+        primaryjoin="and_(Company.tenant_id == JobParseResult.tenant_id, Company.id == foreign(JobParseResult.company_id))",
+        viewonly=True,
+    )
 
 
-class WorkHistoryEntry(Base):
+class WorkHistoryEntry(TenantMixin, Base):
     """One event on the user's career timeline: a position (``KIND_JOB``), an education entry
     (``KIND_EDUCATION``) or a certificate (``KIND_CERTIFICATE``).
 
@@ -346,7 +376,7 @@ class WorkHistoryEntry(Base):
         return list(self.tech or []) or list(self.journal_tech or [])
 
 
-class WorkJournalEntry(Base):
+class WorkJournalEntry(TenantMixin, Base):
     """One raw note in the work journal of a position: what the user did, in their own words.
     Notes are never rewritten by the app; the polished ``WorkJournalMonth`` summaries are
     built from them."""
@@ -365,7 +395,7 @@ class WorkJournalEntry(Base):
     role: Mapped[WorkHistoryEntry] = relationship(back_populates="journal_entries")
 
 
-class WorkJournalMonth(Base):
+class WorkJournalMonth(TenantMixin, Base):
     """The LLM-polished summary of one month of a position's work journal. Regenerated lazily
     (on request) when ``source_hash`` no longer matches the month's notes."""
 
@@ -386,7 +416,7 @@ class WorkJournalMonth(Base):
     role: Mapped[WorkHistoryEntry] = relationship(back_populates="journal_months")
 
 
-class CandidateProfile(Base):
+class CandidateProfile(TenantMixin, Base):
     """Free-text description of the candidate. Several rows may exist; only the most
     recently created one (highest ``id``) is considered current."""
 
@@ -400,7 +430,7 @@ class CandidateProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
-class OpenRouterUsage(Base):
+class OpenRouterUsage(TenantMixin, Base):
     """OpenRouter spend summed per UTC hour and per (``source``, ``kind``, ``model``,
     ``status``). Each call made through ``app.services.openrouter`` adds itself to its row
     with one upsert (``record_usage``), so the table grows by at most one row per hour and
@@ -408,7 +438,9 @@ class OpenRouterUsage(Base):
     log, which the baseline migration drops."""
 
     __tablename__ = "openrouter_usage"
-    __table_args__ = (UniqueConstraint("hour", "source", "kind", "model", "status", name="uq_openrouter_usage_bucket"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "hour", "source", "kind", "model", "status", name="uq_openrouter_usage_bucket"),
+    )
 
     KIND_CHAT = "chat"
     KIND_DECISION = "decision"
@@ -433,7 +465,7 @@ class OpenRouterUsage(Base):
     total_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
-class JobEvaluation(Base):
+class JobEvaluation(TenantMixin, Base):
     """How well a parsed job (``job_parse_results``) matches a ``CandidateProfile``, as
     judged by the OpenRouter decisions API (``app.tasks.evaluate``). One row per
     (parsed job, profile) pair; a newer profile yields a fresh row for every job."""
@@ -474,7 +506,7 @@ class JobEvaluation(Base):
     candidate_profile: Mapped[CandidateProfile] = relationship()
 
 
-class JobDecision(Base):
+class JobDecision(TenantMixin, Base):
     """What the user decided about a parsed job on the Jobs tab: ``accepted`` (an
     application was created for it) or ``rejected`` (dismissed, shown crossed out). One row
     per parsed job, so the decision survives re-evaluation against a newer profile. Relevant
@@ -497,7 +529,7 @@ class JobDecision(Base):
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
-class JobEvaluationFailure(Base):
+class JobEvaluationFailure(TenantMixin, Base):
     """Bookkeeping for a (parsed job, profile) pair whose OpenRouter call failed, so the
     evaluation is retried with a backoff instead of on every run. One row per pair; it is
     deleted once the pair is scored successfully (see ``app.tasks.evaluate``)."""
@@ -522,9 +554,9 @@ class JobEvaluationFailure(Base):
     """The pair is not selected for evaluation before this time."""
 
 
-class CandidateDetails(Base):
+class CandidateDetails(TenantMixin, Base):
     """Personal details printed on a generated CV (name, contact lines, languages and
-    photo); the consent clause is in ``CVSettings``. A singleton: at most one row exists
+    photo); the consent clause is in ``CVSettings``. At most one row per tenant exists
     and ``PUT /api/candidate-details`` upserts it. Education and certifications are career events in ``WorkHistoryEntry``."""
 
     __tablename__ = "candidate_details"
@@ -559,15 +591,16 @@ class CandidateDetails(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
-class CVSettings(Base):
+class CVSettings(TenantMixin, Base):
     """CV settings edited in Settings > CV Settings: the consent clause and overrides of the
-    timeline rules (``app.tasks.cv.history``). A single row (``id`` 1), created on first use
+    timeline rules (``app.tasks.cv.history``). One row per tenant, created on first use
     by ``app.services.cv_settings.get_cv_settings``. A ``None`` rule uses the ``cv_*``
     default from ``app.config.Settings``."""
 
     __tablename__ = "cv_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), unique=True, index=True)
     consent_text: Mapped[str] = mapped_column(Text, default="")
     """Data-processing consent printed in small type at the end of the CV; blank = omitted."""
     max_entries: Mapped[int | None] = mapped_column(Integer)
@@ -578,7 +611,7 @@ class CVSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
-class GeneratedCV(Base):
+class GeneratedCV(TenantMixin, Base):
     """A CV tailored to one parsed job by ``app.tasks.cv.generate_cv``. The row is created
     (``queued``) when the generation is requested and updated by the task as it runs; the
     ``.tex`` and ``.pdf`` land under ``settings.cv_root / <id>``."""
@@ -624,12 +657,13 @@ class GeneratedCV(Base):
     base: Mapped[GeneratedCV | None] = relationship(remote_side=[id])
 
 
-class ApplicationStatus(Base):
+class ApplicationStatus(TenantMixin, Base):
     """A state an ``Application`` can be in (``APPLIED``, ``INTERVIEW``, ...). Kept in a
     table rather than an enum so new states can be added without a schema change; the
     defaults in ``DEFAULTS`` are created by ``app.services.applications.ensure_statuses``."""
 
     __tablename__ = "application_statuses"
+    __table_args__ = (Index("uq_application_statuses_tenant_key", "tenant_id", "key", unique=True),)
 
     DEFAULTS: tuple[tuple[str, str, str], ...] = (
         ("SHORTLISTED", "Shortlisted", "APPLIED"),
@@ -645,7 +679,7 @@ class ApplicationStatus(Base):
     ``next_key`` means the state has no default successor."""
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    key: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    key: Mapped[str] = mapped_column(String(64))
     """Stable identifier used by the API, upper case (``APPLIED``)."""
     label: Mapped[str] = mapped_column(String(128))
     position: Mapped[int] = mapped_column(Integer, default=0)
@@ -656,7 +690,7 @@ class ApplicationStatus(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-class Application(Base):
+class Application(TenantMixin, Base):
     """A job application made for an evaluated job. One per parsed job (re-evaluating the
     job against a newer profile does not allow a second one). Its current state is the most
     recent ``ApplicationEvent``; ``notes`` is free text about the application as a whole."""
@@ -748,7 +782,7 @@ def _history_key(event: ApplicationEvent) -> tuple:
     )
 
 
-class ApplicationEvent(Base):
+class ApplicationEvent(TenantMixin, Base):
     """One state the application went through (applied on X, interview on Y, ...), with a
     note of its own, or, with ``planned``, an interview round that is expected but not held
     yet (always ``INTERVIEW``). Recording an interview fills the first planned round."""
@@ -788,8 +822,8 @@ class ApplicationEvent(Base):
     status: Mapped[ApplicationStatus] = relationship()
 
 
-class GmailMonitorSettings(Base):
-    """Configuration and run state of the Gmail rejection monitor. A single row (``id`` 1),
+class GmailMonitorSettings(TenantMixin, Base):
+    """Configuration and run state of the Gmail rejection monitor. One row per tenant,
     created on first use by ``app.services.gmail_monitor.get_monitor_settings``.
 
     The monitored mailbox is reached through a Google Apps Script web app the user deploys
@@ -806,6 +840,7 @@ class GmailMonitorSettings(Base):
     DEFAULT_THRESHOLD = 0.9
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), unique=True, index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     script_url: Mapped[str] = mapped_column(String(1024), default="")
     """``https://script.google.com/macros/s/.../exec`` of the deployed web app."""
@@ -831,12 +866,13 @@ class GmailMonitorSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
-class GmailProcessedMail(Base):
+class GmailProcessedMail(TenantMixin, Base):
     """A mail the Gmail rejection monitor looked at, whatever the outcome, so it is never
     sent to OpenRouter twice. Only ``OUTCOME_APPLIED`` mails are marked read and labelled;
     the others are left untouched in the inbox."""
 
     __tablename__ = "gmail_processed_mails"
+    __table_args__ = (Index("uq_gmail_processed_mails_tenant_message", "tenant_id", "message_id", unique=True),)
 
     OUTCOME_APPLIED = "applied"
     """Rejection registered on ``application_id``; the mail was marked read and labelled."""
@@ -854,7 +890,7 @@ class GmailProcessedMail(Base):
     """Processing failed unexpectedly (see ``error``)."""
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    message_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    message_id: Mapped[str] = mapped_column(String(128))
     thread_id: Mapped[str | None] = mapped_column(String(128))
     subject: Mapped[str] = mapped_column(String(1024), default="")
     sender: Mapped[str] = mapped_column(String(512), default="")
@@ -869,12 +905,13 @@ class GmailProcessedMail(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-class GmailInterviewMail(Base):
+class GmailInterviewMail(TenantMixin, Base):
     """A mail the Gmail interview-steps check looked at (see
     ``app.tasks.gmail.interview_steps``), so it is never sent to OpenRouter twice. Only
     ``OUTCOME_APPLIED`` mails are labelled; their read state is never changed."""
 
     __tablename__ = "gmail_interview_mails"
+    __table_args__ = (Index("uq_gmail_interview_mails_tenant_message", "tenant_id", "message_id", unique=True),)
 
     OUTCOME_APPLIED = "applied"
     """Interview steps stored on the job of ``application_id`` (and planned on the application
@@ -895,7 +932,7 @@ class GmailInterviewMail(Base):
     """Processing failed unexpectedly (see ``error``)."""
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    message_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    message_id: Mapped[str] = mapped_column(String(128))
     thread_id: Mapped[str | None] = mapped_column(String(128))
     subject: Mapped[str] = mapped_column(String(1024), default="")
     sender: Mapped[str] = mapped_column(String(512), default="")
@@ -914,12 +951,13 @@ class GmailInterviewMail(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-class SupportPrompt(Base):
-    """The voluntary "Buy me a coffee" prompt. A single row (``id`` 1), created by the first
+class SupportPrompt(TenantMixin, Base):
+    """The voluntary "Buy me a coffee" prompt. One row per tenant, created by the first
     accepted offer (``app.api.routes.support``): the popup shows once then, and the menu offers
     it from that moment on."""
 
     __tablename__ = "support_prompt"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), unique=True, index=True)
     first_shown_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

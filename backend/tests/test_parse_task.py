@@ -72,7 +72,7 @@ def test_parse_job_stores_fields_salary_work_mode_and_company(task_engine):
 def test_unknown_company_is_created_by_its_key(task_engine):
     result = parse_task.parse_job(_make_pending(task_engine, company="Nowhere Ltd"))
     with session_factory(task_engine)() as session:
-        assert session.get(models.Company, result["company_id"]).name == "Nowhere Ltd"
+        assert session.get(models.Company, ("default", result["company_id"])).name == "Nowhere Ltd"
     assert result["company_id"] == "nowhere"
 
 
