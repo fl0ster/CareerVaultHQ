@@ -111,7 +111,7 @@ services:
       SCRAPER_DB: sqlite:////data/scraper.db
       # Enrichment (technologies, interview steps) of shortlisted jobs runs here.
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
-      # Optional: protect the config page (open on the LAN when empty, like the app).
+      # Optional: protect the config page (open to the whole LAN when empty).
       SCRAPER_ADMIN_TOKEN: ${SCRAPER_ADMIN_TOKEN:-}
     volumes:
       - scraper-data:/data

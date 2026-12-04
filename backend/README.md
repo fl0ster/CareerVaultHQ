@@ -78,7 +78,8 @@ select, update and delete to the current tenant, and fills in `tenant_id` on new
 Postgres, row-level security enforces the same rule in the database. The current tenant comes
 from:
 
-- the `X-Tenant-ID` header (`app.api.tenant`) when `MULTITENANT=true`, otherwise `default`;
+- the signed-in user's tenant (`app.api.auth.require_user`). Self-hosted, the one account's
+  tenant is `default`;
 - an RQ job's `meta["tenant"]` (`app.queue.TenantQueue` and `TenantJob`);
 - the scheduler, which ticks each tenant in turn.
 

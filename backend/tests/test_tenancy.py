@@ -10,12 +10,10 @@ from rq.exceptions import NoSuchJobError
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 
-from app.api import tenant as api_tenant
 from app.api.routes import queue_status
 from app.config import Settings, get_settings
 from app.db import session_factory
-from app.main import app
-from app.models import ApplicationStatus, FeedState, OpenRouterUsage, Tenant, WorkHistoryEntry
+from app.models import ApplicationStatus, FeedState, OpenRouterUsage, Tenant, User, WorkHistoryEntry
 from app.queue import TenantJob, TenantQueue, fetch_tenant_job
 from app.scheduler import scheduler
 from app.services.applications import ensure_statuses
@@ -24,6 +22,7 @@ from app.services.cv_settings import get_cv_settings
 from app.services.openrouter import Usage, record_usage
 from app.tasks.cv.generate import Llm
 from app.tenancy import current_tenant, tenant_context
+from tests.conftest import sign_up
 
 ENTRY = {"date_start": "2021-03-01", "date_end": None, "employer": "Acme", "role": "Dev", "tech": []}
 
@@ -33,52 +32,26 @@ def whoami() -> str:
     return current_tenant.get()
 
 
-def tenant(name: str) -> dict[str, str]:
-    return {"X-Tenant-ID": name}
-
-
-@pytest.fixture
-def managed(client, monkeypatch):
-    """``client`` with ``MULTITENANT`` on (for the API and for code reading the settings directly)."""
-    settings = app.dependency_overrides[get_settings]().model_copy(update={"multitenant": True})
-    app.dependency_overrides[get_settings] = lambda: settings
-    monkeypatch.setenv("MULTITENANT", "true")
-    get_settings.cache_clear()
-    api_tenant._registered.clear()
-    return client
-
-
-def test_requests_need_a_valid_tenant_header(managed):
-    assert managed.get("/api/work-history").status_code == 400
-    assert managed.get("/api/work-history", headers=tenant("Not Valid")).status_code == 400
-    assert managed.get("/api/work-history", headers=tenant("acme")).status_code == 200
-    assert managed.get("/api/health").status_code == 200  # no tenant needed
-
-
 def test_tenants_see_only_their_own_data(managed, db_session):
-    created = managed.post("/api/work-history", json=ENTRY, headers=tenant("a"))
+    alice, bob = sign_up("alice"), sign_up("bob")
+    created = alice.post("/api/work-history", json=ENTRY)
     assert created.status_code == 201, created.text
     entry_id = created.json()["id"]
 
-    assert len(managed.get("/api/work-history", headers=tenant("a")).json()) == 1
-    assert managed.get("/api/work-history", headers=tenant("b")).json() == []
-    assert managed.get(f"/api/work-history/{entry_id}", headers=tenant("b")).status_code == 404
-    assert managed.delete(f"/api/work-history/{entry_id}", headers=tenant("b")).status_code == 404
-    assert managed.get(f"/api/work-history/{entry_id}", headers=tenant("a")).status_code == 200
+    assert len(alice.get("/api/work-history").json()) == 1
+    assert bob.get("/api/work-history").json() == []
+    assert bob.get(f"/api/work-history/{entry_id}").status_code == 404
+    assert bob.delete(f"/api/work-history/{entry_id}").status_code == 404
+    assert alice.get(f"/api/work-history/{entry_id}").status_code == 200
 
     # The same link is a different job in each tenant.
     job = {"title": "Dev", "company": "Acme", "link": "https://x.io/1"}
-    assert managed.post("/api/jobs/manual", json=job, headers=tenant("a")).status_code == 201
-    assert managed.post("/api/jobs/manual", json=job, headers=tenant("b")).status_code == 201
-    assert managed.post("/api/jobs/manual", json=job, headers=tenant("b")).status_code == 409
+    assert alice.post("/api/jobs/manual", json=job).status_code == 201
+    assert bob.post("/api/jobs/manual", json=job).status_code == 201
+    assert bob.post("/api/jobs/manual", json=job).status_code == 409
 
-    assert set(db_session.scalars(select(Tenant.id))) == {"a", "b"}
-
-
-def test_self_hosted_ignores_the_header(client):
-    assert client.post("/api/work-history", json=ENTRY, headers=tenant("a")).status_code == 201
-    assert len(client.get("/api/work-history").json()) == 1
-    assert len(client.get("/api/work-history", headers=tenant("b")).json()) == 1
+    tenants = set(db_session.scalars(select(User.tenant_id)))
+    assert len(tenants) == 2 and set(db_session.scalars(select(Tenant.id))) == tenants
 
 
 def _add_entry(engine, name: str) -> int:
@@ -129,26 +102,29 @@ def test_jobs_run_as_the_tenant_that_enqueued_them():
         assert fetch_tenant_job(job.id, queue).id == job.id
 
 
-def test_queue_status_lists_only_the_tenants_jobs(managed, fake_queue):
-    with tenant_context("a"):
+def test_queue_status_lists_only_the_tenants_jobs(managed, fake_queue, db_session):
+    alice, bob = sign_up("alice"), sign_up("bob")
+    with tenant_context(db_session.scalar(select(User.tenant_id).where(User.username == "alice"))):
         fake_queue.enqueue(whoami)
-    assert managed.get("/api/queue", headers=tenant("a")).json()["pending_count"] == 1
-    assert managed.get("/api/queue", headers=tenant("b")).json() == {"current": None, "pending": [], "pending_count": 0}
+    assert alice.get("/api/queue").json()["pending_count"] == 1
+    assert bob.get("/api/queue").json() == {"current": None, "pending": [], "pending_count": 0}
 
 
-def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, monkeypatch):
+def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, db_session, monkeypatch):
     monkeypatch.setattr(queue_status, "CHUNK", 2)
+    bob = sign_up("bob")
+    bobs = db_session.scalar(select(User.tenant_id).where(User.username == "bob"))
     # Enqueued before tenants existed (no meta): the default tenant's.
     Queue("jobs", connection=fake_queue.connection).enqueue(whoami, job_id="old")
     for i in range(5):
-        for name in ("a", "b"):
+        for name, prefix in (("a", "a"), (bobs, "b")):
             with tenant_context(name):
-                fake_queue.enqueue(whoami, job_id=f"{name}{i}")
+                fake_queue.enqueue(whoami, job_id=f"{prefix}{i}")
 
-    body = managed.get("/api/queue?limit=2", headers=tenant("b")).json()
+    body = bob.get("/api/queue?limit=2").json()
     assert [j["job_id"] for j in body["pending"]] == ["b0", "b1"]
     assert body["pending_count"] == 5
-    assert managed.get("/api/queue", headers=tenant("default")).json()["pending_count"] == 1
+    assert queue_status._own_ids(fake_queue, fake_queue.get_job_ids(), "default") == ["old"]
 
 
 def test_scheduler_ticks_every_registered_tenant(engine, monkeypatch):
