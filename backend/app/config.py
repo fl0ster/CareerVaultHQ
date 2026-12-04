@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # SQLAlchemy URL. Defaults to a local SQLite file for development/tests;
     # docker-compose points it at the persistent /data volume (sqlite:////data/careervault.db).
     database_url: str = f"sqlite:///{BACKEND_DIR / 'careervault.db'}"
+    # Managed service: anyone can sign up, and each account gets a tenant of its own (see
+    # app.tenancy). Off (self-hosted): one account, created on the first visit.
+    multitenant: bool = False
+    # How long a sign-in lasts (days).
+    session_days: int = 30
 
     # --- Background jobs (Redis Queue) ---
     # docker-compose points this at the bundled redis service (redis://redis:6379/0).

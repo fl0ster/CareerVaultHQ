@@ -28,7 +28,7 @@ from rq.exceptions import NoSuchJobError
 from rq.job import Job
 
 from app.config import Settings, get_settings
-from app.queue import get_queue
+from app.queue import fetch_tenant_job, get_queue
 from app.tasks.latex import compile_latex
 
 router = APIRouter()
@@ -119,7 +119,7 @@ async def _store_upload(upload: UploadFile, root: Path, max_bytes: int) -> Path:
 
 def _fetch_job(job_id: str, queue: Queue) -> Job:
     try:
-        return Job.fetch(job_id, connection=queue.connection)
+        return fetch_tenant_job(job_id, queue)
     except NoSuchJobError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job") from exc
 

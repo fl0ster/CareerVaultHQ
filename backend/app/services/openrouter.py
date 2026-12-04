@@ -395,7 +395,7 @@ def record_usage(session: Session, *, source: str, kind: str, model: str, status
         total_tokens=usage.total_tokens or 0,
     )
     stmt = stmt.on_conflict_do_update(
-        index_elements=["hour", "source", "kind", "model", "status"],
+        index_elements=["tenant_id", "hour", "source", "kind", "model", "status"],
         set_={name: table.c[name] + stmt.excluded[name] for name in _COUNTERS},
     )
     session.execute(stmt)

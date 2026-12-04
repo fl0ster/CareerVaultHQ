@@ -44,6 +44,7 @@ once and then fall back as described above.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import re
@@ -262,7 +263,9 @@ class Llm:
             return []
         workers = max(1, min(self.settings.cv_max_workers, len(calls)))
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            return list(pool.map(self._with_service, calls))
+            # Each thread runs in a copy of this context: the tenant its sessions write to.
+            futures = [pool.submit(contextvars.copy_context().run, self._with_service, call) for call in calls]
+            return [future.result() for future in futures]
 
     @staticmethod
     def _with_service(call: Callable[[OpenRouterService], T]) -> T:

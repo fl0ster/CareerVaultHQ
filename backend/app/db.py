@@ -28,7 +28,12 @@ class Base(DeclarativeBase):
 
 
 def make_engine(database_url: str) -> Engine:
-    connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
+    if database_url.startswith("sqlite"):
+        connect_args = {"check_same_thread": False}
+    elif database_url.startswith("postgresql"):
+        connect_args = {"options": "-c timezone=UTC"}  # timestamps come back in UTC, as on SQLite
+    else:
+        connect_args = {}
     engine = create_engine(database_url, connect_args=connect_args)
     if database_url.startswith("sqlite"):
 
@@ -51,20 +56,34 @@ def init_db(engine: Engine | None = None) -> None:
     """Bring the database up to the latest Alembic revision (creating it when empty).
 
     Run at API, worker and scheduler startup; the three may start together, so on SQLite
-    the upgrade holds an exclusive lock on a file next to the database."""
+    the upgrade holds an exclusive lock on a file next to the database, on Postgres an
+    advisory lock (released with the transaction)."""
     engine = engine or get_engine()
     with _migration_lock(engine), engine.connect() as connection:
         try:
+            postgres = connection.dialect.name == "postgresql"
+            if postgres:
+                connection.exec_driver_sql("SELECT pg_advisory_xact_lock(4242)")
             config = alembic_config()
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
             connection.commit()
+            if postgres and get_settings().multitenant and _bypasses_rls(connection):
+                raise RuntimeError(
+                    "DATABASE_URL connects as a superuser or a BYPASSRLS role, which ignores row-level"
+                    " security: connect as an ordinary role so tenants stay apart"
+                )
         finally:
             # Migrations run with foreign keys off (see migrations/env.py), and SQLite ignores
             # turning them back on inside the transaction a migration leaves open: discard the
             # connection instead of returning it to the pool. The next one gets the pragmas
             # from make_engine's connect listener.
             connection.invalidate()
+
+
+def _bypasses_rls(connection) -> bool:
+    sql = "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"
+    return bool(connection.exec_driver_sql(sql).scalar())
 
 
 def alembic_config() -> Config:

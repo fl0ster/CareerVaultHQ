@@ -13,6 +13,7 @@ from rq import Queue
 from app.config import Settings, get_settings
 from app.scheduler.common import EPOCH, fetch_job, free_job_id, is_active
 from app.tasks.cleanup import cleanup_old_jobs
+from app.tenancy import tenant_job_id
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ class CleanupScheduler:
         if now < self.next_run_at:
             return "waiting"
 
-        previous = fetch_job(self.queue, CLEANUP_JOB_ID)
+        previous = fetch_job(self.queue, tenant_job_id(CLEANUP_JOB_ID))
         if is_active(previous):
             return "active"
         free_job_id(previous)
@@ -53,7 +54,7 @@ class CleanupScheduler:
         self.queue.enqueue(
             cleanup_old_jobs,
             max_age,
-            job_id=CLEANUP_JOB_ID,
+            job_id=tenant_job_id(CLEANUP_JOB_ID),
             job_timeout=CLEANUP_TIMEOUT,
             result_ttl=self.settings.job_result_ttl,
             failure_ttl=self.settings.job_result_ttl,

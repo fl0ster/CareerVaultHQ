@@ -8,6 +8,8 @@ from rq import Queue
 from rq.exceptions import NoSuchJobError
 from rq.job import Job, JobStatus
 
+from app.queue import fetch_tenant_job
+
 ACTIVE_STATUSES = frozenset({JobStatus.QUEUED, JobStatus.STARTED, JobStatus.DEFERRED, JobStatus.SCHEDULED})
 """RQ statuses meaning a job still occupies its fixed id."""
 
@@ -16,9 +18,9 @@ EPOCH = datetime.min.replace(tzinfo=UTC)
 
 
 def fetch_job(queue: Queue, job_id: str) -> Job | None:
-    """The RQ job stored under ``job_id``, or ``None``."""
+    """The current tenant's RQ job stored under ``job_id``, or ``None``."""
     try:
-        return Job.fetch(job_id, connection=queue.connection)
+        return fetch_tenant_job(job_id, queue)
     except NoSuchJobError:
         return None
 

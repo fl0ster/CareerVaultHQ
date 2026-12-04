@@ -16,6 +16,7 @@ from rq.job import Job
 from app.config import Settings, get_settings
 from app.scheduler.common import EPOCH, fetch_job, free_job_id, is_active
 from app.tasks.ingest import ingest_postings
+from app.tenancy import tenant_job_id
 
 log = logging.getLogger(__name__)
 
@@ -29,13 +30,13 @@ def enqueue_feed_sync(queue: Queue, settings: Settings, *, at_front: bool = Fals
 
     Returns ``(job, enqueued)``: the new job, or the active one with ``enqueued`` false.
     """
-    previous = fetch_job(queue, FEED_SYNC_JOB_ID)
+    previous = fetch_job(queue, tenant_job_id(FEED_SYNC_JOB_ID))
     if is_active(previous):
         return previous, False
     free_job_id(previous)
     job = queue.enqueue(
         ingest_postings,
-        job_id=FEED_SYNC_JOB_ID,
+        job_id=tenant_job_id(FEED_SYNC_JOB_ID),
         job_timeout=FEED_SYNC_TIMEOUT,
         result_ttl=settings.job_result_ttl,
         failure_ttl=settings.job_result_ttl,

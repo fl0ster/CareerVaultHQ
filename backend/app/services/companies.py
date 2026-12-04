@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from typing import Protocol
 
 from careervault_jobparse.text.company import company_key, normalize_company_name, similarity
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.integrations.scraper.models import CompanyRef
@@ -23,6 +24,7 @@ __all__ = [
     "company_for",
     "company_key",
     "find_company",
+    "company_by_id",
     "normalize_company_name",
     "resolve_career_companies",
     "similarity",
@@ -30,14 +32,19 @@ __all__ = [
 ]
 
 
+def company_by_id(session: Session, key: str) -> Company | None:
+    """The current tenant's company ``key`` (its primary key also holds the tenant)."""
+    return session.scalar(select(Company).where(Company.id == key))
+
+
 def find_company(session: Session, raw_name: str | None) -> Company | None:
     """The known company named ``raw_name`` (same key), or ``None``. Read-only."""
     key = company_key(raw_name)
-    return session.get(Company, key) if key is not None else None
+    return company_by_id(session, key) if key is not None else None
 
 
 def _get_or_create(session: Session, key: str, name: str) -> Company:
-    company = session.get(Company, key)
+    company = company_by_id(session, key)
     if company is None:
         company = Company(id=key, name=name.strip() or key)
         session.add(company)
@@ -81,7 +88,7 @@ def resolve_career_companies(session: Session, entries: Iterable[CareerEntry]) -
         key = company_key(entry.employer)
         if key is None:
             continue
-        created = created or session.get(Company, key) is None
+        created = created or company_by_id(session, key) is None
         matched[entry.id] = _get_or_create(session, key, entry.employer)
     if created:
         session.commit()

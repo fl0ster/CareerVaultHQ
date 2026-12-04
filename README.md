@@ -25,6 +25,21 @@ and `arm/v7` (Raspberry Pi 2):
 | `tools` | `sqlite-web` (:8080) and `redis-commander` (:8081) for debugging | off, to save memory on the Pi |
 
 For one-off debugging, run `docker compose --profile tools up -d`, then `docker compose --profile tools down`.
+The tools have no sign-in and expose the whole database to anyone on your network, so keep
+them off.
+
+### Signing in
+
+Anyone on your Wi-Fi can reach the Pi, so the app has a sign-in. The first visit to
+`http://<pi>:8000` creates the account. Visit it right after installing or upgrading, because
+until then the first visitor gets to create it. After that the account is the only one, and
+there is nothing to set in `.env`.
+
+Forgot the password? This prints a new one and signs out every browser:
+
+```sh
+docker compose exec careervaulthq python -m app.services.auth reset-password <username>
+```
 
 ### Adding a job board
 
@@ -72,6 +87,29 @@ docker run -d -p 8100:8100 -v scraper-data:/data \
 Always set `SCRAPER_TOKEN` when the service is reachable from outside, and put it behind
 HTTPS. Set a separate `SCRAPER_ADMIN_TOKEN` for its config page (`/`), because clients share
 `SCRAPER_TOKEN`. See `scraper/README.md` for all the settings.
+
+## Run it as a managed service (multi-tenant, Postgres)
+
+The self-hosted install above is a single user on SQLite, and stays that way. The same image
+can also serve many users from one Postgres database. Each user is a tenant, every row carries
+its `tenant_id`, and Postgres row-level security keeps tenants apart even if a query forgot
+to filter. Each tenant pulls and matches the job feed on its own.
+
+```sh
+# .env: POSTGRES_PASSWORD=<secret>  APP_DB_PASSWORD=<another secret>
+docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
+```
+
+- `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is in the
+  amd64 and arm64 images (it has no armv7 wheels). Locally, use `pip install -e ".[postgres]"`.
+- The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
+  `MULTITENANT=true`, it refuses to start otherwise. `scripts/postgres-init.sh` creates one.
+- `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own, and the
+  scheduler runs the periodic jobs for every tenant. The session cookie is marked Secure, so
+  the service must be served over HTTPS. Put a TLS-terminating reverse proxy in front of it,
+  which is why the override file publishes no port.
+- Upgrading a self-hosted database moves all existing data to the `default` tenant, which is
+  what a single-tenant install uses.
 
 ## Development
 
