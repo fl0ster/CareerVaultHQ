@@ -8,6 +8,7 @@ import SankeyWidget from './widgets/SankeyWidget.tsx'
 import StatTilesWidget from './widgets/StatTilesWidget.tsx'
 import UpcomingInterviewsWidget from './widgets/UpcomingInterviewsWidget.tsx'
 import WeeklyActivityWidget from './widgets/WeeklyActivityWidget.tsx'
+import WorkJournalWidget from './widgets/WorkJournalWidget.tsx'
 
 /** The dashboard's widgets, in display order. Each takes the shared stats and picks what it
  * needs; add a widget by appending it here. */
@@ -42,6 +43,8 @@ export default function DashboardPage({ setup }: Props) {
   }
   return (
     <div className="dashboard">
+      {/* Loads its own data and shows only while a position is held. */}
+      <WorkJournalWidget />
       {WIDGETS.map(({ id, Component }) => (
         <Component key={id} stats={stats} />
       ))}
