@@ -518,42 +518,8 @@ a.onboarding-step {
   }
 }
 
-/* Work log: a quick daily check-in per current position. The magpie stands on its stage beside
- * the rows; feather marks the week and the picked pills, sun stays on "Log it" alone. */
-.quick-log {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 20px;
-  align-items: start;
-}
-
-.quick-log-stage {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: var(--stage);
-  overflow: hidden;
-
-  .magpie {
-    margin-top: 8px;
-  }
-}
-
-.quick-log-main {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.quick-log-lead {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text);
-}
-
+/* Work log: a quick daily check-in per current position. Feather marks the week and the picked
+ * pills, sun stays on "Log it" alone. */
 .quick-log-list {
   display: flex;
   flex-direction: column;
@@ -757,17 +723,6 @@ a.onboarding-step {
   }
 }
 
-.quick-log-older {
-  align-self: flex-start;
-  font-size: 13px;
-  color: var(--accent);
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
 .quick-log-done {
   display: flex;
   align-items: center;
@@ -793,16 +748,6 @@ a.onboarding-step {
       border-radius: 4px;
       box-shadow: var(--focus-ring);
     }
-  }
-}
-
-/* Phones: the bird steps aside so the form gets the full width. */
-@media (max-width: 560px) {
-  .quick-log {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .quick-log-stage {
-    display: none;
   }
 }
 

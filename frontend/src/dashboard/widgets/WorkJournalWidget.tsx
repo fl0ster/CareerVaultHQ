@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { BriefcaseBusiness, Check, CircleCheck, Plus, Send } from 'lucide-react'
-import Magpie from '../../mascot/Magpie.tsx'
 import {
   addDays,
   daysAgo,
@@ -30,8 +29,6 @@ function composeNote(picked: string[], extra: string): string {
  */
 export default function WorkJournalWidget() {
   const [current, setCurrent] = useState<WorkHistoryEntry[]>([])
-  const [saving, setSaving] = useState(0)
-  const [celebrate, setCelebrate] = useState(false)
   /** Positions whose missing suggestions were already asked for (once per visit). */
   const asked = useRef(new Set<number>())
 
@@ -63,44 +60,16 @@ export default function WorkJournalWidget() {
   if (current.length === 0) return null
   return (
     <Widget title="Work log" span="full" href={pageHref('employment')} linkLabel="Full journal">
-      <div className="quick-log">
-        <span className="quick-log-stage" aria-hidden="true">
-          <Magpie
-            size={56}
-            mood={saving > 0 ? 'working' : 'idle'}
-            celebrate={celebrate}
-            onCelebrateEnd={() => setCelebrate(false)}
-          />
-        </span>
-        <div className="quick-log-main">
-          <p className="quick-log-lead">
-            Jot down what you did. A line a day builds your work history and keeps your CV current.
-          </p>
-          <ul className="quick-log-list">
-            {current.map((role) => (
-              <QuickLogRow
-                key={role.id}
-                role={role}
-                onSaving={(on) => setSaving((n) => n + (on ? 1 : -1))}
-                onSaved={() => setCelebrate(true)}
-              />
-            ))}
-          </ul>
-        </div>
-      </div>
+      <ul className="quick-log-list">
+        {current.map((role) => (
+          <QuickLogRow key={role.id} role={role} />
+        ))}
+      </ul>
     </Widget>
   )
 }
 
-function QuickLogRow({
-  role,
-  onSaving,
-  onSaved,
-}: {
-  role: WorkHistoryEntry
-  onSaving: (on: boolean) => void
-  onSaved: () => void
-}) {
+function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
   const now = today()
   const yesterday = addDays(now, -1)
   const canBackdate = yesterday >= role.date_start
@@ -125,19 +94,16 @@ function QuickLogRow({
     e.preventDefault()
     if (!body || saving) return
     setSaving(true)
-    onSaving(true)
     setError(null)
     try {
       await journalApi.add(role.id, body, day === now ? undefined : day)
       setPicked([])
       setExtra('')
       setAdding(false)
-      onSaved()
     } catch (err) {
       setError((err as Error).message)
     } finally {
       setSaving(false)
-      onSaving(false)
     }
   }
 
@@ -241,9 +207,6 @@ function QuickLogRow({
             </button>
           </div>
           {error && <p className="error">{error}</p>}
-          <a className="quick-log-older" href={pageHref('employment', role.id)}>
-            Older day or longer note? Open the full journal
-          </a>
         </form>
       )}
     </li>
