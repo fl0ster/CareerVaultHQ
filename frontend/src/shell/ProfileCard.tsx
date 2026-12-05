@@ -25,7 +25,7 @@ export default function ProfileCard({ dashboardActive, collapsed, setup, onNavig
   const details = useStore(candidateDetailsStore)
 
   useEffect(() => {
-    // A failed load just leaves the card in its setup state; the General tab reports errors.
+    // A failed load just leaves the card in its setup state; the Personal details tab reports errors.
     loadCandidateDetails().catch(() => {})
   }, [])
 
