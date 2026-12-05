@@ -50,6 +50,10 @@
   gap: 10px;
 }
 
+.cp-signout {
+  margin-top: 20px;
+}
+
 .cp-saved {
   font-size: 13px;
   color: var(--text);

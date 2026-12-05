@@ -60,7 +60,7 @@ export const SETTINGS: NavGroup = {
   // Each tab opens with its description as a one-line introduction (see SettingsHeader).
   items: [
     // The form has its own heading and status line, so the tab needs no introduction.
-    { id: 'candidate-profile', label: 'Personal details', icon: UserRound },
+    { id: 'candidate-profile', label: 'General', icon: UserRound },
     {
       id: 'cv-settings',
       label: 'CV Settings',

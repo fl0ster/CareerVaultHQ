@@ -355,7 +355,7 @@ export default function RelevanceMeter({
     tipContent = (
       <>
         <strong>{score}</strong>
-        {basis && <span className="relevance-tip-basis">{workModeExcluded ? basis : `${basis} · set in Personal details`}</span>}
+        {basis && <span className="relevance-tip-basis">{workModeExcluded ? basis : `${basis} · set in General settings`}</span>}
         {explained ? (
           <span className="relevance-tip-explanation">{explained}</span>
         ) : running ? (

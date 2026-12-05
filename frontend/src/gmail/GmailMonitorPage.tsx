@@ -355,7 +355,7 @@ function MonitoredAddress({ email, onOpenDetails }: { email: string; onOpenDetai
           <strong>No e-mail in your personal details.</strong> The monitor checks the Gmail account whose address is
           in your personal details (the one on your CV).{' '}
           <button type="button" className="gmail-link" onClick={onOpenDetails}>
-            Add it in Personal details
+            Add it in General settings
           </button>
         </div>
       )}
