@@ -70,7 +70,15 @@ function toInput(details: CandidateDetails | null, matching: Matching): Candidat
 
 /** The job-matching settings as icons next to the jobs search; clicking opens a popup to change
  * them and to re-score the newest jobs with them. */
-export default function MatchingSettings({ onRescored }: { onRescored: () => void }) {
+export default function MatchingSettings({
+  onRescoreStart,
+  onRescored,
+}: {
+  /** A re-score was queued for these jobs. */
+  onRescoreStart: (jobIds: number[]) => void
+  /** The queued re-score finished (or failed): time to reload. */
+  onRescored: () => void
+}) {
   const details = useStore(candidateDetailsStore)
   const saved = current(details)
   const [draft, setDraft] = useState<Matching | null>(null)
@@ -154,9 +162,12 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
   const rescore = async () => {
     setError(null)
     try {
-      setRescoreJob((await jobsApi.rescoreRecent()).rq_job_id)
+      const { rq_job_id, job_ids } = await jobsApi.rescoreRecent()
+      setRescoreJob(rq_job_id)
       writeScored(savedKey)
       setScoredWith(savedKey)
+      onRescoreStart(job_ids)
+      close()
     } catch (e) {
       setError(`Could not start re-scoring: ${describeError(e)}`)
     }

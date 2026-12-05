@@ -411,6 +411,103 @@ def refresh_stale_journals(session: Session, roles: Iterable[WorkHistoryEntry], 
     return warnings
 
 
+# --- Quick-log suggestions ------------------------------------------------------------------
+#
+# The dashboard's work log offers a few one-tap pills so a day can be logged in seconds. They
+# are drafted (in the worker, after the journal refresh) from the latest notes and stored on the
+# position. They are not judged for faithfulness: a pill only becomes a note when the user picks
+# it, so the user vouches for it. They are kept apart from ``is_stale``: CV generation and the
+# journal page never wait for them.
+
+SUGGESTION_SOURCE_NOTES = 15
+"""The latest notes the suggestions are drafted from."""
+MAX_SUGGESTIONS = 6
+MAX_SUGGESTION_CHARS = 60
+
+SUGGESTIONS_SYSTEM = (
+    "You help a professional keep a daily work log with as little typing as possible. "
+    "Answer with a single JSON object and nothing else."
+)
+SUGGESTIONS_PROMPT = """Below are my most recent work log entries at my position "{role}" at {employer}.
+Suggest up to {max_suggestions} short entries I am likely to log for today, as a JSON object
+{{"suggestions": [...]}}, each one
+- a short past-tense phrase of at most {max_chars} characters, written as a CV-friendly log line
+  (e.g. "Reviewed pull requests", "Continued the payments API migration"),
+- either a continuation of ongoing work or a recurring activity named in the entries.
+Rules:
+- Never introduce projects, technologies, people or results the entries do not name.
+- No near-duplicates; most likely first.
+- Leave out complaints, negative remarks and private matters.
+
+Entries (date: entry):
+{notes}
+"""
+
+
+def suggestions_source(role: WorkHistoryEntry) -> list[WorkJournalEntry]:
+    """The latest notes, newest first (``journal_entries`` is ordered that way)."""
+    return list(role.journal_entries[:SUGGESTION_SOURCE_NOTES])
+
+
+def suggestions_hash(role: WorkHistoryEntry) -> str | None:
+    """Hash of the notes the suggestions are drafted from; ``None`` without notes."""
+    notes = suggestions_source(role)
+    return notes_hash(notes) if notes else None
+
+
+def suggestions_stale(role: WorkHistoryEntry) -> bool:
+    """The suggestions were drafted from other notes (or never were)."""
+    return role.kind == WorkHistoryEntry.KIND_JOB and suggestions_hash(role) != role.journal_suggestions_hash
+
+
+def parse_suggestions_reply(reply: str) -> list[str]:
+    """The phrases of the model's reply: cleaned, unique (case-insensitive), capped; ``[]`` when
+    the reply is malformed."""
+    try:
+        data = json.loads(_strip_fences(reply))
+    except ValueError:
+        data = None
+    items = data.get("suggestions") if isinstance(data, dict) else None
+    phrases: list[str] = []
+    for item in items if isinstance(items, list) else []:
+        phrase = _clean(item, MAX_SUGGESTION_CHARS).rstrip(" .;,")
+        if phrase and phrase.casefold() not in {p.casefold() for p in phrases}:
+            phrases.append(phrase)
+    return phrases[:MAX_SUGGESTIONS]
+
+
+def refresh_suggestions(session: Session, role: WorkHistoryEntry, service: OpenRouterService) -> list[str]:
+    """Redraft ``role``'s quick-log suggestions when they are stale, and commit. Returns warnings;
+    a failing model keeps the previous suggestions (and they stay stale, so they are tried again
+    after the next note). A malformed reply stores no suggestions, but is not retried until the
+    notes change. Raises ``OpenRouterNotConfigured`` when there is no API key."""
+    if not suggestions_stale(role):
+        return []
+    source_hash = suggestions_hash(role)
+    if source_hash is None:
+        role.journal_suggestions = role.journal_suggestions_hash = None
+        session.commit()
+        return []
+    prompt = SUGGESTIONS_PROMPT.format(
+        role=role.role,
+        employer=role.employer or "(employer not given)",
+        max_suggestions=MAX_SUGGESTIONS,
+        max_chars=MAX_SUGGESTION_CHARS,
+        notes=format_notes(suggestions_source(role)),
+    )
+    try:
+        reply = service.chat(prompt, system=SUGGESTIONS_SYSTEM, temperature=0.4, call=llm_calls.JOURNAL_SUGGESTIONS)
+    except OpenRouterNotConfigured:
+        raise
+    except OpenRouterError as exc:
+        log.warning("Could not draft quick-log suggestions for work-history entry %d: %s", role.id, exc)
+        return [f"Quick-log suggestions could not be drafted right now ({exc})."]
+    role.journal_suggestions = parse_suggestions_reply(reply.text) or None
+    role.journal_suggestions_hash = source_hash
+    session.commit()
+    return []
+
+
 # --- Activity -------------------------------------------------------------------------------
 
 
@@ -433,6 +530,27 @@ def activity(session: Session, role_ids: Iterable[int]) -> dict[int, JournalActi
         .group_by(WorkJournalEntry.work_history_id)
     )
     return {role_id: JournalActivity(count, last_on) for role_id, count, last_on in rows}
+
+
+def recent_days(
+    session: Session, role_ids: Iterable[int], today: date | None = None, days: int = 7
+) -> dict[int, list[date]]:
+    """Per role, the days of the last ``days`` (ending ``today``) with a note, oldest first
+    (roles without such notes are left out)."""
+    ids = list(role_ids)
+    if not ids:
+        return {}
+    since = (today or date.today()) - timedelta(days=days - 1)
+    rows = session.execute(
+        select(WorkJournalEntry.work_history_id, WorkJournalEntry.logged_on)
+        .where(WorkJournalEntry.work_history_id.in_(ids), WorkJournalEntry.logged_on >= since)
+        .distinct()
+        .order_by(WorkJournalEntry.logged_on)
+    )
+    out: dict[int, list[date]] = {}
+    for role_id, day in rows:
+        out.setdefault(role_id, []).append(day)
+    return out
 
 
 def is_current_position(role: WorkHistoryEntry, today: date | None = None) -> bool:

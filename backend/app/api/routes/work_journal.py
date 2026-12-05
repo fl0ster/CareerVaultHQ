@@ -191,12 +191,12 @@ def refresh_journal(
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> JournalOut:
-    """Queue the regeneration of the stale monthly summaries and description on the worker
-    (one job per position: asking again while it is queued or running is a no-op) and return
-    the journal with ``refreshing`` set. Nothing is queued when nothing is stale. 503 when
-    OpenRouter is not configured or the queue is unreachable."""
+    """Queue the regeneration of the stale monthly summaries, description and quick-log
+    suggestions on the worker (one job per position: asking again while it is queued or
+    running is a no-op) and return the journal with ``refreshing`` set. Nothing is queued when
+    nothing is stale. 503 when OpenRouter is not configured or the queue is unreachable."""
     role = _role_or_404(session, role_id)
-    if not work_journal.is_stale(role):
+    if not _needs_refresh(role):
         return _journal(role, is_refreshing(queue, role.id))
     if not settings.openrouter_api_key:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
@@ -210,12 +210,17 @@ def refresh_journal(
     return _journal(role, True)
 
 
+def _needs_refresh(role: WorkHistoryEntry) -> bool:
+    """The journal or the quick-log suggestions drafted from it need regenerating."""
+    return work_journal.is_stale(role) or work_journal.suggestions_stale(role)
+
+
 def _queue_refresh(session: Session, role_id: int, queue: Queue, settings: Settings) -> None:
     """Queue the journal's regeneration after a note changed; never fails the request."""
     if not settings.openrouter_api_key:
         return
     role = session.get(WorkHistoryEntry, role_id)
-    if role is None or not work_journal.is_stale(role):
+    if role is None or not _needs_refresh(role):
         return
     try:
         enqueue_journal_refresh(queue, role.id, settings)

@@ -518,42 +518,46 @@ a.onboarding-step {
   }
 }
 
-/* Today's work log: one composer per current position, or a done mark once logged today. */
-.journal-widget {
+/* Work log: a quick daily check-in per current position. Feather marks the week and the picked
+ * pills, sun stays on "Log it" alone. */
+.quick-log-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.journal-widget-row {
+.quick-log-row {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 
-  /* Several positions: a line between them, so each box sits under its own heading. */
+  /* Several positions: a line between them, so each form sits under its own company. */
   & + & {
-    padding-top: 16px;
+    padding-top: 18px;
     border-top: 1px solid var(--border);
   }
 }
 
-.journal-widget-head {
+.quick-log-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 12px;
+  gap: 4px 16px;
 }
 
-.journal-widget-role {
+.quick-log-who {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 650;
-  color: var(--text-h);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 400;
 
   svg {
     align-self: center;
@@ -561,32 +565,189 @@ a.onboarding-step {
   }
 }
 
-.journal-widget-employer {
-  font-weight: 400;
+.quick-log-employer {
+  font-weight: 720;
+  color: var(--text-h);
+}
+
+.quick-log-role {
   color: var(--text);
 }
 
-.journal-widget-last {
+.quick-log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
   font-size: 13px;
   color: var(--text);
 
-  &.overdue {
+  .overdue {
     color: var(--sun-fg);
-    font-weight: 600;
+    font-weight: 650;
   }
 }
 
-.journal-widget-done {
+.quick-log-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+/* The last seven days: a feather dot per logged day, a ring on the day being logged. */
+.quick-log-week {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-log-weekday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 24px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text);
+
+  &.before {
+    opacity: 0.4;
+  }
+  &.selected .quick-log-weekday-name {
+    color: var(--accent);
+  }
+}
+
+.quick-log-dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--border-strong);
+  color: var(--on-accent-fill);
+
+  .logged & {
+    border: none;
+    background: var(--accent-fill);
+  }
+  .selected & {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Today / Yesterday: a two-way switch in the feather tint. */
+.quick-log-day {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+
+  button {
+    padding: 4px 12px;
+    font-size: 13px;
+    color: var(--text);
+    background: transparent;
+
+    &[aria-pressed='true'] {
+      color: var(--accent);
+      background: var(--accent-bg);
+    }
+  }
+}
+
+.quick-log-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .error {
+    margin: 0;
+    font-size: 13px;
+  }
+}
+
+.quick-log-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-log-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+
+  svg {
+    flex: none;
+    color: var(--accent);
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--on-accent-fill);
+    background: var(--accent-fill);
+    border: 1px solid var(--accent-fill);
+
+    svg {
+      color: inherit;
+    }
+  }
+}
+
+.quick-log-entry {
+  display: flex;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+  button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.quick-log-done {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--r-md, 8px);
+  padding: 10px 14px;
+  border-radius: var(--r-md);
   background: var(--success-bg);
   color: var(--success-fg);
 
-  .journal-composer-backdate {
+  button {
+    all: unset;
     margin-left: auto;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--success-fg);
+
+    &:hover {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      border-radius: 4px;
+      box-shadow: var(--focus-ring);
+    }
   }
 }
+
