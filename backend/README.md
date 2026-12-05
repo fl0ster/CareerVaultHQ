@@ -142,7 +142,7 @@ app/
   services/
     openrouter.py  OpenRouter client (chat completions + Jev decisions); sums every call into
                    hourly totals (openrouter_usage). Routes/tasks use OpenRouterService directly;
-                   /api/openrouter/* exposes it over HTTP
+                   GET /api/openrouter/cost reports the spend
     companies.py   companies by deterministic id: company_key(name) (shared with the scraper),
                    so feed jobs, manual jobs, the career and e-mails meet on the same rows
     sources.py     mirrors the feed's sources into scrape_sources (jobs reference them)

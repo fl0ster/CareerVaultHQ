@@ -152,7 +152,7 @@ def test_get_reconciles_with_failed_rq_job(client, db_session, fake_queue):
     assert db_session.get(GeneratedCV, cv_id).status == "failed"
 
 
-# --- files / delete ---------------------------------------------------------------------
+# --- files ----------------------------------------------------------------------------
 
 
 def _finish(db_session, client, cv_id, settings_root):
@@ -201,11 +201,7 @@ def test_pdf_and_tex_download_lifecycle(client, db_session, tmp_path):
     assert tex.status_code == 200
     assert 'filename="Jane_Doe_CV_Acme_0.tex"' in tex.headers["content-disposition"]
     assert client.get(f"{BASE}/{cv_id}/pipeline").json()["warnings"] == body["warnings"]
-
-    assert client.delete(f"{BASE}/{cv_id}").status_code == 204
-    assert not folder.exists()
-    assert client.get(f"{BASE}/{cv_id}").status_code == 404
-    assert client.delete(f"{BASE}/{cv_id}").status_code == 404
+    assert folder.is_dir()
 
 
 def _selects(engine, fn) -> int:
@@ -273,19 +269,6 @@ def test_edited_cv_shows_its_base(client, db_session, tmp_path):
     assert client.get(f"{BASE}/{base_id}").json()["base"] is None
     # The report of an edited CV is its base's.
     assert client.get(f"{BASE}/{edited.id}/pipeline").json()["cost"] == 0.0123
-
-    # The base stays while an edited CV is built on it.
-    res = client.delete(f"{BASE}/{base_id}")
-    assert res.status_code == 409 and "edited CV" in res.json()["detail"]
-    assert client.delete(f"{BASE}/{edited.id}").status_code == 204
-    assert client.delete(f"{BASE}/{base_id}").status_code == 204
-
-
-def test_delete_refuses_while_running(client, db_session):
-    job = seed_job(db_session)
-    seed_inputs(client, db_session)
-    cv_id = client.post(f"{BASE}/generate", json={"job_id": job.id}).json()["id"]
-    assert client.delete(f"{BASE}/{cv_id}").status_code == 409
 
 
 def test_failed_cv_pdf_reports_error(client, db_session):

@@ -76,54 +76,38 @@ def seed_evaluated(db_session, n: int) -> tuple[CandidateProfile, CandidateProfi
 # --- evaluated jobs -------------------------------------------------------------------
 
 
-def test_list_jobs_uses_latest_profile_and_includes_parsed_details(client, db_session):
+def _evaluated_jobs(client) -> list[dict]:
+    """Every scored job: the inbox plus the feed (everything not in the inbox)."""
+    inbox = client.get("/api/jobs/inbox").json()["items"]
+    return inbox + client.get("/api/jobs/feed", params={"limit": 200}).json()["items"]
+
+
+def test_lists_include_parsed_details_and_the_newest_score(client, db_session):
     _, new = seed_evaluated(db_session, 5)
 
-    body = client.get("/api/jobs").json()
-    assert body["candidate_profile_id"] == new.id
-    assert body["total"] == 4  # the last job is only scored against the old profile
-    first = body["items"][0]
+    items = {item["id"]: item for item in _evaluated_jobs(client)}
+    assert sorted(items) == [1, 2, 3, 4]  # the last job is not scored
+    first = items[4]
     assert first["title"] == "Title 3"
     assert first["company"] == "Company 3"
     assert first["link"] == "https://example.com/jobs/3"
     assert first["has_html"] is True
+    assert items[2]["has_html"] is False
     assert first["evaluation"]["match_probability"] == 3 / 5
     assert first["evaluation"]["relevance"] == 0  # exactly at the default 0.6 threshold
-    assert "relevant_job_threshold" not in body
-    assert first["evaluation"]["candidate_profile_id"] == new.id
     assert "description" not in first
     assert "html" not in first
-    assert all(item["evaluation"]["candidate_profile_id"] == new.id for item in body["items"])
+    assert all(item["evaluation"]["candidate_profile_id"] == new.id for item in items.values())
 
 
-def test_list_jobs_sort_filter_and_pagination(client, db_session):
-    seed_evaluated(db_session, 5)
-
-    by_match = client.get("/api/jobs", params={"sort": "match", "limit": 2}).json()
-    assert [i["id"] for i in by_match["items"]] == [4, 3]
-    assert by_match["has_more"] is True
-    last = client.get("/api/jobs", params={"sort": "match", "limit": 2, "offset": 2}).json()
-    assert [i["id"] for i in last["items"]] == [2, 1]
-    assert last["has_more"] is False
-
-    strong = client.get("/api/jobs", params={"min_probability": 0.4}).json()
-    assert strong["total"] == 2  # scores 0.4 and 0.6
-    assert all(i["evaluation"]["match_probability"] >= 0.4 for i in strong["items"])
-
-    other = client.get("/api/jobs", params={"source": "other"}).json()
-    assert other["total"] == 2
-    assert all(i["source"] == "other" for i in other["items"])
-
-    assert client.get("/api/jobs", params={"sort": "bogus"}).status_code == 422
-    assert client.get("/api/jobs", params={"min_probability": 2}).status_code == 422
-
-
-def test_list_jobs_without_profile_is_empty(client, db_session):
-    seed(db_session, 3)
-    assert client.get("/api/jobs").json() == {
-        "items": [], "total": 0, "offset": 0, "limit": 50, "has_more": False,
-        "candidate_profile_id": None,
-    }  # fmt: skip
+def test_job_html_is_not_loaded_with_the_row(db_session):
+    """``Job.html`` holds whole pages: lists read ``has_html`` (computed in SQL) instead."""
+    seed(db_session, 2)
+    db_session.expunge_all()
+    with_html, without = db_session.scalars(select(Job).order_by(Job.id)).all()
+    assert "html" not in with_html.__dict__
+    assert (with_html.has_html, without.has_html) == (True, False)
+    assert with_html.html == "<html></html>"  # still there when asked for
 
 
 def test_get_job_returns_description_and_latest_evaluation(client, db_session):
@@ -356,38 +340,11 @@ def test_inbox_and_feed_without_profile(client, db_session):
 # --- raw scraped jobs -----------------------------------------------------------------
 
 
-def test_list_raw_jobs_paginates_newest_first(client, db_session):
-    run = seed(db_session, 7)
-
-    first = client.get("/api/jobs/raw", params={"limit": 3}).json()
-    assert first["total"] == 7
-    assert first["has_more"] is True
-    assert first["items"][0]["scrape_run_id"] == run.id
-    assert first["items"][0]["has_html"] is True  # Job 6
-    assert "html" not in first["items"][0]
-
-    last = client.get("/api/jobs/raw", params={"limit": 3, "offset": 6}).json()
-    assert last["has_more"] is False
-
-
-def test_list_raw_jobs_filter_by_source(client, db_session):
-    seed(db_session, 4)
-    body = client.get("/api/jobs/raw", params={"source": "other"}).json()
-    assert body["total"] == 2
-    assert all(j["source"] == "other" for j in body["items"])
-
-
-def test_list_raw_jobs_empty_and_validation(client):
-    assert client.get("/api/jobs/raw").json() == {
-        "items": [], "total": 0, "offset": 0, "limit": 50, "has_more": False,
-    }  # fmt: skip
-    assert client.get("/api/jobs/raw", params={"limit": 0}).status_code == 422
-    assert client.get("/api/jobs/raw", params={"limit": 999}).status_code == 422
-
-
 def test_get_raw_job_includes_html(client, db_session):
     seed(db_session, 1)
-    assert client.get("/api/jobs/raw/1").json()["html"] == "<html></html>"
+    body = client.get("/api/jobs/raw/1").json()
+    assert body["html"] == "<html></html>"
+    assert body["has_html"] is True
     assert client.get("/api/jobs/raw/999").status_code == 404
 
 
@@ -415,7 +372,7 @@ def test_jobs_fall_back_to_the_newest_evaluation_of_an_older_profile(client, db_
     )
     db_session.commit()
 
-    items = client.get("/api/jobs", params={"limit": 50}).json()["items"]
+    items = _evaluated_jobs(client)
     assert len(items) == 3
     by_job = {item["id"]: item["evaluation"] for item in items}
     assert by_job[last.job_id]["candidate_profile_id"] == old.id
@@ -455,7 +412,7 @@ def _seed_outdated(db_session) -> tuple[JobParseResult, JobParseResult, Candidat
 def test_evaluations_of_an_earlier_work_history_are_outdated(client, db_session):
     _, last, new = _seed_outdated(db_session)
 
-    items = client.get("/api/jobs", params={"limit": 50}).json()["items"]
+    items = _evaluated_jobs(client)
     outdated = {item["id"]: item["evaluation"]["outdated"] for item in items}
     assert outdated.pop(last.job_id) is True
     assert not any(outdated.values())
@@ -469,7 +426,7 @@ def test_editing_the_work_history_outdates_scores_before_a_new_profile_exists(cl
     first, last, _ = _seed_outdated(db_session)
     _add_position(db_session, "Staff")
 
-    items = client.get("/api/jobs", params={"limit": 50}).json()["items"]
+    items = _evaluated_jobs(client)
     assert items and all(item["evaluation"]["outdated"] for item in items)
     assert client.get(f"/api/jobs/{first.job_id}").json()["evaluation"]["outdated"] is True
     # Lets the Jobs tab flag rows it loaded before the edit without refetching them.

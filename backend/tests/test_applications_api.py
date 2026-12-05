@@ -14,6 +14,7 @@ from app.models import (
 )
 from app.services.candidate_profile import _work_history_payload, work_history_id
 from tests.conftest import ensure_source
+from tests.test_jobs_api import _evaluated_jobs
 
 BASE = "/api/applications"
 
@@ -64,8 +65,8 @@ def test_create_application_queues_cv(client, db_session, fake_queue):
     assert body["notes"] == "referral"
     # Creating the application accepts the job, so it leaves the Jobs inbox.
     assert client.get("/api/jobs/inbox").json()["count"] == 0
-    assert client.get("/api/jobs").json()["items"][0]["decision"] == "accepted"
     assert body["status"]["key"] == "SHORTLISTED"
+    assert client.get(f"/api/jobs/{body['job']['id']}").json()["decision"] == "accepted"
     assert [(e["status"]["key"], e["note"]) for e in body["events"]] == [("SHORTLISTED", "x")]
     assert body["job"]["title"] == "Title 0" and body["job"]["company"] == "Acme 0"
     assert body["job"]["company_id"] is not None and body["job"]["company_notes"] == ""
@@ -91,7 +92,7 @@ def test_create_application_queues_cv(client, db_session, fake_queue):
     db_session.commit()
     assert client.post(BASE, json={"job_evaluation_id": other.id}).status_code == 409
 
-    jobs = client.get("/api/jobs").json()["items"]
+    jobs = _evaluated_jobs(client)
     assert [j["application_id"] for j in jobs] == [body["id"]]
     assert client.get(f"/api/jobs/{body['job']['id']}").json()["application_id"] == body["id"]
 
@@ -840,3 +841,18 @@ def test_salary_and_work_mode_override_validation(client, db_session):
     assert client.patch(f"{BASE}/{app_id}", json={"salary_override": {"min": -1}}).status_code == 422
     assert client.patch(f"{BASE}/{app_id}", json={"salary_override": {"period": "decade"}}).status_code == 422
     assert client.patch(f"{BASE}/{app_id}", json={"work_mode_override": "moon"}).status_code == 422
+
+
+def test_listing_does_not_query_per_application(client, db_session, engine):
+    """Each application's CV (and its job) comes with the list query, not one SELECT per row."""
+    from tests.test_cv_api import _selects
+
+    seed_cv_inputs(client, db_session)
+    for i in range(5):
+        assert client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session, i).id}).status_code == 201
+
+    one = _selects(engine, lambda: client.get(BASE, params={"limit": 1}).raise_for_status())
+    five = _selects(engine, lambda: client.get(BASE, params={"limit": 5}).raise_for_status())
+
+    assert five == one
+    assert all(item["cv"] is not None for item in client.get(BASE).json()["items"])

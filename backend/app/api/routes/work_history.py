@@ -216,11 +216,6 @@ def create_entry(payload: WorkHistoryCreate, session: Annotated[Session, Depends
     return _out(session, [entry])[0]
 
 
-@router.get("/{entry_id}", response_model=WorkHistoryOut)
-def get_entry(entry_id: int, session: Annotated[Session, Depends(get_session)]) -> WorkHistoryOut:
-    return _out(session, [_get_or_404(session, entry_id)])[0]
-
-
 @router.patch("/{entry_id}", response_model=WorkHistoryOut)
 def update_entry(
     entry_id: int,

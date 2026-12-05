@@ -37,7 +37,7 @@ def test_failed_last_sync_and_recent_truncation_are_issues(client, scraper, db_s
     assert [t["source"] for t in body["truncated"]] == ["skillshot"]  # old notices expire
 
 
-def test_sync_enqueues_once_and_reports_status(client, fake_queue):
+def test_sync_enqueues_once(client, fake_queue):
     first = client.post(f"{BASE}/sync")
     assert first.status_code == 202
     job = first.json()
@@ -48,9 +48,6 @@ def test_sync_enqueues_once_and_reports_status(client, fake_queue):
     # A sync already queued (e.g. the scheduled one) is followed, not duplicated.
     assert client.post(f"{BASE}/sync").json()["job_id"] == FEED_SYNC_JOB_ID
     assert len(fake_queue.jobs) == 1
-
-    assert client.get(f"{BASE}/sync/{FEED_SYNC_JOB_ID}").json()["status"] == "queued"
-    assert client.get(f"{BASE}/sync/nope").status_code == 404
 
     queued.set_status(JobStatus.FINISHED)
     assert client.post(f"{BASE}/sync").json()["status"] == "queued"  # finished one replaced

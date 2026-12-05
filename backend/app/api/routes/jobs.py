@@ -1,15 +1,7 @@
 """Jobs stored in the database.
 
-``GET /api/jobs?offset=0&limit=50`` returns a page of **evaluated** jobs: every
-``job_evaluations`` row made against the latest candidate profile, together with the
-job's parsed details (title, company, ...) and the scraped link. ``GET /api/jobs/{job_id}``
-returns one job with its full parsed description.
-
-The raw scraped rows (``jobs`` table, including the fetched html) are still available
-under ``GET /api/jobs/raw`` and ``GET /api/jobs/raw/{job_id}``.
-
-Every list endpoint returns ``total`` and ``has_more`` so clients can load further pages
-progressively.
+``GET /api/jobs/{job_id}`` returns one evaluated job with its full parsed description;
+``GET /api/jobs/raw/{job_id}`` the raw scraped row (including the fetched html).
 
 The Jobs tab uses two views of the same evaluations:
 
@@ -83,8 +75,6 @@ RESCORE_TIMEOUT = 600
 
 MAX_PAGE_SIZE = 200
 
-SortOrder = Literal["newest", "match"]
-
 
 # --- raw scraped jobs -----------------------------------------------------------------
 
@@ -97,7 +87,7 @@ class JobOut(BaseModel):
     source: str
     """Key of the ``ScrapeSource`` (plugin module name) the job came from."""
     scrape_run_id: int | None
-    has_html: bool = False
+    has_html: bool
 
     @field_validator("source", mode="before")
     @classmethod
@@ -107,45 +97,6 @@ class JobOut(BaseModel):
 
 class JobFull(JobOut):
     html: str | None
-
-
-class JobPage(BaseModel):
-    items: list[JobOut]
-    total: int
-    offset: int
-    limit: int
-    has_more: bool
-
-
-def _to_out(job: Job) -> JobOut:
-    out = JobOut.model_validate(job)
-    out.has_html = bool(job.html)
-    return out
-
-
-@router.get("/raw", response_model=JobPage)
-def list_raw_jobs(
-    session: Annotated[Session, Depends(get_session)],
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    source: str | None = None,
-) -> JobPage:
-    """Page of scraped jobs, newest first. Optionally filtered by scraper ``source``."""
-    query = select(Job).options(joinedload(Job.source))
-    count_query = select(func.count()).select_from(Job)
-    if source:
-        query = query.join(Job.source).where(ScrapeSource.key == source)
-        count_query = count_query.join(Job.source).where(ScrapeSource.key == source)
-
-    total = session.scalar(count_query) or 0
-    jobs = session.scalars(query.order_by(Job.id.desc()).offset(offset).limit(limit)).all()
-    return JobPage(
-        items=[_to_out(j) for j in jobs],
-        total=total,
-        offset=offset,
-        limit=limit,
-        has_more=offset + len(jobs) < total,
-    )
 
 
 @router.get("/raw/{job_id}", response_model=JobFull)
@@ -237,16 +188,6 @@ class EvaluatedJobDetail(EvaluatedJobOut):
     """``None`` when the job is parsed but not yet scored against the latest profile."""
 
 
-class EvaluatedJobPage(BaseModel):
-    items: list[EvaluatedJobOut]
-    total: int
-    offset: int
-    limit: int
-    has_more: bool
-    candidate_profile_id: int | None
-    """Profile the evaluations were made against; ``None`` when no profile exists yet."""
-
-
 def _latest_profile_id(session: Session) -> int | None:
     return session.scalar(select(func.max(CandidateProfile.id)))
 
@@ -289,7 +230,7 @@ def _evaluated(
         "link": job.link,
         "source": job.source.key,
         "scrape_run_id": job.scrape_run_id,
-        "has_html": bool(job.html),
+        "has_html": job.has_html,
         "title": parsed.title,
         "company": parsed.company.name if parsed.company is not None else None,
         "company_id": parsed.company.id if parsed.company is not None else None,
@@ -308,15 +249,14 @@ def _evaluated(
     return data
 
 
-def _evaluated_query(profile_id: int) -> Select:
+def _evaluated_query() -> Select:
     """Every scored job with its *newest* evaluation, whichever profile it was made against.
 
     A new candidate profile (work history changed) only has scores for the jobs evaluated
     since, so restricting to it would hide every other job until it is re-scored. Taking
     the newest evaluation keeps them listed with their previous score; evaluations against
-    ``profile_id`` are always the newest ones where they exist.
+    the latest profile are always the newest ones where they exist.
     """
-    del profile_id  # kept for call-site symmetry; the newest evaluation wins
     newer = aliased(JobEvaluation)
     return (
         select(Job, JobParseResult, JobEvaluation)
@@ -339,11 +279,10 @@ def _evaluated_query(profile_id: int) -> Select:
     )
 
 
-def _items(session: Session, rows, threshold: float) -> list[EvaluatedJobOut]:
+def _items(session: Session, rows, threshold: float, current_ids: set[int]) -> list[EvaluatedJobOut]:
     parse_ids = [parsed.id for _, parsed, _ in rows]
     applications = _application_ids(session, parse_ids)
     decisions = _decisions(session, parse_ids)
-    current_ids = current_profile_ids(session)
     return [
         EvaluatedJobOut(
             **_evaluated(
@@ -405,7 +344,7 @@ def inbox_count(session: Session, threshold: float) -> int:
     profile_id = _latest_profile_id(session)
     if profile_id is None:
         return 0
-    return _count(session, _evaluated_query(profile_id).where(_undecided_relevant(threshold)))
+    return _count(session, _evaluated_query().where(_undecided_relevant(threshold)))
 
 
 @router.get("/inbox", response_model=InboxOut)
@@ -418,14 +357,15 @@ def jobs_inbox(
     profile_id = _latest_profile_id(session)
     if profile_id is None:
         return InboxOut(items=[], count=0, candidate_profile_id=None)
-    query = _evaluated_query(profile_id).where(_undecided_relevant(settings.relevant_job_threshold))
+    query = _evaluated_query().where(_undecided_relevant(settings.relevant_job_threshold))
     count = _count(session, query)
     rows = session.execute(query.order_by(Job.id.desc()).limit(INBOX_LIMIT)).all()
+    current_ids = current_profile_ids(session)
     return InboxOut(
-        items=_items(session, rows, settings.relevant_job_threshold),
+        items=_items(session, rows, settings.relevant_job_threshold, current_ids),
         count=count,
         candidate_profile_id=profile_id,
-        current_profile_ids=sorted(current_profile_ids(session)),
+        current_profile_ids=sorted(current_ids),
     )
 
 
@@ -455,7 +395,7 @@ def jobs_feed(
     if profile_id is None:
         return FeedPage(items=[], has_more=False, candidate_profile_id=None)
     needle = (q or "").strip()
-    query = _evaluated_query(profile_id)
+    query = _evaluated_query()
     if needle:
         escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
@@ -477,7 +417,7 @@ def jobs_feed(
     has_more = len(rows) > limit
     rows = rows[:limit]
     return FeedPage(
-        items=_items(session, rows, settings.relevant_job_threshold),
+        items=_items(session, rows, settings.relevant_job_threshold, current_profile_ids(session)),
         has_more=has_more,
         candidate_profile_id=profile_id,
     )
@@ -691,55 +631,6 @@ def explain_job(
         log.warning("Explaining the score of job %d failed: %s", job_id, exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"could not explain the score: {exc}") from exc
     return ExplanationOut(job_id=job_id, evaluation_id=evaluation.id, explanation=text)
-
-
-@router.get("", response_model=EvaluatedJobPage)
-def list_jobs(
-    session: Annotated[Session, Depends(get_session)],
-    settings: Annotated[Settings, Depends(get_settings)],
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    source: str | None = None,
-    min_probability: Annotated[float | None, Query(ge=0, le=1)] = None,
-    sort: SortOrder = "newest",
-) -> EvaluatedJobPage:
-    """Page of jobs evaluated against the latest candidate profile.
-
-    ``sort=newest`` (default) lists the most recently evaluated first; ``sort=match`` lists
-    the best matches first. ``min_probability`` keeps only jobs scored at or above it.
-    """
-    profile_id = _latest_profile_id(session)
-    if profile_id is None:
-        return EvaluatedJobPage(
-            items=[],
-            total=0,
-            offset=offset,
-            limit=limit,
-            has_more=False,
-            candidate_profile_id=None,
-        )
-
-    query = _evaluated_query(profile_id)
-    if source:
-        query = query.join(Job.source).where(ScrapeSource.key == source)
-    if min_probability is not None:
-        query = query.where(JobEvaluation.match_probability >= min_probability)
-
-    total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
-    if sort == "match":
-        query = query.order_by(JobEvaluation.match_probability.desc(), JobEvaluation.id.desc())
-    else:
-        query = query.order_by(JobEvaluation.id.desc())
-    rows = session.execute(query.offset(offset).limit(limit)).all()
-    items = _items(session, rows, settings.relevant_job_threshold)
-    return EvaluatedJobPage(
-        items=items,
-        total=total,
-        offset=offset,
-        limit=limit,
-        has_more=offset + len(items) < total,
-        candidate_profile_id=profile_id,
-    )
 
 
 @router.get("/{job_id}", response_model=EvaluatedJobDetail)
