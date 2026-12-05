@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, Coffee, LogOut, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
-import { authApi } from '../auth/api.ts'
+import { ChevronDown, Coffee, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
 import ProfileCard from './ProfileCard.tsx'
 import { openSupport, useSupport } from '../support/store.ts'
@@ -240,17 +239,6 @@ export default function Sidebar({
               </button>
             </li>
           )}
-          <li>
-            <button
-              type="button"
-              className="nav-item"
-              title={collapsed ? 'Sign out' : undefined}
-              onClick={() => authApi.logout().finally(() => window.location.reload())}
-            >
-              <LogOut className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
-              <span className="nav-label">Sign out</span>
-            </button>
-          </li>
         </ul>
       </nav>
 

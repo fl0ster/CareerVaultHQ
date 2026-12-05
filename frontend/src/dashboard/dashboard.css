@@ -517,3 +517,76 @@ a.onboarding-step {
     grid-column: 1 / -1;
   }
 }
+
+/* Today's work log: one composer per current position, or a done mark once logged today. */
+.journal-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journal-widget-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  /* Several positions: a line between them, so each box sits under its own heading. */
+  & + & {
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.journal-widget-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.journal-widget-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  color: var(--text-h);
+
+  svg {
+    align-self: center;
+    color: var(--accent);
+  }
+}
+
+.journal-widget-employer {
+  font-weight: 400;
+  color: var(--text);
+}
+
+.journal-widget-last {
+  font-size: 13px;
+  color: var(--text);
+
+  &.overdue {
+    color: var(--sun-fg);
+    font-weight: 600;
+  }
+}
+
+.journal-widget-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md, 8px);
+  background: var(--success-bg);
+  color: var(--success-fg);
+
+  .journal-composer-backdate {
+    margin-left: auto;
+  }
+}

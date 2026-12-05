@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { LogOut } from 'lucide-react'
+import { authApi } from '../auth/api.ts'
 import { type PageId, SETTINGS, SETTINGS_PAGES, pageHref } from './nav.ts'
 
 type Props = {
@@ -100,6 +102,14 @@ export default function SettingsHeader({ active, onNavigate }: Props) {
             </a>
           )
         })}
+        <button
+          type="button"
+          className="settings-tab settings-signout"
+          onClick={() => authApi.logout().finally(() => window.location.reload())}
+        >
+          <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
+          Sign out
+        </button>
         <span className="settings-tab-indicator" aria-hidden="true" ref={indicatorRef} />
       </nav>
     </header>

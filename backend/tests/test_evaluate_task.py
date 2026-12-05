@@ -554,3 +554,71 @@ def test_questions_differ_per_growth_level():
     texts = {evaluate_task.build_questions(level)["is_match"]["instructions"] for level in range(5)}
     assert len(texts) == 5
     assert evaluate_task.build_questions(9) == evaluate_task.build_questions(4)
+
+
+def _by_growth(probabilities):
+    """Answers the match question with ``probabilities[growth_reach]``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        questions = json.loads(request.content)["questions"]
+        level = next(lvl for lvl in range(5) if evaluate_task.build_questions(lvl) == questions)
+        return httpx.Response(200, json=_decision(probabilities[level]))
+
+    return handler
+
+
+def _scores(engine):
+    with session_factory(engine)() as session:
+        rows = session.scalars(select(models.JobEvaluation).order_by(models.JobEvaluation.job_parse_result_id))
+        return [(r.match_probability, r.growth_reach, r.work_mode_excluded) for r in rows]
+
+
+def test_rescore_recent_reuses_scores_of_earlier_settings(task_engine, requests_seen):
+    _seed(task_engine, jobs=2)
+    task_engine.set_handler(_by_growth({2: 0.4, 3: 0.8}))
+    evaluate_task.evaluate_pending_jobs()
+    with session_factory(task_engine)() as session:
+        first_id = session.scalars(select(models.JobEvaluation.id)).first()
+    assert len(requests_seen) == 2
+
+    _set_preferences(task_engine, growth_reach=3)
+    assert evaluate_task.rescore_recent_jobs()["evaluated"] == 2
+    assert _scores(task_engine) == [(0.8, 3, False)] * 2
+    assert len(requests_seen) == 4
+
+    _set_preferences(task_engine, growth_reach=2)
+    result = evaluate_task.rescore_recent_jobs()
+    assert (result["evaluated"], result["cached"]) == (0, 2)
+    assert _scores(task_engine) == [(0.4, 2, False)] * 2
+    assert len(requests_seen) == 4  # back to earlier settings: no new calls
+
+    assert evaluate_task.rescore_recent_jobs()["unchanged"] == 2
+    with session_factory(task_engine)() as session:
+        assert first_id in session.scalars(select(models.JobEvaluation.id)).all()  # updated in place
+
+
+def test_rescore_recent_excludes_and_restores_work_modes_without_calls(task_engine, requests_seen):
+    _seed(task_engine, jobs=2)
+    _set_work_modes(task_engine, ["office", "remote"])
+    task_engine.set_handler(lambda req: httpx.Response(200, json=_decision(0.7)))
+    evaluate_task.evaluate_pending_jobs()
+    assert len(requests_seen) == 2
+
+    _set_preferences(task_engine, work_modes=["remote"])
+    result = evaluate_task.rescore_recent_jobs()
+    assert (result["cached"], result["unchanged"]) == (1, 1)
+    assert _scores(task_engine) == [(0.0, 2, True), (0.7, 2, False)]
+
+    _set_preferences(task_engine, work_modes=["remote", "office"])
+    assert evaluate_task.rescore_recent_jobs()["cached"] == 1
+    assert _scores(task_engine) == [(0.7, 2, False), (0.7, 2, False)]
+    assert len(requests_seen) == 2
+
+
+def test_rescore_recent_takes_only_the_newest_jobs(task_engine, requests_seen):
+    _seed(task_engine, jobs=3)
+    evaluate_task.evaluate_pending_jobs()
+    _set_preferences(task_engine, growth_reach=4)
+
+    assert evaluate_task.rescore_recent_jobs(limit=2)["evaluated"] == 2
+    assert [growth for _, growth, _ in _scores(task_engine)] == [2, 4, 4]
