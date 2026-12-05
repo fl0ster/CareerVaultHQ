@@ -793,6 +793,11 @@ button.detail-back {
   .jobs-controls label {
     width: 100%;
   }
+  /* Wraps under the search on its own row (full width), so give it the search box's height. */
+  .match-chip {
+    justify-content: center;
+    padding: 10px 14px;
+  }
   .job-dialog-body,
   .detail-card {
     padding: 16px;
