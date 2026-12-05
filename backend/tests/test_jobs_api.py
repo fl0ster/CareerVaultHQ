@@ -456,4 +456,11 @@ def test_rescore_recent_enqueues_the_task(client, fake_queue):
     res = client.post("/api/jobs/rescore-recent")
     assert res.status_code == 202
     (rq_job,) = [j for j in fake_queue.jobs if j.func_name.endswith("rescore_recent_jobs")]
-    assert res.json()["rq_job_id"] == rq_job.id
+    assert res.json() == {"rq_job_id": rq_job.id, "job_ids": []}
+
+
+def test_rescore_recent_lists_the_newest_scored_jobs(client, db_session, fake_queue):
+    seed_evaluated(db_session, 4)  # the newest job is parsed but not scored
+    scored = [p.job_id for p in db_session.query(JobParseResult).order_by(JobParseResult.job_id.desc())][1:]
+    res = client.post("/api/jobs/rescore-recent")
+    assert res.json()["job_ids"] == scored
