@@ -22,7 +22,7 @@ from app.services.cv_settings import get_cv_settings
 from app.services.openrouter import Usage, record_usage
 from app.tasks.cv.generate import Llm
 from app.tenancy import current_tenant, tenant_context
-from tests.conftest import sign_up
+from tests.conftest import sign_up, work_history_entry
 
 ENTRY = {"date_start": "2021-03-01", "date_end": None, "employer": "Acme", "role": "Dev", "tech": []}
 
@@ -40,9 +40,9 @@ def test_tenants_see_only_their_own_data(managed, db_session):
 
     assert len(alice.get("/api/work-history").json()) == 1
     assert bob.get("/api/work-history").json() == []
-    assert bob.get(f"/api/work-history/{entry_id}").status_code == 404
+    assert work_history_entry(bob, entry_id) is None
     assert bob.delete(f"/api/work-history/{entry_id}").status_code == 404
-    assert alice.get(f"/api/work-history/{entry_id}").status_code == 200
+    assert work_history_entry(alice, entry_id) is not None
 
     # The same link is a different job in each tenant.
     job = {"title": "Dev", "company": "Acme", "link": "https://x.io/1"}

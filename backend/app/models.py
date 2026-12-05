@@ -17,8 +17,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    and_,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db import Base
 from app.tenancy import TenantMixin, current_tenant
@@ -181,9 +182,12 @@ class Job(TenantMixin, Base):
     link: Mapped[str] = mapped_column(String(2048))
     source_id: Mapped[int] = mapped_column(ForeignKey("scrape_sources.id", ondelete="RESTRICT"), index=True, nullable=False)
     """The ``ScrapeSource`` (feed source, or ``manual``) the job came from."""
-    html: Mapped[str | None] = mapped_column(Text)
+    html: Mapped[str | None] = mapped_column(Text, deferred=True)
     """Raw HTML of the job page (``None`` unless ``feed_include_html``); for a manual job,
-    the entered fields as JSON (``app.tasks.parse.manual``)."""
+    the entered fields as JSON (``app.tasks.parse.manual``). Deferred: whole pages, read
+    only when a single job needs them, never by the lists."""
+    has_html: Mapped[bool] = column_property(and_(html.is_not(None), html != ""))
+    """``html`` is not empty, computed in SQL so lists do not load the pages."""
     scrape_run_id: Mapped[int] = mapped_column(ForeignKey("scrape_runs.id", ondelete="SET NULL"), index=True, nullable=True)
     """Feed sync that brought the job in (its ``started_at`` dates the job)."""
 

@@ -12,7 +12,7 @@ from app.db import session_factory
 from app.main import app
 from app.models import JobEvaluation
 from app.services.openrouter import OpenRouterService, get_openrouter
-from tests.test_jobs_api import _seed_outdated
+from tests.test_jobs_api import _evaluated_jobs, _seed_outdated
 
 
 @pytest.fixture
@@ -62,7 +62,7 @@ def test_explanation_is_generated_once_and_stored_with_the_evaluation(client, db
 
     # Delivered with the score, so a reloaded page shows it without asking again.
     assert client.get(f"/api/jobs/{first.job_id}").json()["evaluation"]["explanation"] == data["explanation"]
-    items = {item["id"]: item for item in client.get("/api/jobs", params={"limit": 50}).json()["items"]}
+    items = {item["id"]: item for item in _evaluated_jobs(client)}
     assert items[first.job_id]["evaluation"]["explanation"] == data["explanation"]
     assert all(item["evaluation"]["explanation"] is None for job_id, item in items.items() if job_id != first.job_id)
 

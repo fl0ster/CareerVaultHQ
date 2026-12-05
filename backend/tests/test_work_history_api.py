@@ -1,3 +1,5 @@
+from tests.conftest import work_history_entry
+
 BASE = "/api/work-history"
 
 ENTRY = {
@@ -20,7 +22,7 @@ def test_create_and_get(client):
     assert body["context"] == ENTRY["context"]
     assert body["created_at"] and body["updated_at"]
 
-    got = client.get(f"{BASE}/{body['id']}").json()
+    got = work_history_entry(client, body["id"])
     assert got == body
 
 
@@ -55,13 +57,12 @@ def test_update_partial(client):
 def test_delete(client):
     entry_id = client.post(BASE, json=ENTRY).json()["id"]
     assert client.delete(f"{BASE}/{entry_id}").status_code == 204
-    assert client.get(f"{BASE}/{entry_id}").status_code == 404
+    assert work_history_entry(client, entry_id) is None
     assert client.delete(f"{BASE}/{entry_id}").status_code == 404
     assert client.get(BASE).json() == []
 
 
 def test_validation(client):
-    assert client.get(f"{BASE}/999").status_code == 404
     assert client.patch(f"{BASE}/999", json={"role": "x"}).status_code == 404
 
     # end before start
@@ -255,7 +256,7 @@ def test_a_position_cannot_change_its_kind(client):
         res = client.patch(f"{BASE}/{entry_id}", json={"kind": kind})
         assert res.status_code == 422
         assert "cannot be changed" in res.json()["detail"]
-    assert client.get(f"{BASE}/{entry_id}").json()["kind"] == "job"
+    assert work_history_entry(client, entry_id)["kind"] == "job"
     assert client.patch(f"{BASE}/{entry_id}", json={"kind": "job", "role": "Lead"}).status_code == 200
 
 
@@ -294,14 +295,17 @@ def test_positions_are_matched_to_known_companies(client, db_session):
     listed = {i["id"]: i for i in client.get(BASE).json()}
     assert listed[job["id"]]["company_id"] == acme.id
     assert listed[new["id"]]["company_id"] == new["company_id"]  # resolved again, not duplicated
-    assert client.get(f"{BASE}/{current['id']}").json()["company_id"] == acme.id
+    assert work_history_entry(client, current["id"])["company_id"] == acme.id
 
-    companies = client.get("/api/companies").json()
-    assert sorted(c["name"] for c in companies["items"]) == ["Acme Corp", "Nowhere Ltd"]
+    from sqlalchemy import select
+
+    from app.models import Company
+
+    assert sorted(db_session.scalars(select(Company.name))) == ["Acme Corp", "Nowhere Ltd"]
 
     # Tagging the new company shows on its position.
     client.patch(f"/api/companies/{new['company_id']}", json={"tag": "avoid"})
-    assert client.get(f"{BASE}/{new['id']}").json()["company_tag"] == "avoid"
+    assert work_history_entry(client, new["id"])["company_tag"] == "avoid"
 
     # Positions are counted in the company stats, next to the application outcomes.
     stats = client.get("/api/companies/application-stats").json()
@@ -351,7 +355,7 @@ def test_promotion_links_and_closes_the_previous_role(client):
     assert promoted["previous_role_id"] == first["id"]
 
     # The ongoing role it continues ends the day before.
-    closed = client.get(f"{BASE}/{first['id']}").json()
+    closed = work_history_entry(client, first["id"])
     assert closed["date_end"] == "2022-02-28"
     listed = {e["id"]: e for e in client.get(BASE).json()}
     assert listed[promoted["id"]]["previous_role_id"] == first["id"]
@@ -367,7 +371,7 @@ def test_transition_without_an_earlier_role_stands_alone(client):
 def test_transition_does_not_close_an_ended_role(client):
     first = client.post(BASE, json={**JOB, "date_start": "2019-01-01", "date_end": "2021-12-31"}).json()
     client.post(BASE, json={**JOB, "date_start": "2022-06-01", "transition": "promotion"})
-    assert client.get(f"{BASE}/{first['id']}").json()["date_end"] == "2021-12-31"
+    assert work_history_entry(client, first["id"])["date_end"] == "2021-12-31"
 
 
 def test_transition_is_for_positions_only(client):
@@ -385,11 +389,11 @@ def test_transition_is_for_positions_only(client):
 def test_patch_sets_and_clears_the_transition(client):
     first = client.post(BASE, json={**JOB, "date_start": "2019-01-01", "date_end": None}).json()
     second = client.post(BASE, json={**JOB, "role": "Lead", "date_start": "2023-01-01", "date_end": None}).json()
-    assert client.get(f"{BASE}/{first['id']}").json()["date_end"] is None  # no transition: left alone
+    assert work_history_entry(client, first["id"])["date_end"] is None  # no transition: left alone
 
     body = client.patch(f"{BASE}/{second['id']}", json={"transition": "promotion"}).json()
     assert body["previous_role_id"] == first["id"]
-    assert client.get(f"{BASE}/{first['id']}").json()["date_end"] == "2022-12-31"
+    assert work_history_entry(client, first["id"])["date_end"] == "2022-12-31"
 
     body = client.patch(f"{BASE}/{second['id']}", json={"transition": None}).json()
     assert body["transition"] is None and body["previous_role_id"] is None

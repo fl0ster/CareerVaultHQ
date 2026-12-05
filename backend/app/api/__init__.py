@@ -6,7 +6,6 @@ from app.api.routes import (
     applications,
     candidate_details,
     candidate_profile,
-    cleanup,
     companies,
     cv,
     cv_import,
@@ -44,7 +43,6 @@ tenant_router.include_router(cv_settings.router, prefix="/cv-settings", tags=["c
 tenant_router.include_router(cv_import.router, prefix="/cv-import", tags=["cv-import"])
 tenant_router.include_router(openrouter.router, prefix="/openrouter", tags=["openrouter"])
 tenant_router.include_router(queue_status.router, prefix="/queue", tags=["queue"])
-tenant_router.include_router(cleanup.router, prefix="/cleanup", tags=["cleanup"])
 tenant_router.include_router(applications.router, prefix="/applications", tags=["applications"])
 tenant_router.include_router(gmail_monitor.router, prefix="/gmail-monitor", tags=["gmail-monitor"])
 tenant_router.include_router(nav.router, prefix="/nav", tags=["nav"])

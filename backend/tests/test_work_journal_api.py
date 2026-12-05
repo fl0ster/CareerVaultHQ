@@ -12,6 +12,7 @@ from app.main import app
 from app.models import WorkJournalEntry
 from app.services.openrouter import OpenRouterService
 from app.tasks.work_history import journal as journal_task
+from tests.conftest import work_history_entry
 
 BASE = "/api/work-history"
 TODAY = date.today()
@@ -176,7 +177,7 @@ def test_refresh_is_queued_on_the_worker_once_and_fills_the_journal(client, llm,
     assert not client.post(f"{url}/refresh").json()["refreshing"]
     assert fake_queue.job_ids == []
 
-    entry = client.get(f"{BASE}/{role['id']}").json()
+    entry = work_history_entry(client, role["id"])
     assert entry["journal_context"] == "Built the API in Python." and entry["journal_tech"] == ["Python"]
     assert not entry["context"]
     assert entry["journal_count"] == 1 and not entry["journal_overdue"]
@@ -265,5 +266,5 @@ def test_overdue_positions_in_the_list_and_the_menu(client):
     assert client.get("/api/nav/counts").json()["journal_overdue"] == 1
 
     client.post(f"{BASE}/{role['id']}/journal", json={"body": "Fresh note"})
-    assert client.get(f"{BASE}/{role['id']}").json()["last_journal_on"] == TODAY.isoformat()
+    assert work_history_entry(client, role["id"])["last_journal_on"] == TODAY.isoformat()
     assert client.get("/api/nav/counts").json()["journal_overdue"] == 0

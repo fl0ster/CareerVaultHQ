@@ -6,9 +6,8 @@ page only shows it when something is wrong (``ok`` is false).
 
 ``POST /api/feed/sync`` pulls new postings now (``app.tasks.ingest.ingest_postings``), the
 same job the scheduler runs every ``feed_sync_interval_seconds``: when that one is already
-queued or running, its id is returned instead of queuing a second sync. Follow it with
-``GET /api/feed/sync/{job_id}``. Scraping itself (which sources, how often, run now) is
-configured on the scraper's own config page.
+queued or running, its id is returned instead of queuing a second sync. Scraping itself
+(which sources, how often, run now) is configured on the scraper's own config page.
 """
 
 from __future__ import annotations
@@ -17,10 +16,9 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from rq import Queue
-from rq.exceptions import NoSuchJobError
 from rq.job import Job
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -29,7 +27,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.integrations.scraper import ScraperClient, ScraperError, get_scraper
 from app.models import FeedState
-from app.queue import fetch_tenant_job, get_queue
+from app.queue import get_queue
 from app.scheduler.feed import enqueue_feed_sync
 
 router = APIRouter()
@@ -132,11 +130,3 @@ def sync_now(
     """Pull new postings from the feed now (or follow the sync already under way)."""
     job, _ = enqueue_feed_sync(queue, settings, at_front=True)
     return _sync_job(job)
-
-
-@router.get("/sync/{job_id}", response_model=SyncJob)
-def sync_status(job_id: str, queue: Annotated[Queue, Depends(get_queue)]) -> SyncJob:
-    try:
-        return _sync_job(fetch_tenant_job(job_id, queue))
-    except NoSuchJobError as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job") from exc

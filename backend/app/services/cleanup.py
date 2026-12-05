@@ -1,5 +1,4 @@
-"""Delete old ``jobs`` and ``job_parse_results`` rows; shared by ``DELETE /api/cleanup``
-and the daily ``app.tasks.cleanup`` run.
+"""Delete old ``jobs`` and ``job_parse_results`` rows: the daily ``app.tasks.cleanup`` run.
 
 Records created before ``older_than`` are deleted:
 

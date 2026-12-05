@@ -23,7 +23,7 @@ def test_import_endpoint_returns_fields_without_storing(client, fake_queue, scra
     }
     assert ("extract", "https://careers.acme.example/jobs/1") in scraper.calls
     assert fake_queue.jobs == []
-    assert client.get("/api/jobs").json()["total"] == 0
+    assert client.get("/api/jobs/raw/1").status_code == 404  # nothing stored
 
 
 def test_import_endpoint_passes_on_rejected_links(client, scraper):

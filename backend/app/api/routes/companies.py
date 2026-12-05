@@ -1,11 +1,10 @@
 """Companies of jobs and of the work history (see ``app.services.companies``). A company's
 id is the deterministic key of its name (``company_key``, e.g. ``cd-projekt-red``).
 
-``GET /api/companies?offset=0&limit=50&q=tech`` returns a page of companies, alphabetically,
-with how many parsed jobs reference each one. ``GET /api/companies/{id}?jobs_limit=10`` adds
-its latest parsed jobs.
+``GET /api/companies/{id}?jobs_limit=10`` returns a company with how many parsed jobs
+reference it and its latest parsed jobs.
 ``PATCH /api/companies/{id}`` with ``{"notes": "..."}`` and/or ``{"tag": "favourite" | null}``
-updates the company's notes / tag (``GET /api/companies/tags`` lists the allowed tags);
+updates the company's notes / tag (one of ``Company.TAGS``);
 ``{"filtered_out": true}`` keeps the company's jobs out of the jobs inbox ("To decide").
 ``GET /api/companies/application-stats`` counts each company's applications by outcome.
 """
@@ -30,11 +29,10 @@ from app.models import (
     JobParseResult,
     WorkHistoryEntry,
 )
-from app.services.companies import company_by_id, normalize_company_name, resolve_career_companies
+from app.services.companies import company_by_id, resolve_career_companies
 
 router = APIRouter()
 
-MAX_PAGE_SIZE = 200
 MAX_COMPANY_JOBS = 100
 
 
@@ -72,14 +70,6 @@ class CompanyFull(CompanyOut):
     total)."""
 
 
-class CompanyPage(BaseModel):
-    items: list[CompanyOut]
-    total: int
-    offset: int
-    limit: int
-    has_more: bool
-
-
 class CompanyUpdate(BaseModel):
     """Only the fields present in the body are changed; ``"tag": null`` clears the tag."""
 
@@ -105,10 +95,6 @@ class CompanyUpdate(BaseModel):
         return self
 
 
-def _job_count_subquery():
-    return select(JobParseResult.company_id, func.count().label("job_count")).group_by(JobParseResult.company_id).subquery()
-
-
 def _to_out(company: Company, job_count: int | None) -> CompanyOut:
     out = CompanyOut.model_validate(company)
     out.job_count = job_count or 0
@@ -120,42 +106,6 @@ def _job_count(session: Session, company_id: str) -> int:
     return (
         session.scalar(select(func.count()).select_from(JobParseResult).where(JobParseResult.company_id == company_id)) or 0
     )
-
-
-@router.get("", response_model=CompanyPage)
-def list_companies(
-    session: Annotated[Session, Depends(get_session)],
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    q: str | None = None,
-) -> CompanyPage:
-    """Page of companies, alphabetically by name. ``q`` filters by substring of the name or
-    the id."""
-    counts = _job_count_subquery()
-    query = select(Company, counts.c.job_count).outerjoin(counts, counts.c.company_id == Company.id)
-    count_query = select(func.count()).select_from(Company)
-    if q:
-        needle = f"%{q.strip().lower()}%"
-        slug = f"%{'-'.join(normalize_company_name(q).split())}%"
-        condition = func.lower(Company.name).like(needle) | Company.id.like(slug)
-        query = query.where(condition)
-        count_query = count_query.where(condition)
-
-    total = session.scalar(count_query) or 0
-    rows = session.execute(query.order_by(Company.name, Company.id).offset(offset).limit(limit)).all()
-    return CompanyPage(
-        items=[_to_out(company, job_count) for company, job_count in rows],
-        total=total,
-        offset=offset,
-        limit=limit,
-        has_more=offset + len(rows) < total,
-    )
-
-
-@router.get("/tags", response_model=list[str])
-def list_company_tags() -> list[str]:
-    """The tags a company can have, in display order."""
-    return list(Company.TAGS)
 
 
 APPLICATION_OUTCOMES = ("APPLIED", "INTERVIEW", "GHOSTED", "REJECTED", "OFFER", "DECLINED")

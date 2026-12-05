@@ -1,88 +1,23 @@
-"""OpenRouter: free-text chat (``POST /chat``), Jev decisions (``POST /decide``) and
-spend aggregates for the Cost page (``GET /cost``), read from the hourly totals that
-``app.services.openrouter`` keeps in ``openrouter_usage``.
-
-Other routes/tasks should not go through HTTP; they use ``OpenRouterService`` directly.
+"""OpenRouter spend aggregates for the Cost page (``GET /api/openrouter/cost``), read from
+the hourly totals that ``app.services.openrouter`` keeps in ``openrouter_usage``. Routes and
+tasks call OpenRouter through ``OpenRouterService`` directly.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
-from app import llm_calls
 from app.db import get_session
 from app.models import OpenRouterUsage
-from app.services.openrouter import (
-    OpenRouterError,
-    OpenRouterNotConfigured,
-    OpenRouterService,
-    Usage,
-    get_openrouter,
-)
 
 router = APIRouter()
-
-
-class ChatMessage(BaseModel):
-    role: str = Field(pattern="^(system|user|assistant)$")
-    content: str
-
-
-class UsageOut(BaseModel):
-    cost: float | None
-    prompt_tokens: int | None
-    completion_tokens: int | None
-    total_tokens: int | None
-
-
-class _RequestBase(BaseModel):
-    prompt: str | None = None
-    """Single user message; ignored when ``messages`` is given."""
-    system: str | None = None
-    messages: list[ChatMessage] | None = None
-    model: str | None = None
-    """Overrides the model configured in ``app.llm_calls``."""
-    temperature: float | None = Field(default=None, ge=0, le=2)
-    max_tokens: int | None = Field(default=None, ge=1)
-    source: str | None = Field(default=None, max_length=128)
-    """Optional label stored with the call; defaults to the route name."""
-
-
-class ChatRequest(_RequestBase):
-    pass
-
-
-class ChatResponse(BaseModel):
-    model: str
-    text: str
-    usage: UsageOut
-
-
-class DecideRequest(BaseModel):
-    """Jev Decisions API request (https://openrouter.ai/docs/guides/community/jev)."""
-
-    state: str | dict[str, Any] | list[Any]
-    """Content to judge, e.g. ``{"candidate_profile": ..., "job_description": ...}``."""
-    questions: dict[str, dict[str, Any]] = Field(min_length=1)
-    """Name -> question, e.g. ``{"type": "noul", "instructions": ..., "criteria": {...}}``."""
-    model: str | None = None
-    """Overrides ``OPENROUTER_DECISION_MODEL``."""
-    extra: dict[str, Any] | None = None
-    """Merged into the request body (``assets``, ``provider``, ``trace``, ...)."""
-    source: str | None = Field(default=None, max_length=128)
-
-
-class DecideResponse(BaseModel):
-    model: str
-    answers: dict[str, dict[str, Any]]
-    usage: UsageOut
 
 
 Granularity = Literal["hour", "day", "week", "month"]
@@ -130,67 +65,6 @@ class CostReport(BaseModel):
     by_model: list[CostBreakdown]
     by_kind: list[CostBreakdown]
     facets: CostFacets
-
-
-def _kwargs(payload: _RequestBase) -> dict[str, Any]:
-    if payload.prompt is None and not payload.messages:
-        raise HTTPException(422, "prompt or messages is required")
-    return {
-        "prompt": payload.prompt,
-        "messages": [m.model_dump() for m in payload.messages] if payload.messages else None,
-        "system": payload.system,
-        "model": payload.model,
-        "temperature": payload.temperature,
-        "max_tokens": payload.max_tokens,
-    }
-
-
-def _usage(usage: Usage) -> UsageOut:
-    return UsageOut(
-        cost=usage.cost,
-        prompt_tokens=usage.prompt_tokens,
-        completion_tokens=usage.completion_tokens,
-        total_tokens=usage.total_tokens,
-    )
-
-
-def _http_error(exc: OpenRouterError) -> HTTPException:
-    if isinstance(exc, OpenRouterNotConfigured):
-        return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
-    return HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
-
-
-@router.post("/chat", response_model=ChatResponse)
-def chat(payload: ChatRequest, service: Annotated[OpenRouterService, Depends(get_openrouter)]) -> ChatResponse:
-    try:
-        result = service.chat(call=llm_calls.PLAYGROUND_CHAT, source=payload.source, **_kwargs(payload))
-    except OpenRouterError as exc:
-        raise _http_error(exc) from exc
-    return ChatResponse(
-        model=result.model,
-        text=result.text,
-        usage=_usage(result.usage),
-    )
-
-
-@router.post("/decide", response_model=DecideResponse)
-def decide(payload: DecideRequest, service: Annotated[OpenRouterService, Depends(get_openrouter)]) -> DecideResponse:
-    try:
-        result = service.decide(
-            state=payload.state,
-            questions=payload.questions,
-            call=llm_calls.PLAYGROUND_DECIDE,
-            source=payload.source,
-            model=payload.model,
-            extra=payload.extra,
-        )
-    except OpenRouterError as exc:
-        raise _http_error(exc) from exc
-    return DecideResponse(
-        model=result.model,
-        answers=result.answers,
-        usage=_usage(result.usage),
-    )
 
 
 def _bucket_start(ts: datetime, granularity: Granularity) -> datetime:

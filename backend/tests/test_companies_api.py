@@ -25,49 +25,6 @@ def seed(db_session) -> dict[str, str]:
     return {"techland": techland.id, "acme": acme.id}
 
 
-def test_list_companies_alphabetically_with_job_counts(client, db_session):
-    ids = seed(db_session)
-
-    body = client.get("/api/companies").json()
-
-    assert body["total"] == 2
-    assert body["has_more"] is False
-    assert [c["name"] for c in body["items"]] == ["ACME", "Techland"]
-    assert [c["job_count"] for c in body["items"]] == [0, 3]
-    assert body["items"][1]["id"] == ids["techland"] == "techland"
-    assert "aliases" not in body["items"][1]
-
-
-def test_list_companies_paginates(client, db_session):
-    seed(db_session)
-
-    first = client.get("/api/companies", params={"limit": 1}).json()
-    assert first["has_more"] is True
-    assert first["items"][0]["name"] == "ACME"
-
-    second = client.get("/api/companies", params={"limit": 1, "offset": 1}).json()
-    assert second["has_more"] is False
-    assert second["items"][0]["name"] == "Techland"
-
-
-def test_list_companies_search_matches_name_and_id(client, db_session):
-    seed(db_session)
-
-    by_name = client.get("/api/companies", params={"q": "TECH"}).json()
-    assert [c["name"] for c in by_name["items"]] == ["Techland"]
-    assert by_name["total"] == 1
-
-    assert client.get("/api/companies", params={"q": "nope"}).json()["total"] == 0
-
-
-def test_list_companies_empty_and_validation(client):
-    assert client.get("/api/companies").json() == {
-        "items": [], "total": 0, "offset": 0, "limit": 50, "has_more": False,
-    }  # fmt: skip
-    assert client.get("/api/companies", params={"limit": 0}).status_code == 422
-    assert client.get("/api/companies", params={"limit": 999}).status_code == 422
-
-
 def test_get_company(client, db_session):
     ids = seed(db_session)
 
@@ -110,8 +67,7 @@ def test_update_company_notes(client, db_session):
     assert res.json()["job_count"] == 3
 
     assert client.get(f"/api/companies/{ids['techland']}").json()["notes"] == "Great culture"
-    listed = {c["name"]: c["notes"] for c in client.get("/api/companies").json()["items"]}
-    assert listed == {"ACME": "", "Techland": "Great culture"}
+    assert client.get(f"/api/companies/{ids['acme']}").json()["notes"] == ""  # only the patched one
 
     assert client.patch("/api/companies/nope", json={"notes": "x"}).status_code == 404
     assert client.patch(f"/api/companies/{ids['acme']}", json={}).status_code == 422
@@ -121,7 +77,6 @@ def test_update_company_tag(client, db_session):
     ids = seed(db_session)
     url = f"/api/companies/{ids['techland']}"
 
-    assert client.get("/api/companies/tags").json() == ["favourite", "interested", "ghosted", "avoid"]
     assert client.get(url).json()["tag"] is None
 
     client.patch(url, json={"notes": "keep me"})
@@ -130,8 +85,8 @@ def test_update_company_tag(client, db_session):
     assert res.json()["tag"] == "favourite"
     assert res.json()["notes"] == "keep me"  # untouched when not sent
 
-    listed = {c["name"]: c["tag"] for c in client.get("/api/companies").json()["items"]}
-    assert listed == {"ACME": None, "Techland": "favourite"}
+    assert client.get(url).json()["tag"] == "favourite"
+    assert client.get(f"/api/companies/{ids['acme']}").json()["tag"] is None  # only the patched one
 
     assert client.patch(url, json={"tag": None}).json()["tag"] is None
     assert client.patch(url, json={"tag": "bogus"}).status_code == 422

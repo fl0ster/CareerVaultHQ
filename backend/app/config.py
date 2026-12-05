@@ -115,7 +115,7 @@ class Settings(BaseSettings):
     evaluate_max_attempts: int = 3
     evaluate_retry_backoff_seconds: int = 30 * 60
     # A job with an evaluation whose ``match_probability`` is at or above this is relevant:
-    # ``DELETE /api/cleanup`` never removes it (nor its parse result).
+    # the daily cleanup never removes it (nor its parse result).
     relevant_job_threshold: float = 0.6
     # A job whose location check (probability that it accepts candidates from
     # ``CandidateDetails.country``) is below this is scored 0 without the skill-fit call.
