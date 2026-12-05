@@ -214,18 +214,6 @@ export default function CandidateDetailsForm() {
           Location
           <input value={draft.location} onChange={(e) => set('location', e.target.value)} />
         </label>
-        <label>
-          Country
-          <input
-            value={draft.country}
-            onChange={(e) => set('country', e.target.value)}
-            placeholder="Poland"
-            aria-describedby="cd-country-hint"
-          />
-          <span id="cd-country-hint" className="cd-field-hint">
-            Not printed on the CV. Jobs that only hire from other countries are scored 0.
-          </span>
-        </label>
       </div>
 
       <fieldset className="cd-fieldset">

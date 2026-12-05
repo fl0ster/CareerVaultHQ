@@ -110,6 +110,46 @@
   color: var(--accent);
 }
 
+.match-chip-growth,
+.match-chip-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.match-chip-place {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  color: var(--accent);
+}
+
+.match-country {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.match-place {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.match-place-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 .match-pips {
   display: inline-flex;
   gap: 2px;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Building2, House, RefreshCw, Shuffle, TrendingUp } from 'lucide-react'
+import { Building2, Globe, House, MapPin, RefreshCw, Shuffle, TrendingUp } from 'lucide-react'
 import { WORK_MODES, type WorkMode } from '../applications/api.ts'
 import {
   type CandidateDetails,
@@ -38,22 +38,24 @@ function writeScored(key: string) {
   }
 }
 
-type Matching = Pick<CandidateDetailsInput, 'growth_reach' | 'work_modes'>
+type Matching = Pick<CandidateDetailsInput, 'growth_reach' | 'work_modes' | 'country'>
 
 function current(details: CandidateDetails | null | undefined): Matching {
   return {
     growth_reach: details?.growth_reach ?? DEFAULT_GROWTH_REACH,
     work_modes: details?.work_modes ?? WORK_MODES.map((m) => m.key),
+    country: details?.country ?? '',
   }
 }
 
-const settingsKey = (m: Matching) => `${m.growth_reach}|${[...m.work_modes].sort().join(',')}`
+const settingsKey = (m: Matching) =>
+  `${m.growth_reach}|${[...m.work_modes].sort().join(',')}|${m.country.trim().toLowerCase()}`
 
 function toInput(details: CandidateDetails | null | undefined, matching: Matching): CandidateDetailsInput {
   if (!details) {
     return {
       first_name: '', last_name: '', email: '', phone: '', website: '', github: '', linkedin: '',
-      location: '', country: '', photo: '', languages: [], ...matching,
+      location: '', photo: '', languages: [], ...matching,
     }
   }
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -100,7 +102,7 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
       candidateDetailsApi.save(toInput(candidateDetailsStore.get(), draft)).then(
         (d) => {
           candidateDetailsStore.set(d)
-          setDraft(null)
+          setDraft((prev) => (prev === draft ? null : prev)) // keep changes made while saving
           setError(null)
         },
         (e) => setError(`Could not save: ${describeError(e)}`),
@@ -141,13 +143,23 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
     }
   }
 
+  // Typed freely and saved on blur / Enter / close, so a save never trims what is being typed.
+  const [countryInput, setCountryInput] = useState<string | null>(null)
+  const commitCountry = () => {
+    if (countryInput === null) return
+    if (countryInput.trim() !== shown.country) setDraft({ ...shown, country: countryInput.trim() })
+    setCountryInput(null)
+  }
+
   const close = () => {
+    commitCountry()
     dialogRef.current?.close()
     setOpen(false)
   }
 
   const modeNames = WORK_MODES.filter((m) => shown.work_modes.includes(m.key)).map((m) => m.label)
-  const summary = `Job matching: ${modeNames.join(', ') || 'no work modes'}; career growth ${GROWTH_REACH_LABELS[shown.growth_reach]}`
+  const where = shown.country || 'anywhere in the world'
+  const summary = `Job matching: ${modeNames.join(', ') || 'no work modes'}; career growth ${GROWTH_REACH_LABELS[shown.growth_reach]}; candidates from ${where}`
 
   return (
     <>
@@ -166,14 +178,27 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
             ))}
           </span>
         </span>
-        {rescoreJob && <RefreshCw size={14} className="match-spin" aria-hidden="true" />}
+        <span className="match-chip-place" aria-hidden="true">
+          {shown.country ? (
+            <>
+              <MapPin size={16} />
+              <span className="match-country">{shown.country}</span>
+            </>
+          ) : (
+            <Globe size={16} />
+          )}
+        </span>
+        {rescoreJob &&<RefreshCw size={14} className="match-spin" aria-hidden="true" />}
       </button>
 
       {open && (
         <dialog
           ref={dialogRef}
           className="company-dialog match-dialog"
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            commitCountry()
+            setOpen(false)
+          }}
           onClick={(e) => e.target === dialogRef.current && close()}
           aria-labelledby="match-dialog-title"
         >
@@ -230,7 +255,33 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
               </div>
             </div>
 
-            <p className="match-hint">Applies to newly scored jobs. Unselected work modes score 0.</p>
+            <div className="match-place">
+              <span id="match-place-label" className="match-head">Candidate location</span>
+              <div className="match-place-row">
+                {shown.country || countryInput ? <MapPin size={18} aria-hidden="true" /> : <Globe size={18} aria-hidden="true" />}
+                <input
+                  value={countryInput ?? shown.country}
+                  onChange={(e) => setCountryInput(e.target.value)}
+                  onBlur={commitCountry}
+                  onKeyDown={(e) => e.key === 'Enter' && commitCountry()}
+                  placeholder="Anywhere in the world"
+                  aria-labelledby="match-place-label"
+                />
+                {shown.country && countryInput === null && (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={() => setDraft({ ...shown, country: '' })}
+                  >
+                    Anywhere
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <p className="match-hint">
+              Applies to newly scored jobs. Unselected work modes, and jobs that only hire outside your country, score 0.
+            </p>
 
             {(pending || rescoreJob) && (
               <button type="button" className="match-rescore" onClick={() => void rescore()} disabled={!!rescoreJob || !!draft}>
