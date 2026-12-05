@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 import { Eye, EyeOff, LockKeyhole, Sparkles, Workflow } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
 import { type AuthState, authApi } from './api.ts'
@@ -27,6 +27,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   return <SignIn state={state} onSignedIn={setState} />
 }
 
+/** Matches the desktop breakpoint in auth.css: the bird gets bigger there. */
+const wideQuery = '(min-width: 860px)'
+function subscribeWide(cb: () => void) {
+  const mq = window.matchMedia(wideQuery)
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+const isWide = () => window.matchMedia(wideQuery).matches
+
 function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthState) => void }) {
   // Self-hosted with no account yet, only creating it makes sense; managed, either.
   const [register, setRegister] = useState(state.setup)
@@ -35,6 +44,7 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const wide = useSyncExternalStore(subscribeWide, isWide)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -58,12 +68,8 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
   return (
     <main className="auth">
       <aside className="auth-brand">
-        <div className="auth-brand-mark">
-          <Magpie head size={30} />
-          <span>Pica</span>
-        </div>
         <div className="auth-brand-stage" aria-hidden="true">
-          <Magpie size={184} />
+          <Magpie size={wide ? 184 : 96} />
         </div>
         <div className="auth-brand-copy">
           <h2>

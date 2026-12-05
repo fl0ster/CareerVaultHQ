@@ -26,50 +26,42 @@
   isolation: isolate;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 16px;
-  padding: 20px 20px 24px;
+  padding: 24px 20px 24px;
+  text-align: center;
   color: var(--tip-fg);
   background: var(--tip-bg);
+}
 
-  /* Golden-hour rings rising behind the bird */
+/* The bird on its disc, with golden-hour rings centred on it */
+.auth-brand-stage {
+  --ring-gap: 26px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 136px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--stage);
+
   &::before {
     content: '';
     position: absolute;
     z-index: -1;
-    right: -90px;
-    top: -110px;
-    width: 300px;
+    top: 50%;
+    left: 50%;
+    width: 900px;
     aspect-ratio: 1;
+    translate: -50% -50%;
     border-radius: 50%;
+    /* Rings start just outside the disc, so the first one never cuts through it */
     background: repeating-radial-gradient(
       circle,
-      transparent 0 34px,
-      rgba(207, 200, 234, 0.07) 34px 35px
+      transparent 0 calc(var(--ring-gap) - 1px),
+      rgba(207, 200, 234, 0.08) calc(var(--ring-gap) - 1px) var(--ring-gap)
     );
   }
-}
-
-.auth-brand-mark {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--heading);
-  font-size: 22px;
-  font-weight: 760;
-  letter-spacing: -0.03em;
-  color: var(--tip-strong);
-
-  .magpie-head {
-    box-sizing: content-box;
-    padding: 6px 7px;
-    border-radius: 50%;
-    background: var(--stage);
-  }
-}
-
-/* The full bird only shows when there is room for it */
-.auth-brand-stage {
-  display: none;
 }
 
 .auth-brand-copy {
@@ -248,32 +240,15 @@
   }
 
   .auth-brand {
-    justify-content: space-between;
-    gap: 32px;
-    padding: 40px 48px 48px;
-
-    &::before {
-      right: auto;
-      left: 50%;
-      top: 44%;
-      width: 640px;
-      translate: -50% -50%;
-      background: repeating-radial-gradient(
-        circle,
-        transparent 0 52px,
-        rgba(207, 200, 234, 0.08) 52px 53px
-      );
-    }
+    justify-content: center;
+    gap: 56px;
+    padding: 48px;
+    text-align: left;
   }
 
   .auth-brand-stage {
-    display: grid;
-    place-items: center;
-    align-self: center;
-    width: 248px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--stage);
+    --ring-gap: 44px;
+    width: 264px;
   }
 
   .auth-brand-copy {
@@ -318,7 +293,7 @@
 
 @media (min-width: 1280px) {
   .auth-brand {
-    padding: 48px 72px 64px;
+    padding: 64px 72px;
   }
 
   .auth-brand-stage {
