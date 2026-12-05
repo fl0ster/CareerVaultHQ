@@ -51,8 +51,10 @@ function current(details: CandidateDetails | null | undefined): Matching {
 const settingsKey = (m: Matching) =>
   `${m.growth_reach}|${[...m.work_modes].sort().join(',')}|${m.country.trim().toLowerCase()}`
 
-function toInput(details: CandidateDetails | null | undefined, matching: Matching): CandidateDetailsInput {
-  if (!details) {
+/** The full PUT body: the saved details with `matching` applied. Blank fields only when nothing
+ * was saved yet (`null`); never called before the details are loaded, or it would wipe them. */
+function toInput(details: CandidateDetails | null, matching: Matching): CandidateDetailsInput {
+  if (details === null) {
     return {
       first_name: '', last_name: '', email: '', phone: '', website: '', github: '', linkedin: '',
       location: '', photo: '', languages: [], ...matching,
@@ -99,7 +101,12 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
   useEffect(() => {
     if (!draft) return
     const timer = window.setTimeout(() => {
-      candidateDetailsApi.save(toInput(candidateDetailsStore.get(), draft)).then(
+      const loaded = candidateDetailsStore.get()
+      if (loaded === undefined) {
+        setError('Could not save: the personal details are not loaded yet.')
+        return
+      }
+      candidateDetailsApi.save(toInput(loaded, draft)).then(
         (d) => {
           candidateDetailsStore.set(d)
           setDraft((prev) => (prev === draft ? null : prev)) // keep changes made while saving
@@ -163,7 +170,15 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
 
   return (
     <>
-      <button type="button" className="match-chip" onClick={() => setOpen(true)} title={summary} aria-label={summary}>
+      <button
+        type="button"
+        className="match-chip"
+        onClick={() => setOpen(true)}
+        // Saving needs the loaded details (the PUT replaces all of them).
+        disabled={details === undefined}
+        title={details === undefined ? (error ?? 'Loading…') : summary}
+        aria-label={details === undefined ? (error ?? 'Job matching: loading') : summary}
+      >
         <span className="match-chip-modes" aria-hidden="true">
           {WORK_MODES.map((m) => {
             const Icon = MODE_ICONS[m.key]
