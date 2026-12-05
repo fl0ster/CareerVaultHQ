@@ -247,6 +247,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const pollingRef = useRef(false)
   /** Jobs re-scored here, pinned to the section they were in so they do not move. */
   const pinnedRef = useRef(new Map<number, Section>())
+  /** Jobs being re-scored with new matching settings: hidden from the inbox until the reload
+   * that follows brings their new scores. */
+  const [rescoring, setRescoring] = useState<ReadonlySet<number> | null>(null)
 
   useEffect(() => {
     inboxRef.current = inbox
@@ -402,6 +405,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
    * misses them): load everything again. */
   const reload = useCallback(() => {
     reset()
+    setRescoring(null)
     void poll()
     notifyJobsChanged()
   }, [reset, poll])
@@ -665,8 +669,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const feedState = useFeed()
 
   const searching = search !== ''
+  const shownInbox = rescoring ? inbox.filter((j) => !rescoring.has(j.id)) : inbox
   const inboxIds = new Set(inbox.map((j) => j.id))
-  const ordered = searching ? (results ?? []) : [...inbox, ...feed]
+  const ordered = searching ? (results ?? []) : [...shownInbox, ...feed]
   const orderedIds = new Set(ordered.map((j) => j.id))
   // Shown in place at the top of the list until the scored row arrives from the API.
   const shownProcessing = searching ? [] : processing.filter((p) => !orderedIds.has(p.jobId))
@@ -675,7 +680,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     profileId !== undefined && inbox.length === 0 && feed.length === 0 && !hasMore && shownProcessing.length === 0
 
   // The inbox gets its own section; swipe mode keeps it while a decision can still be undone.
-  const showInbox = !searching && (inbox.length > 0 || (inboxMode === 'swipe' && history.length > 0))
+  const showInbox = !searching && (shownInbox.length > 0 || (inboxMode === 'swipe' && history.length > 0))
   const renderRow = (job: EvaluatedJob, inInbox: boolean) => (
     <JobRow
       key={job.id}
@@ -733,7 +738,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
-          <MatchingSettings onRescored={reload} />
+          <MatchingSettings onRescoreStart={(ids) => setRescoring(new Set(ids))} onRescored={reload} />
         </div>
         </div>
 
@@ -766,7 +771,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
               <section className="job-inbox" aria-labelledby="job-inbox-heading">
                 <div className="job-inbox-head">
                   <h2 id="job-inbox-heading" className="job-inbox-title">
-                    To decide <span className="job-inbox-count">{inbox.length}</span>
+                    To decide <span className="job-inbox-count">{shownInbox.length}</span>
                   </h2>
                   <div className="segmented" role="group" aria-label="Show jobs to decide as">
                     {INBOX_MODES.map((m) => (
@@ -784,7 +789,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                 </div>
                 {inboxMode === 'swipe' ? (
                   <SwipeDeck
-                    jobs={inbox}
+                    jobs={shownInbox}
                     busy={busy}
                     errors={rowErrors}
                     canUndo={history.length > 0}
@@ -797,7 +802,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                     onOpenCompany={setCompanyId}
                   />
                 ) : (
-                  <ul className="job-list">{inbox.map((job) => renderRow(job, true))}</ul>
+                  <ul className="job-list">{shownInbox.map((job) => renderRow(job, true))}</ul>
                 )}
               </section>
             )}

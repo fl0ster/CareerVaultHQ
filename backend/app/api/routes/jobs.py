@@ -67,7 +67,7 @@ from app.services.evaluations import newest_evaluations
 from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured, OpenRouterService, get_openrouter
 from app.services.relevance import relevance
 from app.services.score_explanation import explain_evaluation
-from app.tasks.evaluate import rescore_parse_results, rescore_recent_jobs
+from app.tasks.evaluate import recent_scored, rescore_parse_results, rescore_recent_jobs
 
 log = logging.getLogger(__name__)
 
@@ -551,10 +551,13 @@ def clear_decision(
 class RescoreRecentOut(BaseModel):
     rq_job_id: str
     """RQ job re-scoring the newest jobs; the Jobs tab reloads once the queue finishes it."""
+    job_ids: list[int]
+    """The jobs it re-scores, newest first: the Jobs tab hides those still undecided until then."""
 
 
 @router.post("/rescore-recent", response_model=RescoreRecentOut, status_code=status.HTTP_202_ACCEPTED)
 def rescore_recent(
+    session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> RescoreRecentOut:
@@ -572,7 +575,8 @@ def rescore_recent(
     except Exception as exc:
         log.exception("Could not enqueue re-scoring of the newest jobs")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "queue unavailable") from exc
-    return RescoreRecentOut(rq_job_id=rq_job.id)
+    job_ids = list(session.scalars(recent_scored().with_only_columns(JobParseResult.job_id)))
+    return RescoreRecentOut(rq_job_id=rq_job.id, job_ids=job_ids)
 
 
 class RescoreOut(BaseModel):

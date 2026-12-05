@@ -56,7 +56,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from careervault_jobparse.text.work_mode import WORK_MODES
-from sqlalchemy import delete, or_, select
+from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -485,6 +485,17 @@ def _rescore_in_place(
     return outcome
 
 
+def recent_scored(limit: int = RESCORE_RECENT_LIMIT) -> Select[tuple[JobParseResult]]:
+    """The parse results of the ``limit`` newest jobs scored at all, newest job first: the jobs
+    ``rescore_recent_jobs`` re-scores."""
+    return (
+        select(JobParseResult)
+        .where(JobParseResult.id.in_(select(JobEvaluation.job_parse_result_id)))
+        .order_by(JobParseResult.job_id.desc())
+        .limit(limit)
+    )
+
+
 def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
     """Re-score the ``limit`` newest scored jobs with the current job-matching settings, on the
     user's request (``POST /api/jobs/rescore-recent``).
@@ -498,14 +509,7 @@ def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
         profile = _current_profile(session)
         prefs = candidate_preferences(session)
         service = OpenRouterService(session)
-        recent = list(
-            session.scalars(
-                select(JobParseResult)
-                .where(JobParseResult.id.in_(select(JobEvaluation.job_parse_result_id)))
-                .order_by(JobParseResult.job_id.desc())
-                .limit(limit)
-            )
-        )
+        recent = list(session.scalars(recent_scored(limit)))
         counts = {"evaluated": 0, "cached": 0, "unchanged": 0, "failed": 0}
         for parsed in recent:
             evaluation = session.scalar(
