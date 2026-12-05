@@ -63,6 +63,175 @@
   }
 }
 
+/* Job-matching settings: icons next to the search, a popup to change them. */
+.match-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.match-chip-modes,
+.match-chip-growth {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.match-chip-modes {
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+
+  .on {
+    color: var(--accent);
+  }
+  .off {
+    opacity: 0.3;
+  }
+}
+
+.match-chip-growth {
+  color: var(--accent);
+}
+
+.match-pips {
+  display: inline-flex;
+  gap: 2px;
+
+  span {
+    width: 4px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+  .on {
+    background: var(--accent);
+  }
+}
+
+@keyframes match-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.match-spin {
+  animation: match-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-spin {
+    animation: none;
+  }
+}
+
+.match-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.match-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 16px;
+}
+
+.match-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.match-growth,
+.match-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.match-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-h);
+}
+
+.match-value {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.match-growth input[type='range'] {
+  width: 100%;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+}
+
+.match-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text);
+
+  > span:last-child {
+    text-align: right;
+  }
+}
+
+.match-modes-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.match-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-h);
+  cursor: pointer;
+
+  input {
+    width: auto;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+
+.match-rescore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
 /* Shown only when the job feed or the last sync has a problem. */
 .feed-issue {
   margin: 8px 0 12px;

@@ -450,3 +450,10 @@ def test_rescore_enqueues_outdated_job(client, db_session, fake_queue):
     assert client.post(f"/api/jobs/{first.job_id}/rescore").status_code == 409
     assert client.post("/api/jobs/99999/rescore").status_code == 404
     assert len(_rescore_jobs(fake_queue)) == 1
+
+
+def test_rescore_recent_enqueues_the_task(client, fake_queue):
+    res = client.post("/api/jobs/rescore-recent")
+    assert res.status_code == 202
+    (rq_job,) = [j for j in fake_queue.jobs if j.func_name.endswith("rescore_recent_jobs")]
+    assert res.json()["rq_job_id"] == rq_job.id

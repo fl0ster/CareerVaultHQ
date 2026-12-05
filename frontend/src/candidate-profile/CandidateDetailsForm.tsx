@@ -1,12 +1,11 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
 import { ImageUp, Trash2, UserRound } from 'lucide-react'
-import { WORK_MODES, type WorkMode } from '../applications/api.ts'
+import { WORK_MODES } from '../applications/api.ts'
 import {
   type CandidateDetails,
   type CandidateDetailsInput,
   candidateDetailsApi,
   DEFAULT_GROWTH_REACH,
-  GROWTH_REACH_LABELS,
   type LanguageEntry,
 } from './api.ts'
 import { candidateDetailsStore } from './store.ts'
@@ -102,13 +101,6 @@ export default function CandidateDetailsForm() {
       'languages',
       draft.languages.map((l, i) => (i === index ? { ...l, ...patch } : l)),
     )
-
-  const toggleWorkMode = (mode: WorkMode, on: boolean) => {
-    const modes = new Set(draft.work_modes)
-    if (on) modes.add(mode)
-    else modes.delete(mode)
-    set('work_modes', WORK_MODES.map((m) => m.key).filter((m) => modes.has(m)))
-  }
 
   const pickPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -235,58 +227,6 @@ export default function CandidateDetailsForm() {
           </span>
         </label>
       </div>
-
-      <fieldset className="cd-fieldset cd-matching">
-        <legend>Job matching</legend>
-        <p className="cd-field-hint">
-          Not printed on the CV. Applies to jobs scored from now on; existing scores are kept.
-        </p>
-        <label className="cd-growth">
-          <span className="cd-growth-head">
-            Career growth
-            <output className="cd-growth-value" htmlFor="cd-growth-range">
-              {GROWTH_REACH_LABELS[draft.growth_reach]}
-            </output>
-          </span>
-          <input
-            id="cd-growth-range"
-            type="range"
-            min={0}
-            max={GROWTH_REACH_LABELS.length - 1}
-            step={1}
-            value={draft.growth_reach}
-            onChange={(e) => set('growth_reach', Number(e.target.value))}
-            aria-valuetext={GROWTH_REACH_LABELS[draft.growth_reach]}
-            aria-describedby="cd-growth-hint"
-          />
-          <span className="cd-growth-ends" aria-hidden="true">
-            <span>Roles for my current skills</span>
-            <span>Roles my experience transfers to</span>
-          </span>
-          <span id="cd-growth-hint" className="cd-field-hint">
-            Left: only roles that match your skillset exactly. Right: also roles where your experience
-            transfers or the missing skills could be picked up quickly.
-          </span>
-        </label>
-        <div className="cd-work-modes" role="group" aria-labelledby="cd-work-modes-label" aria-describedby="cd-work-modes-hint">
-          <span id="cd-work-modes-label" className="cd-growth-head">Work modes</span>
-          <div className="cd-work-modes-options">
-            {WORK_MODES.map((m) => (
-              <label key={m.key} className="cd-check">
-                <input
-                  type="checkbox"
-                  checked={draft.work_modes.includes(m.key)}
-                  onChange={(e) => toggleWorkMode(m.key, e.target.checked)}
-                />
-                {m.label}
-              </label>
-            ))}
-          </div>
-          <span id="cd-work-modes-hint" className="cd-field-hint">
-            Jobs with an unchecked work mode are scored 0. Jobs that don't state one are still scored.
-          </span>
-        </div>
-      </fieldset>
 
       <fieldset className="cd-fieldset">
         <legend>Languages</legend>
