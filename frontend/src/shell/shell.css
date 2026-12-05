@@ -805,6 +805,18 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 }
 
+/* Sign out sits at the far end of the tab row, looking like a tab. */
+.settings-signout {
+  margin-left: auto;
+  width: auto;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .settings-tab-indicator {
   position: absolute;
   bottom: 0;
