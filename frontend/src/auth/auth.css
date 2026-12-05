@@ -1,32 +1,306 @@
-/* The sign-in screen (AuthGate). Inputs, labels, buttons and .error are the shared ones (App.css). */
+/*
+ * The sign-in screen (AuthGate). Inputs, labels, buttons and .error are the shared ones (App.css).
+ * Desktop: an ink brand panel beside the form. Mobile: the panel shrinks to a band above it.
+ * Flat by rule: depth only from tone steps, no shadows.
+ */
 .auth {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
-  place-items: center;
-  padding: 24px;
+  grid-template-rows: auto 1fr;
   background: var(--canvas);
 }
 
-.auth-card {
-  width: min(100%, 360px);
+/* The server-down message, alone in the middle */
+.auth-solo {
+  grid-template-rows: none;
+  place-items: center;
+  padding: 24px;
+}
+
+/* ---------------- Brand panel ---------------- */
+
+.auth-brand {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 28px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-md);
+  align-items: center;
+  gap: 16px;
+  padding: 24px 20px 24px;
+  text-align: center;
+  color: var(--tip-fg);
+  background: var(--tip-bg);
+}
+
+/* The bird on its disc, with golden-hour rings centred on it */
+.auth-brand-stage {
+  --ring-gap: 26px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 136px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--stage);
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 50%;
+    width: 900px;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    /* Rings start just outside the disc, so the first one never cuts through it */
+    background: repeating-radial-gradient(
+      circle,
+      transparent 0 calc(var(--ring-gap) - 1px),
+      rgba(207, 200, 234, 0.08) calc(var(--ring-gap) - 1px) var(--ring-gap)
+    );
+  }
+}
+
+.auth-brand-copy {
+  h2 {
+    margin: 0;
+    font-family: var(--heading);
+    font-size: 24px;
+    font-weight: 720;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--tip-strong);
+    text-wrap: balance;
+
+    em {
+      font-style: normal;
+      color: var(--tip-action);
+    }
+  }
+
+  ul {
+    display: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+/* ---------------- Form ---------------- */
+
+.auth-panel {
+  display: grid;
+  place-items: start center;
+  padding: 28px 20px 40px;
+}
+
+.auth-card {
+  width: min(100%, 400px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: auth-rise var(--t-slow) var(--ease-out) both;
+
+  header {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
 
   h1 {
     margin: 0;
-    font-size: 22px;
+    font-family: var(--heading);
+    font-size: 30px;
+    font-weight: 760;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
     color: var(--text-h);
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--text-h);
+  }
+
+  /* Taller fields: easier to hit with a thumb */
+  input:not([type='checkbox'], [type='radio']) {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 15px;
+  }
+
+  .error {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: var(--r-sm);
+    background: var(--danger-bg);
   }
 }
 
 .auth-note {
   margin: 0;
+  font-size: 15px;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.auth-password {
+  position: relative;
+  display: block;
+
+  input:not([type='checkbox'], [type='radio']) {
+    padding-right: 46px;
+  }
+}
+
+.auth-reveal {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+
+  &:hover:not(:disabled) {
+    color: var(--accent);
+    background: var(--hover-tint);
+    border-color: transparent;
+  }
+  &:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.auth-hint {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.auth-submit {
+  margin-top: 4px;
+  padding: 12px 18px;
+  font-size: 15px;
+}
+
+.auth-switch {
+  margin: 4px 0 0;
+  text-align: center;
   font-size: 14px;
   color: var(--text);
+}
+
+.auth-link {
+  width: auto;
+  padding: 2px 4px;
+  font-size: inherit;
+  color: var(--accent);
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 3px;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+    text-decoration-color: currentColor;
+  }
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card {
+    animation: none;
+  }
+}
+
+/* ---------------- Desktop: side by side ---------------- */
+
+@media (min-width: 860px) {
+  .auth {
+    grid-template-rows: none;
+    grid-template-columns: minmax(380px, 5fr) 6fr;
+  }
+
+  .auth-brand {
+    justify-content: center;
+    gap: 56px;
+    padding: 48px;
+    text-align: left;
+  }
+
+  .auth-brand-stage {
+    --ring-gap: 44px;
+    width: 264px;
+  }
+
+  .auth-brand-copy {
+    max-width: 440px;
+
+    h2 {
+      font-size: 36px;
+    }
+
+    ul {
+      display: grid;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+
+      svg {
+        flex: none;
+        box-sizing: content-box;
+        padding: 7px;
+        border-radius: 50%;
+        color: var(--tip-strong);
+        background: rgba(207, 200, 234, 0.12);
+      }
+    }
+  }
+
+  .auth-panel {
+    place-items: center;
+    padding: 48px;
+  }
+
+  .auth-card h1 {
+    font-size: 36px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .auth-brand {
+    padding: 64px 72px;
+  }
+
+  .auth-brand-stage {
+    width: 288px;
+  }
+
+  .auth-brand-copy h2 {
+    font-size: 42px;
+  }
 }
