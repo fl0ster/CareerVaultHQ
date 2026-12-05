@@ -110,11 +110,3 @@
 # Pick the core technologies highlighted in the CV header.
 # kind: chat | used in: app.tasks.cv.generate
 # cv_core_tech = "openai/gpt-4o-mini"
-
-# Ad-hoc chat request through the API; the request may name its own model and source.
-# kind: chat | used in: app.api.routes.openrouter
-# playground_chat = "openai/gpt-4o-mini"
-
-# Ad-hoc decision request through the API; the request may name its own model and source.
-# kind: decision | used in: app.api.routes.openrouter
-# playground_decide = "typesafe/jev-1.14"

@@ -7,24 +7,23 @@
 3. Download ``GET /api/cv/{id}/pdf`` (or the source at ``GET /api/cv/{id}/tex``).
 
 ``GET /api/cv`` lists every generated CV newest first with the job it was made for;
-``?job_id=`` narrows it to one job. ``DELETE /api/cv/{id}`` removes the row and its files.
+``?job_id=`` narrows it to one job.
 
 A CV regenerated with the user's edits (``POST /api/applications/{id}/cv``) has a ``base``:
 the CV the edits were applied to, without any LLM call (``app.tasks.cv.generate.apply_overrides``).
-Its pipeline is the base's, and the base cannot be deleted while such a CV exists.
+Its pipeline is the base's.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-import shutil
 import uuid
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from rq import Queue
@@ -39,7 +38,7 @@ from app.models import Application, CandidateDetails, Company, GeneratedCV, Job,
 from app.queue import get_queue
 from app.services.applications import TAILOR_FAILED, TAILOR_QUEUED, store_tailored
 from app.tasks.cv import generate_cv
-from app.tasks.cv.generate import TAILOR_TIMEOUT, CvGenerationError, check_details, cv_dir, tailor_moved_role
+from app.tasks.cv.generate import TAILOR_TIMEOUT, CvGenerationError, check_details, tailor_moved_role
 
 log = logging.getLogger(__name__)
 
@@ -514,25 +513,3 @@ def get_pipeline(cv_id: int, session: Annotated[Session, Depends(get_session)]) 
     for a CV with the user's edits applied, what it did for the base."""
     cv = _get_or_404(session, cv_id)
     return (cv.base.pipeline if cv.base is not None else cv.pipeline) or {}
-
-
-@router.delete("/{cv_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_cv(
-    cv_id: int,
-    session: Annotated[Session, Depends(get_session)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> Response:
-    """Delete the generated CV and its files (``409`` while it is still being generated, or
-    while CVs with the user's edits applied to it exist)."""
-    cv = _get_or_404(session, cv_id)
-    if cv.status in (GeneratedCV.STATUS_QUEUED, GeneratedCV.STATUS_RUNNING):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"generation is {cv.status}")
-    edited = session.scalar(select(func.count()).where(GeneratedCV.base_cv_id == cv.id)) or 0
-    if edited:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{edited} edited CV(s) are built on this one; delete them first")
-    folder = cv_dir(settings, cv.id)
-    if folder.is_dir() and folder.is_relative_to(settings.cv_root.resolve()):
-        shutil.rmtree(folder, ignore_errors=True)
-    session.delete(cv)
-    session.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

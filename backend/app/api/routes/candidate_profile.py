@@ -20,7 +20,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict
 from rq import Queue
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -71,19 +70,6 @@ def enqueue_evaluation(queue: Queue, settings: Settings, profile: CandidateProfi
     return job.id
 
 
-def _get_or_404(session: Session, profile_id: int) -> CandidateProfile:
-    profile = session.get(CandidateProfile, profile_id)
-    if profile is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown candidate profile")
-    return profile
-
-
-@router.get("", response_model=list[CandidateProfileOut])
-def list_profiles(session: Annotated[Session, Depends(get_session)]) -> list[CandidateProfile]:
-    """All profiles, newest first."""
-    return list(session.scalars(select(CandidateProfile).order_by(CandidateProfile.id.desc())).all())
-
-
 @router.get("/latest", response_model=CandidateProfileOut | None)
 def latest_profile(
     session: Annotated[Session, Depends(get_session)],
@@ -103,8 +89,3 @@ def latest_profile(
     if created and profile is not None:
         enqueue_evaluation(queue, settings, profile)
     return profile
-
-
-@router.get("/{profile_id}", response_model=CandidateProfileOut)
-def get_profile(profile_id: int, session: Annotated[Session, Depends(get_session)]) -> CandidateProfile:
-    return _get_or_404(session, profile_id)

@@ -91,23 +91,6 @@ export type EvaluatedJobDetail = Omit<EvaluatedJob, 'evaluation'> & {
   evaluation: JobEvaluation | null
 }
 
-export type JobPage = {
-  items: EvaluatedJob[]
-  total: number
-  offset: number
-  limit: number
-  has_more: boolean
-  candidate_profile_id: number | null
-}
-
-export type JobSortOrder = 'newest' | 'match'
-
-export type ListJobsParams = {
-  offset: number
-  limit: number
-  sort: JobSortOrder
-}
-
 /** Highlighted on the jobs list (strictly above the relevance threshold). */
 export function isHighlighted(evaluation: Pick<JobEvaluation, 'relevance'>): boolean {
   return evaluation.relevance > 0
@@ -180,10 +163,6 @@ export const jobsApi = {
       body: JSON.stringify(input),
     }).then((r) => parse<ManualJobStatus>(r)),
   manualStatus: (jobId: number) => fetch(`${API}/manual/${jobId}`).then((r) => parse<ManualJobStatus>(r)),
-  list: ({ offset, limit, sort }: ListJobsParams) => {
-    const params = new URLSearchParams({ offset: String(offset), limit: String(limit), sort })
-    return fetch(`${API}?${params}`).then((r) => parse<JobPage>(r))
-  },
   inbox: (signal?: AbortSignal) => fetch(`${API}/inbox`, { signal }).then((r) => parse<JobInbox>(r)),
   feed: ({ before, scored_after, limit, q }: FeedParams, signal?: AbortSignal) => {
     const params = new URLSearchParams()

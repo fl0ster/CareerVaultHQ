@@ -10,6 +10,7 @@ from app.api.routes.cv import check_cv_inputs
 from app.models import Application, WorkHistoryEntry
 from app.services.candidate_profile import _work_history_payload
 from app.tasks.cv.generate import load_roles
+from tests.conftest import work_history_entry
 from tests.test_applications_api import BASE, _new_application
 
 START = date.today() + timedelta(days=30)
@@ -32,7 +33,7 @@ def test_accepting_an_offer_adds_a_pending_work_history_entry(client, db_session
     assert body["start_date"] == START.isoformat()
     assert [e["status"]["key"] for e in body["events"]][-2:] == ["OFFER", "ACCEPTED"]
 
-    entry = client.get(f"/api/work-history/{body['work_history_id']}").json()
+    entry = work_history_entry(client, body["work_history_id"])
     assert entry["application_id"] == app_id
     assert entry["pending"] is True
     assert entry["prefill_state"] == "queued"
@@ -103,7 +104,7 @@ def test_removing_accepted_undoes_the_acceptance(client, db_session):
 
     body = client.delete(f"{BASE}/{app_id}/events/{accepted_id}").json()
     assert body["status"]["key"] == "OFFER" and body["work_history_id"] is None
-    assert client.get(f"/api/work-history/{entry_id}").status_code == 404
+    assert work_history_entry(client, entry_id) is None
     # It can be accepted again.
     assert client.post(f"{BASE}/{app_id}/accept", json={"start_date": START.isoformat()}).status_code == 200
 
@@ -112,7 +113,7 @@ def test_deleting_the_application_keeps_the_entry(client, db_session):
     app_id = _offer(client, db_session)
     entry_id = client.post(f"{BASE}/{app_id}/accept", json={"start_date": START.isoformat()}).json()["work_history_id"]
     assert client.delete(f"{BASE}/{app_id}").status_code == 204
-    entry = client.get(f"/api/work-history/{entry_id}").json()
+    entry = work_history_entry(client, entry_id)
     assert entry["application_id"] is None
 
 

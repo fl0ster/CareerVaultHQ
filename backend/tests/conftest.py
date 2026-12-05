@@ -178,3 +178,8 @@ def sign_up(username: str) -> TestClient:
     res = browser.post("/api/auth/register", json={"username": username, "password": "correct horse"})
     assert res.status_code == 201, res.text
     return browser
+
+
+def work_history_entry(client: TestClient, entry_id: int) -> dict | None:
+    """The entry with ``entry_id`` as ``GET /api/work-history`` lists it, ``None`` when absent."""
+    return next((e for e in client.get("/api/work-history").json() if e["id"] == entry_id), None)

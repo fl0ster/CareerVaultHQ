@@ -394,7 +394,7 @@ def _query():
     return select(Application).options(
         joinedload(Application.job_parse_result).joinedload(JobParseResult.job).joinedload(Job.source),
         joinedload(Application.job_parse_result).joinedload(JobParseResult.company),
-        joinedload(Application.generated_cv),
+        joinedload(Application.generated_cv).options(BASE_CV_LOAD),
         selectinload(Application.events).joinedload(ApplicationEvent.status),
         selectinload(Application.work_entry),
     )
@@ -426,18 +426,6 @@ def _reject_fixed_status(key: str) -> None:
         reject_offer_decision(key)
     except EventRejected as exc:
         raise _http_error(exc) from exc
-
-
-def _cv_with_job(session: Session, cv_id: int) -> GeneratedCV:
-    return session.scalar(
-        select(GeneratedCV)
-        .where(GeneratedCV.id == cv_id)
-        .options(
-            joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.job).joinedload(Job.source),
-            joinedload(GeneratedCV.job_parse_result).joinedload(JobParseResult.company),
-            BASE_CV_LOAD,
-        )
-    )
 
 
 def _event_out(e: ApplicationEvent) -> EventOut:
@@ -538,11 +526,10 @@ def _to_out(
     job = parsed.job
     current = application.current_event
     cv = None
-    if application.generated_cv_id is not None:
-        cv_row = _cv_with_job(session, application.generated_cv_id)
-        if cv_row is not None:
-            reconcile_cv(session, queue, cv_row)
-            cv = cv_out(cv_row, request)
+    # Loaded by ``_query()``; its job is the application's own, already in the session.
+    if (cv_row := application.generated_cv) is not None:
+        reconcile_cv(session, queue, cv_row)
+        cv = cv_out(cv_row, request)
     reconcile_tailoring(session, queue, application)
     reconcile_career_growth(session, queue, application)
     match = match_technologies(parsed.technologies, history.tech) if parsed.technologies is not None else None
@@ -691,6 +678,7 @@ def list_applications(
     """Applications newest first (by creation); ``status`` keeps those whose current state matches,
     ``exclude_status`` (comma-separated) drops those in any of the listed states,
     ``q`` those whose job title or company name contains it (case-insensitive)."""
+    # shortcut: filters and pages in Python over every application; move to SQL if users keep thousands.
     applications = session.scalars(_query().order_by(Application.id.desc())).unique().all()
     if status_key:
         key = status_key.upper()

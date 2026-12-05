@@ -296,24 +296,6 @@ CV_CORE_TECH = ChatCall(
     used_in="app.tasks.cv.generate",
 )
 
-# --- API playground (POST /api/openrouter/chat|decide) -------------------------------------
-
-PLAYGROUND_CHAT = ChatCall(
-    key="playground_chat",
-    source="api.openrouter.chat",
-    model=DEFAULT_CHAT_MODEL,
-    purpose="Ad-hoc chat request through the API; the request may name its own model and source.",
-    used_in="app.api.routes.openrouter",
-)
-
-PLAYGROUND_DECIDE = DecisionCall(
-    key="playground_decide",
-    source="api.openrouter.decide",
-    model=DEFAULT_DECISION_MODEL,
-    purpose="Ad-hoc decision request through the API; the request may name its own model and source.",
-    used_in="app.api.routes.openrouter",
-)
-
 ALL_CALLS: tuple[LlmCall, ...] = (
     CANDIDATE_PROFILE,
     INTERVIEW_STEPS_PRESENCE,
@@ -339,8 +321,6 @@ ALL_CALLS: tuple[LlmCall, ...] = (
     CV_SUMMARY,
     CV_ROLE,
     CV_CORE_TECH,
-    PLAYGROUND_CHAT,
-    PLAYGROUND_DECIDE,
 )
 
 CALLS_BY_KEY: dict[str, LlmCall] = {call.key: call for call in ALL_CALLS}
