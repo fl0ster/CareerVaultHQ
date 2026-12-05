@@ -262,22 +262,17 @@ def _evaluated_query() -> Select:
     since, so restricting to it would hide every other job until it is re-scored. Taking
     the newest evaluation keeps them listed with their previous score; evaluations against
     the latest profile are always the newest ones where they exist.
+
+    The newest ids come from one uncorrelated subquery: a correlated "no newer evaluation"
+    check let SQLite walk the tenant_id index once per evaluation, quadratic in their number.
     """
     newer = aliased(JobEvaluation)
+    newest_ids = select(func.max(newer.id)).group_by(newer.job_parse_result_id)
     return (
         select(Job, JobParseResult, JobEvaluation)
         .join(JobParseResult, JobParseResult.job_id == Job.id)
         .join(JobEvaluation, JobEvaluation.job_parse_result_id == JobParseResult.id)
-        .where(
-            not_(
-                select(newer.id)
-                .where(
-                    newer.job_parse_result_id == JobEvaluation.job_parse_result_id,
-                    newer.id > JobEvaluation.id,
-                )
-                .exists()
-            )
-        )
+        .where(JobEvaluation.id.in_(newest_ids))
         .options(
             joinedload(Job.source),
             joinedload(JobParseResult.company),
