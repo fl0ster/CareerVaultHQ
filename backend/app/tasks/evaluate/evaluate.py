@@ -30,6 +30,10 @@ The entry points:
 * ``rescore_parse_results(ids)`` - like ``evaluate_parse_results`` but on the user's explicit
   request (``POST /api/jobs/{job_id}/rescore``) for a job scored against an outdated
   profile: neither ``MAX_PARSE_AGE`` nor the failure backoff applies.
+* ``rescore_recent_jobs(limit)`` - the newest scored jobs again with the current job-matching
+  settings (``POST /api/jobs/rescore-recent``), updating their rows in place. Each row keeps
+  the scores it had under other settings (``JobEvaluation.score_cache``), so switching the
+  settings back restores them without an OpenRouter call.
 
 Jobs are scored one by one and each result is committed on its own, so a failure (or a
 worker restart) half-way through loses nothing: re-running picks up where it stopped.
@@ -301,6 +305,16 @@ class CandidatePreferences:
     growth_reach: int = DEFAULT_GROWTH_REACH
     work_modes: tuple[str, ...] = WORK_MODES
 
+    @property
+    def key(self) -> str:
+        """The settings the LLM sees (``JobEvaluation.settings_key``); work modes are left out
+        because an excluded job needs no LLM call."""
+        return f"{self.growth_reach}|{self.country.lower()}"
+
+    def excludes(self, parsed: JobParseResult) -> bool:
+        """The job's (known) work mode is not accepted."""
+        return bool(parsed.work_mode) and parsed.work_mode not in self.work_modes
+
 
 def candidate_preferences(session: Session) -> CandidatePreferences:
     """The job-matching settings of the saved ``CandidateDetails``."""
@@ -332,8 +346,9 @@ def evaluate_one(
         "candidate_profile_id": profile.id,
         "growth_reach": prefs.growth_reach,
     }
-    if parsed.work_mode and parsed.work_mode not in prefs.work_modes:
+    if prefs.excludes(parsed):
         return JobEvaluation(**pair, match_probability=0.0, work_mode_excluded=True)
+    pair["settings_key"] = prefs.key
     location_probability = None
     if prefs.country:
         location = service.decide(
@@ -431,6 +446,96 @@ def rescore_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:
         profile = _current_profile(session)
         pending = unevaluated_among(session, profile.id, parse_result_ids, limits=False)
         return _evaluate(session, profile, pending)
+
+
+RESCORE_RECENT_LIMIT = 50
+
+CACHED_FIELDS = ("match_probability", "location_probability", "model", "explanation")
+"""``JobEvaluation`` fields kept per ``settings_key`` in ``JobEvaluation.score_cache``."""
+
+
+def _rescore_in_place(
+    service: OpenRouterService,
+    profile: CandidateProfile,
+    evaluation: JobEvaluation,
+    parsed: JobParseResult,
+    prefs: CandidatePreferences,
+) -> str:
+    """Bring ``evaluation`` in line with ``prefs``: ``"unchanged"``, ``"cached"`` (no call) or
+    ``"evaluated"`` (OpenRouter called). The active LLM score is stashed in ``score_cache`` first."""
+    excluded = prefs.excludes(parsed)
+    if excluded == evaluation.work_mode_excluded and (excluded or evaluation.settings_key == prefs.key):
+        return "unchanged"
+    cache = dict(evaluation.score_cache or {})
+    if evaluation.settings_key is not None and not evaluation.work_mode_excluded:
+        cache[evaluation.settings_key] = {f: getattr(evaluation, f) for f in CACHED_FIELDS}
+    if excluded:
+        values, outcome = {"match_probability": 0.0}, "cached"  # the other fields become None
+    elif prefs.key in cache:
+        values, outcome = cache[prefs.key], "cached"
+    else:
+        fresh = evaluate_one(service, profile, parsed, prefs)
+        values, outcome = {f: getattr(fresh, f) for f in CACHED_FIELDS}, "evaluated"
+    for field in CACHED_FIELDS:
+        setattr(evaluation, field, values.get(field))
+    evaluation.work_mode_excluded = excluded
+    evaluation.settings_key = None if excluded else prefs.key
+    evaluation.growth_reach = prefs.growth_reach
+    evaluation.score_cache = cache  # a new dict, so SQLAlchemy sees the change
+    return outcome
+
+
+def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
+    """Re-score the ``limit`` newest scored jobs with the current job-matching settings, on the
+    user's request (``POST /api/jobs/rescore-recent``).
+
+    Jobs without a score against the latest profile are scored as usual. The others are
+    updated in place (applications keep pointing at the row); a score made earlier with the
+    same settings is restored from ``score_cache`` without an OpenRouter call, and so is a
+    work-mode exclusion. Returns ``{"candidate_profile_id", "evaluated", "cached",
+    "unchanged", "failed"}``; ``evaluated`` counts the jobs that needed OpenRouter."""
+    with session_factory()() as session:
+        profile = _current_profile(session)
+        prefs = candidate_preferences(session)
+        service = OpenRouterService(session)
+        recent = list(
+            session.scalars(
+                select(JobParseResult)
+                .where(JobParseResult.id.in_(select(JobEvaluation.job_parse_result_id)))
+                .order_by(JobParseResult.job_id.desc())
+                .limit(limit)
+            )
+        )
+        counts = {"evaluated": 0, "cached": 0, "unchanged": 0, "failed": 0}
+        for parsed in recent:
+            evaluation = session.scalar(
+                select(JobEvaluation).where(
+                    JobEvaluation.job_parse_result_id == parsed.id,
+                    JobEvaluation.candidate_profile_id == profile.id,
+                )
+            )
+            try:
+                if evaluation is None:
+                    session.add(evaluate_one(service, profile, parsed, prefs))
+                    outcome = "evaluated"
+                else:
+                    outcome = _rescore_in_place(service, profile, evaluation, parsed, prefs)
+            except OpenRouterNotConfigured:
+                raise
+            except OpenRouterError as exc:
+                counts["failed"] += 1
+                session.rollback()
+                _record_failure(session, profile, parsed, f"{type(exc).__name__}: {exc}")
+                log.warning("Re-scoring parsed job %d (job %d) failed: %s", parsed.id, parsed.job_id, exc)
+                continue
+            try:
+                session.commit()
+            except IntegrityError:  # another run scored this pair meanwhile; keep theirs
+                session.rollback()
+                outcome = "unchanged"
+            counts[outcome] += 1
+        log.info("Re-scored the %d newest job(s) against profile %d: %s", len(recent), profile.id, counts)
+        return {"candidate_profile_id": profile.id, **counts}
 
 
 def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobParseResult]) -> dict[str, Any]:

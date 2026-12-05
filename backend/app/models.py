@@ -530,6 +530,13 @@ class JobEvaluation(TenantMixin, Base):
     work_mode_excluded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     """The job's work mode is not in ``CandidateDetails.work_modes``, so it was scored 0 without
     an OpenRouter call."""
+    settings_key: Mapped[str | None] = mapped_column(String(160))
+    """``CandidatePreferences.key`` (growth reach and country) the score was made with by the
+    LLM; ``None`` for work-mode exclusions and for scores made before the key was kept."""
+    score_cache: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}", nullable=False)
+    """Scores of this pair under other settings, ``{settings_key: {"match_probability",
+    "location_probability", "model", "explanation"}}``, restored by
+    ``app.tasks.evaluate.rescore_recent_jobs`` when the settings switch back."""
     model: Mapped[str | None] = mapped_column(String(128))
     """OpenRouter model that produced the score (``None`` for scores made before it was kept)."""
     explanation: Mapped[str | None] = mapped_column(Text)

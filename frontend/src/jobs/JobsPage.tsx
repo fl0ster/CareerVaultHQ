@@ -16,6 +16,7 @@ import RelevanceMeter from './RelevanceMeter.tsx'
 import JobLink from './JobLink.tsx'
 import AddJobComposer from './AddJobComposer.tsx'
 import SwipeDeck from './SwipeDeck.tsx'
+import MatchingSettings from './MatchingSettings.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
@@ -397,6 +398,14 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     }
   }, [loadMore, mergeFeed, putInFeed, reset])
 
+  /** The newest jobs were re-scored in place (same evaluation ids, so `scored_after` polling
+   * misses them): load everything again. */
+  const reload = useCallback(() => {
+    reset()
+    void poll()
+    notifyJobsChanged()
+  }, [reset, poll])
+
   // The menu badge saw the inbox change (new jobs scored, a decision made elsewhere): check
   // right away instead of waiting for the next interval. The first value is not a change.
   const seenInboxCount = useRef(inboxCount)
@@ -724,6 +733,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
+          <MatchingSettings onRescored={reload} />
         </div>
         </div>
 
