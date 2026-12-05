@@ -532,11 +532,48 @@ a.onboarding-step {
   display: flex;
   flex-direction: column;
   gap: 8px;
+
+  /* Several positions: a line between them, so each box sits under its own heading. */
+  & + & {
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.journal-widget-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
 }
 
 .journal-widget-role {
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
   color: var(--text-h);
+
+  svg {
+    align-self: center;
+    color: var(--accent);
+  }
+}
+
+.journal-widget-employer {
+  font-weight: 400;
+  color: var(--text);
+}
+
+.journal-widget-last {
+  font-size: 13px;
+  color: var(--text);
+
+  &.overdue {
+    color: var(--sun-fg);
+    font-weight: 600;
+  }
 }
 
 .journal-widget-done {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { CircleCheck } from 'lucide-react'
+import { BriefcaseBusiness, CircleCheck } from 'lucide-react'
 import '../../work-history/work-history.css'
-import { WORK_HISTORY_CHANGED, type WorkHistoryEntry, workHistoryApi } from '../../work-history/api.ts'
+import { daysAgo, WORK_HISTORY_CHANGED, type WorkHistoryEntry, workHistoryApi } from '../../work-history/api.ts'
 import JournalComposer from '../../work-history/JournalComposer.tsx'
 import { pageHref } from '../../shell/nav.ts'
 import Widget from '../Widget.tsx'
@@ -33,27 +33,46 @@ export default function WorkJournalWidget() {
 
   if (current.length === 0) return null
   return (
-    <Widget title="Today's work log" span={2} href={pageHref('employment')} linkLabel="Employment">
+    <Widget title="Today's work log" span="full" href={pageHref('employment')} linkLabel="Employment">
       <ul className="journal-widget">
         {current.map((role) => (
-          <JournalRow key={role.id} role={role} showRole={current.length > 1} />
+          <JournalRow key={role.id} role={role} />
         ))}
       </ul>
     </Widget>
   )
 }
 
-function JournalRow({ role, showRole }: { role: WorkHistoryEntry; showRole: boolean }) {
+function JournalRow({ role }: { role: WorkHistoryEntry }) {
   const [adding, setAdding] = useState(false)
   const done = role.last_journal_on === today()
 
   return (
     <li className="journal-widget-row">
-      {showRole && (
+      <div className="journal-widget-head">
         <span className="journal-widget-role">
-          {role.role} <span className="widget-muted">· {role.employer}</span>
+          <BriefcaseBusiness size={16} aria-hidden="true" />
+          {role.role}
+          <span className="journal-widget-employer">at {role.employer}</span>
         </span>
-      )}
+        <span className={`journal-widget-last${role.journal_overdue ? ' overdue' : ''}`}>
+          {role.last_journal_on ? (
+            <>
+              Last log{' '}
+              <time
+                dateTime={role.last_journal_on}
+                title={new Date(`${role.last_journal_on}T00:00:00`).toLocaleDateString(undefined, {
+                  dateStyle: 'full',
+                })}
+              >
+                {daysAgo(role.last_journal_on)}
+              </time>
+            </>
+          ) : (
+            'No logs yet'
+          )}
+        </span>
+      </div>
       {done && !adding ? (
         <p className="journal-widget-done">
           <CircleCheck size={18} aria-hidden="true" />

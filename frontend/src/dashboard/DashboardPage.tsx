@@ -43,11 +43,11 @@ export default function DashboardPage({ setup }: Props) {
   }
   return (
     <div className="dashboard">
+      {/* Loads its own data and shows only while a position is held. */}
+      <WorkJournalWidget />
       {WIDGETS.map(({ id, Component }) => (
         <Component key={id} stats={stats} />
       ))}
-      {/* Loads its own data and shows only while a position is held. */}
-      <WorkJournalWidget />
     </div>
   )
 }
