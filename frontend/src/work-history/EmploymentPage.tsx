@@ -11,6 +11,7 @@ import { useDetailScroll } from '../shell/useDetailScroll.ts'
 import './work-history.css'
 import {
   daysAgo,
+  isCurrentPosition,
   journalApi,
   type JournalNote,
   WORK_HISTORY_CHANGED,
@@ -20,9 +21,6 @@ import {
 import JournalComposer from './JournalComposer.tsx'
 import JournalView from './JournalView.tsx'
 import EmptyState from '../mascot/EmptyState.tsx'
-
-/** A position held now: started, with no end date. */
-const isCurrentPosition = (e: WorkHistoryEntry) => e.kind === 'job' && e.date_end === null && !e.pending
 
 const since = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, {

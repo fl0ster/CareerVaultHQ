@@ -54,6 +54,10 @@ export type WorkHistoryEntry = {
   last_journal_on: string | null
   /** A current position without a journal note for a week. */
   journal_overdue: boolean
+  /** Quick-log phrases the LLM drafted from the latest journal notes (the dashboard's pills). */
+  journal_suggestions: string[]
+  /** Days of the last week, ending today, with a journal note (ISO dates, oldest first); current positions only. */
+  journal_recent_days: string[]
   /** Kept off generated CVs; still counts toward job scoring and the technology match. */
   exclude_from_cv: boolean
 }
@@ -74,6 +78,8 @@ export type WorkHistoryInput = Omit<
   | 'journal_count'
   | 'last_journal_on'
   | 'journal_overdue'
+  | 'journal_suggestions'
+  | 'journal_recent_days'
 >
 
 /** Shape of `GET /json`; dates are `Jan 2020` style, tech is comma separated. */
@@ -218,6 +224,22 @@ export const journalApi = {
     fetch(`${journalUrl(roleId)}/${noteId}`, { method: 'DELETE' })
       .then((r) => parse<void>(r))
       .then(notifyChanged),
+}
+
+/** A position held now: started, with no end date (what the Employment tab and the dashboard's work log list). */
+export const isCurrentPosition = (e: WorkHistoryEntry) => e.kind === 'job' && e.date_end === null && !e.pending
+
+/** A day as an ISO date (YYYY-MM-DD) in local time. */
+export const isoDay = (d: Date) => d.toLocaleDateString('en-CA')
+
+/** Today as an ISO date in local time. */
+export const today = () => isoDay(new Date())
+
+/** The ISO date `days` after (negative: before) `isoDate`. */
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00`)
+  d.setDate(d.getDate() + days)
+  return isoDay(d)
 }
 
 /** How long ago a day (ISO date, local) was: "today", "yesterday", "3 days ago", "2 weeks ago". */

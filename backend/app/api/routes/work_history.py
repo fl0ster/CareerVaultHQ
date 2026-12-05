@@ -87,12 +87,17 @@ class WorkHistoryOut(BaseModel):
     """The day of the latest journal note (the day it is dated, not when it was saved)."""
     journal_overdue: bool = False
     """A current position without a journal note for a week."""
+    journal_suggestions: list[str] = []
+    """Quick-log phrases drafted from the latest journal notes (the dashboard's pills)."""
+    journal_recent_days: list[date] = []
+    """Days of the last week (ending today) with a journal note, oldest first; current
+    positions only."""
     exclude_from_cv: bool = False
     """Kept off generated CVs; still counts toward job scoring and matching."""
 
-    @field_validator("journal_tech", mode="before")
+    @field_validator("journal_tech", "journal_suggestions", mode="before")
     @classmethod
-    def _no_journal_tech(cls, value: object) -> object:
+    def _no_journal_list(cls, value: object) -> object:
         return [] if value is None else value
 
 
@@ -102,11 +107,14 @@ def _out(session: Session, entries: list[WorkHistoryEntry]) -> list[WorkHistoryO
     previous = previous_role_ids(job_entries(session))
     journals = work_journal.activity(session, [e.id for e in entries if e.kind == WorkHistoryEntry.KIND_JOB])
     today = date.today()
+    current = [e.id for e in entries if work_journal.is_current_position(e, today)]
+    recent = work_journal.recent_days(session, current, today)
     out = []
     for entry in entries:
         item = WorkHistoryOut.model_validate(entry)
         if (journal := journals.get(entry.id)) is not None:
             item.journal_count, item.last_journal_on = journal.count, journal.last_on
+        item.journal_recent_days = recent.get(entry.id, [])
         item.journal_overdue = work_journal.is_overdue(entry, item.last_journal_on, today)
         if (company := companies.get(entry.id)) is not None:
             item.company_id, item.company_tag = company.id, company.tag

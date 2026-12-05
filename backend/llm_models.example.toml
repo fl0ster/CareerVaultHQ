@@ -66,6 +66,11 @@
 # kind: decision | used in: app.services.work_journal
 # journal_faithful = "typesafe/jev-1.14"
 
+# Draft short quick-log phrases (the dashboard's work log pills) from a position's latest
+# work-journal notes.
+# kind: chat | used in: app.tasks.work_history.journal
+# journal_suggestions = "openai/gpt-4o-mini"
+
 # Probability that an e-mail is a rejection of one of the candidate's applications.
 # kind: decision | used in: app.tasks.gmail.rejections
 # gmail_rejection = "typesafe/jev-1.14"
