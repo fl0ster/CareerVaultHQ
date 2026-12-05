@@ -68,6 +68,12 @@ def init_db(engine: Engine | None = None) -> None:
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
             connection.commit()
+            if not postgres:
+                # Planner statistics: without them SQLite may pick a tenant_id index (one value
+                # for every row when self-hosted) over a selective one.
+                connection.exec_driver_sql("PRAGMA analysis_limit=1000")
+                connection.exec_driver_sql("ANALYZE")
+                connection.commit()
             if postgres and get_settings().multitenant and _bypasses_rls(connection):
                 raise RuntimeError(
                     "DATABASE_URL connects as a superuser or a BYPASSRLS role, which ignores row-level"
