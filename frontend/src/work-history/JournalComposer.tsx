@@ -1,8 +1,6 @@
 import { Send } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useState } from 'react'
-import { journalApi, type WorkHistoryEntry } from './api.ts'
-
-const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
+import { journalApi, today, type WorkHistoryEntry } from './api.ts'
 
 /** A text box to log a new journal note on a position (Ctrl/⌘ + Enter saves). */
 export default function JournalComposer({

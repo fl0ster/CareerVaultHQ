@@ -9,7 +9,7 @@ import pytest
 
 from app.config import Settings, get_settings
 from app.main import app
-from app.models import WorkJournalEntry
+from app.models import WorkHistoryEntry, WorkJournalEntry
 from app.services.openrouter import OpenRouterService
 from app.tasks.work_history import journal as journal_task
 from tests.conftest import work_history_entry
@@ -22,8 +22,9 @@ TODAY = date.today()
 def llm(client, monkeypatch):
     """An API key for the routes and a mocked OpenRouter for the worker task: every generated
     text scores ``state["noul"]`` on the truthfulness check (faithful by default) unless
-    ``state["status"]`` fails the calls. ``state["calls"]`` has the kinds of the calls made."""
-    state = {"calls": [], "status": 200, "noul": 0.9}
+    ``state["status"]`` fails the calls. ``state["calls"]`` has the kinds of the calls made;
+    quick-log suggestions reply with ``state["suggestions"]``."""
+    state = {"calls": [], "status": 200, "noul": 0.9, "suggestions": ["Shipped the API", "Reviewed pull requests"]}
 
     def handle(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
@@ -34,7 +35,10 @@ def llm(client, monkeypatch):
             return httpx.Response(
                 200, json={"id": "d", "model": "jev", "answers": {"is_faithful": {"type": "noul", "noul": state["noul"]}}}
             )
-        if "work-journal notes" in body["messages"][-1]["content"]:
+        if "most recent work log entries" in body["messages"][-1]["content"]:
+            state["calls"].append("suggestions")
+            content = json.dumps({"suggestions": state["suggestions"]})
+        elif "work-journal notes" in body["messages"][-1]["content"]:
             state["calls"].append("month")
             content = json.dumps({"summary": "Shipped the API.", "accomplishments": ["Shipped the API"], "tech": ["Python"]})
         else:
@@ -159,7 +163,7 @@ def test_refresh_is_queued_on_the_worker_once_and_fills_the_journal(client, llm,
     assert client.get(url).json()["refreshing"]
 
     _run_refresh(fake_queue, role["id"])
-    assert llm["calls"] == ["month", "faithful", "context"]
+    assert llm["calls"] == ["month", "faithful", "context", "suggestions"]
 
     journal = client.get(url).json()
     assert not journal["refreshing"] and not journal["stale"] and journal["warnings"] == []
@@ -181,6 +185,8 @@ def test_refresh_is_queued_on_the_worker_once_and_fills_the_journal(client, llm,
     assert entry["journal_context"] == "Built the API in Python." and entry["journal_tech"] == ["Python"]
     assert not entry["context"]
     assert entry["journal_count"] == 1 and not entry["journal_overdue"]
+    assert entry["journal_suggestions"] == ["Shipped the API", "Reviewed pull requests"]
+    assert entry["journal_recent_days"] == [TODAY.isoformat()]
 
 
 def test_the_warnings_of_the_last_refresh_are_kept(client, llm, fake_queue):
@@ -193,7 +199,8 @@ def test_the_warnings_of_the_last_refresh_are_kept(client, llm, fake_queue):
 
     journal = client.get(url).json()
     assert journal["stale"] and not journal["refreshing"]
-    assert len(journal["warnings"]) == 1 and "could not be summarised" in journal["warnings"][0]
+    assert len(journal["warnings"]) == 2 and "could not be summarised" in journal["warnings"][0]
+    assert "suggestions could not be drafted" in journal["warnings"][1]
 
     # A new refresh starts without the old warnings.
     llm["status"] = 200
@@ -268,3 +275,55 @@ def test_overdue_positions_in_the_list_and_the_menu(client):
     client.post(f"{BASE}/{role['id']}/journal", json={"body": "Fresh note"})
     assert work_history_entry(client, role["id"])["last_journal_on"] == TODAY.isoformat()
     assert client.get("/api/nav/counts").json()["journal_overdue"] == 0
+
+
+def test_new_notes_queue_new_suggestions_and_a_bad_reply_is_not_retried(client, llm, fake_queue):
+    role = _role(client)
+    url = f"{BASE}/{role['id']}/journal"
+    client.post(url, json={"body": "Shipped the API in Python."})
+    _run_refresh(fake_queue, role["id"])
+    assert work_history_entry(client, role["id"])["journal_suggestions"] == ["Shipped the API", "Reviewed pull requests"]
+
+    # A new note queues the refresh, which redrafts the pills last.
+    llm["calls"].clear()
+    llm["suggestions"] = "not a list"
+    client.post(url, json={"body": "Reviewed pull requests."})
+    assert fake_queue.job_ids == [journal_task.refresh_job_id(role["id"])]
+    _run_refresh(fake_queue, role["id"])
+    assert llm["calls"][-1] == "suggestions"
+    assert work_history_entry(client, role["id"])["journal_suggestions"] == []
+
+    # The malformed reply is not retried until the notes change.
+    assert not client.post(f"{url}/refresh").json()["refreshing"]
+    assert fake_queue.job_ids == []
+
+
+def test_the_dashboard_refresh_drafts_missing_suggestions(client, llm, fake_queue, db_session):
+    role = _role(client)
+    url = f"{BASE}/{role['id']}/journal"
+    client.post(url, json={"body": "Shipped the API in Python."})
+    _run_refresh(fake_queue, role["id"])
+    # Notes from before the suggestions existed: only the pills are stale.
+    entry = db_session.get(WorkHistoryEntry, role["id"])
+    entry.journal_suggestions = entry.journal_suggestions_hash = None
+    db_session.commit()
+    assert not client.get(url).json()["stale"]
+
+    llm["calls"].clear()
+    assert client.post(f"{url}/refresh").json()["refreshing"]
+    _run_refresh(fake_queue, role["id"])
+    assert llm["calls"] == ["suggestions"]
+    assert work_history_entry(client, role["id"])["journal_suggestions"]
+
+
+def test_recent_days_cover_the_last_week_of_current_positions(client):
+    role = _role(client)
+    ended = _role(client, employer="Old", date_end="2024-06-30")
+    for days in (0, 0, 2, 6, 7):
+        day = (TODAY - timedelta(days=days)).isoformat()
+        client.post(f"{BASE}/{role['id']}/journal", json={"body": f"Note {days}", "logged_on": day})
+    client.post(f"{BASE}/{ended['id']}/journal", json={"body": "Old note", "logged_on": "2024-06-01"})
+
+    entries = {e["id"]: e for e in client.get(BASE).json()}
+    assert entries[role["id"]]["journal_recent_days"] == [(TODAY - timedelta(days=d)).isoformat() for d in (6, 2, 0)]
+    assert entries[ended["id"]]["journal_recent_days"] == []

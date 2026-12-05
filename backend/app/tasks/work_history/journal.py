@@ -9,6 +9,9 @@ in an API request: ``POST /api/work-history/{id}/journal/refresh`` queues
 Each role has one fixed RQ job id, so asking again while a refresh is queued or running
 returns that job instead of stacking another. The warnings of the last run are kept on the
 role (``journal_warnings``) because RQ results expire.
+
+The same job then redrafts the position's quick-log suggestions (the dashboard's work log
+pills, ``refresh_suggestions``) when its latest notes changed.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from app.db import session_factory
 from app.models import WorkHistoryEntry
 from app.scheduler.common import fetch_job, free_job_id, is_active
 from app.services.openrouter import OpenRouterNotConfigured, OpenRouterService
-from app.services.work_journal import refresh_journal
+from app.services.work_journal import refresh_journal, refresh_suggestions
 
 log = logging.getLogger(__name__)
 
@@ -44,14 +47,17 @@ def is_refreshing(queue: Queue, role_id: int) -> bool:
 
 
 def refresh_work_journal(role_id: int) -> dict[str, Any]:
-    """RQ entry point: :func:`refresh_journal` the position ``role_id`` and keep its warnings."""
+    """RQ entry point: :func:`refresh_journal` and :func:`refresh_suggestions` the position
+    ``role_id`` and keep their warnings."""
     with session_factory()() as session:
         role = session.get(WorkHistoryEntry, role_id)
         if role is None or role.kind != WorkHistoryEntry.KIND_JOB:
             log.info("Work-history entry %d is gone or not a position; no journal to refresh", role_id)
             return {"role_id": role_id, "warnings": []}
         try:
-            warnings = refresh_journal(session, role, OpenRouterService(session))
+            service = OpenRouterService(session)
+            warnings = refresh_journal(session, role, service)
+            warnings += refresh_suggestions(session, role, service)
         except OpenRouterNotConfigured:
             session.rollback()
             warnings = [NOT_CONFIGURED]

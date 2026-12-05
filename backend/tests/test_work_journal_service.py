@@ -362,3 +362,112 @@ def test_cv_generation_checks_every_journal_without_a_query_per_position(db_sess
         event.remove(engine, "before_cursor_execute", listener)
     assert stale == [True] * 4
     assert statements == []
+
+
+# --- Quick-log suggestions ------------------------------------------------------------------
+
+
+@pytest.fixture
+def pills(db_session):
+    """OpenRouter mock for the suggestions: replies with ``state["reply"]`` (JSON-encoded unless
+    it is a string); ``state["status"]`` != 200 fails the call. ``state["calls"]`` has the prompts."""
+    state = {"reply": {"suggestions": ["Reviewed pull requests", "Continued the retry queue"]}, "status": 200, "calls": []}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        state["calls"].append(json.loads(request.content)["messages"][-1]["content"])
+        if state["status"] != 200:
+            return httpx.Response(state["status"], json={"error": {"message": "boom"}})
+        reply = state["reply"]
+        content = reply if isinstance(reply, str) else json.dumps(reply)
+        return httpx.Response(
+            200, json={"id": "c", "model": "m", "choices": [{"message": {"role": "assistant", "content": content}}]}
+        )
+
+    settings = Settings(openrouter_api_key="sk-test", cors_origins=[])
+    state["service"] = OpenRouterService(db_session, settings, transport=httpx.MockTransport(handle))
+    return state
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ('```json\n{"suggestions": ["Reviewed PRs.", "reviewed prs", "  Fixed   CI  "]}\n```', ["Reviewed PRs", "Fixed CI"]),
+        ('{"suggestions": "Reviewed PRs"}', []),
+        ("Reviewed PRs", []),
+        ('["Reviewed PRs"]', []),
+        ('{"suggestions": [1, "", "x' + "y" * 80 + '"]}', ["x" + "y" * (work_journal.MAX_SUGGESTION_CHARS - 1)]),
+        (
+            json.dumps({"suggestions": [f"Task {i}" for i in range(10)]}),
+            [f"Task {i}" for i in range(work_journal.MAX_SUGGESTIONS)],
+        ),
+    ],
+)
+def test_parse_suggestions_reply(reply, expected):
+    assert work_journal.parse_suggestions_reply(reply) == expected
+
+
+def test_suggestions_are_drafted_from_the_latest_notes_once(db_session, pills):
+    role = _role(db_session)
+    assert not work_journal.suggestions_stale(role)  # no notes, nothing to draft
+    for day in range(1, 21):
+        _note(db_session, role, date(2026, 11, day), f"Note {day}")
+    assert work_journal.suggestions_stale(role)
+
+    assert work_journal.refresh_suggestions(db_session, role, pills["service"]) == []
+    assert role.journal_suggestions == ["Reviewed pull requests", "Continued the retry queue"]
+    assert not work_journal.suggestions_stale(role)
+    prompt = pills["calls"][0]
+    assert "- 2026-11-20: Note 20" in prompt and "- 2026-11-06: Note 6" in prompt
+    assert "2026-11-05" not in prompt  # only the latest SUGGESTION_SOURCE_NOTES
+
+    assert work_journal.refresh_suggestions(db_session, role, pills["service"]) == []
+    assert len(pills["calls"]) == 1  # not stale: no call
+
+    _note(db_session, role, date(2026, 11, 25), "Note 25")
+    assert work_journal.suggestions_stale(role)
+
+
+def test_a_malformed_reply_is_not_retried_until_the_notes_change(db_session, pills):
+    role = _role(db_session)
+    _note(db_session, role, date(2026, 11, 2), "Python work.")
+    pills["reply"] = "Sure! Here are some ideas"
+    assert work_journal.refresh_suggestions(db_session, role, pills["service"]) == []
+    assert role.journal_suggestions is None and not work_journal.suggestions_stale(role)
+
+
+def test_a_failing_model_keeps_the_previous_suggestions(db_session, pills):
+    role = _role(db_session)
+    _note(db_session, role, date(2026, 11, 2), "Python work.")
+    work_journal.refresh_suggestions(db_session, role, pills["service"])
+    previous = role.journal_suggestions
+
+    _note(db_session, role, date(2026, 11, 3), "More Python work.")
+    pills["status"] = 500
+    warnings = work_journal.refresh_suggestions(db_session, role, pills["service"])
+    assert len(warnings) == 1 and "suggestions could not be drafted" in warnings[0]
+    assert role.journal_suggestions == previous and work_journal.suggestions_stale(role)
+
+
+def test_deleting_every_note_clears_the_suggestions(db_session, pills):
+    role = _role(db_session)
+    note = _note(db_session, role, date(2026, 11, 2), "Python work.")
+    work_journal.refresh_suggestions(db_session, role, pills["service"])
+    db_session.delete(note)
+    db_session.commit()
+    db_session.refresh(role)
+
+    assert work_journal.suggestions_stale(role)
+    assert work_journal.refresh_suggestions(db_session, role, pills["service"]) == []
+    assert (role.journal_suggestions, role.journal_suggestions_hash) == (None, None)
+    assert len(pills["calls"]) == 1
+
+
+def test_recent_days(db_session):
+    today = date(2026, 12, 5)
+    role, other = _role(db_session), _role(db_session, employer="Other")
+    for day in (date(2026, 11, 28), date(2026, 11, 29), date(2026, 12, 3), date(2026, 12, 5), date(2026, 12, 5)):
+        _note(db_session, role, day, "Work.")
+    assert work_journal.recent_days(db_session, [role.id, other.id], today) == {
+        role.id: [date(2026, 11, 29), date(2026, 12, 3), date(2026, 12, 5)]
+    }
+    assert work_journal.recent_days(db_session, [], today) == {}

@@ -376,6 +376,11 @@ class WorkHistoryEntry(TenantMixin, Base):
     journal_failed_months: Mapped[dict[str, str] | None] = mapped_column(JSON)
     """Month (ISO date of its first day) -> hash of that month's notes whose summary failed the
     truthfulness check: the month is not retried until its notes change."""
+    journal_suggestions: Mapped[list[str] | None] = mapped_column(JSON)
+    """Short phrases drafted by the LLM from the latest journal notes, offered as one-tap pills by
+    the dashboard's quick log (see ``app.services.work_journal.refresh_suggestions``)."""
+    journal_suggestions_hash: Mapped[str | None] = mapped_column(String(64))
+    """Hash of the notes ``journal_suggestions`` were drafted from (stale when it differs)."""
 
     application: Mapped[Application | None] = relationship(back_populates="work_entry")
     journal_entries: Mapped[list[WorkJournalEntry]] = relationship(

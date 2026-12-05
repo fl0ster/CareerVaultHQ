@@ -202,6 +202,14 @@ JOURNAL_FAITHFUL = DecisionCall(
     used_in="app.services.work_journal",
 )
 
+JOURNAL_SUGGESTIONS = ChatCall(
+    key="journal_suggestions",
+    source="services.work_journal.suggestions",
+    model=DEFAULT_CHAT_MODEL,
+    purpose="Draft short quick-log phrases (the dashboard's work log pills) from a position's latest work-journal notes.",
+    used_in="app.tasks.work_history.journal",
+)
+
 # --- Gmail monitor --------------------------------------------------------------------------
 
 GMAIL_REJECTION = DecisionCall(
@@ -310,6 +318,7 @@ ALL_CALLS: tuple[LlmCall, ...] = (
     JOURNAL_MONTH_SUMMARY,
     JOURNAL_ROLE_CONTEXT,
     JOURNAL_FAITHFUL,
+    JOURNAL_SUGGESTIONS,
     GMAIL_REJECTION,
     MAIL_COMPANY_AND_ROLE,
     CV_IMPORT,
