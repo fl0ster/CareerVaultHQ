@@ -64,11 +64,14 @@
 }
 
 /* Job-matching settings: icons next to the search, a popup to change them. */
+/* Stretched to the search box's height and pushed to the right end of the row. */
 .match-chip {
   display: inline-flex;
+  align-self: stretch;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
+  gap: 12px;
+  margin-left: auto;
+  padding: 0 16px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--bg);
@@ -150,7 +153,7 @@
 }
 
 .match-hint {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 13px;
   color: var(--text);
 }
@@ -192,44 +195,46 @@
   font-size: 12px;
   color: var(--text);
 
-  > span:last-child {
-    text-align: right;
-  }
 }
 
+/* Big toggle tiles: the whole tile is the hit area. */
 .match-modes-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 
-.match-check {
-  display: inline-flex;
+.match-mode {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 6px;
-  color: var(--text-h);
+  width: 100%;
+  padding: 14px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
   cursor: pointer;
 
-  input {
-    width: auto;
-    margin: 0;
-    accent-color: var(--accent);
+  &:hover {
+    border-color: var(--accent-border);
+    color: var(--text-h);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent);
   }
 }
 
 .match-rescore {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
 }
 
 /* Shown only when the job feed or the last sync has a problem. */

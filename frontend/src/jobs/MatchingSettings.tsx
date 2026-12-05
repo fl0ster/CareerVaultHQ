@@ -19,6 +19,25 @@ const MODE_ICONS = { remote: House, hybrid: Shuffle, office: Building2 } as cons
 /** Delay before a slider change is saved, so dragging it sends one request. */
 const SAVE_DELAY_MS = 400
 
+/** localStorage key of the settings the newest jobs were last scored with (`settingsKey`). */
+const SCORED_KEY = 'jobs.matchingScoredWith'
+
+function readScored(): string | null {
+  try {
+    return window.localStorage.getItem(SCORED_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeScored(key: string) {
+  try {
+    window.localStorage.setItem(SCORED_KEY, key)
+  } catch {
+    // Storage blocked: the re-score button just shows again after a reload.
+  }
+}
+
 type Matching = Pick<CandidateDetailsInput, 'growth_reach' | 'work_modes'>
 
 function current(details: CandidateDetails | null | undefined): Matching {
@@ -27,6 +46,8 @@ function current(details: CandidateDetails | null | undefined): Matching {
     work_modes: details?.work_modes ?? WORK_MODES.map((m) => m.key),
   }
 }
+
+const settingsKey = (m: Matching) => `${m.growth_reach}|${[...m.work_modes].sort().join(',')}`
 
 function toInput(details: CandidateDetails | null | undefined, matching: Matching): CandidateDetailsInput {
   if (!details) {
@@ -51,9 +72,20 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
   const [error, setError] = useState<string | null>(null)
   const [rescoreJob, setRescoreJob] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
+  // Settings the newest jobs were last scored with; the first settings seen count as scored.
+  const [scoredWith, setScoredWith] = useState(readScored)
+  const savedKey = settingsKey(saved)
+  const pending = scoredWith !== null && settingsKey(shown) !== scoredWith
 
   useEffect(() => {
-    loadCandidateDetails().catch((e) => setError(`Could not load the matching settings: ${describeError(e)}`))
+    loadCandidateDetails().then(
+      (d) => {
+        if (readScored() !== null) return
+        writeScored(settingsKey(current(d)))
+        setScoredWith(settingsKey(current(d)))
+      },
+      (e) => setError(`Could not load the matching settings: ${describeError(e)}`),
+    )
   }, [])
 
   useEffect(() => {
@@ -102,6 +134,8 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
     setError(null)
     try {
       setRescoreJob((await jobsApi.rescoreRecent()).rq_job_id)
+      writeScored(savedKey)
+      setScoredWith(savedKey)
     } catch (e) {
       setError(`Could not start re-scoring: ${describeError(e)}`)
     }
@@ -144,16 +178,13 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
           aria-labelledby="match-dialog-title"
         >
           <header className="company-dialog-head">
-            <div className="company-dialog-title">
-              <h2 id="match-dialog-title">Job matching</h2>
-              <p className="match-hint">Applies to jobs scored from now on; existing scores are kept until re-scored.</p>
-            </div>
+            <h2 id="match-dialog-title">Job matching</h2>
             <button type="button" className="secondary small company-dialog-close" onClick={close} aria-label="Close">
               ✕
             </button>
           </header>
           <div className="company-dialog-body match-body">
-            <label className="match-growth">
+            <div className="match-growth">
               <span className="match-head">
                 Career growth
                 <output className="match-value" htmlFor="match-growth-range">
@@ -162,6 +193,7 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
               </span>
               <input
                 id="match-growth-range"
+                aria-label="Career growth"
                 type="range"
                 min={0}
                 max={GROWTH_REACH_LABELS.length - 1}
@@ -169,50 +201,43 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
                 value={shown.growth_reach}
                 onChange={(e) => setDraft({ ...shown, growth_reach: Number(e.target.value) })}
                 aria-valuetext={GROWTH_REACH_LABELS[shown.growth_reach]}
-                aria-describedby="match-growth-hint"
               />
               <span className="match-ends" aria-hidden="true">
-                <span>Roles for my current skills</span>
-                <span>Roles my experience transfers to</span>
+                <span>Current skills</span>
+                <span>Reskilling</span>
               </span>
-              <span id="match-growth-hint" className="match-hint">
-                Left: only roles that match your skillset exactly. Right: also roles where your experience
-                transfers or the missing skills could be picked up quickly.
-              </span>
-            </label>
+            </div>
 
-            <div className="match-modes" role="group" aria-labelledby="match-modes-label" aria-describedby="match-modes-hint">
+            <div className="match-modes" role="group" aria-labelledby="match-modes-label">
               <span id="match-modes-label" className="match-head">Work modes</span>
               <div className="match-modes-options">
                 {WORK_MODES.map((m) => {
                   const Icon = MODE_ICONS[m.key]
+                  const on = shown.work_modes.includes(m.key)
                   return (
-                    <label key={m.key} className="match-check">
-                      <input
-                        type="checkbox"
-                        checked={shown.work_modes.includes(m.key)}
-                        onChange={(e) => toggleMode(m.key, e.target.checked)}
-                      />
-                      <Icon size={16} aria-hidden="true" />
+                    <button
+                      key={m.key}
+                      type="button"
+                      className="match-mode"
+                      aria-pressed={on}
+                      onClick={() => toggleMode(m.key, !on)}
+                    >
+                      <Icon size={20} aria-hidden="true" />
                       {m.label}
-                    </label>
+                    </button>
                   )
                 })}
               </div>
-              <span id="match-modes-hint" className="match-hint">
-                Jobs with an unchecked work mode are scored 0. Jobs that don't state one are still scored.
-              </span>
             </div>
 
-            <div className="match-rescore">
-              <button type="button" className="secondary small" onClick={() => void rescore()} disabled={!!rescoreJob || !!draft}>
-                <RefreshCw size={14} aria-hidden="true" className={rescoreJob ? 'match-spin' : undefined} />
+            <p className="match-hint">Applies to newly scored jobs. Unselected work modes score 0.</p>
+
+            {(pending || rescoreJob) && (
+              <button type="button" className="match-rescore" onClick={() => void rescore()} disabled={!!rescoreJob || !!draft}>
+                <RefreshCw size={16} aria-hidden="true" className={rescoreJob ? 'match-spin' : undefined} />
                 {rescoreJob ? 'Re-scoring…' : 'Re-score last 50 jobs'}
               </button>
-              <span className="match-hint">
-                Optional. Scores made earlier with the same settings are reused, so switching back costs nothing.
-              </span>
-            </div>
+            )}
 
             {error && <p className="error">{error}</p>}
           </div>
