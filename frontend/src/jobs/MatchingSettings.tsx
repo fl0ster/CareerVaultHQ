@@ -19,6 +19,9 @@ const MODE_ICONS = { remote: House, hybrid: Shuffle, office: Building2 } as cons
 /** Delay before a slider change is saved, so dragging it sends one request. */
 const SAVE_DELAY_MS = 400
 
+/** How often a running re-score is checked for completion. */
+const RESCORE_POLL_MS = 1500
+
 /** localStorage key of the settings the newest jobs were last scored with (`settingsKey`). */
 const SCORED_KEY = 'jobs.matchingScoredWith'
 
@@ -118,18 +121,27 @@ export default function MatchingSettings({ onRescored }: { onRescored: () => voi
     return () => window.clearTimeout(timer)
   }, [draft])
 
-  // The re-score is done once its worker job has left the queue.
+  // The re-score is done once its worker job has left the queue. Polled here rather than only
+  // on QUEUE_JOB_FINISHED: a cached re-score can start and finish between two shared polls.
   useEffect(() => {
     if (!rescoreJob) return
+    let done = false
     const check = () =>
       queueApi.status().then((q) => {
         const ids = [q.current?.job_id, ...q.pending.map((j) => j.job_id)]
-        if (ids.includes(rescoreJob)) return
+        if (done || ids.includes(rescoreJob)) return
+        done = true
         setRescoreJob(null)
         onRescored()
       }, () => {})
+    void check()
+    const timer = window.setInterval(check, RESCORE_POLL_MS)
     window.addEventListener(QUEUE_JOB_FINISHED, check)
-    return () => window.removeEventListener(QUEUE_JOB_FINISHED, check)
+    return () => {
+      done = true
+      window.clearInterval(timer)
+      window.removeEventListener(QUEUE_JOB_FINISHED, check)
+    }
   }, [rescoreJob, onRescored])
 
   const toggleMode = (mode: WorkMode, on: boolean) => {
