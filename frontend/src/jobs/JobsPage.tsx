@@ -1,4 +1,4 @@
-import { Send } from 'lucide-react'
+import { Search, Send } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './jobs.css'
 import '../applications/applications.css'
@@ -229,6 +229,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   /** Decisions made here, newest last. */
   const [history, setHistory] = useState<Decided[]>([])
   const [undoing, setUndoing] = useState(false)
+  /** Swipe mode celebrated the last card: hide the section until new jobs arrive. */
+  const [cleared, setCleared] = useState(false)
 
   // Mirrors of state for async callbacks so they never read stale values.
   const loadingRef = useRef(false)
@@ -679,8 +681,11 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const empty =
     profileId !== undefined && inbox.length === 0 && feed.length === 0 && !hasMore && shownProcessing.length === 0
 
-  // The inbox gets its own section; swipe mode keeps it while a decision can still be undone.
-  const showInbox = !searching && (shownInbox.length > 0 || (inboxMode === 'swipe' && history.length > 0))
+  // New jobs to decide bring the section back after a celebrated empty deck.
+  if (cleared && shownInbox.length > 0) setCleared(false)
+  // The inbox gets its own section; after the last swipe it stays until Pica's celebration ends.
+  const showInbox =
+    !searching && (shownInbox.length > 0 || (inboxMode === 'swipe' && history.length > 0 && !cleared))
   const renderRow = (job: EvaluatedJob, inInbox: boolean) => (
     <JobRow
       key={job.id}
@@ -730,14 +735,15 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
         <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'}>
         <div className="jobs-controls">
-          <input
-            type="search"
-            className="app-search"
-            placeholder="Search company or title…"
-            aria-label="Search jobs by company or title"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
+          <span className="app-search app-search-box">
+            <Search size={16} aria-hidden="true" className="app-search-icon" />
+            <input
+              type="search"
+              aria-label="Search jobs by company or title"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </span>
           <MatchingSettings onRescoreStart={(ids) => setRescoring(new Set(ids))} onRescored={reload} />
         </div>
         </div>
@@ -800,6 +806,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                     onSelect={(j) => onOpen(j.id)}
                     onRescored={rescored}
                     onOpenCompany={setCompanyId}
+                    onCleared={() => setCleared(true)}
                   />
                 ) : (
                   <ul className="job-list">{shownInbox.map((job) => renderRow(job, true))}</ul>

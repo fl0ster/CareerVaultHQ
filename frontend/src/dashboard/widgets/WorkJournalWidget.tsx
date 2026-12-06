@@ -2,7 +2,6 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { BriefcaseBusiness, Check, CircleCheck, Plus, Send } from 'lucide-react'
 import {
   addDays,
-  daysAgo,
   isCurrentPosition,
   journalApi,
   today,
@@ -12,9 +11,6 @@ import {
 } from '../../work-history/api.ts'
 import { pageHref } from '../../shell/nav.ts'
 import Widget from '../Widget.tsx'
-
-const monthYear = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
 
 /** The note a quick log saves: the picked pills as sentences, then the free text. */
 function composeNote(picked: string[], extra: string): string {
@@ -115,23 +111,6 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
           <span className="quick-log-employer">{role.employer}</span>
           <span className="quick-log-role">{role.role}</span>
         </h3>
-        <p className="quick-log-meta">
-          <span>{monthYear(role.date_start)} – now</span>
-          <span>
-            {role.journal_count} {role.journal_count === 1 ? 'log' : 'logs'}
-          </span>
-          {role.last_journal_on && (
-            <span className={role.journal_overdue ? 'overdue' : undefined}>
-              Last{' '}
-              <time
-                dateTime={role.last_journal_on}
-                title={new Date(`${role.last_journal_on}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })}
-              >
-                {daysAgo(role.last_journal_on)}
-              </time>
-            </span>
-          )}
-        </p>
       </header>
 
       <div className="quick-log-when">
@@ -170,7 +149,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
         <form className="quick-log-form" onSubmit={submit}>
           {role.journal_suggestions.length > 0 && (
             <div className="quick-log-pills" role="group" aria-label="Suggestions from your recent logs">
-              {role.journal_suggestions.map((s) => {
+              {role.journal_suggestions.slice(0, 3).map((s) => {
                 const on = picked.includes(s)
                 return (
                   <button
@@ -223,12 +202,13 @@ function WeekStrip({ start, logged, selected }: { start: string; logged: Set<str
         const date = new Date(`${d}T00:00:00`)
         const before = d < start
         const has = logged.has(d)
+        const weekend = date.getDay() === 0 || date.getDay() === 6
         const name = date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
         const state = before ? 'before this position' : has ? 'logged' : 'no log'
         return (
           <li
             key={d}
-            className={`quick-log-weekday${has ? ' logged' : ''}${before ? ' before' : ''}${d === selected ? ' selected' : ''}`}
+            className={`quick-log-weekday${has ? ' logged' : ''}${before ? ' before' : ''}${weekend && !has ? ' weekend' : ''}${d === selected ? ' selected' : ''}`}
             aria-label={`${name}: ${state}`}
             title={`${name}: ${state}`}
           >

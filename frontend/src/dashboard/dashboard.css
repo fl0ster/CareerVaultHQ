@@ -574,20 +574,6 @@ a.onboarding-step {
   color: var(--text);
 }
 
-.quick-log-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--text);
-
-  .overdue {
-    color: var(--sun-fg);
-    font-weight: 650;
-  }
-}
-
 .quick-log-when {
   display: flex;
   flex-wrap: wrap;
@@ -617,6 +603,10 @@ a.onboarding-step {
 
   &.before {
     opacity: 0.4;
+  }
+  /* Weekends: nobody expects a log, so an empty one fades back. */
+  &.weekend {
+    opacity: 0.35;
   }
   &.selected .quick-log-weekday-name {
     color: var(--accent);
@@ -730,8 +720,8 @@ a.onboarding-step {
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--r-md);
-  background: var(--success-bg);
-  color: var(--success-fg);
+  background: var(--accent-bg);
+  color: var(--accent);
 
   button {
     all: unset;
@@ -739,7 +729,7 @@ a.onboarding-step {
     cursor: pointer;
     font-size: 13px;
     font-weight: 650;
-    color: var(--success-fg);
+    color: var(--accent);
 
     &:hover {
       text-decoration: underline;

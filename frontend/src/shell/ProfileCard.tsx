@@ -14,6 +14,9 @@ type Props = {
   onNavigate: (id: PageId) => void
 }
 
+const greeting = (hour = new Date().getHours()) =>
+  hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+
 const initials = (first: string, last: string) => `${first.trim().charAt(0)}${last.trim().charAt(0)}`.toUpperCase()
 
 /**
@@ -39,6 +42,9 @@ export default function ProfileCard({ dashboardActive, collapsed, setup, onNavig
       className={`profile-card${dashboardActive ? ' active' : ''}${loading ? ' loading' : ''}`}
       title={collapsed ? (setupLabel ?? `${DASHBOARD_PAGE.label}: ${name}`) : undefined}
     >
+      {details?.photo && (
+        <span className="profile-bg" aria-hidden="true" style={{ backgroundImage: `url("${details.photo}")` }} />
+      )}
       {/* Covers the whole card: the card is the way to the dashboard. */}
       <a
         href={pageHref(DASHBOARD_PAGE.id)}
@@ -68,6 +74,7 @@ export default function ProfileCard({ dashboardActive, collapsed, setup, onNavig
         </span>
       ) : (
         <span className="profile-text">
+          {complete && <span className="profile-sub">{greeting()},</span>}
           {complete ? (
             <span className="profile-name">
               <span>{details!.first_name.trim()}</span>
@@ -78,7 +85,7 @@ export default function ProfileCard({ dashboardActive, collapsed, setup, onNavig
               <span>{loading ? ' ' : name}</span>
             </span>
           )}
-          <span className="profile-sub">Dashboard</span>
+          {!complete && <span className="profile-sub">Dashboard</span>}
         </span>
       )}
     </div>
