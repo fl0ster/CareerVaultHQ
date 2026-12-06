@@ -10,6 +10,7 @@ Inputs (``design/mascot/source/``):
   * ``magpie-master.png``: the approved concept (D1). Flat art in four colours:
     lilac background, black, white and dark blue.
   * ``props-sheet.png``: four props on chroma green.
+  * ``sunbed.png``: the weekend sunbed, alone on chroma green.
 
 Outputs (``design/mascot/parts/``):
   * one transparent PNG per part, rendered at ``OUT_SCALE`` of the source;
@@ -39,6 +40,8 @@ from scipy.spatial import ConvexHull
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "source" / "magpie-master.png"
 PROPS = ROOT / "source" / "props-sheet.png"
+SUNBED = ROOT / "source" / "sunbed.png"
+SUNBED_LENGTH = 1150  # longest side, in source pixels of the master
 OUT = ROOT / "parts"
 
 SS = 2  # analysis supersampling of the 1024px master
@@ -307,43 +310,60 @@ def cut_magpie(parts: dict) -> None:
     }
 
 
-def cut_props(parts: dict) -> None:
-    """Key the chroma-green props sheet and size each prop to the bird."""
-    a = np.asarray(Image.open(PROPS).convert("RGB"), np.float32)
+def key_green(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Key a chroma-green sheet: the de-spilled foreground colour and its alpha."""
+    a = np.asarray(Image.open(path).convert("RGB"), np.float32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     alpha = np.clip(1 - (g - np.maximum(r, b)) / 255.0, 0, 1)
     alpha[alpha < 0.04] = 0
     green = np.array([0, 255, 0], np.float32)
     fg = (a - (1 - alpha[..., None]) * green) / np.maximum(alpha[..., None], 1e-3)
-    fg = np.clip(fg, 0, 255)
+    return np.clip(fg, 0, 255), alpha
+
+
+def save_prop(fg: np.ndarray, alpha: np.ndarray, m: np.ndarray, name: str, target: float, parts: dict) -> None:
+    """Crop one keyed prop to its mask and scale its longest side to ``target`` source pixels."""
+    m = ndi.binary_dilation(m, iterations=4)
+    ys, xs = np.where(m)
+    crop = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
+    rgba = np.dstack([fg[crop], alpha[crop] * 255 * m[crop]]).astype(np.uint8)
+    im = Image.fromarray(rgba, "RGBA")
+    # Premultiply before resizing so edges keep their colour.
+    pm = np.asarray(im, np.float32)
+    pm[..., :3] *= pm[..., 3:4] / 255
+    k = target * OUT_SCALE / max(im.size)
+    size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+    small = np.asarray(
+        Image.fromarray(pm.round().astype(np.uint8), "RGBA").resize(size, Image.Resampling.LANCZOS),
+        np.float32,
+    )
+    al = small[..., 3:4]
+    small[..., :3] = np.where(al > 0, small[..., :3] * 255 / np.maximum(al, 1), 0)
+    Image.fromarray(np.clip(small, 0, 255).round().astype(np.uint8), "RGBA").save(
+        OUT / f"{name}.png", optimize=True
+    )
+    parts[name] = {"x": 0.0, "y": 0.0, "w": size[0], "h": size[1], "prop": True}
+
+
+def cut_props(parts: dict) -> None:
+    """Key the chroma-green props sheet and size each prop to the bird."""
+    fg, alpha = key_green(PROPS)
     found = comps(alpha > 0.5)
     # Target sizes are the longest side, in source pixels of the master.
     targets = {"paper": 175, "envelope": 150, "drop": 72, "sparkle": 84}
     quad = {(0, 0): "paper", (1, 0): "envelope", (0, 1): "drop", (1, 1): "sparkle"}
     for m, c, _ in found[:4]:
-        name = quad[(int(c[0] * SS > a.shape[1] / 2), int(c[1] * SS > a.shape[0] / 2))]
-        m = ndi.binary_dilation(m, iterations=4)
-        ys, xs = np.where(m)
-        crop = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
-        rgba = np.dstack([fg[crop], alpha[crop] * 255 * m[crop]]).astype(np.uint8)
-        im = Image.fromarray(rgba, "RGBA")
-        # Premultiply before resizing so edges keep their colour.
-        pm = np.asarray(im, np.float32)
-        pm[..., :3] *= pm[..., 3:4] / 255
-        k = targets[name] * OUT_SCALE / max(im.size)
-        size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
-        small = np.asarray(
-            Image.fromarray(pm.round().astype(np.uint8), "RGBA").resize(
-                size, Image.Resampling.LANCZOS
-            ),
-            np.float32,
-        )
-        al = small[..., 3:4]
-        small[..., :3] = np.where(al > 0, small[..., :3] * 255 / np.maximum(al, 1), 0)
-        Image.fromarray(np.clip(small, 0, 255).round().astype(np.uint8), "RGBA").save(
-            OUT / f"{name}.png", optimize=True
-        )
-        parts[name] = {"x": 0.0, "y": 0.0, "w": size[0], "h": size[1], "prop": True}
+        name = quad[(int(c[0] * SS > alpha.shape[1] / 2), int(c[1] * SS > alpha.shape[0] / 2))]
+        save_prop(fg, alpha, m, name, targets[name], parts)
+
+
+def cut_sunbed(parts: dict) -> None:
+    """The weekend sunbed: one prop on its own chroma-green sheet. The art has its backrest
+    on the left; it is flipped so the backrest sits behind the left-facing setup bird's
+    back, and the `weekend` animation then mirrors bird and bed together to face right."""
+    fg, alpha = key_green(SUNBED)
+    fg, alpha = fg[:, ::-1], alpha[:, ::-1]
+    save_prop(fg, alpha, alpha > 0.5, "sunbed", SUNBED_LENGTH, parts)
 
 
 def check_sheets(parts: dict) -> None:
@@ -379,6 +399,7 @@ def main() -> None:
     parts: dict = {}
     cut_magpie(parts)
     cut_props(parts)
+    cut_sunbed(parts)
     (OUT / "parts.json").write_text(json.dumps(parts, indent=2, default=float) + "\n")
     check_sheets(parts)
     print(f"wrote {len([n for n in parts if not n.startswith('_')])} parts to {OUT}")

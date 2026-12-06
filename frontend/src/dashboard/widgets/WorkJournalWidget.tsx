@@ -10,7 +10,13 @@ import {
   workHistoryApi,
 } from '../../work-history/api.ts'
 import { pageHref } from '../../shell/nav.ts'
+import Magpie from '../../mascot/Magpie.tsx'
 import Widget from '../Widget.tsx'
+
+const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6
+
+/** The weekend day the log was opened anyway, so a reload that day keeps it open. */
+const OPENED_KEY = 'work-log-opened-on'
 
 /** The note a quick log saves: the picked pills as sentences, then the free text. */
 function composeNote(picked: string[], extra: string): string {
@@ -22,9 +28,11 @@ function composeNote(picked: string[], extra: string): string {
  * Quick daily check-in for the work journal of each position held now: the LLM's suggested
  * pills (drafted from the latest notes) toggle into the note, a one-line field adds the rest.
  * The full journal lives on the Employment tab. Renders nothing without a current position.
+ * On weekends it starts collapsed to a resting magpie; a click opens the log as usual.
  */
 export default function WorkJournalWidget() {
   const [current, setCurrent] = useState<WorkHistoryEntry[]>([])
+  const [open, setOpen] = useState(() => !isWeekend(new Date()) || readOpenedOn() === today())
   /** Positions whose missing suggestions were already asked for (once per visit). */
   const asked = useRef(new Set<number>())
 
@@ -54,6 +62,33 @@ export default function WorkJournalWidget() {
   }, [current])
 
   if (current.length === 0) return null
+  if (!open) {
+    return (
+      <Widget title="Work log" span="full" href={pageHref('employment')} linkLabel="Full journal">
+        <button
+          type="button"
+          className="quick-log-weekend"
+          aria-expanded={false}
+          onClick={() => {
+            setOpen(true)
+            try {
+              localStorage.setItem(OPENED_KEY, today())
+            } catch {
+              // storage blocked: it just collapses again on the next visit
+            }
+          }}
+        >
+          <span className="quick-log-weekend-stage" aria-hidden="true">
+            <Magpie mood="weekend" size={84} />
+          </span>
+          <span className="quick-log-weekend-text">
+            <strong>Weekend</strong>
+            <span>Log something anyway</span>
+          </span>
+        </button>
+      </Widget>
+    )
+  }
   return (
     <Widget title="Work log" span="full" href={pageHref('employment')} linkLabel="Full journal">
       <ul className="quick-log-list">
@@ -63,6 +98,14 @@ export default function WorkJournalWidget() {
       </ul>
     </Widget>
   )
+}
+
+function readOpenedOn(): string | null {
+  try {
+    return localStorage.getItem(OPENED_KEY)
+  } catch {
+    return null
+  }
 }
 
 function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
@@ -202,7 +245,7 @@ function WeekStrip({ start, logged, selected }: { start: string; logged: Set<str
         const date = new Date(`${d}T00:00:00`)
         const before = d < start
         const has = logged.has(d)
-        const weekend = date.getDay() === 0 || date.getDay() === 6
+        const weekend = isWeekend(date)
         const name = date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
         const state = before ? 'before this position' : has ? 'logged' : 'no log'
         return (
