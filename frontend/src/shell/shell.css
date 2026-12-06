@@ -570,13 +570,18 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   .nav-section-label span {
     display: none;
   }
+  /* A square tile around the avatar */
   .profile-card {
-    min-height: 52px;
+    flex: 0 0 auto;
+    width: 52px;
+    height: 52px;
+    min-height: 0;
     padding: 5px;
     gap: 0;
   }
   .profile-text {
     overflow: hidden;
+    width: 0;
   }
   .profile-avatar {
     width: 40px;
