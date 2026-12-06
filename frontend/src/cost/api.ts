@@ -70,3 +70,19 @@ export function getCostReport(query: CostQuery, signal?: AbortSignal): Promise<C
   const qs = params.toString()
   return fetch(`${API}/cost${qs ? `?${qs}` : ''}`, { signal }).then((r) => parse<CostReport>(r))
 }
+
+/** The managed service's monthly AI allowance (`GET /api/openrouter/allowance`). */
+export type Allowance = {
+  plan: string
+  /** USD per month; null means unlimited (always, self-hosted). */
+  limit: number | null
+  /** USD spent this month. */
+  used: number
+  resets_at: string
+  /** Why no more AI calls can be made this month, or null. */
+  blocked: string | null
+}
+
+export function getAllowance(signal?: AbortSignal): Promise<Allowance> {
+  return fetch(`${API}/allowance`, { signal }).then((r) => parse<Allowance>(r))
+}

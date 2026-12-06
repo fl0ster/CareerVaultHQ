@@ -64,7 +64,7 @@ from app.queue import get_queue
 from app.services.applications import clear_job_decision, set_job_decision
 from app.services.candidate_profile import current_profile_ids
 from app.services.evaluations import newest_evaluations
-from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured, OpenRouterService, get_openrouter
+from app.services.openrouter import OpenRouterError, OpenRouterService, OpenRouterUnavailable, get_openrouter
 from app.services.relevance import location_excluded, relevance
 from app.services.score_explanation import explain_evaluation
 from app.tasks.evaluate import recent_scored, rescore_parse_results, rescore_recent_jobs
@@ -653,8 +653,8 @@ def explain_job(
     evaluation, so later requests (for the same work history) are answered from it.
 
     404 when the job does not exist or is not scored; 409 when its score was made against
-    an earlier work history (re-score it first); 503 when OpenRouter is not configured and
-    502 when the call fails.
+    an earlier work history (re-score it first); 503 when OpenRouter is not configured, 429
+    once the AI allowance is used up and 502 when the call fails.
     """
     parsed = session.scalar(select(JobParseResult).where(JobParseResult.job_id == job_id))
     if parsed is None:
@@ -666,8 +666,8 @@ def explain_job(
         raise HTTPException(status.HTTP_409_CONFLICT, "scored against an earlier work history; re-score it first")
     try:
         text = explain_evaluation(session, service, evaluation, settings.relevant_job_threshold)
-    except OpenRouterNotConfigured as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+    except OpenRouterUnavailable as exc:  # no key (503), or the AI allowance is used up (429)
+        raise HTTPException(exc.http_status, str(exc)) from exc
     except OpenRouterError as exc:
         log.warning("Explaining the score of job %d failed: %s", job_id, exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"could not explain the score: {exc}") from exc

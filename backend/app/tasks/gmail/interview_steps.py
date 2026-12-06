@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session
 from app.integrations.gmail import AppsScriptClient, AppsScriptError, GmailMessage
 from app.models import Application, GmailInterviewMail, GmailMonitorSettings
 from app.services.applications import FINAL_STATUSES, plan_parsed_rounds
-from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured, OpenRouterService
+from app.services.openrouter import OpenRouterError, OpenRouterService, OpenRouterUnavailable
 from app.tasks.gmail.rejections import (
     all_applications,
     extract_company_and_role,
@@ -163,7 +163,7 @@ def process_message(
 
     try:
         record = _register(session, service, message)
-    except OpenRouterNotConfigured:
+    except OpenRouterUnavailable:
         raise
     except OpenRouterError as exc:
         session.rollback()
@@ -200,7 +200,7 @@ def check_message(
     broken mail must not stop the run)."""
     try:
         process_message(session, client, service, settings, message, summary)
-    except (OpenRouterNotConfigured, AppsScriptError):
+    except (OpenRouterUnavailable, AppsScriptError):
         raise
     except Exception as exc:  # noqa: BLE001
         session.rollback()

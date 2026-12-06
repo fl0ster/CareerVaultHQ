@@ -70,15 +70,7 @@ class EvaluationScheduler:
         return min(self.interval * 2**self.consecutive_failures, self.max_backoff)
 
     def _enqueue(self) -> None:
-        self.queue.enqueue(
-            evaluate_pending_jobs,
-            self.settings.evaluate_batch_size,
-            job_id=tenant_job_id(EVALUATE_JOB_ID),
-            job_timeout=EVALUATE_TIMEOUT,
-            result_ttl=self.settings.job_result_ttl,
-            failure_ttl=self.settings.job_result_ttl,
-            description="catch-up evaluation of pending jobs",
-        )
+        _enqueue(self.queue, self.settings)
 
     def _log_enqueued(self, delay: timedelta) -> None:
         if self.consecutive_failures:
@@ -89,3 +81,26 @@ class EvaluationScheduler:
             )
         else:
             log.info("Enqueued catch-up evaluation; next one in %s", delay)
+
+
+def enqueue_catch_up(queue: Queue, settings: Settings | None = None) -> str | None:
+    """Queue the current tenant's catch-up run under its fixed id now, unless one is already
+    queued or running. Returns the RQ job id, or ``None`` when one is active. The managed
+    service calls this after a feed sync, instead of one evaluation per new posting."""
+    previous = fetch_job(queue, tenant_job_id(EVALUATE_JOB_ID))
+    if is_active(previous):
+        return None
+    free_job_id(previous)
+    return _enqueue(queue, settings or get_settings()).id
+
+
+def _enqueue(queue: Queue, settings: Settings) -> Job:
+    return queue.enqueue(
+        evaluate_pending_jobs,
+        settings.evaluate_batch_size,
+        job_id=tenant_job_id(EVALUATE_JOB_ID),
+        job_timeout=EVALUATE_TIMEOUT,
+        result_ttl=settings.job_result_ttl,
+        failure_ttl=settings.job_result_ttl,
+        description="catch-up evaluation of pending jobs",
+    )

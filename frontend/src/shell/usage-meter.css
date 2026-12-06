@@ -1,0 +1,38 @@
+.usage-meter {
+  display: grid;
+  gap: 6px;
+}
+
+.usage-meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.usage-meter-value {
+  color: var(--text-h);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-meter-track {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  overflow: hidden;
+}
+
+.usage-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  transition: width var(--t-med) var(--ease-out);
+}
+
+.usage-meter.full .usage-meter-fill {
+  background: var(--sun);
+}

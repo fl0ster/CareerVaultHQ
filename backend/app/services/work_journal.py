@@ -47,7 +47,7 @@ from sqlalchemy.orm import Session
 
 from app import llm_calls
 from app.models import WorkHistoryEntry, WorkJournalEntry, WorkJournalMonth
-from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured, OpenRouterService
+from app.services.openrouter import OpenRouterError, OpenRouterService, OpenRouterUnavailable
 
 log = logging.getLogger(__name__)
 
@@ -329,7 +329,7 @@ def build_role_context(service: OpenRouterService, role: WorkHistoryEntry, month
 def refresh_journal(session: Session, role: WorkHistoryEntry, service: OpenRouterService) -> list[str]:
     """Regenerate what is stale in ``role``'s journal (see the module docstring) and commit.
     Returns warnings for what could not be regenerated; the previous version is kept then.
-    Raises ``OpenRouterNotConfigured`` when there is no API key (nothing can be generated)."""
+    Raises ``OpenRouterUnavailable`` when there is no API key or allowance (nothing can be generated)."""
     warnings: list[str] = []
     by_month = notes_by_month(role.journal_entries)
     built = {m.month: m for m in role.journal_months}
@@ -345,7 +345,7 @@ def refresh_journal(session: Session, role: WorkHistoryEntry, service: OpenRoute
             continue
         try:
             data = summarise_month(service, role, month, notes)
-        except OpenRouterNotConfigured:
+        except OpenRouterUnavailable:
             raise
         except OpenRouterError as exc:
             log.warning("Could not summarise %s of work-history entry %d: %s", month, role.id, exc)
@@ -382,7 +382,7 @@ def refresh_journal(session: Session, role: WorkHistoryEntry, service: OpenRoute
         if target_hash is not None and target_hash != role.journal_failed_hash:
             try:
                 context = build_role_context(service, role, months)
-            except OpenRouterNotConfigured:
+            except OpenRouterUnavailable:
                 raise
             except OpenRouterError as exc:
                 log.warning("Could not build the journal description of work-history entry %d: %s", role.id, exc)
@@ -480,7 +480,7 @@ def refresh_suggestions(session: Session, role: WorkHistoryEntry, service: OpenR
     """Redraft ``role``'s quick-log suggestions when they are stale, and commit. Returns warnings;
     a failing model keeps the previous suggestions (and they stay stale, so they are tried again
     after the next note). A malformed reply stores no suggestions, but is not retried until the
-    notes change. Raises ``OpenRouterNotConfigured`` when there is no API key."""
+    notes change. Raises ``OpenRouterUnavailable`` when there is no API key or allowance."""
     if not suggestions_stale(role):
         return []
     source_hash = suggestions_hash(role)
@@ -497,7 +497,7 @@ def refresh_suggestions(session: Session, role: WorkHistoryEntry, service: OpenR
     )
     try:
         reply = service.chat(prompt, system=SUGGESTIONS_SYSTEM, temperature=0.4, call=llm_calls.JOURNAL_SUGGESTIONS)
-    except OpenRouterNotConfigured:
+    except OpenRouterUnavailable:
         raise
     except OpenRouterError as exc:
         log.warning("Could not draft quick-log suggestions for work-history entry %d: %s", role.id, exc)

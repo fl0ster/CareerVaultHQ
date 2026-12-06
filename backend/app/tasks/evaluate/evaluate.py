@@ -25,7 +25,9 @@ they change:
 The entry points:
 
 * ``evaluate_pending_jobs(limit)`` - every ``JobParseResult`` without a ``JobEvaluation``
-  for that profile yet (a periodic catch-up, e.g. from the scheduler).
+  for that profile yet (a periodic catch-up, e.g. from the scheduler). In the managed service
+  it is the only automatic scoring: queued on the user's visits and after each feed sync,
+  newest jobs first, capped per day (``evaluation_daily_cap``, ``evaluation_max_age_days``).
 * ``evaluate_parse_results(ids)`` - the given ``job_parse_results`` rows only (the parse
   task enqueues this for the job it just parsed).
 * ``rescore_parse_results(ids)`` - like ``evaluate_parse_results`` but on the user's explicit
@@ -57,19 +59,21 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from careervault_jobparse.text.work_mode import WORK_MODES
-from sqlalchemy import Select, delete, or_, select
+from sqlalchemy import Select, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import llm_calls
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import CandidateDetails, CandidateProfile, JobEvaluation, JobEvaluationFailure, JobParseResult
+from app.services import llm_budget
 from app.services.candidate_profile import current_profile
 from app.services.openrouter import (
+    LlmAllowanceExceeded,
     OpenRouterError,
-    OpenRouterNotConfigured,
     OpenRouterService,
+    OpenRouterUnavailable,
 )
 
 log = logging.getLogger(__name__)
@@ -242,23 +246,48 @@ class NoCandidateProfile(RuntimeError):
     """``candidate_profiles`` is empty, so there is nothing to evaluate against."""
 
 
+def _max_parse_age(settings: Settings) -> timedelta:
+    """``MAX_PARSE_AGE``, or the managed service's shorter ``evaluation_max_age_days``."""
+    if settings.multitenant and settings.evaluation_max_age_days is not None:
+        return timedelta(days=settings.evaluation_max_age_days)
+    return MAX_PARSE_AGE
+
+
 def _unevaluated_query(profile_id: int, *, now: datetime | None = None, limits: bool = True):
-    """``JobParseResult`` rows without a ``JobEvaluation`` for ``profile_id``, oldest first.
-    With ``limits`` only rows parsed within ``MAX_PARSE_AGE`` and not waiting out a failure
+    """``JobParseResult`` rows without a ``JobEvaluation`` for ``profile_id``: oldest first, or
+    newest first in the managed service, whose daily cap should go to the freshest jobs.
+    With ``limits`` only rows parsed within ``_max_parse_age`` and not waiting out a failure
     backoff are selected."""
+    settings = get_settings()
     now = now or datetime.now(UTC)
     evaluated = select(JobEvaluation.job_parse_result_id).where(JobEvaluation.candidate_profile_id == profile_id)
-    stmt = select(JobParseResult).where(JobParseResult.id.not_in(evaluated)).order_by(JobParseResult.id)
+    order = JobParseResult.id.desc() if settings.multitenant else JobParseResult.id
+    stmt = select(JobParseResult).where(JobParseResult.id.not_in(evaluated)).order_by(order)
     if not limits:
         return stmt
     backing_off = select(JobEvaluationFailure.job_parse_result_id).where(
         JobEvaluationFailure.candidate_profile_id == profile_id,
         or_(
-            JobEvaluationFailure.attempts >= get_settings().evaluate_max_attempts,
+            JobEvaluationFailure.attempts >= settings.evaluate_max_attempts,
             JobEvaluationFailure.next_attempt_at > now,
         ),
     )
-    return stmt.where(JobParseResult.id.not_in(backing_off)).where(JobParseResult.parsed_at >= now - MAX_PARSE_AGE)
+    min_parsed_at = now - _max_parse_age(settings)
+    return stmt.where(JobParseResult.id.not_in(backing_off)).where(JobParseResult.parsed_at >= min_parsed_at)
+
+
+def scored_today(session: Session, now: datetime | None = None) -> int:
+    """Jobs the current tenant got scores for since midnight UTC."""
+    midnight = (now or datetime.now(UTC)).astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    return session.scalar(select(func.count(JobEvaluation.id)).where(JobEvaluation.created_at >= midnight)) or 0
+
+
+def daily_quota_left(session: Session, settings: Settings, now: datetime | None = None) -> int | None:
+    """How many more jobs may be scored automatically today in the managed service
+    (``evaluation_daily_cap``); ``None`` when there is no cap."""
+    if not settings.multitenant or settings.evaluation_daily_cap is None:
+        return None
+    return max(0, settings.evaluation_daily_cap - scored_today(session, now))
 
 
 def pending_parse_results(session: Session, profile_id: int, *, limit: int | None = None) -> list[JobParseResult]:
@@ -417,8 +446,20 @@ def _current_profile(session: Session) -> CandidateProfile:
 def evaluate_pending_jobs(limit: int | None = None) -> dict[str, Any]:
     """Score every parsed job not yet evaluated against the latest candidate profile.
     ``limit`` caps how many jobs are scored in this run (``None`` = all of them).
-    Returns the summary described in :func:`_evaluate`."""
+    Returns the summary described in :func:`_evaluate`.
+
+    In the managed service this is how jobs get scored automatically, so the run is cut to
+    what is left of today's ``evaluation_daily_cap`` (``capped`` once nothing is), and it
+    stops before any call once the tenant's AI allowance is used up (``paused``)."""
+    settings = get_settings()
     with session_factory()() as session:
+        if reason := llm_budget.blocked(session, settings):
+            return _nothing_scored(paused=reason)
+        left = daily_quota_left(session, settings)
+        if left is not None:
+            if left == 0:
+                return _nothing_scored(capped=True)
+            limit = left if limit is None else min(limit, left)
         profile = _current_profile(session)
         pending = pending_parse_results(session, profile.id, limit=limit)
         return _evaluate(session, profile, pending)
@@ -523,7 +564,7 @@ def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
                     outcome = "evaluated"
                 else:
                     outcome = _rescore_in_place(service, profile, evaluation, parsed, prefs)
-            except OpenRouterNotConfigured:
+            except OpenRouterUnavailable:
                 raise
             except OpenRouterError as exc:
                 counts["failed"] += 1
@@ -558,8 +599,9 @@ def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobPars
         }
 
     A failing OpenRouter call skips that job: the failure is recorded and the job is
-    retried after a backoff (see ``_record_failure``). Only a missing API key aborts the
-    whole run.
+    retried after a backoff (see ``_record_failure``). A missing or refused API key aborts the
+    whole run. When the tenant's AI allowance runs out the run stops where it is, with the
+    reason in ``paused``: the remaining jobs stay pending, and nothing is recorded as failed.
     """
     log.info("Evaluating %d parsed job(s) against candidate profile %d", len(pending), profile.id)
     service = OpenRouterService(session)
@@ -568,11 +610,17 @@ def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobPars
     evaluations: list[dict[str, Any]] = []
     failed = 0
     skipped = 0
+    paused = None
     for parsed in pending:
         try:
             evaluation = evaluate_one(service, profile, parsed, prefs)
-        except OpenRouterNotConfigured:
-            raise  # OPENROUTER_API_KEY missing: nothing will succeed, bail out
+        except LlmAllowanceExceeded as exc:
+            session.rollback()
+            paused = str(exc)
+            log.info("Stopped scoring for now: %s", exc)
+            break
+        except OpenRouterUnavailable:
+            raise  # no API key, or OpenRouter refused it: nothing will succeed, bail out
         except OpenRouterError as exc:
             failed += 1
             session.rollback()
@@ -609,11 +657,27 @@ def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobPars
             "" if evaluation.location_probability is None else f", location {evaluation.location_probability:.3f}",
         )
 
-    return {
+    summary: dict[str, Any] = {
         "candidate_profile_id": profile.id,
         "pending": len(pending),
         "evaluated": len(evaluations),
         "failed": failed,
         "skipped": skipped,
         "evaluations": evaluations,
+    }
+    if paused:
+        summary["paused"] = paused
+    return summary
+
+
+def _nothing_scored(**reason: Any) -> dict[str, Any]:
+    """The summary of a run that stopped before looking at any job (``capped`` or ``paused``)."""
+    return {
+        "candidate_profile_id": None,
+        "pending": 0,
+        "evaluated": 0,
+        "failed": 0,
+        "skipped": 0,
+        "evaluations": [],
+        **reason,
     }

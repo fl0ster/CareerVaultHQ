@@ -8,7 +8,7 @@ BASE = "/api/queue"
 
 
 def test_empty_queue(client):
-    assert client.get(BASE).json() == {"current": None, "pending": [], "pending_count": 0}
+    assert client.get(BASE).json() == {"current": None, "pending": [], "pending_count": 0, "ahead": None}
 
 
 def test_reports_current_and_pending_in_order(client, fake_queue):

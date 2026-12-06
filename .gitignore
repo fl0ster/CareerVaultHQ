@@ -49,3 +49,11 @@ node_modules/
 
 # Documentation
 _ref
+
+# Terraform / OpenTofu (deploy/aws/terraform): local state, providers and your settings. The lock
+# file stays local too: Terraform and OpenTofu fetch the provider from different registries.
+deploy/aws/terraform/.terraform/
+deploy/aws/terraform/.terraform.lock.hcl
+deploy/aws/terraform/*.tfstate
+deploy/aws/terraform/*.tfstate.*
+deploy/aws/terraform/terraform.tfvars

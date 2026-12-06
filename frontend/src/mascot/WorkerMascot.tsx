@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Magpie, { type Mood } from './Magpie.tsx'
+import JobRow from './JobRow.tsx'
+import { plural, useCelebration } from './jobs.ts'
 import { useQueueStatus } from '../queue/useQueueStatus.ts'
 import type { QueueJob } from '../queue/api.ts'
 
@@ -14,36 +16,8 @@ const KIND_LABELS: Record<string, string> = {
   cleanup_old_jobs: 'Cleanup',
 }
 
-const CELEBRATE_DELAY_MS = 2000
-
 function kindLabel(job: QueueJob): string {
   return KIND_LABELS[job.kind] ?? job.kind
-}
-
-function elapsed(iso: string | null | undefined, now: number): string | null {
-  if (!iso) return null
-  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  return `${minutes}m ${seconds % 60}s`
-}
-
-function plural(n: number, word: string) {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
-}
-
-function JobRow({ job, running, now }: { job: QueueJob; running?: boolean; now: number }) {
-  const since = elapsed(running ? job.started_at : job.enqueued_at, now)
-  return (
-    <li className={running ? 'queue-job running' : 'queue-job'}>
-      {running && <span className="spinner" aria-hidden="true" />}
-      <span className="queue-kind">{kindLabel(job)}</span>
-      <span className="queue-desc" title={job.job_id}>
-        {job.description}
-      </span>
-      {since && <span className="queue-time">{running ? `Running for ${since}` : `Waiting for ${since}`}</span>}
-    </li>
-  )
 }
 
 /**
@@ -60,33 +34,12 @@ export default function WorkerMascot() {
   const pending = status?.pending ?? []
   const pendingCount = status?.pending_count ?? 0
 
-  // Celebrate once the whole batch is done: wait for the queue to stay empty for a moment so
-  // jobs scheduled back-to-back don't trigger a celebration after each one.
   const currentId = current?.job_id ?? null
-  const busy = currentId !== null || pendingCount > 0
-  const hasStatus = status != null
-  const hadWork = useRef(false)
-  const [celebrating, setCelebrating] = useState(false)
-  const [prevBusyKey, setPrevBusyKey] = useState(`${currentId}|${pendingCount}`)
-  const busyKey = `${currentId}|${pendingCount}`
-  if (busyKey !== prevBusyKey) {
-    setPrevBusyKey(busyKey)
-    // The queue changed: drop any celebration in progress.
-    if (celebrating) setCelebrating(false)
-  }
-
-  useEffect(() => {
-    if (busy) {
-      hadWork.current = true
-      return
-    }
-    if (!hadWork.current || !hasStatus || error) return
-    const timer = setTimeout(() => {
-      hadWork.current = false
-      setCelebrating(true)
-    }, CELEBRATE_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [busy, busyKey, hasStatus, error])
+  const [celebrating, endCelebration] = useCelebration(
+    currentId !== null || pendingCount > 0,
+    `${currentId}|${pendingCount}`,
+    status != null && !error,
+  )
 
   useEffect(() => {
     if (!open) return
@@ -151,7 +104,7 @@ export default function WorkerMascot() {
               mood={mood}
               size={40}
               celebrate={celebrating}
-              onCelebrateEnd={() => setCelebrating(false)}
+              onCelebrateEnd={endCelebration}
             />
           </span>
           {pendingCount > 0 && (
@@ -179,7 +132,7 @@ export default function WorkerMascot() {
             <h3>Running now</h3>
             {current ? (
               <ul className="queue-list">
-                <JobRow job={current} running now={fetchedAt} />
+                <JobRow job={current} label={kindLabel(current)} running now={fetchedAt} />
               </ul>
             ) : (
               <p className="queue-empty">Nothing is running.</p>
@@ -191,7 +144,7 @@ export default function WorkerMascot() {
             {pending.length > 0 ? (
               <ul className="queue-list">
                 {pending.map((job) => (
-                  <JobRow key={job.job_id} job={job} now={fetchedAt} />
+                  <JobRow key={job.job_id} job={job} label={kindLabel(job)} now={fetchedAt} />
                 ))}
                 {pendingCount > pending.length && (
                   <li className="queue-empty">And {pendingCount - pending.length} more</li>

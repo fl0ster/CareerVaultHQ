@@ -26,6 +26,7 @@ from app.db import get_session
 from app.models import WorkHistoryEntry, WorkJournalEntry
 from app.queue import get_queue
 from app.services import work_journal
+from app.services.openrouter import ensure_available
 from app.tasks.work_history.journal import enqueue_journal_refresh, is_refreshing
 
 log = logging.getLogger(__name__)
@@ -198,8 +199,7 @@ def refresh_journal(
     role = _role_or_404(session, role_id)
     if not _needs_refresh(role):
         return _journal(role, is_refreshing(queue, role.id))
-    if not settings.openrouter_api_key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
+    ensure_available(session, settings)  # 503 without an OpenRouter key, 429 without allowance
     try:
         enqueue_journal_refresh(queue, role.id, settings)
     except Exception as exc:

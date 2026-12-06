@@ -38,7 +38,7 @@ edits (``overrides``) on top, deterministically and without any LLM call.
 
 Independent OpenRouter calls run concurrently (``settings.cv_max_workers``); every call
 gets its own database session because sessions are not thread-safe. Only a missing API
-key (``OpenRouterNotConfigured``) aborts a step outright; other call failures are retried
+key or a used-up AI allowance (``OpenRouterUnavailable``) aborts a step outright; other call failures are retried
 once and then fall back as described above.
 """
 
@@ -80,8 +80,8 @@ from app.services.career import previous_role_ids, tenure_ids
 from app.services.cv_settings import get_cv_settings, timeline_rules
 from app.services.openrouter import (
     OpenRouterError,
-    OpenRouterNotConfigured,
     OpenRouterService,
+    OpenRouterUnavailable,
     Usage,
 )
 from app.services.work_journal import refresh_stale_journals
@@ -235,7 +235,8 @@ class Llm:
 
     ``chat`` and ``decide`` return ``None`` when the call fails (after one retry); the
     pipeline steps then fall back. A missing API key propagates as
-    :class:`OpenRouterNotConfigured` since nothing can succeed without it.
+    :class:`OpenRouterUnavailable` (no key, a refused key, the allowance used up) since nothing
+    can succeed then.
     """
 
     ATTEMPTS = 2
@@ -289,7 +290,7 @@ class Llm:
                     call=call,
                     temperature=temperature,
                 )
-            except OpenRouterNotConfigured:
+            except OpenRouterUnavailable:
                 raise
             except OpenRouterError as exc:
                 log.warning("%s call failed (attempt %d): %s", call.key, attempt, exc)
@@ -312,7 +313,7 @@ class Llm:
         for attempt in range(1, self.ATTEMPTS + 1):
             try:
                 result = service.decide(state=state, questions=questions, call=call)
-            except OpenRouterNotConfigured:
+            except OpenRouterUnavailable:
                 raise
             except OpenRouterError as exc:
                 log.warning("%s call failed (attempt %d): %s", call.key, attempt, exc)
@@ -602,7 +603,7 @@ def tailor_role(
     ``original_*`` are the work history's text it started from, for the UI to show beside it,
     ``cost`` / ``calls`` what its OpenRouter calls cost.
 
-    Raises ``LookupError`` for an unknown role, ``OpenRouterNotConfigured`` without an API key
+    Raises ``LookupError`` for an unknown role, ``OpenRouterUnavailable`` without an API key (or allowance)
     and :class:`CvGenerationError` when the LLM gave nothing usable (the pipeline would have
     kept the original text)."""
     today = date.today()
@@ -794,7 +795,7 @@ def run_pipeline(session: Session, cv: GeneratedCV, *, settings: Settings | None
             "tex_path": str, "pdf_path": str, "pipeline": {...},
         }
 
-    Raises :class:`CvGenerationError` for missing inputs, ``OpenRouterNotConfigured`` for a
+    Raises :class:`CvGenerationError` for missing inputs, ``OpenRouterUnavailable`` for a
     missing API key and ``LatexCompileError`` when pdflatex fails.
     """
     settings = settings or get_settings()

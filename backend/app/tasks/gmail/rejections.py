@@ -63,8 +63,8 @@ from app.services.gmail_monitor import (
 )
 from app.services.openrouter import (
     OpenRouterError,
-    OpenRouterNotConfigured,
     OpenRouterService,
+    OpenRouterUnavailable,
 )
 
 if TYPE_CHECKING:
@@ -393,7 +393,7 @@ def process_message(
         else:
             company, role = extract_company_and_role(service, message)
             record = _register(session, message, probability, company, role)
-    except OpenRouterNotConfigured:
+    except OpenRouterUnavailable:
         raise
     except OpenRouterError as exc:
         session.rollback()
@@ -475,7 +475,7 @@ def run_check(
     for message in messages:
         try:
             process_message(session, client, service, settings, message, summary)
-        except (OpenRouterNotConfigured, AppsScriptError):
+        except (OpenRouterUnavailable, AppsScriptError):
             raise
         except Exception as exc:  # noqa: BLE001 - one broken mail must not stop the run
             session.rollback()

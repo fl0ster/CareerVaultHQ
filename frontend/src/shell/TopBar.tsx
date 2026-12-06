@@ -1,4 +1,6 @@
 import { ChevronRight, Menu } from 'lucide-react'
+import { useManaged } from '../auth/session.ts'
+import ForagerMascot from '../mascot/ForagerMascot.tsx'
 import WorkerMascot from '../mascot/WorkerMascot.tsx'
 import { type Crumb, findPage, type PageId, pageHref } from './nav.ts'
 
@@ -14,6 +16,7 @@ const Sep = () => <ChevronRight size={15} className="crumb-sep" aria-hidden="tru
 export default function TopBar({ active, crumbs, onOpenMenu }: Props) {
   const { group, item } = findPage(active)
   const last = crumbs.length - 1
+  const managed = useManaged()
   return (
     <header className="topbar">
       <button type="button" className="icon-button menu-button" onClick={onOpenMenu} aria-label="Open menu">
@@ -52,7 +55,7 @@ export default function TopBar({ active, crumbs, onOpenMenu }: Props) {
           </span>
         ))}
       </nav>
-      <WorkerMascot />
+      {managed ? <ForagerMascot /> : <WorkerMascot />}
     </header>
   )
 }

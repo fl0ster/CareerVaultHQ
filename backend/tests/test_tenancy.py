@@ -107,7 +107,7 @@ def test_queue_status_lists_only_the_tenants_jobs(managed, fake_queue, db_sessio
     with tenant_context(db_session.scalar(select(User.tenant_id).where(User.username == "alice"))):
         fake_queue.enqueue(whoami)
     assert alice.get("/api/queue").json()["pending_count"] == 1
-    assert bob.get("/api/queue").json() == {"current": None, "pending": [], "pending_count": 0}
+    assert bob.get("/api/queue").json() == {"current": None, "pending": [], "pending_count": 0, "ahead": None}
 
 
 def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, db_session, monkeypatch):
@@ -179,3 +179,15 @@ def test_row_level_security_isolates_raw_sql(engine):
                 " VALUES ('a', 'job', '2020-01-01', 'X', 'Y', '[]', now(), now())"
             )
         )
+
+
+def test_queue_status_tells_each_tenant_its_place_in_line(managed, fake_queue, db_session):
+    alice, bob = sign_up("alice"), sign_up("bob")
+    tenants = dict(db_session.execute(select(User.username, User.tenant_id)).all())
+    for name, job_id in (("bob", "b0"), ("bob", "b1"), ("alice", "a0"), ("bob", "b2")):
+        with tenant_context(tenants[name]):
+            fake_queue.enqueue(whoami, job_id=job_id)
+
+    assert alice.get("/api/queue").json()["ahead"] == 2
+    assert bob.get("/api/queue").json()["ahead"] == 0
+    assert sign_up("carol").get("/api/queue").json()["ahead"] is None

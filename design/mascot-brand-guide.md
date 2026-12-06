@@ -77,6 +77,7 @@ The bird is the app's **status character**. Its mood always means something.
 |---|---|---|
 | Worker pill (top bar) | 40px | 42px |
 | Worker panel header | 72px | 84px |
+| Forager panel header while resting (managed service) | 72px, the `weekend` scene | 84px |
 | Page empty state | 64px | 84px |
 | Weekend work log (dashboard) | 84px canvas, the `weekend` scene | 84px |
 
@@ -133,6 +134,18 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 | `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
 | `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 5.0s loop | the whole scene mirrored to face right: lounges back on a striped sunbed, eyes shut in a contented smile, slow deep breath, a lazy tail sway now and then. No blink | `stage` |
 | `blink` | overlay on idle, working, queued and loading | every 4.6s | the eye squashes shut for 0.2s | |
+
+**In the managed service** the pill is a *personal forager* (`ForagerMascot.tsx`). It shows
+what the bird does for this user, not the shared queue:
+
+| Animation | Forager state |
+|---|---|
+| `working` | the user's own job runs: "Looking for new jobs", "Scoring new jobs", "Writing your CV" |
+| `queued` | the user's jobs wait behind other people's: "In line · 3 jobs ahead of you" |
+| `celebrate` | the user's work drained: "Found 12 new today · 3 strong matches" |
+| `idle` | "All caught up · Next check in 9 min". Also when resting ("Done for today"), because the sunbed doesn't read at 40px |
+| `weekend` | panel header only: resting, because today's scoring cap or the month's AI allowance is used up |
+| `error`, `loading` | as on a self-hosted install |
 
 Rules:
 - **One mood at a time.** A mood change crossfades over 0.25s. Never cut between moods.

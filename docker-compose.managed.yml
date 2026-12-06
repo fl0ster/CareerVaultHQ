@@ -8,9 +8,20 @@
 #
 # Anyone can sign up; each account gets a tenant of its own. The port is not published: put
 # an HTTPS reverse proxy in front (same network), since the session cookie is Secure.
+#
+# There is no scheduler: each user's visits queue their periodic work (feed sync, scoring,
+# Gmail, cleanup; app.scheduler.visit), so a user who stays away costs nothing. Optional
+# guardrails (docs/managed-aws.md): MAX_TENANTS, SIGNUP_INVITE_CODE, LLM_MONTHLY_LIMIT_USD,
+# EVALUATION_DAILY_CAP, EVALUATION_MAX_AGE_DAYS; deploy/aws/compose.aws.yml sets them all.
 x-managed-env: &managed-env
   DATABASE_URL: postgresql+psycopg://careervault:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@postgres:5432/careervault
   MULTITENANT: "true"
+  MAX_TENANTS: ${MAX_TENANTS:-}
+  SIGNUP_INVITE_CODE: ${SIGNUP_INVITE_CODE:-}
+  LLM_MONTHLY_LIMIT_USD: ${LLM_MONTHLY_LIMIT_USD:-}
+  EVALUATION_DAILY_CAP: ${EVALUATION_DAILY_CAP:-}
+  EVALUATION_MAX_AGE_DAYS: ${EVALUATION_MAX_AGE_DAYS:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
 
 services:
   careervaulthq:
@@ -28,12 +39,9 @@ services:
       - redis
       - postgres
 
+  # Never started here (no profile enables it): visits drive the periodic work.
   scheduler:
-    environment: *managed-env
-    depends_on:
-      - redis
-      - worker
-      - postgres
+    profiles: [self-hosted-only]
 
   postgres:
     image: postgres:16-alpine

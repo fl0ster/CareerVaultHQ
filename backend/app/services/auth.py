@@ -3,7 +3,8 @@
 Self-hosted (``Settings.multitenant`` off) there is a single account. The first visit
 creates it (``register``) for the ``default`` tenant, which holds all the data; after that
 nobody else can register. In the managed service every sign-up creates an account with a
-tenant of its own.
+tenant of its own, up to ``max_tenants`` accounts and, when ``signup_invite_code`` is set,
+only with that code.
 
 Passwords are hashed with scrypt from the standard library (no dependency, armv7
 included). A session is a random token in an HttpOnly cookie; the database keeps only its
@@ -22,7 +23,7 @@ import secrets
 import sys
 from datetime import timedelta
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -41,6 +42,14 @@ class RegistrationClosed(Exception):
 
 class UsernameTaken(Exception):
     pass
+
+
+class SignupFull(Exception):
+    """Managed: the service already has as many accounts as ``max_tenants`` allows."""
+
+
+class InvalidInvite(Exception):
+    """Managed: sign-up needs the invite code, and this is not it."""
 
 
 def hash_password(password: str) -> str:
@@ -66,10 +75,31 @@ def has_users(session: Session) -> bool:
     return bool(session.scalar(select(exists().where(User.id.is_not(None)))))
 
 
-def register(session: Session, username: str, password: str, *, multitenant: bool) -> User:
+def signup_open(session: Session, max_tenants: int | None) -> bool:
+    """Managed: whether there is room for one more account."""
+    return max_tenants is None or (session.scalar(select(func.count(User.id))) or 0) < max_tenants
+
+
+def register(
+    session: Session,
+    username: str,
+    password: str,
+    *,
+    multitenant: bool,
+    max_tenants: int | None = None,
+    invite_code: str = "",
+    invite: str = "",
+) -> User:
     """Create an account (committed). Self-hosted: only the first one, for the ``default``
-    tenant. Managed: any number, each with a new tenant."""
-    if not multitenant and has_users(session):
+    tenant. Managed: each with a new tenant, while there are fewer than ``max_tenants``, and
+    only with ``invite`` equal to ``invite_code`` when that is set. Two sign-ups racing for the
+    last place can both get in."""
+    if multitenant:
+        if invite_code and not hmac.compare_digest(invite.encode(), invite_code.encode()):
+            raise InvalidInvite
+        if not signup_open(session, max_tenants):
+            raise SignupFull
+    elif has_users(session):
         raise RegistrationClosed
     tenant_id = secrets.token_hex(8) if multitenant else DEFAULT_TENANT
     if session.get(Tenant, tenant_id) is None:

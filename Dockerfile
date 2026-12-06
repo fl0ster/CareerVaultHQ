@@ -94,10 +94,11 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
     && pip install -r requirements.txt \
     && rm requirements.txt
 
-# The Postgres driver (the "postgres" extra) for the managed service, where DATABASE_URL is
-# postgresql+psycopg://...; it has no armv7 wheels, and the Pi runs on SQLite anyway.
+# The managed service's extras, kept out of the Pi image: the Postgres driver (the "postgres"
+# extra; DATABASE_URL=postgresql+psycopg://..., no armv7 wheels, and the Pi runs on SQLite) and
+# Sentry error reports (the "observability" extra; off unless SENTRY_DSN is set).
 ARG TARGETARCH
-RUN if [ "$TARGETARCH" != "arm" ]; then pip install "psycopg[binary]>=3.2"; fi
+RUN if [ "$TARGETARCH" != "arm" ]; then pip install "psycopg[binary]>=3.2" "sentry-sdk[fastapi,rq]>=3.0,<4"; fi
 
 COPY backend/app ./app
 COPY backend/llm_models.example.toml ./

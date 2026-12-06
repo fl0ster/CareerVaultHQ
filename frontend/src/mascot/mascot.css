@@ -336,3 +336,43 @@
     text-align: center;
   }
 }
+
+/* The managed service's forager (ForagerMascot.tsx): today's finds in the panel. */
+.forager-today {
+  display: grid;
+  gap: 10px;
+}
+
+.forager-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+
+  div {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+  }
+  dt {
+    font-size: 12px;
+    color: var(--text);
+  }
+  dd {
+    margin: 2px 0 0;
+    font-size: 20px;
+    font-weight: 650;
+    color: var(--text-h);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.forager-note {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.forager-today .forager-note {
+  margin: 0;
+}

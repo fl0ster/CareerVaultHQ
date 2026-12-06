@@ -43,6 +43,23 @@ class Tenant(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    plan: Mapped[str] = mapped_column(String(16), default="free", server_default="free")
+    """What the tenant may spend on the LLM (``app.services.llm_budget``): ``free`` (the
+    managed service's monthly allowance) or ``unlimited``. Payments would switch it."""
+
+
+class ActivityDay(Base):
+    """One tenant's visits on one UTC day, in the managed service (``POST /api/activity``):
+    ``sessions`` counts the visits at least 30 minutes apart. Daily, weekly and monthly
+    active users and retention are counted from it (``app.services.kpis``). Not
+    tenant-scoped: it holds no personal content, and the KPI report reads every tenant's
+    rows."""
+
+    __tablename__ = "activity_days"
+
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True, index=True)
+    sessions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class User(Base):

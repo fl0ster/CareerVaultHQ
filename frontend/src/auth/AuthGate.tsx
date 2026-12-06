@@ -1,7 +1,9 @@
 import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 import { Eye, EyeOff, LockKeyhole, Sparkles, Workflow } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
+import { reportErrors } from '../shell/reportErrors.ts'
 import { type AuthState, authApi } from './api.ts'
+import { AuthContext } from './session.ts'
 import './auth.css'
 
 /** Shows the app to a signed-in user, and the sign-in (or first-visit setup) screen otherwise. */
@@ -13,6 +15,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     authApi.state().then(setState, () => setFailed(true))
   }, [])
 
+  const signedIn = state !== null && state.username !== null
+  const managed = state?.managed ?? false
+  useEffect(() => {
+    if (signedIn && managed) reportErrors()
+  }, [signedIn, managed])
+
   if (failed) {
     return (
       <main className="auth auth-solo">
@@ -23,7 +31,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (state === null) return null
-  if (state.username !== null) return children
+  if (state.username !== null) return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>
   return <SignIn state={state} onSignedIn={setState} />
 }
 
@@ -41,6 +49,7 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
   const [register, setRegister] = useState(state.setup)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [invite, setInvite] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -51,7 +60,7 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
     setBusy(true)
     setError(null)
     try {
-      onSignedIn(await authApi.signIn(register, username, password))
+      onSignedIn(await authApi.signIn(register, username, password, invite))
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setBusy(false)
@@ -83,7 +92,8 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
               <Sparkles size={16} aria-hidden="true" /> Jobs matched and CVs tailored to you
             </li>
             <li>
-              <LockKeyhole size={16} aria-hidden="true" /> Your data stays on your own install
+              <LockKeyhole size={16} aria-hidden="true" />{' '}
+              {state.managed ? 'Your data is private to your account' : 'Your data stays on your own install'}
             </li>
           </ul>
         </div>
@@ -130,6 +140,19 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
             </span>
             {register && <span className="auth-hint">At least 8 characters.</span>}
           </label>
+          {register && state.invite_required && (
+            <label>
+              Invite code
+              <input
+                autoComplete="off"
+                value={invite}
+                onChange={(e) => setInvite(e.target.value)}
+                maxLength={128}
+                required
+              />
+              <span className="auth-hint">Pica is invite-only for now.</span>
+            </label>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -138,6 +161,9 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
           <button type="submit" className="auth-submit" disabled={busy}>
             {busy ? 'One moment…' : register ? 'Create account' : 'Sign in'}
           </button>
+          {state.managed && !state.signup && !register && (
+            <p className="auth-switch">New accounts are closed for now.</p>
+          )}
           {state.signup && (
             <p className="auth-switch">
               {register ? 'Already have an account?' : 'New to Pica?'}{' '}

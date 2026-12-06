@@ -19,6 +19,7 @@ from rq import Worker
 from app.config import get_settings
 from app.db import init_db
 from app.llm_calls import load_model_overrides
+from app.observability import init_sentry
 from app.queue import TenantJob, TenantQueue, get_redis
 
 
@@ -28,6 +29,7 @@ def main(argv: list[str] | None = None) -> None:
 
     settings = get_settings()
     logging.basicConfig(level=logging.DEBUG if settings.debug else logging.INFO)
+    init_sentry("worker", settings)
 
     init_db()
     load_model_overrides(settings.openrouter_models_file)  # fail fast on an invalid override file

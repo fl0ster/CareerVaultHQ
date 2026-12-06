@@ -1,0 +1,54 @@
+# Deploy the managed service (docs/managed-aws.md): runs pica-deploy on the AWS host through
+# SSM Run Command, which pulls the images CI published and restarts what changed. Manual only.
+#
+# Needs, in the "production" environment (add required reviewers there):
+#   vars.AWS_REGION, vars.AWS_DEPLOY_ROLE_ARN (tofu output github_deploy_role_arn),
+#   vars.PICA_INSTANCE_ID (tofu output instance_id)
+name: Deploy to AWS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC: no stored AWS keys
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Run pica-deploy on the host
+        env:
+          INSTANCE_ID: ${{ vars.PICA_INSTANCE_ID }}
+        run: |
+          set -euo pipefail
+          command_id=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "Deploy ${GITHUB_SHA::12} (run $GITHUB_RUN_ID)" \
+            --parameters 'commands=["/usr/local/bin/pica-deploy"],executionTimeout=["900"]' \
+            --query Command.CommandId --output text)
+          echo "SSM command $command_id"
+          # Up to 15 minutes ("aws ssm wait" gives up after 100 s, a deploy can take longer).
+          status=Pending
+          for _ in $(seq 1 180); do
+            sleep 5
+            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending | InProgress | Delayed) ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query '{Status: Status, Output: StandardOutputContent, Errors: StandardErrorContent}' --output yaml
+          [ "$status" = Success ]

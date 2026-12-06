@@ -14,6 +14,11 @@ call count, tokens and the cost reported by the API (``usage.cost``; chat reques
 it via ``usage: {"include": true}``, the decisions endpoint always returns it). Prompts and
 responses are not stored.
 
+Before each request the key and, in the managed service, the tenant's AI allowance are checked
+(``ensure_available``). An ``OpenRouterUnavailable`` means no call can succeed now (no key, a
+refused key, the allowance used up): a run catches it to stop at once, not to record each
+item as failed.
+
 Usage from another route or task::
 
     from app import llm_calls
@@ -38,7 +43,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Annotated, Any
+from typing import Annotated, Any, ClassVar
 
 import httpx
 from fastapi import Depends
@@ -49,6 +54,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.llm_calls import CALLS_BY_KEY, ChatCall, DecisionCall, LlmCall, resolve_model
 from app.models import OpenRouterUsage, utcnow
+from app.services import llm_budget
 
 Message = dict[str, Any]
 
@@ -56,13 +62,58 @@ Message = dict[str, Any]
 class OpenRouterError(Exception):
     """Raised when OpenRouter cannot be called or returns an unusable response."""
 
+    http_status: ClassVar[int] = 502
+    """What the API answers when this escapes a route (``app.main``); ``status_code`` is
+    OpenRouter's own."""
+
     def __init__(self, message: str, *, status_code: int | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
 
 
-class OpenRouterNotConfigured(OpenRouterError):
+class OpenRouterUnavailable(OpenRouterError):
+    """No call can succeed now, whatever it asks: a run stops at once, without recording
+    each remaining item as failed, and is retried later."""
+
+    http_status = 503
+
+
+class OpenRouterNotConfigured(OpenRouterUnavailable):
     """``OPENROUTER_API_KEY`` is empty."""
+
+
+class OpenRouterKeyRefused(OpenRouterUnavailable):
+    """OpenRouter refused the key itself: invalid or revoked (401), out of credits (402) or
+    over the key's own credit limit (403)."""
+
+
+class LlmAllowanceExceeded(OpenRouterUnavailable):
+    """The tenant's AI allowance for the period is used up (``app.services.llm_budget``)."""
+
+    http_status = 429
+
+
+def ensure_available(session: Session, settings: Settings) -> None:
+    """Raise unless an OpenRouter call may be made now: ``OpenRouterNotConfigured`` without a
+    key, ``LlmAllowanceExceeded`` once the tenant's allowance is used up. Every call checks
+    it; routes that queue LLM work check it first, so the user hears at once."""
+    if not settings.openrouter_api_key:
+        raise OpenRouterNotConfigured("OPENROUTER_API_KEY is not set")
+    if reason := llm_budget.blocked(session, settings):
+        raise LlmAllowanceExceeded(reason)
+
+
+def _key_refused(status_code: int, raw: object) -> bool:
+    """Whether an error response refuses the key itself rather than this one request."""
+    if status_code in (401, 402):
+        return True
+    error = raw.get("error") if isinstance(raw, dict) else None
+    if status_code != 403 or not isinstance(error, dict):
+        return False  # any other 403 is a guardrail or moderation block of this request
+    metadata = error.get("metadata")
+    if isinstance(metadata, dict) and metadata.get("limit_source") == "openrouter_key_limit":
+        return True
+    return "key limit" in str(error.get("message", "")).lower()
 
 
 @dataclass(slots=True)
@@ -324,8 +375,7 @@ class OpenRouterService:
         """POST ``body`` to ``url``, record its usage and return the parsed JSON response.
         A successful response must carry ``result_key`` of type ``result_type``; anything
         else is recorded as a failed call and raised as :class:`OpenRouterError`."""
-        if not self.settings.openrouter_api_key:
-            raise OpenRouterNotConfigured("OPENROUTER_API_KEY is not set")
+        ensure_available(self.session, self.settings)
 
         def record(status: str, raw: object = None) -> Usage:
             usage = Usage.from_response(raw) if isinstance(raw, dict) else Usage()
@@ -333,7 +383,8 @@ class OpenRouterService:
             record_usage(self.session, source=source, kind=kind, model=model, status=status, usage=usage)
             return usage
 
-        # Commit the caller's pending work now, so no write lock is held during the request.
+        # Commit the caller's pending work now (ending the check's read too), so no write lock
+        # is held during the request.
         self.session.commit()
         try:
             with httpx.Client(timeout=self.settings.openrouter_timeout, transport=self._transport) as client:
@@ -349,7 +400,8 @@ class OpenRouterService:
         if response.status_code >= 400 or not isinstance(raw, dict):
             record(OpenRouterUsage.STATUS_FAILED, raw)
             detail = self._error_detail(raw, response.text)
-            raise OpenRouterError(
+            error = OpenRouterKeyRefused if _key_refused(response.status_code, raw) else OpenRouterError
+            raise error(
                 f"OpenRouter returned HTTP {response.status_code}: {detail}",
                 status_code=response.status_code,
             )

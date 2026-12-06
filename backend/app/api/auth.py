@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.api.rate_limit import limited
 from app.config import Settings, get_settings
 from app.db import get_session, session_factory
 from app.models import User
@@ -54,6 +55,8 @@ class Credentials(BaseModel):
 
 class NewAccount(Credentials):
     password: str = Field(min_length=8, max_length=256)
+    invite: str = Field("", max_length=128)
+    """Managed: the invite code, when sign-up needs one."""
 
 
 class AuthState(BaseModel):
@@ -62,7 +65,21 @@ class AuthState(BaseModel):
     setup: bool
     """Self-hosted and no account yet: the first visitor creates it."""
     signup: bool
-    """Anyone can create an account (the managed service)."""
+    """Anyone can create an account (the managed service, while it has room)."""
+    invite_required: bool
+    """Creating an account needs an invite code."""
+    managed: bool
+    """The managed service: periodic work runs on visits (``POST /api/activity``)."""
+
+
+def _state(session: Session, settings: Settings, username: str | None) -> AuthState:
+    return AuthState(
+        username=username,
+        setup=not settings.multitenant and not auth.has_users(session),
+        signup=settings.multitenant and auth.signup_open(session, settings.max_tenants),
+        invite_required=settings.multitenant and bool(settings.signup_invite_code),
+        managed=settings.multitenant,
+    )
 
 
 @router.get("/state", response_model=AuthState)
@@ -73,14 +90,15 @@ def state(
 ) -> AuthState:
     token = request.cookies.get(COOKIE)
     user = auth.user_for_token(session, token) if token else None
-    return AuthState(
-        username=user.username if user else None,
-        setup=not settings.multitenant and not auth.has_users(session),
-        signup=settings.multitenant,
-    )
+    return _state(session, settings, user.username if user else None)
 
 
-@router.post("/register", response_model=AuthState, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=AuthState,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limited("register", 5, 3600)],
+)
 def register(
     payload: NewAccount,
     request: Request,
@@ -88,18 +106,31 @@ def register(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AuthState:
-    """Create an account and sign it in: self-hosted only the first one, managed anyone."""
+    """Create an account and sign it in: self-hosted only the first one, managed anyone with
+    the invite code (when one is set) while there is room."""
     try:
-        user = auth.register(session, payload.username, payload.password, multitenant=settings.multitenant)
+        user = auth.register(
+            session,
+            payload.username,
+            payload.password,
+            multitenant=settings.multitenant,
+            max_tenants=settings.max_tenants,
+            invite_code=settings.signup_invite_code,
+            invite=payload.invite.strip(),
+        )
     except auth.RegistrationClosed as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "this install already has its account: sign in") from exc
+    except auth.InvalidInvite as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "that invite code is not valid") from exc
+    except auth.SignupFull as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "sign-up is closed for now: the service is full") from exc
     except auth.UsernameTaken as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "that username is taken") from exc
     _sign_in(session, user, request, response, settings)
-    return AuthState(username=user.username, setup=False, signup=settings.multitenant)
+    return _state(session, settings, user.username)
 
 
-@router.post("/login", response_model=AuthState)
+@router.post("/login", response_model=AuthState, dependencies=[limited("login", 10, 60)])
 def login(
     payload: Credentials,
     request: Request,
@@ -111,7 +142,7 @@ def login(
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong username or password")
     _sign_in(session, user, request, response, settings)
-    return AuthState(username=user.username, setup=False, signup=settings.multitenant)
+    return _state(session, settings, user.username)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

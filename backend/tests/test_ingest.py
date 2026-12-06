@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.db import session_factory
 from app.integrations.scraper import ScraperError
 from app.integrations.scraper.models import Enrichment
+from app.queue import TenantQueue
 from tests.fake_scraper import NOW, FakeScraper
 
 ingest = importlib.import_module("app.tasks.ingest")
@@ -168,3 +169,22 @@ def test_switching_scraper_keeps_companies_and_tags(task_engine, scraper, monkey
         acme = s.get(models.Company, ("default", "acme"))
         assert acme.tag == "favourite" and len(acme.parse_results) == 2
         assert s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).value == "https://managed.example"
+
+
+def test_managed_queues_one_capped_catch_up_instead(task_engine, scraper, queue, monkeypatch):
+    monkeypatch.setenv("MULTITENANT", "true")
+    get_settings.cache_clear()
+    catch_up = TenantQueue("jobs", connection=FakeStrictRedis())
+    monkeypatch.setattr("app.queue.get_queue", lambda: catch_up)
+    scraper.add_posting()
+    scraper.add_posting()
+
+    result = ingest.ingest_postings(scraper)
+
+    assert queue.jobs == []  # no evaluation per posting: they would bypass the daily cap
+    [job] = catch_up.jobs
+    assert job.func_name.endswith("evaluate_pending_jobs")
+    assert result["evaluate_jobs"] == [job.id]
+    scraper.add_posting()
+    assert ingest.ingest_postings(scraper)["evaluate_jobs"] == []  # it is still waiting
+    assert len(catch_up.jobs) == 1

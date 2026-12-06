@@ -12,7 +12,8 @@
    a ``JobParseResult`` (already parsed, company resolved, enrichment included when the
    scraper has it); the page and the advanced cursor are committed together.
 4. The new jobs are queued for evaluation **newest first**: after a long absence the
-   freshest postings get scored before the backlog.
+   freshest postings get scored before the backlog. The managed service queues one capped
+   catch-up run instead (``app.scheduler.evaluation.enqueue_catch_up``).
 
 A ``ScrapeRun`` row records the sync, and the jobs reference it (``app.services.cleanup``
 dates jobs by it). It runs on the scheduler's interval and on demand (``POST /api/feed/sync``);
@@ -133,6 +134,21 @@ def _enqueue_newest_first(new: list[tuple[datetime, JobParseResult]]) -> list[st
     return ids
 
 
+def _enqueue_catch_up(settings: Settings) -> list[str]:
+    """The managed service scores new jobs in one capped catch-up run (newest first, at most
+    ``evaluation_daily_cap`` a day), not one evaluation per posting. Failing to reach Redis
+    is logged, not raised: the next visit queues the catch-up again."""
+    from app.queue import get_queue
+    from app.scheduler.evaluation import enqueue_catch_up  # it imports the evaluate task
+
+    try:
+        job_id = enqueue_catch_up(get_queue(), settings)
+    except Exception:
+        log.exception("Could not enqueue the catch-up evaluation after the feed sync")
+        return []
+    return [job_id] if job_id else []
+
+
 def _check_company_keys(client: ScraperClient) -> None:
     """Warn when the scraper derives company ids with another ``company_key`` version than
     this app (its postings' companies would not meet the app's own names)."""
@@ -197,6 +213,7 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
         run.scraped_count, run.new_count, run.duplicate_count = read, len(new), duplicates
         run.finished_at = datetime.now(UTC)
         session.commit()
-        summary.update(count=read, new=len(new), duplicates=duplicates, evaluate_jobs=_enqueue_newest_first(new))
+        evaluate_jobs = _enqueue_catch_up(settings) if settings.multitenant and new else _enqueue_newest_first(new)
+        summary.update(count=read, new=len(new), duplicates=duplicates, evaluate_jobs=evaluate_jobs)
         log.info("Feed sync %d: %d read, %d new, %d duplicates", run.id, read, len(new), duplicates)
         return summary

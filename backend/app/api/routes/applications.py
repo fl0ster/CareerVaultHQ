@@ -129,6 +129,7 @@ from app.services.candidate_profile import (
     work_history_payload,
 )
 from app.services.evaluations import newest_evaluations
+from app.services.openrouter import ensure_available
 from app.services.relevance import location_excluded, relevance
 from app.services.technologies import match_technologies
 from app.tasks.career_growth import DONE as CAREER_DONE
@@ -882,8 +883,7 @@ def reassess_career_growth(
         raise HTTPException(status.HTTP_409_CONFLICT, "only an offer can be assessed")
     if not started_positions(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
-    if not settings.openrouter_api_key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
+    ensure_available(session, settings)  # 503 without an OpenRouter key, 429 without allowance
     enqueue_career_growth(session, queue, application, settings, force=True)
     return _reload_out(session, application_id, request, queue)
 
@@ -913,8 +913,7 @@ def tailor_cv_role(
     position = session.get(WorkHistoryEntry, payload.work_history_id)
     if position is None or position.kind != WorkHistoryEntry.KIND_JOB:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown position {payload.work_history_id}")
-    if not settings.openrouter_api_key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
+    ensure_available(session, settings)  # 503 without an OpenRouter key, 429 without allowance
     if tailoring_status(application, payload.work_history_id, payload.placement) != TAILOR_QUEUED:
         enqueue_tailoring(session, queue, settings, application, payload.work_history_id, payload.placement)
     return _reload_out(session, application_id, request, queue)

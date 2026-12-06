@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useManaged } from '../auth/session.ts'
 import './cost.css'
+import AllowanceMeter from './AllowanceMeter.tsx'
 import { getCostReport, type CostQuery, type CostReport, type Granularity } from './api.ts'
 import { BreakdownChart, TimeChart } from './charts.tsx'
 import { formatBucket, formatCompact, formatCount, formatUsd } from './format.ts'
@@ -89,10 +91,12 @@ export default function CostPage() {
     update({ range, granularity: preset.granularity })
   }
   const filtered = filters.source || filters.model || filters.kind || filters.status
+  const managed = useManaged()
   const facets = report?.facets
 
   return (
     <>
+      {managed && <AllowanceMeter />}
       <div className="cost-filters" role="group" aria-label="Filters">
         <div className="cost-ranges" role="radiogroup" aria-label="Period">
           {RANGES.map((r) => (

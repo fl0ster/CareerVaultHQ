@@ -151,10 +151,28 @@ docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
   amd64 and arm64 images (it has no armv7 wheels). Locally, use `pip install -e ".[postgres]"`.
 - The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
   `MULTITENANT=true`, it refuses to start otherwise. `scripts/postgres-init.sh` creates one.
-- `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own, and the
-  scheduler runs the periodic jobs for every tenant. The session cookie is marked Secure, so
-  the service must be served over HTTPS. Put a TLS-terminating reverse proxy in front of it,
-  which is why the override file publishes no port.
+- `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own. The session
+  cookie is marked Secure, so the service must be served over HTTPS. Put a TLS-terminating
+  reverse proxy in front of it, which is why the override file publishes no port.
+- There is **no scheduler**. While a user has Pica open, their visits queue their feed syncs,
+  scoring and Gmail checks (`app/scheduler/visit.py`), so an account nobody uses costs nothing.
+- Optional guardrails, managed only, so no single account can run up the AI bill:
+
+  | Setting | What it does |
+  |---|---|
+  | `MAX_TENANTS` | stops sign-up at this many accounts |
+  | `SIGNUP_INVITE_CODE` | sign-up needs this code |
+  | `LLM_MONTHLY_LIMIT_USD` | each account's monthly AI allowance (`429` beyond it) |
+  | `EVALUATION_DAILY_CAP` | jobs scored automatically per account per day, newest first |
+  | `EVALUATION_MAX_AGE_DAYS` | older jobs are never scored automatically |
+  | `SENTRY_DSN` | error reports to Sentry (any install; amd64/arm64 images) |
+
+  Sign-in and sign-up are rate-limited per IP.
+- `python -m app.services.tenants list | set-plan <user> <free|unlimited>` manages accounts, and
+  `python -m app.services.kpis report` prints the launch KPIs.
+- **On AWS:** `deploy/aws` holds the Terraform and compose files for a single-host setup with
+  backups, alarms and a cost budget. [docs/managed-aws.md](docs/managed-aws.md) has the design,
+  the cost model and the runbook.
 - Upgrading a self-hosted database moves all existing data to the `default` tenant, which is
   what a single-tenant install uses.
 

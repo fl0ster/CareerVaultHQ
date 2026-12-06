@@ -42,6 +42,25 @@ class Settings(BaseSettings):
     # How long a sign-in lasts (days).
     session_days: int = 30
 
+    # --- Managed service guardrails (docs/managed-aws.md) ---
+    # Read only with ``multitenant`` on; a self-hosted install ignores them all.
+    # Sign-up closes once this many accounts exist (unset: no cap) ...
+    max_tenants: int | None = None
+    # ... and, when set, needs this invite code.
+    signup_invite_code: str = ""
+    # LLM spend allowed per tenant per UTC calendar month on the ``free`` plan, in USD (unset:
+    # unlimited). Checked before every OpenRouter call (``app.services.llm_budget``).
+    llm_monthly_limit_usd: float | None = None
+    # Jobs scored automatically per tenant per UTC day, newest first (unset: no cap) ...
+    evaluation_daily_cap: int | None = None
+    # ... only among jobs parsed within this many days (unset: 7, as self-hosted).
+    evaluation_max_age_days: int | None = None
+
+    # --- Observability (app.observability) ---
+    # Sentry DSN for error reports (empty: off). Needs the ``observability`` extra.
+    sentry_dsn: str = ""
+    sentry_environment: str = "production"
+
     # --- Background jobs (Redis Queue) ---
     # docker-compose points this at the bundled redis service (redis://redis:6379/0).
     redis_url: str = "redis://localhost:6379/0"
@@ -154,6 +173,14 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator(
+        "max_tenants", "llm_monthly_limit_usd", "evaluation_daily_cap", "evaluation_max_age_days", mode="before"
+    )
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        # docker compose passes an unset ``${VAR:-}`` as an empty string.
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator(
         "frontend_dist", "latex_upload_root", "latex_jobs_root", "cv_root", "cv_import_upload_root", mode="before"

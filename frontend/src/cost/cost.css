@@ -247,3 +247,21 @@
     font-size: 22px;
   }
 }
+
+/* The managed service's monthly AI allowance (AllowanceMeter.tsx). */
+.cost-allowance {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text);
+  }
+}

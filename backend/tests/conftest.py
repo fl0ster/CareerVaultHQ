@@ -1,10 +1,13 @@
 import os
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pytest
 from fakeredis import FakeStrictRedis
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.auth import require_user
 from app.config import Settings, get_settings
@@ -14,6 +17,7 @@ from app.llm_calls import load_model_overrides
 from app.main import app
 from app.models import ScrapeSource
 from app.queue import TenantQueue, get_queue
+from app.tenancy import tenant_context
 from tests.fake_scraper import FakeScraper
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
@@ -171,11 +175,35 @@ def managed(client, monkeypatch):
     return client
 
 
-def sign_up(username: str) -> TestClient:
+@pytest.fixture
+def guardrails(managed, monkeypatch):
+    """``guardrails(llm_monthly_limit_usd=1.0, ...)`` sets managed-service settings, for the
+    API and for code that reads ``get_settings()`` itself; returns the settings."""
+
+    def apply(**values) -> Settings:
+        settings = app.dependency_overrides[get_settings]().model_copy(update=values)
+        app.dependency_overrides[get_settings] = lambda: settings
+        for key, value in values.items():
+            monkeypatch.setenv(key.upper(), "" if value is None else str(value))
+        get_settings.cache_clear()
+        return settings
+
+    return apply
+
+
+@contextmanager
+def as_tenant(tenant: str) -> Iterator[Session]:
+    """A session of ``tenant``'s own. On Postgres the tenant that row-level security lets
+    through is set when a transaction begins, so a session already in one keeps its tenant."""
+    with tenant_context(tenant), session_factory()() as session:
+        yield session
+
+
+def sign_up(username: str, **fields) -> TestClient:
     """A browser of its own (cookie jar), signed up as ``username``. HTTPS: the managed
     service's session cookie is Secure."""
     browser = TestClient(app, base_url="https://testserver")
-    res = browser.post("/api/auth/register", json={"username": username, "password": "correct horse"})
+    res = browser.post("/api/auth/register", json={"username": username, "password": "correct horse", **fields})
     assert res.status_code == 201, res.text
     return browser
 

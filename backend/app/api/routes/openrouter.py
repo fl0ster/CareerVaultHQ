@@ -1,5 +1,6 @@
 """OpenRouter spend aggregates for the Cost page (``GET /api/openrouter/cost``), read from
-the hourly totals that ``app.services.openrouter`` keeps in ``openrouter_usage``. Routes and
+the hourly totals that ``app.services.openrouter`` keeps in ``openrouter_usage``, and the
+tenant's AI allowance in the managed service (``GET /api/openrouter/allowance``). Routes and
 tasks call OpenRouter through ``OpenRouterService`` directly.
 """
 
@@ -14,8 +15,10 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
+from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import OpenRouterUsage
+from app.services import llm_budget
 
 router = APIRouter()
 
@@ -191,3 +194,33 @@ def cost_report(
             statuses=_distinct(session, OpenRouterUsage.status),
         ),
     )
+
+
+class AllowanceOut(BaseModel):
+    plan: str
+    limit: float | None
+    """USD per month; ``None`` means unlimited (always, self-hosted)."""
+    used: float
+    """USD spent this month."""
+    resets_at: datetime
+    blocked: str | None
+    """Why no more AI calls can be made this month, or ``None``."""
+
+    @classmethod
+    def of(cls, allowance: llm_budget.Allowance) -> AllowanceOut:
+        return cls(
+            plan=allowance.plan,
+            limit=allowance.limit,
+            used=allowance.used,
+            resets_at=allowance.resets_at,
+            blocked=allowance.blocked,
+        )
+
+
+@router.get("/allowance", response_model=AllowanceOut)
+def allowance(
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AllowanceOut:
+    """This month's AI allowance and what is used of it (the managed service's limit)."""
+    return AllowanceOut.of(llm_budget.allowance(session, settings))

@@ -17,7 +17,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 from rq import Queue
 from sqlalchemy.orm import Session
@@ -80,12 +80,13 @@ def latest_profile(
     """The current profile, or ``null`` when there is neither a profile nor a work history.
 
     When the profile is missing or older than the work history it is regenerated first
-    (and a batch of job evaluations against it is enqueued); 502 when that fails.
+    (and a batch of job evaluations against it is enqueued); 502 when that fails, 503 without
+    an OpenRouter key and 429 once the AI allowance is used up.
     """
     try:
         profile, created = current_profile(session, ai_service)
     except OpenRouterError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        raise HTTPException(exc.http_status, str(exc)) from exc
     if created and profile is not None:
         enqueue_evaluation(queue, settings, profile)
     return profile

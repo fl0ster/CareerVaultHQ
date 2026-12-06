@@ -18,6 +18,9 @@ export type QueueStatus = {
   current: QueueJob | null
   pending: QueueJob[]
   pending_count: number
+  /** Managed service: other users' jobs the worker picks up before your first waiting one
+   * (null when nothing of yours waits, and always self-hosted). */
+  ahead?: number | null
 }
 
 export const queueApi = {

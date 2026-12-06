@@ -4,8 +4,12 @@ export type AuthState = {
   username: string | null
   /** Self-hosted with no account yet: this visit creates it. */
   setup: boolean
-  /** Anyone can create an account (the managed service). */
+  /** Anyone can create an account (the managed service, while it has room). */
   signup: boolean
+  /** Creating an account needs an invite code. */
+  invite_required: boolean
+  /** The managed service: the user's visits drive the background work, within an AI allowance. */
+  managed: boolean
 }
 
 async function post(path: string, body?: unknown): Promise<Response> {
@@ -31,9 +35,9 @@ export const authApi = {
     if (!res.ok) throw await failure(res)
     return (await res.json()) as AuthState
   },
-  /** Sign in, or (register) create the account and sign it in. */
-  signIn: async (register: boolean, username: string, password: string): Promise<AuthState> => {
-    const res = await post(register ? 'register' : 'login', { username, password })
+  /** Sign in, or (register) create the account, with the invite code if one is needed, and sign it in. */
+  signIn: async (register: boolean, username: string, password: string, invite = ''): Promise<AuthState> => {
+    const res = await post(register ? 'register' : 'login', register ? { username, password, invite } : { username, password })
     if (!res.ok) throw await failure(res)
     return (await res.json()) as AuthState
   },

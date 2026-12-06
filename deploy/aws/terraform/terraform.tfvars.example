@@ -1,0 +1,19 @@
+# cp terraform.tfvars.example terraform.tfvars, fill in, then: tofu init && tofu apply
+# (terraform.tfvars is git-ignored: it holds your e-mail and domain, no secrets.)
+
+domain      = "app.example.com"
+alert_email = "you@example.com"
+
+# Optional: create the A record in this Route 53 hosted zone.
+# route53_zone_id = "Z0123456789ABCDEFGHIJ"
+
+# Optional: let .github/workflows/deploy-aws.yml deploy (OIDC, no stored AWS keys).
+# github_repository = "owner/careervaulthq"
+
+# The guardrails (defaults shown): with 25 accounts at $3.50 the LLM bill stays under $90.
+# max_tenants             = 25
+# llm_monthly_limit_usd   = 3.5
+# evaluation_daily_cap    = 150
+# evaluation_max_age_days = 3
+# openrouter_key_limit_usd = 90
+# monthly_budget_usd      = 60

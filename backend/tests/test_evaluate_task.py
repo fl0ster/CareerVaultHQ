@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app import models
 from app.config import Settings
 from app.db import session_factory
-from app.services.openrouter import OpenRouterService
+from app.services.openrouter import OpenRouterKeyRefused, OpenRouterService
 from tests.conftest import ensure_source
 
 evaluate_task = importlib.import_module("app.tasks.evaluate.evaluate")
@@ -638,3 +638,106 @@ def test_rescore_recent_takes_only_the_newest_jobs(task_engine, requests_seen):
 
     assert evaluate_task.rescore_recent_jobs(limit=2)["evaluated"] == 2
     assert [growth for _, growth, _ in _scores(task_engine)] == [2, 4, 4]
+
+
+# --- the managed service: capped, newest first, within the allowance -------------------
+
+
+@pytest.fixture
+def managed_env(monkeypatch):
+    """``get_settings()`` as the managed service's worker reads it."""
+
+    def apply(**values):
+        monkeypatch.setenv("MULTITENANT", "true")
+        for key, value in values.items():
+            monkeypatch.setenv(key.upper(), str(value))
+        evaluate_task.get_settings.cache_clear()
+
+    yield apply
+    evaluate_task.get_settings.cache_clear()
+
+
+def _parsed_ages(engine, ids_and_days):
+    now = datetime.now(UTC)
+    with session_factory(engine)() as session:
+        for parsed_id, days in ids_and_days:
+            session.get(models.JobParseResult, parsed_id).parsed_at = now - timedelta(days=days)
+        session.commit()
+
+
+def test_managed_scores_the_newest_jobs_up_to_the_daily_cap(task_engine, requests_seen, managed_env):
+    managed_env(evaluation_daily_cap=3)
+    ids = _seed(task_engine, jobs=5)["parsed_ids"]
+
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert [e["job_parse_result_id"] for e in result["evaluations"]] == ids[::-1][:3]
+    assert len(requests_seen) == 3
+    again = evaluate_task.evaluate_pending_jobs()
+    assert again["capped"] is True and again["evaluated"] == 0
+    assert len(requests_seen) == 3
+
+
+def test_managed_counts_what_was_scored_earlier_today(task_engine, requests_seen, managed_env):
+    managed_env(evaluation_daily_cap=3)
+    _seed(task_engine, jobs=4)
+    assert evaluate_task.evaluate_pending_jobs(limit=2)["evaluated"] == 2
+    assert evaluate_task.evaluate_pending_jobs()["evaluated"] == 1  # 3 a day
+    with session_factory(task_engine)() as session:
+        assert evaluate_task.daily_quota_left(session, evaluate_task.get_settings()) == 0
+        assert evaluate_task.scored_today(session, datetime.now(UTC) + timedelta(days=1)) == 0
+    assert len(requests_seen) == 3
+
+
+def test_managed_leaves_older_jobs_unscored(task_engine, requests_seen, managed_env):
+    managed_env(evaluation_daily_cap=10, evaluation_max_age_days=3)
+    old, recent = _seed(task_engine, jobs=2)["parsed_ids"]
+    _parsed_ages(task_engine, [(old, 4), (recent, 2)])
+
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert [e["job_parse_result_id"] for e in result["evaluations"]] == [recent]
+
+
+def test_self_hosted_keeps_the_oldest_first_order_and_no_cap(task_engine, requests_seen):
+    ids = _seed(task_engine, jobs=4)["parsed_ids"]
+    result = evaluate_task.evaluate_pending_jobs()
+    assert [e["job_parse_result_id"] for e in result["evaluations"]] == ids
+    assert "capped" not in result and "paused" not in result
+
+
+def test_scoring_pauses_when_the_allowance_runs_out(task_engine, requests_seen, managed_env, monkeypatch):
+    managed_env(llm_monthly_limit_usd=0.0015)  # each decision costs 0.001
+    managed = Settings(openrouter_api_key="sk-test", cors_origins=[], multitenant=True, llm_monthly_limit_usd=0.0015)
+
+    def answer(request):
+        requests_seen.append(request)
+        return httpx.Response(200, json=_decision(0.7))
+
+    def make_service(session, _settings=None, **_kwargs):
+        return OpenRouterService(session, managed, transport=httpx.MockTransport(answer))
+
+    monkeypatch.setattr(evaluate_task, "OpenRouterService", make_service)
+    _seed(task_engine, jobs=4)
+
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert (result["evaluated"], result["failed"]) == (2, 0)
+    assert "allowance" in result["paused"]
+    assert len(requests_seen) == 2
+    with session_factory(task_engine)() as session:
+        assert session.scalars(select(models.JobEvaluationFailure)).all() == []
+    assert evaluate_task.evaluate_pending_jobs()["paused"] == result["paused"]
+    assert len(requests_seen) == 2
+
+
+def test_a_refused_key_stops_the_run_without_failure_rows(task_engine, requests_seen):
+    _seed(task_engine, jobs=3)
+    task_engine.set_handler(lambda req: httpx.Response(402, json={"error": {"message": "Insufficient credits"}}))
+
+    with pytest.raises(OpenRouterKeyRefused):
+        evaluate_task.evaluate_pending_jobs()
+
+    assert len(requests_seen) == 1
+    with session_factory(task_engine)() as session:
+        assert session.scalars(select(models.JobEvaluationFailure)).all() == []

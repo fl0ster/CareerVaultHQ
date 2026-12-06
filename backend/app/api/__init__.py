@@ -3,9 +3,11 @@ from fastapi import APIRouter, Depends
 from app.api.auth import require_user
 from app.api.auth import router as auth_router
 from app.api.routes import (
+    activity,
     applications,
     candidate_details,
     candidate_profile,
+    client_errors,
     companies,
     cv,
     cv_import,
@@ -50,4 +52,6 @@ tenant_router.include_router(nav.router, prefix="/nav", tags=["nav"])
 tenant_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
 tenant_router.include_router(support.router, prefix="/support", tags=["support"])
 tenant_router.include_router(version.router, prefix="/version", tags=["version"])
+tenant_router.include_router(activity.router, prefix="/activity", tags=["activity"])
+tenant_router.include_router(client_errors.router, prefix="/client-errors", tags=["client-errors"])
 api_router.include_router(tenant_router)

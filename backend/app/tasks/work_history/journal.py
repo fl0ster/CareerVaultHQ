@@ -26,14 +26,13 @@ from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import WorkHistoryEntry
 from app.scheduler.common import fetch_job, free_job_id, is_active
-from app.services.openrouter import OpenRouterNotConfigured, OpenRouterService
+from app.services.openrouter import OpenRouterService, OpenRouterUnavailable
 from app.services.work_journal import refresh_journal, refresh_suggestions
 
 log = logging.getLogger(__name__)
 
 REFRESH_TIMEOUT = 1800
 """RQ ``job_timeout`` (seconds): a long backfill can take dozens of sequential calls on a Pi."""
-NOT_CONFIGURED = "The journal could not be summarised: OPENROUTER_API_KEY is not set."
 
 
 def refresh_job_id(role_id: int) -> str:
@@ -58,9 +57,9 @@ def refresh_work_journal(role_id: int) -> dict[str, Any]:
             service = OpenRouterService(session)
             warnings = refresh_journal(session, role, service)
             warnings += refresh_suggestions(session, role, service)
-        except OpenRouterNotConfigured:
+        except OpenRouterUnavailable as exc:  # no key, or the AI allowance is used up
             session.rollback()
-            warnings = [NOT_CONFIGURED]
+            warnings = [f"The journal could not be summarised: {str(exc).rstrip('.')}."]
         role = session.get(WorkHistoryEntry, role_id)
         if role is not None:
             role.journal_warnings = warnings or None

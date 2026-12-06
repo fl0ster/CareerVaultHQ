@@ -8,6 +8,9 @@ executed by ``app.workers.worker``. Each scheduled task lives in its own module:
 * :mod:`app.scheduler.cleanup` - daily ``cleanup_old_jobs``.
 * :mod:`app.scheduler.feed` - ``ingest_postings`` (job feed sync) every few minutes.
 * :mod:`app.scheduler.gmail` - ``check_rejection_mails`` while the Gmail monitor is on.
+
+Self-hosted only. The managed service runs no scheduler: the same tasks are queued on each
+user's visits (:mod:`app.scheduler.visit`), so a user who stays away costs nothing.
 """
 
 from __future__ import annotations
@@ -81,6 +84,9 @@ def tick_all(queue: Queue, schedulers: dict[str, list]) -> None:
 
 
 def run_scheduler() -> None:
+    if get_settings().multitenant:
+        log.warning("The managed service runs no scheduler: users' visits queue the periodic work (app.scheduler.visit)")
+        return
     init_db()  # the Gmail scheduler keeps its plan in the DB
     queue = get_queue()
     schedulers: dict[str, list] = {}
