@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Building2, Globe, House, MapPin, RefreshCw, Shuffle, TrendingUp } from 'lucide-react'
+import { Globe, MapPin, RefreshCw, TrendingUp } from 'lucide-react'
 import { WORK_MODES, type WorkMode } from '../applications/api.ts'
 import {
   type CandidateDetails,
@@ -14,8 +14,7 @@ import { QUEUE_JOB_FINISHED, queueApi } from '../queue/api.ts'
 import { useStore } from '../shell/store.ts'
 import { jobsApi } from './api.ts'
 import { COUNTRIES, findCountry, flagOf } from './countries.ts'
-
-const MODE_ICONS = { remote: House, hybrid: Shuffle, office: Building2 } as const
+import { MODE_ICONS } from './workModeIcons.ts'
 
 /** Delay before a slider change is saved, so dragging it sends one request. */
 const SAVE_DELAY_MS = 400

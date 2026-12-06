@@ -455,17 +455,21 @@
   fill: var(--accent);
 }
 
-/* Filtered out by an unchecked work mode: a dimmed gauge, struck through. */
+/* Filtered out by an unchecked work mode: the job's work mode icon, in the needle's colour,
+   takes the gauge's place (same box, so rows do not shift). Without a known mode the gauge
+   is only dimmed. */
 .relevance.mode-excluded {
   .relevance-seg,
   .relevance-needle {
     opacity: 0.4;
   }
-  .relevance-slash {
-    fill: none;
-    stroke: var(--sun);
-    stroke-width: 2.6;
-    stroke-linecap: round;
+  .relevance-mode {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 20px;
+    color: var(--text-h);
   }
 }
 
