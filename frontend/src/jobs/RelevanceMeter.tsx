@@ -76,10 +76,6 @@ const HUB = 2.2
 const NEEDLE_PATH =
   `M${CX - HUB} ${CY}L${CX} ${CY - R_NEEDLE}L${CX + HUB} ${CY}` + `A${HUB} ${HUB} 0 0 1 ${CX - HUB} ${CY}Z`
 
-/** Pip in the empty top-right corner of the gauge (outside the ring): the score was made
- * with the job-matching settings of the personal details. */
-const PIP = { cx: 40.5, cy: 3.5, r: 2.6 }
-
 /** How the job-matching settings shaped a score, for the label and the popup. */
 function matchingBasis(growthReach: number | null | undefined, workModeExcluded: boolean): string | null {
   if (workModeExcluded) return 'Filtered out by the work modes in your personal details'
@@ -106,7 +102,7 @@ type Props = {
    * below-threshold colour even for a positive score. */
   filteredOut?: boolean
   /** Career-growth level (0-4) the score was made with; `null` for scores made before the
-   * setting existed. Marked with a pip on the gauge and named in the popup. */
+   * setting existed. Named in the popup. */
   growthReach?: number | null
   /** Scored 0 because the job's work mode is unchecked in the personal details: the gauge
    * gives way to the icon of `workMode`. */
@@ -268,7 +264,6 @@ export default function RelevanceMeter({
             d={NEEDLE_PATH}
             style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
           />
-          {!workModeExcluded && growthReach !== null && <circle className="relevance-pip" {...PIP} />}
         </svg>
       )}
     </span>

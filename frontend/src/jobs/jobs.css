@@ -450,11 +450,6 @@
   }
 }
 
-/* Scored with the job-matching settings (career-growth slider) of the personal details. */
-.relevance .relevance-pip {
-  fill: var(--accent);
-}
-
 /* Filtered out by an unchecked work mode: the job's work mode icon, in the needle's colour,
    takes the gauge's place (same box, so rows do not shift). Without a known mode the gauge
    is only dimmed. */
