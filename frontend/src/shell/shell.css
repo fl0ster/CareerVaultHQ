@@ -42,6 +42,8 @@
   padding: 14px var(--sidebar-pad) 12px;
   box-sizing: border-box;
   background: var(--sidebar);
+  /* The seam with the page, in the divider colour; the bookmark covers it where it joins the page. */
+  box-shadow: inset -1px 0 0 var(--border);
   overflow: hidden auto;
   scrollbar-width: thin;
 }
@@ -405,6 +407,30 @@
   );
 }
 
+/* The bookmark is outlined in the divider colour, open on the page side; the outline follows the
+   concave corner down into the seam. */
+.nav-item.bookmark {
+  border: 1px solid var(--border);
+  border-right: 0;
+  /* The outline sits 1px outside, so the icon and label don't shift */
+  width: calc(100% + var(--sidebar-pad) + 1px);
+  margin-left: -1px;
+}
+.profile-card.active,
+.profile-card.active:hover {
+  border-color: var(--border);
+  border-right-color: transparent;
+}
+:is(.nav-item.bookmark, .profile-card.active)::after {
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--bookmark-r) - 1.5px),
+    var(--border) calc(var(--bookmark-r) - 1px),
+    var(--border) calc(var(--bookmark-r) - 0.5px),
+    var(--tab-fill) var(--bookmark-r)
+  );
+}
+
 /* A hovered entry right above the bookmark leaves the join to the bookmark */
 li:has(+ li > .bookmark) > .nav-item:hover::after {
   display: none;
@@ -690,7 +716,16 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   padding: 0 32px;
   box-sizing: border-box;
   background: var(--canvas);
-  border-bottom: 1px solid var(--border);
+
+  /* The divider under the bar: it fades in from the menu side, so it melts into the page. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--border) 96px);
+    pointer-events: none;
+  }
 
   .worker {
     margin-left: auto;
@@ -963,6 +998,14 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
   .nav-item:hover:not(.bookmark) {
     border-radius: 999px;
+  }
+  .nav-item.bookmark {
+    border: 0;
+    margin-left: 0;
+  }
+  .profile-card.active,
+  .profile-card.active:hover {
+    border-color: transparent;
   }
   .profile-card.active {
     margin-right: 0;
