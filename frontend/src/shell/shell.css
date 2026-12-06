@@ -168,9 +168,9 @@
     /* Most of the photo shows top-left, fading into the card's own colour. */
     background: radial-gradient(
       ellipse 120% 140% at 0% 0%,
-      color-mix(in srgb, var(--surface) 45%, transparent) 0%,
-      color-mix(in srgb, var(--surface) 78%, transparent) 45%,
-      var(--surface) 100%
+      color-mix(in srgb, var(--tab-fill, var(--surface)) 45%, transparent) 0%,
+      color-mix(in srgb, var(--tab-fill, var(--surface)) 78%, transparent) 45%,
+      var(--tab-fill, var(--surface)) 100%
     );
   }
 }
