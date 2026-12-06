@@ -165,10 +165,12 @@
   }
   &::after {
     inset: 0;
-    background: linear-gradient(
-      100deg,
-      color-mix(in srgb, var(--surface) 62%, transparent),
-      color-mix(in srgb, var(--surface) 86%, transparent)
+    /* Most of the photo shows top-left, fading into the card's own colour. */
+    background: radial-gradient(
+      ellipse 120% 140% at 0% 0%,
+      color-mix(in srgb, var(--surface) 45%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 78%, transparent) 45%,
+      var(--surface) 100%
     );
   }
 }
