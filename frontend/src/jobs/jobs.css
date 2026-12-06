@@ -127,13 +127,11 @@
   color: var(--accent);
 }
 
-.match-country {
-  max-width: 9rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
+.match-flag {
+  /* The polyfill's font draws flags where the system has none (Windows). */
+  font-family: 'Twemoji Country Flags', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .match-place {
@@ -148,10 +146,17 @@
   gap: 8px;
   color: var(--accent);
 
-  input {
+  select {
     flex: 1;
     min-width: 0;
+    font-family: 'Twemoji Country Flags', var(--sans);
   }
+}
+
+.match-place-icon {
+  display: inline-flex;
+  width: 22px;
+  justify-content: center;
 }
 
 .match-pips {
@@ -797,10 +802,22 @@ button.detail-back {
   .jobs-controls label {
     width: 100%;
   }
-  /* Wraps under the search on its own row (full width), so give it the search box's height. */
+  /* The chip is compact (the place is just a flag), so it shares the row with the search. */
+  .jobs-controls {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .jobs-controls .app-search {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
   .match-chip {
-    justify-content: center;
-    padding: 10px 14px;
+    flex: none;
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .match-chip-place {
+    padding-left: 8px;
   }
   .job-dialog-body,
   .detail-card {
