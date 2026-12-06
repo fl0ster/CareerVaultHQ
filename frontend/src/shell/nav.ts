@@ -107,7 +107,6 @@ export const NAV_SECTIONS: NavSection[] = [
         id: 'employment',
         label: 'Employment',
         icon: BadgeCheck,
-        description: 'The positions you hold now.',
       },
       { id: 'work-history', label: 'My Career', icon: BriefcaseBusiness },
     ],
@@ -128,7 +127,6 @@ export const DASHBOARD_PAGE: NavItem = {
   id: 'dashboard',
   label: 'Dashboard',
   icon: LayoutDashboard,
-  description: 'Your job search at a glance.',
 }
 
 const NODES: NavNode[] = [DASHBOARD_PAGE, ...NAV_SECTIONS.flatMap((s) => s.nodes), SETTINGS]
