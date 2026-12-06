@@ -574,20 +574,6 @@ a.onboarding-step {
   color: var(--text);
 }
 
-.quick-log-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--text);
-
-  .overdue {
-    color: var(--sun-fg);
-    font-weight: 650;
-  }
-}
-
 .quick-log-when {
   display: flex;
   flex-wrap: wrap;

@@ -2,7 +2,6 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { BriefcaseBusiness, Check, CircleCheck, Plus, Send } from 'lucide-react'
 import {
   addDays,
-  daysAgo,
   isCurrentPosition,
   journalApi,
   today,
@@ -112,19 +111,6 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
           <span className="quick-log-employer">{role.employer}</span>
           <span className="quick-log-role">{role.role}</span>
         </h3>
-        <p className="quick-log-meta">
-          {role.last_journal_on && (
-            <span className={role.journal_overdue ? 'overdue' : undefined}>
-              Last{' '}
-              <time
-                dateTime={role.last_journal_on}
-                title={new Date(`${role.last_journal_on}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })}
-              >
-                {daysAgo(role.last_journal_on)}
-              </time>
-            </span>
-          )}
-        </p>
       </header>
 
       <div className="quick-log-when">
