@@ -77,6 +77,10 @@ const HUB = 2.2
 const NEEDLE_PATH =
   `M${CX - HUB} ${CY}L${CX} ${CY - R_NEEDLE}L${CX + HUB} ${CY}` + `A${HUB} ${HUB} 0 0 1 ${CX - HUB} ${CY}Z`
 
+/** Box of the icon that replaces the needle of an excluded job (viewBox units): centred on
+ * the needle's axis, inside the inner ring, resting on the hub line. */
+const EXCLUDED_ICON = { size: 11, x: CX - 5.5, y: CY - 11 }
+
 /** How the job-matching settings shaped a score, for the label and the popup. */
 function matchingBasis(
   growthReach: number | null | undefined,
@@ -111,13 +115,14 @@ type Props = {
    * setting existed. Named in the popup. */
   growthReach?: number | null
   /** The job's work mode is unchecked in the personal details: it is still scored, but the
-   * gauge gives way to the icon of `workMode` (the score is in the label and the popup). */
+   * needle gives way to the icon of `workMode` over dimmed segments (the exact score is in
+   * the label and the popup). */
   workModeExcluded?: boolean
   /** The job's work mode, shown in place of the gauge when it is excluded. */
   workMode?: WorkMode | null
   /** The posting does not accept candidates from the country in the personal details: it is
-   * still scored, but the gauge gives way to a location pin (the score is in the label and
-   * the popup). Takes precedence over `workModeExcluded`. */
+   * still scored, but the needle gives way to a location pin over dimmed segments (the exact
+   * score is in the label and the popup). Takes precedence over `workModeExcluded`. */
   locationExcluded?: boolean
 }
 
@@ -212,7 +217,7 @@ export default function RelevanceMeter({
   const excluded = locationExcluded || workModeExcluded
   const basis = matchingBasis(growthReach, workModeExcluded, locationExcluded)
   const modeLabel = WORK_MODES.find((m) => m.key === workMode)?.label
-  /** Shown in place of the gauge for an excluded job. */
+  /** Shown in place of the needle for an excluded job. */
   const ExcludedIcon = locationExcluded ? MapPin : workModeExcluded && workMode ? MODE_ICONS[workMode] : null
   const label = [
     locationExcluded
@@ -259,32 +264,36 @@ export default function RelevanceMeter({
           : withBasis(outdated ? `${score}, scored against an earlier work history` : score)
       }
     >
-      {ExcludedIcon ? (
-        <span className="relevance-mode" aria-hidden="true">
-          <ExcludedIcon size={18} />
-        </span>
-      ) : (
-        <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
-          {SEGMENT_PATHS.map((side, sideIndex) =>
-            side.map((d, i) => {
-              const on = sideIndex === litSide && i < lit
-              return (
-                <path
-                  key={`${sideIndex}-${i}`}
-                  d={d}
-                  className={on ? 'relevance-seg on' : 'relevance-seg'}
-                  style={on ? ({ '--seg': i } as CSSProperties) : undefined}
-                />
-              )
-            }),
-          )}
+      <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
+        {SEGMENT_PATHS.map((side, sideIndex) =>
+          side.map((d, i) => {
+            const on = sideIndex === litSide && i < lit
+            return (
+              <path
+                key={`${sideIndex}-${i}`}
+                d={d}
+                className={on ? 'relevance-seg on' : 'relevance-seg'}
+                style={on ? ({ '--seg': i } as CSSProperties) : undefined}
+              />
+            )
+          }),
+        )}
+        {ExcludedIcon ? (
+          <ExcludedIcon
+            className="relevance-excluded-icon"
+            x={EXCLUDED_ICON.x}
+            y={EXCLUDED_ICON.y}
+            width={EXCLUDED_ICON.size}
+            height={EXCLUDED_ICON.size}
+          />
+        ) : (
           <path
             className="relevance-needle"
             d={NEEDLE_PATH}
             style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
           />
-        </svg>
-      )}
+        )}
+      </svg>
     </span>
   )
   if (jobId === undefined || !(rescoreMode || explainMode)) return meter
