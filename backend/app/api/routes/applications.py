@@ -129,7 +129,7 @@ from app.services.candidate_profile import (
     work_history_payload,
 )
 from app.services.evaluations import newest_evaluations
-from app.services.relevance import relevance
+from app.services.relevance import location_excluded, relevance
 from app.services.technologies import match_technologies
 from app.tasks.career_growth import DONE as CAREER_DONE
 from app.tasks.career_growth import FAILED as CAREER_FAILED
@@ -215,7 +215,9 @@ class ApplicationEvaluationOut(BaseModel):
     """Career-growth level (0-4, ``CandidateDetails.growth_reach``) the job was scored with;
     ``None`` for scores made before the setting existed."""
     work_mode_excluded: bool = False
-    """Scored 0 because the job's work mode is unchecked in the personal details."""
+    """The job's work mode is unchecked in the personal details."""
+    location_excluded: bool = False
+    """The posting does not accept candidates from the country in the personal details."""
 
 
 SalaryPeriod = Literal["hour", "day", "week", "month", "year"]
@@ -468,6 +470,9 @@ def _scores(session: Session, applications: list[Application]) -> dict[int, Appl
                 explanation=evaluation.explanation,
                 growth_reach=evaluation.growth_reach,
                 work_mode_excluded=evaluation.work_mode_excluded,
+                location_excluded=location_excluded(
+                    evaluation.location_probability, get_settings().location_match_threshold
+                ),
             )
     return scores
 

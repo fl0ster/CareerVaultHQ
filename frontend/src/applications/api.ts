@@ -81,8 +81,10 @@ export type Application = {
     explanation: string | null
     /** Career-growth level (0-4) the job was scored with; null for scores made before the setting existed. */
     growth_reach: number | null
-    /** Scored 0 because the job's work mode is unchecked in the personal details. */
+    /** The job's work mode is unchecked in the personal details. */
     work_mode_excluded: boolean
+    /** The posting does not accept candidates from the country in the personal details. */
+    location_excluded: boolean
   } | null
   cv: GeneratedCv | null
   /** Agreed start date of the offered position (`YYYY-MM-DD`), if known. */

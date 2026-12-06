@@ -1,4 +1,5 @@
 import { type CSSProperties, type SyntheticEvent, useEffect, useId, useRef, useState } from 'react'
+import { MapPin } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { type EvaluatedJobDetail, jobsApi } from './api.ts'
 import { describeError } from '../cv/api.ts'
@@ -77,7 +78,12 @@ const NEEDLE_PATH =
   `M${CX - HUB} ${CY}L${CX} ${CY - R_NEEDLE}L${CX + HUB} ${CY}` + `A${HUB} ${HUB} 0 0 1 ${CX - HUB} ${CY}Z`
 
 /** How the job-matching settings shaped a score, for the label and the popup. */
-function matchingBasis(growthReach: number | null | undefined, workModeExcluded: boolean): string | null {
+function matchingBasis(
+  growthReach: number | null | undefined,
+  workModeExcluded: boolean,
+  locationExcluded: boolean,
+): string | null {
+  if (locationExcluded) return 'Filtered out: the job does not accept candidates from the country in your personal details'
   if (workModeExcluded) return 'Filtered out by the work modes in your personal details'
   if (growthReach === null || growthReach === undefined) return null
   return `Scored for career growth: ${GROWTH_REACH_LABELS[growthReach] ?? growthReach}`
@@ -109,6 +115,10 @@ type Props = {
   workModeExcluded?: boolean
   /** The job's work mode, shown in place of the gauge when it is excluded. */
   workMode?: WorkMode | null
+  /** The posting does not accept candidates from the country in the personal details: it is
+   * still scored, but the gauge gives way to a location pin (the score is in the label and
+   * the popup). Takes precedence over `workModeExcluded`. */
+  locationExcluded?: boolean
 }
 
 /** Enqueue a re-score of `jobId` and poll the job until its score is current. */
@@ -149,6 +159,7 @@ export default function RelevanceMeter({
   growthReach = null,
   workModeExcluded = false,
   workMode = null,
+  locationExcluded = false,
 }: Props) {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -197,19 +208,26 @@ export default function RelevanceMeter({
   const litSide = value >= 0 ? 1 : 0
   const isFilteredOut = useCompanyFilteredOut(companyId, filteredOut)
   const threshold = above ? 'Above the relevance threshold' : value < 0 ? 'Below the relevance threshold' : 'At the relevance threshold'
-  const basis = matchingBasis(growthReach, workModeExcluded)
+  /** Kept out of the inbox by the job-matching settings, whatever the score. */
+  const excluded = locationExcluded || workModeExcluded
+  const basis = matchingBasis(growthReach, workModeExcluded, locationExcluded)
   const modeLabel = WORK_MODES.find((m) => m.key === workMode)?.label
-  const ModeIcon = workModeExcluded && workMode ? MODE_ICONS[workMode] : null
+  /** Shown in place of the gauge for an excluded job. */
+  const ExcludedIcon = locationExcluded ? MapPin : workModeExcluded && workMode ? MODE_ICONS[workMode] : null
   const label = [
-    workModeExcluded ? `Work mode filtered out${modeLabel ? ` (${modeLabel})` : ''}` : null,
-    workModeExcluded ? threshold.toLowerCase() : threshold,
+    locationExcluded
+      ? 'Location filtered out'
+      : workModeExcluded
+        ? `Work mode filtered out${modeLabel ? ` (${modeLabel})` : ''}`
+        : null,
+    excluded ? threshold.toLowerCase() : threshold,
     isFilteredOut ? 'company filtered out' : null,
   ]
     .filter(Boolean)
     .join(', ')
   const score = `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
   /** The plain `title` / `aria-label`: the score plus the settings it was made with. */
-  const withBasis = (text: string) => (basis && !workModeExcluded ? `${text}. ${basis}` : text)
+  const withBasis = (text: string) => (basis && !excluded ? `${text}. ${basis}` : text)
 
   const rescoreMode = outdated && jobId !== undefined && onRescored !== undefined
   const explainMode = !outdated && jobId !== undefined
@@ -225,7 +243,7 @@ export default function RelevanceMeter({
   if (value >= 0 && !isFilteredOut) classes.push('above')
   if (outdated) classes.push('outdated')
   if (running && rescoreMode) classes.push('rescoring')
-  if (workModeExcluded) classes.push('mode-excluded')
+  if (excluded) classes.push('excluded')
 
   const meter = (
     <span
@@ -241,9 +259,9 @@ export default function RelevanceMeter({
           : withBasis(outdated ? `${score}, scored against an earlier work history` : score)
       }
     >
-      {ModeIcon ? (
+      {ExcludedIcon ? (
         <span className="relevance-mode" aria-hidden="true">
-          <ModeIcon size={18} />
+          <ExcludedIcon size={18} />
         </span>
       ) : (
         <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
@@ -358,7 +376,7 @@ export default function RelevanceMeter({
     tipContent = (
       <>
         <strong>{score}</strong>
-        {basis && <span className="relevance-tip-basis">{workModeExcluded ? basis : `${basis} · set in Personal details`}</span>}
+        {basis && <span className="relevance-tip-basis">{excluded ? basis : `${basis} · set in Personal details`}</span>}
         {explained ? (
           <span className="relevance-tip-explanation">{explained}</span>
         ) : running ? (

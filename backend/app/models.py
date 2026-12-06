@@ -521,13 +521,14 @@ class JobEvaluation(TenantMixin, Base):
         ForeignKey("candidate_profiles.id", ondelete="CASCADE"), index=True, nullable=False
     )
     match_probability: Mapped[float] = mapped_column(Float, nullable=False)
-    """Probability (0-1) that the job is a good match, from the ``noul`` answer. ``0`` when
+    """Probability (0-1) that the job is a good match, from the ``noul`` answer. Scored also when
     the posting does not accept candidates from the candidate's country (see
-    ``location_probability``)."""
+    ``location_probability``); older such rows hold a placeholder ``0``."""
     location_probability: Mapped[float | None] = mapped_column(Float)
     """Probability (0-1) that the posting accepts candidates living in
     ``CandidateDetails.country``; ``None`` when no country was set (or for scores made
-    before the check existed)."""
+    before the check existed). Below ``settings.location_match_threshold`` the job is kept out
+    of the inbox whatever its score."""
     growth_reach: Mapped[int | None] = mapped_column(Integer)
     """``CandidateDetails.growth_reach`` the job was scored with (0 = current skills only,
     4 = transferable skills and reskilling count); ``None`` for scores made before the

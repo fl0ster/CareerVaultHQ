@@ -65,7 +65,7 @@ from app.services.applications import clear_job_decision, set_job_decision
 from app.services.candidate_profile import current_profile_ids
 from app.services.evaluations import newest_evaluations
 from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured, OpenRouterService, get_openrouter
-from app.services.relevance import relevance
+from app.services.relevance import location_excluded, relevance
 from app.services.score_explanation import explain_evaluation
 from app.tasks.evaluate import recent_scored, rescore_parse_results, rescore_recent_jobs
 
@@ -135,7 +135,10 @@ class EvaluationOut(BaseModel):
     """Career-growth level (0-4, ``CandidateDetails.growth_reach``) the job was scored with;
     ``None`` for scores made before the setting existed."""
     work_mode_excluded: bool = False
-    """Scored 0 because the job's work mode is unchecked in the personal details."""
+    """The job's work mode is unchecked in the personal details: kept out of the inbox."""
+    location_excluded: bool = False
+    """The posting does not accept candidates from the country in the personal details: kept
+    out of the inbox."""
     created_at: datetime
 
 
@@ -152,6 +155,7 @@ def _evaluation_out(evaluation: JobEvaluation | None, threshold: float, current_
         explanation=evaluation.explanation,
         growth_reach=evaluation.growth_reach,
         work_mode_excluded=evaluation.work_mode_excluded,
+        location_excluded=location_excluded(evaluation.location_probability, get_settings().location_match_threshold),
         created_at=evaluation.created_at,
     )
 
@@ -302,7 +306,7 @@ def _items(session: Session, rows, threshold: float, current_ids: set[int]) -> l
 
 
 def _undecided_relevant(threshold: float) -> ColumnElement[bool]:
-    """Relevant, of an accepted work mode, not decided on, without an application and not of a
+    """Relevant, of an accepted work mode and location, not decided on, without an application and not of a
     filtered-out company: the inbox condition."""
     decided = select(JobDecision.id).where(JobDecision.job_parse_result_id == JobParseResult.id)
     applied = select(Application.id).where(Application.job_parse_result_id == JobParseResult.id)
@@ -310,6 +314,10 @@ def _undecided_relevant(threshold: float) -> ColumnElement[bool]:
     return and_(
         JobEvaluation.match_probability >= threshold,
         JobEvaluation.work_mode_excluded.is_(False),
+        or_(
+            JobEvaluation.location_probability.is_(None),
+            JobEvaluation.location_probability >= get_settings().location_match_threshold,
+        ),
         not_(decided.exists()),
         not_(applied.exists()),
         not_(filtered.exists()),

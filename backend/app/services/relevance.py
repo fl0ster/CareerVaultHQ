@@ -11,3 +11,9 @@ def relevance(probability: float, threshold: float) -> float:
     else:
         value = (probability - threshold) / threshold
     return max(-1.0, min(1.0, value))
+
+
+def location_excluded(location_probability: float | None, threshold: float) -> bool:
+    """The location check found the posting does not accept candidates from the candidate's
+    country (``JobEvaluation.location_probability`` below ``settings.location_match_threshold``)."""
+    return location_probability is not None and location_probability < threshold
