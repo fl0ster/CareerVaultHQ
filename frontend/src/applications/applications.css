@@ -1233,6 +1233,14 @@
   padding: 7px 12px 7px 10px;
 }
 @media (max-width: 600px) {
+  /* Search shrinks so the status filter stays on the same line. */
+  .app-toolbar .jobs-controls {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+  .app-toolbar .app-search {
+    min-width: 0;
+  }
   /* In list rows the pill stays on the right, at its compact size; interview dots wrap above it. */
   .app-row .app-badges {
     align-self: center;
