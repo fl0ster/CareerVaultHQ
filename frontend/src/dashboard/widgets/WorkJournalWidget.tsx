@@ -15,9 +15,6 @@ import Widget from '../Widget.tsx'
 
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6
 
-/** The weekend day the log was opened anyway, so a reload that day keeps it open. */
-const OPENED_KEY = 'work-log-opened-on'
-
 /** The note a quick log saves: the picked pills as sentences, then the free text. */
 function composeNote(picked: string[], extra: string): string {
   const sentences = picked.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`))
@@ -32,7 +29,7 @@ function composeNote(picked: string[], extra: string): string {
  */
 export default function WorkJournalWidget() {
   const [current, setCurrent] = useState<WorkHistoryEntry[]>([])
-  const [open, setOpen] = useState(() => !isWeekend(new Date()) || readOpenedOn() === today())
+  const [open, setOpen] = useState(() => !isWeekend(new Date()))
   /** Positions whose missing suggestions were already asked for (once per visit). */
   const asked = useRef(new Set<number>())
 
@@ -69,14 +66,7 @@ export default function WorkJournalWidget() {
           type="button"
           className="quick-log-weekend"
           aria-expanded={false}
-          onClick={() => {
-            setOpen(true)
-            try {
-              localStorage.setItem(OPENED_KEY, today())
-            } catch {
-              // storage blocked: it just collapses again on the next visit
-            }
-          }}
+          onClick={() => setOpen(true)}
         >
           <span className="quick-log-weekend-stage" aria-hidden="true">
             <Magpie mood="weekend" size={84} />
@@ -98,14 +88,6 @@ export default function WorkJournalWidget() {
       </ul>
     </Widget>
   )
-}
-
-function readOpenedOn(): string | null {
-  try {
-    return localStorage.getItem(OPENED_KEY)
-  } catch {
-    return null
-  }
 }
 
 function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
