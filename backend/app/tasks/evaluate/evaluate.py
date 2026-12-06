@@ -6,10 +6,11 @@ decisions API (``OpenRouterService.decide``) a single ``noul`` question per job 
 the probability of "yes" in ``job_evaluations``.
 
 When the personal details name a country (``CandidateDetails.country``), a separate location
-question (``llm_calls.JOB_LOCATION``) is asked first: a posting that only accepts candidates
-living or authorised to work elsewhere (e.g. "US only") is stored with a score of 0 and its
-probability in ``location_probability``, without the skill-fit call. Scores made before the
-country was set are not rechecked.
+question (``llm_calls.JOB_LOCATION``) is asked first and its probability stored in
+``location_probability``: a posting that only accepts candidates living or authorised to work
+elsewhere (e.g. "US only") is still scored on skills, but kept out of the inbox whatever its
+score (``app.services.relevance.location_excluded``). Scores made before the country was set
+are not rechecked.
 
 The other job-matching settings in the personal details also apply only to jobs scored after
 they change:
@@ -337,8 +338,8 @@ def evaluate_one(
     """Ask OpenRouter about one job and return the (unsaved) ``JobEvaluation``.
 
     A job whose (known) work mode is not in ``prefs.work_modes`` is scored like any other, with
-    ``work_mode_excluded`` set. With a ``prefs.country`` the location question is asked next; a job that does not
-    accept candidates from there gets a score of 0 without the skill-fit call. The skill-fit
+    ``work_mode_excluded`` set. With a ``prefs.country`` the location question is asked too and its answer stored in
+    ``location_probability``; a job that does not accept candidates from there is still scored. The skill-fit
     question is worded for ``prefs.growth_reach``, which is stored on the row."""
     prefs = prefs or CandidatePreferences()
     pair = {
@@ -356,10 +357,6 @@ def evaluate_one(
             call=llm_calls.JOB_LOCATION,
         )
         location_probability = location.noul(LOCATION_QUESTION_NAME)
-        if location_probability < get_settings().location_match_threshold:
-            return JobEvaluation(
-                **pair, match_probability=0.0, location_probability=location_probability, model=location.model
-            )
     decision = service.decide(
         state=build_state(profile, parsed),
         questions=build_questions(prefs.growth_reach),

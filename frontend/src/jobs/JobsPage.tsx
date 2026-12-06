@@ -133,6 +133,7 @@ function JobRow({
               explanation={job.evaluation.explanation}
               growthReach={job.evaluation.growth_reach}
               workModeExcluded={job.evaluation.work_mode_excluded}
+              locationExcluded={job.evaluation.location_excluded}
               workMode={job.work_mode}
               jobId={job.id}
               companyId={job.company_id}

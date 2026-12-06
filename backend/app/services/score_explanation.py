@@ -5,8 +5,9 @@ a probability only. ``explain_evaluation`` asks the chat model why the job score
 it did against the candidate profile the score was made with, and stores the answer on the
 ``JobEvaluation`` row: one explanation per (parsed job, candidate profile) pair, reused
 until the work history changes and the job is re-scored. A job the location check scored 0
-(``JobEvaluation.location_probability``), or that the work-mode filter scored 0 before excluded
-jobs were scored too (``work_mode_excluded`` without a ``settings_key``), gets a fixed explanation without a chat call; the
+before such jobs were scored too (a placeholder ``0`` with a failed ``location_probability``),
+or that the work-mode filter scored 0 before excluded jobs were scored too
+(``work_mode_excluded`` without a ``settings_key``), gets a fixed explanation without a chat call; the
 career-growth level the job was scored with (``JobEvaluation.growth_reach``) is passed on
 so the explanation judges by the same standard.
 """
@@ -19,6 +20,7 @@ from app import llm_calls
 from app.config import get_settings
 from app.models import JobEvaluation
 from app.services.openrouter import OpenRouterError, OpenRouterService
+from app.services.relevance import location_excluded
 
 MAX_DESCRIPTION_CHARS = 12_000
 """Longer job descriptions are cut: the requirements are almost always near the top."""
@@ -100,11 +102,10 @@ def explain_evaluation(session: Session, service: OpenRouterService, evaluation:
         evaluation.explanation = work_mode_explanation(evaluation.job_parse_result.work_mode)
         session.commit()
         return evaluation.explanation
-    if (
-        evaluation.location_probability is not None
-        and evaluation.location_probability < get_settings().location_match_threshold
+    if evaluation.match_probability == 0 and location_excluded(
+        evaluation.location_probability, get_settings().location_match_threshold
     ):
-        # Scored 0 by the location check without judging the skills: no LLM call needed.
+        # An old placeholder 0 from the location check, never scored on skills: no LLM call needed.
         evaluation.explanation = LOCATION_EXPLANATION
         session.commit()
         return LOCATION_EXPLANATION

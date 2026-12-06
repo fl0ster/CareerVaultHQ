@@ -30,6 +30,7 @@ export default function ApplicationRow({ application: a, onOpen, onOpenCompany, 
               explanation={a.evaluation.explanation}
               growthReach={a.evaluation.growth_reach}
               workModeExcluded={a.evaluation.work_mode_excluded}
+              locationExcluded={a.evaluation.location_excluded}
               workMode={a.work_mode_override ?? a.parsed_work_mode}
               jobId={a.job.id}
               onRescored={onRescored}
