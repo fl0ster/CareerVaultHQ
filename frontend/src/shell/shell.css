@@ -108,10 +108,10 @@
     padding var(--t-med) var(--ease-out),
     min-height var(--t-med) var(--ease-out);
 
-  &:hover:not(.active) {
+  &:hover {
     border-color: var(--accent-border);
   }
-  /* On the dashboard the card is the current page: it becomes the bookmark (below), avatar ringed. */
+  /* On the dashboard the card keeps its shape; only the ringed avatar marks it as the current page. */
   &.active .profile-avatar {
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
   }
@@ -343,7 +343,7 @@
 }
 
 /*
- * The bookmark: the current page's entry (and the profile card on the dashboard) takes the page's
+ * The bookmark: the current page's entry takes the page's
  * own colour and runs right up to it, with concave corners where it joins. It doesn't move between
  * entries; it is simply where you are.
  */
@@ -358,8 +358,7 @@
 }
 
 .nav-item.bookmark,
-.nav-item.bookmark:hover,
-.profile-card.active {
+.nav-item.bookmark:hover {
   --tab-fill: var(--canvas);
 }
 
@@ -374,19 +373,14 @@
   z-index: 1;
 }
 
-.profile-card.active {
-  margin-right: calc(-1 * var(--sidebar-pad));
-}
-
-:is(.nav-item:is(.bookmark, :hover), .profile-card.active),
-.profile-card.active:hover {
+.nav-item:is(.bookmark, :hover) {
   background: var(--tab-fill);
   border-color: transparent;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 
-:is(.nav-item:is(.bookmark, :hover), .profile-card.active)::after {
+.nav-item:is(.bookmark, :hover)::after {
   content: '';
   position: absolute;
   right: 0;
@@ -396,7 +390,7 @@
 }
 
 /* One concave corner below, where the tab joins the page; the top-right edge stays square. */
-:is(.nav-item:is(.bookmark, :hover), .profile-card.active)::after {
+.nav-item:is(.bookmark, :hover)::after {
   top: 100%;
   background: radial-gradient(
     circle at 0 100%,
@@ -964,19 +958,12 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   .nav-item:hover:not(.bookmark) {
     border-radius: 999px;
   }
-  .profile-card.active {
-    margin-right: 0;
-  }
-  :is(.nav-item.bookmark, .profile-card.active),
-  :is(.nav-item.bookmark, .profile-card.active):hover {
+  .nav-item.bookmark,
+  .nav-item.bookmark:hover {
     background: var(--accent-bg);
     border-radius: 999px;
   }
-  .profile-card.active,
-  .profile-card.active:hover {
-    border-radius: var(--r-lg);
-  }
-  :is(.nav-item:is(.bookmark, :hover), .profile-card.active)::after {
+  .nav-item:is(.bookmark, :hover)::after {
     display: none;
   }
   .shell.rail .sidebar .nav-section-label {
