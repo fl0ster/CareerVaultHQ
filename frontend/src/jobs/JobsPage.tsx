@@ -1,4 +1,4 @@
-import { Send } from 'lucide-react'
+import { Search, Send } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './jobs.css'
 import '../applications/applications.css'
@@ -730,14 +730,15 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
         <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'}>
         <div className="jobs-controls">
-          <input
-            type="search"
-            className="app-search"
-            placeholder="Search company or title…"
-            aria-label="Search jobs by company or title"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
+          <span className="app-search app-search-box">
+            <Search size={16} aria-hidden="true" className="app-search-icon" />
+            <input
+              type="search"
+              aria-label="Search jobs by company or title"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </span>
           <MatchingSettings onRescoreStart={(ids) => setRescoring(new Set(ids))} onRescored={reload} />
         </div>
         </div>

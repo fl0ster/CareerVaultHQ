@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import { useStuck } from '../shell/useStuck.ts'
 
@@ -18,14 +19,15 @@ export default function ApplicationsToolbar({ search, onSearchChange, active, ch
   return (
     <div ref={ref} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'}>
       <div className="jobs-controls">
-        <input
-          type="search"
-          className="app-search"
-          placeholder="Search company or title…"
-          aria-label="Search applications by company or title"
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-        />
+        <span className="app-search app-search-box">
+          <Search size={16} aria-hidden="true" className="app-search-icon" />
+          <input
+            type="search"
+            aria-label="Search applications by company or title"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+          />
+        </span>
         {children}
       </div>
     </div>
