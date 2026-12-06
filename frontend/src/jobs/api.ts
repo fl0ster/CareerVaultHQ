@@ -25,8 +25,11 @@ export type JobEvaluation = {
   explanation: string | null
   /** Career-growth level (0-4) the job was scored with; null for scores made before the setting existed. */
   growth_reach: number | null
-  /** Scored 0 because the job's work mode is unchecked in the personal details. */
+  /** The job's work mode is unchecked in the personal details: kept out of the inbox. */
   work_mode_excluded: boolean
+  /** The posting does not accept candidates from the country in the personal details: still
+   * scored, but kept out of the inbox. */
+  location_excluded: boolean
   created_at: string
 }
 
@@ -91,14 +94,21 @@ export type EvaluatedJobDetail = Omit<EvaluatedJob, 'evaluation'> & {
   evaluation: JobEvaluation | null
 }
 
-/** Highlighted on the jobs list (strictly above the relevance threshold, of an accepted work mode). */
-export function isHighlighted(evaluation: Pick<JobEvaluation, 'relevance' | 'work_mode_excluded'>): boolean {
-  return evaluation.relevance > 0 && !evaluation.work_mode_excluded
+type Exclusion = Pick<JobEvaluation, 'relevance' | 'work_mode_excluded' | 'location_excluded'>
+
+/** Kept out of the inbox by the job-matching settings (work mode or location), whatever its score. */
+export function isExcluded(evaluation: Omit<Exclusion, 'relevance'>): boolean {
+  return evaluation.work_mode_excluded || evaluation.location_excluded
 }
 
-/** At or above the relevance threshold and of an accepted work mode: an application can be created for it. */
-export function isRelevant(evaluation: Pick<JobEvaluation, 'relevance' | 'work_mode_excluded'>): boolean {
-  return evaluation.relevance >= 0 && !evaluation.work_mode_excluded
+/** Highlighted on the jobs list (strictly above the relevance threshold, of an accepted work mode and location). */
+export function isHighlighted(evaluation: Exclusion): boolean {
+  return evaluation.relevance > 0 && !isExcluded(evaluation)
+}
+
+/** At or above the relevance threshold and of an accepted work mode and location: an application can be created for it. */
+export function isRelevant(evaluation: Exclusion): boolean {
+  return evaluation.relevance >= 0 && !isExcluded(evaluation)
 }
 
 async function parse<T>(res: Response): Promise<T> {

@@ -450,20 +450,15 @@
   }
 }
 
-/* Filtered out by an unchecked work mode: the job's work mode icon, in the needle's colour,
-   takes the gauge's place (same box, so rows do not shift). Without a known mode the gauge
-   is only dimmed. */
-.relevance.mode-excluded {
+/* Filtered out by an unchecked work mode or the country: the segments stay, dimmed, so it
+   still reads as a relevance meter, and the work mode icon or a location pin, in the needle's
+   colour, takes the needle's place. Without a known mode the needle is only dimmed. */
+.relevance.excluded {
   .relevance-seg,
   .relevance-needle {
-    opacity: 0.4;
+    opacity: 0.45;
   }
-  .relevance-mode {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 20px;
+  .relevance-excluded-icon {
     color: var(--text-h);
   }
 }
@@ -1279,15 +1274,6 @@ button.detail-back {
   .relevance-gauge {
     width: 104px;
     height: 54px;
-  }
-  /* The work mode icon of an excluded job takes the big gauge's box, scaled to match. */
-  .relevance .relevance-mode {
-    width: 104px;
-    height: 54px;
-  }
-  .relevance-mode svg {
-    width: 48px;
-    height: 48px;
   }
 }
 

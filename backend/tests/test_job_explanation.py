@@ -85,7 +85,7 @@ def test_failed_explanation_is_not_stored(client, db_session, explainer):
     assert len(explainer["requests"]) == 2
 
 
-def test_job_excluded_by_location_gets_a_fixed_explanation(client, db_session, explainer):
+def test_old_location_placeholder_gets_a_fixed_explanation(client, db_session, explainer):
     first, _, new = _seed_outdated(db_session)
     evaluation = db_session.scalars(
         select(JobEvaluation).filter_by(job_parse_result_id=first.id, candidate_profile_id=new.id)

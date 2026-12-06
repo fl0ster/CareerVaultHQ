@@ -114,6 +114,7 @@ export function useApplicationList({
               explanation: score.explanation,
               growth_reach: score.growth_reach,
               work_mode_excluded: score.work_mode_excluded,
+              location_excluded: score.location_excluded,
             },
           }
         : a

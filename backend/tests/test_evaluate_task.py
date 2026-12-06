@@ -465,18 +465,18 @@ def test_location_check_runs_first_when_a_country_is_set(task_engine, requests_s
         assert sources == {"tasks.evaluate", "tasks.evaluate.location"}
 
 
-def test_job_not_accepting_the_country_scores_zero_without_the_match_call(task_engine, requests_seen):
+def test_job_not_accepting_the_country_is_still_scored(task_engine, requests_seen):
     _seed(task_engine, jobs=1)
     _set_country(task_engine, "Poland")
     task_engine.set_handler(_by_question(0.05, 0.9))
 
     result = evaluate_task.evaluate_pending_jobs()
 
-    assert [e["match_probability"] for e in result["evaluations"]] == [0.0]
-    assert len(requests_seen) == 1
+    assert [e["match_probability"] for e in result["evaluations"]] == [0.9]
+    assert len(requests_seen) == 2
     with session_factory(task_engine)() as session:
         row = session.scalars(select(models.JobEvaluation)).one()
-        assert row.location_probability == 0.05
+        assert (row.match_probability, row.location_probability) == (0.9, 0.05)
 
 
 def test_no_location_check_without_a_country(task_engine, requests_seen):
