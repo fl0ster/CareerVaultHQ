@@ -1417,3 +1417,22 @@ button.detail-back {
     padding-top: 64px;
   }
 }
+
+/* Search box with a magnifying glass inside, on the left. */
+.jobs-search {
+  position: relative;
+  display: flex;
+}
+.jobs-search input {
+  flex: 1;
+  width: 100%;
+  padding-left: 32px;
+}
+.jobs-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.6;
+  pointer-events: none;
+}
