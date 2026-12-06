@@ -288,7 +288,6 @@ export default function MatchingSettings({
             <div className="match-place">
               <span id="match-place-label" className="match-head">Candidate location</span>
               <div className="match-place-row">
-                <span className="match-place-icon" aria-hidden="true">{place(18)}</span>
                 <select
                   value={country?.name ?? shown.country}
                   onChange={(e) => setDraft({ ...shown, country: e.target.value })}

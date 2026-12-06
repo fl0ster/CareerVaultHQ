@@ -162,12 +162,6 @@
   }
 }
 
-.match-place-icon {
-  display: inline-flex;
-  width: 22px;
-  justify-content: center;
-}
-
 .match-pips {
   display: inline-flex;
   gap: 2px;
@@ -207,7 +201,10 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding-top: 16px;
+}
+/* Room below the header's divider (beats the shared dialog body padding, phones included). */
+.company-dialog-body.match-body {
+  padding-top: 20px;
 }
 
 .match-hint {
