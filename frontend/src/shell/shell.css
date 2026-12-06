@@ -134,7 +134,38 @@
 
 .profile-avatar,
 .profile-text {
+  position: relative;
   pointer-events: none;
+}
+
+/* The profile picture, stretched, blurred and tinted behind the card. */
+.profile-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+  }
+  &::before {
+    inset: -16px;
+    background: inherit;
+    background-size: cover;
+    background-position: center;
+    filter: blur(12px) saturate(1.2);
+  }
+  &::after {
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--surface) 62%, transparent),
+      color-mix(in srgb, var(--surface) 86%, transparent)
+    );
+  }
 }
 
 .profile-avatar {
