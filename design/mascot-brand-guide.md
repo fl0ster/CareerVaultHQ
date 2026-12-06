@@ -11,7 +11,7 @@ A magpie collects things worth keeping and spots anything shiny. Pica does the s
 - **Minimal.** It is about six flat shapes (head and body, belly, shoulder flash, wing, tail and stick legs) plus one eye. There are no outlines, gradients, textures or feather detail.
 - **Bird-like, not chibi.** It has real magpie proportions: a round head, a pointed beak that breaks the head's outline, a long straight tail and thin legs.
 - **Friendly.** The eye is white with a black pupil, and the bird looks slightly upward or at the thing it is working on.
-- **Always facing left** in its standing pose. In the app this points it toward the content and the counter it watches.
+- **Facing either way.** It stands facing left by default, which points it toward the content and the counter it watches. A mood may mirror the whole scene to face right, as `weekend` does.
 
 The design came from four rounds of image generation, logged in `mascot/prompts.md`:
 1. A kawaii style brief built from transit-card-mascot traits: a chubby body, dot eyes and flat colour.
@@ -78,6 +78,7 @@ The bird is the app's **status character**. Its mood always means something.
 | Worker pill (top bar) | 40px | 42px |
 | Worker panel header | 72px | 84px |
 | Page empty state | 64px | 84px |
+| Weekend work log (dashboard) | 84px canvas, the `weekend` scene | 84px |
 
 - It always stands on a stage disc, 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
 - The animated bird's minimum size is **40px**. Below that, use the mark.
@@ -130,6 +131,7 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 | `error` | the worker can't be reached | 3.2s loop | shiver, squinted eye, drooping head, sweat drop | `stage-danger` |
 | `loading` | first status not yet in | 2.4s loop | looks one way, then the other | `stage` |
 | `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
+| `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 5.0s loop | the whole scene mirrored to face right: lounges back on a striped sunbed, eyes shut in a contented smile, slow deep breath, a lazy tail sway now and then. No blink | `stage` |
 | `blink` | overlay on idle, working, queued and loading | every 4.6s | the eye squashes shut for 0.2s | |
 
 Rules:
@@ -148,12 +150,12 @@ Rules:
 **Do:**
 - Use `<Magpie>` for every appearance, at the sizes in section 3.
 - Put the full bird on a stage disc, and switch the disc's colour with the worker mood.
-- Keep the bird facing left. Place it on the right of a counter so it looks at the number.
+- Face the bird toward what it watches. By a counter that means facing left, on the counter's right.
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, crop the head of, or mirror the bird.
-- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, envelopes, drop, sparkles).
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Mirror it only inside the rig (a mood's root scale), never with CSS.
+- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, envelopes, drop, sparkles, sunbed).
 - Zoom or scale the bird's canvas with CSS. The celebration zoom lives in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
@@ -164,7 +166,7 @@ Rules:
 The pipeline is deterministic: the same inputs give the same files.
 
 ```
-prompts.md ──(image model)──▶ source/magpie-master.png, source/props-sheet.png
+prompts.md ──(image model)──▶ source/magpie-master.png, source/props-sheet.png, source/sunbed.png
              uv run design/mascot/tools/cut_parts.py  ──▶ design/mascot/parts/*.png + parts.json
              uv run design/mascot/tools/build_rig.py  ──▶ frontend/src/mascot/rig/* , public favicons,
                                                          design/mascot/spine/ (Spine Editor bundle)
