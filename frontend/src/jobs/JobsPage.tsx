@@ -730,8 +730,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
         <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'}>
         <div className="jobs-controls">
-          <span className="app-search jobs-search">
-            <Search size={16} aria-hidden="true" className="jobs-search-icon" />
+          <span className="app-search app-search-box">
+            <Search size={16} aria-hidden="true" className="app-search-icon" />
             <input
               type="search"
               aria-label="Search jobs by company or title"
