@@ -223,12 +223,13 @@ function WeekStrip({ start, logged, selected }: { start: string; logged: Set<str
         const date = new Date(`${d}T00:00:00`)
         const before = d < start
         const has = logged.has(d)
+        const weekend = date.getDay() === 0 || date.getDay() === 6
         const name = date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
         const state = before ? 'before this position' : has ? 'logged' : 'no log'
         return (
           <li
             key={d}
-            className={`quick-log-weekday${has ? ' logged' : ''}${before ? ' before' : ''}${d === selected ? ' selected' : ''}`}
+            className={`quick-log-weekday${has ? ' logged' : ''}${before ? ' before' : ''}${weekend && !has ? ' weekend' : ''}${d === selected ? ' selected' : ''}`}
             aria-label={`${name}: ${state}`}
             title={`${name}: ${state}`}
           >

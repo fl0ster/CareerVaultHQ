@@ -618,6 +618,10 @@ a.onboarding-step {
   &.before {
     opacity: 0.4;
   }
+  /* Weekends: nobody expects a log, so an empty one fades back. */
+  &.weekend {
+    opacity: 0.35;
+  }
   &.selected .quick-log-weekday-name {
     color: var(--accent);
   }
