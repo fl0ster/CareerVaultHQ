@@ -720,8 +720,8 @@ a.onboarding-step {
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--r-md);
-  background: var(--success-bg);
-  color: var(--success-fg);
+  background: var(--accent-bg);
+  color: var(--accent);
 
   button {
     all: unset;
@@ -729,7 +729,7 @@ a.onboarding-step {
     cursor: pointer;
     font-size: 13px;
     font-weight: 650;
-    color: var(--success-fg);
+    color: var(--accent);
 
     &:hover {
       text-decoration: underline;
