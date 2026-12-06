@@ -1280,6 +1280,15 @@ button.detail-back {
     width: 104px;
     height: 54px;
   }
+  /* The work mode icon of an excluded job takes the big gauge's box, scaled to match. */
+  .relevance .relevance-mode {
+    width: 104px;
+    height: 54px;
+  }
+  .relevance-mode svg {
+    width: 48px;
+    height: 48px;
+  }
 }
 
 .swipe-title {
