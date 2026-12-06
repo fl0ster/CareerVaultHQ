@@ -13,9 +13,6 @@ import {
 import { pageHref } from '../../shell/nav.ts'
 import Widget from '../Widget.tsx'
 
-const monthYear = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
-
 /** The note a quick log saves: the picked pills as sentences, then the free text. */
 function composeNote(picked: string[], extra: string): string {
   const sentences = picked.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`))
@@ -116,10 +113,6 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
           <span className="quick-log-role">{role.role}</span>
         </h3>
         <p className="quick-log-meta">
-          <span>{monthYear(role.date_start)} – now</span>
-          <span>
-            {role.journal_count} {role.journal_count === 1 ? 'log' : 'logs'}
-          </span>
           {role.last_journal_on && (
             <span className={role.journal_overdue ? 'overdue' : undefined}>
               Last{' '}
@@ -170,7 +163,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
         <form className="quick-log-form" onSubmit={submit}>
           {role.journal_suggestions.length > 0 && (
             <div className="quick-log-pills" role="group" aria-label="Suggestions from your recent logs">
-              {role.journal_suggestions.map((s) => {
+              {role.journal_suggestions.slice(0, 3).map((s) => {
                 const on = picked.includes(s)
                 return (
                   <button
