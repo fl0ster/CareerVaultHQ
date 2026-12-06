@@ -6,8 +6,8 @@
 The Jobs tab uses two views of the same evaluations:
 
 * ``GET /api/jobs/inbox`` - the *undecided relevant* jobs (score at or above
-  ``settings.relevant_job_threshold``, no ``job_decisions`` row, no application and not of a
-  company marked ``filtered_out``), oldest
+  ``settings.relevant_job_threshold``, a work mode the candidate accepts, no ``job_decisions``
+  row, no application and not of a company marked ``filtered_out``), oldest
   job first so the list never shifts when new jobs arrive. Its ``count`` drives the badge
   on the tab.
 * ``GET /api/jobs/feed`` - everything else, newest job first, keyset-paginated by job id
@@ -302,13 +302,14 @@ def _items(session: Session, rows, threshold: float, current_ids: set[int]) -> l
 
 
 def _undecided_relevant(threshold: float) -> ColumnElement[bool]:
-    """Relevant, not decided on, without an application and not of a filtered-out company:
-    the inbox condition."""
+    """Relevant, of an accepted work mode, not decided on, without an application and not of a
+    filtered-out company: the inbox condition."""
     decided = select(JobDecision.id).where(JobDecision.job_parse_result_id == JobParseResult.id)
     applied = select(Application.id).where(Application.job_parse_result_id == JobParseResult.id)
     filtered = select(Company.id).where(Company.id == JobParseResult.company_id, Company.filtered_out.is_(True))
     return and_(
         JobEvaluation.match_probability >= threshold,
+        JobEvaluation.work_mode_excluded.is_(False),
         not_(decided.exists()),
         not_(applied.exists()),
         not_(filtered.exists()),

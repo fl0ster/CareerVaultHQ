@@ -104,8 +104,8 @@ type Props = {
   /** Career-growth level (0-4) the score was made with; `null` for scores made before the
    * setting existed. Named in the popup. */
   growthReach?: number | null
-  /** Scored 0 because the job's work mode is unchecked in the personal details: the gauge
-   * gives way to the icon of `workMode`. */
+  /** The job's work mode is unchecked in the personal details: it is still scored, but the
+   * gauge gives way to the icon of `workMode` (the score is in the label and the popup). */
   workModeExcluded?: boolean
   /** The job's work mode, shown in place of the gauge when it is excluded. */
   workMode?: WorkMode | null
@@ -201,12 +201,13 @@ export default function RelevanceMeter({
   const modeLabel = WORK_MODES.find((m) => m.key === workMode)?.label
   const ModeIcon = workModeExcluded && workMode ? MODE_ICONS[workMode] : null
   const label = [
-    workModeExcluded ? `Work mode filtered out${modeLabel ? ` (${modeLabel})` : ''}` : threshold,
+    workModeExcluded ? `Work mode filtered out${modeLabel ? ` (${modeLabel})` : ''}` : null,
+    workModeExcluded ? threshold.toLowerCase() : threshold,
     isFilteredOut ? 'company filtered out' : null,
   ]
     .filter(Boolean)
     .join(', ')
-  const score = workModeExcluded ? label : `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
+  const score = `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
   /** The plain `title` / `aria-label`: the score plus the settings it was made with. */
   const withBasis = (text: string) => (basis && !workModeExcluded ? `${text}. ${basis}` : text)
 
