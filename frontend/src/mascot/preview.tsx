@@ -25,7 +25,7 @@ const params = new URLSearchParams(location.search)
 const view = params.get('view') ?? 'strips'
 document.documentElement.dataset.theme = params.get('theme') ?? 'light'
 
-const MOODS: Mood[] = ['idle', 'working', 'queued', 'error', 'loading']
+const MOODS: Mood[] = ['idle', 'working', 'queued', 'error', 'loading', 'weekend']
 /** Celebrate's beats, not even steps: zoom in, both blinks shut, happy, blink back, zoom out. */
 const CELEBRATE_AT = [0, 0.2, 0.45, 0.56, 0.7, 0.86, 1.1, 1.45, 1.88, 2.05, 2.2, 2.4]
 const page: CSSProperties = {
@@ -70,7 +70,7 @@ function Strips() {
   if (!rig) return null
   const size = Number(params.get('size') ?? 96)
   const frames = Number(params.get('frames') ?? 8)
-  const names = ['idle', 'blink', 'working', 'queued', 'error', 'loading', 'celebrate']
+  const names = ['idle', 'blink', 'working', 'queued', 'error', 'loading', 'celebrate', 'weekend']
   return (
     <>
       {names.map((name) => {

@@ -245,6 +245,25 @@ def test_filtered_out_company_keeps_its_jobs_out_of_the_inbox(client, db_session
     assert client.get("/api/jobs/inbox").json()["count"] == 3
 
 
+def test_excluded_work_mode_keeps_a_relevant_job_out_of_the_inbox(client, db_session):
+    _, new = seed_evaluated(db_session, 10)
+    top = client.get("/api/jobs/inbox").json()["items"]
+    evaluation = (
+        db_session.query(JobEvaluation)
+        .filter_by(candidate_profile_id=new.id)
+        .order_by(JobEvaluation.match_probability.desc())
+        .first()
+    )
+    evaluation.work_mode_excluded = True
+    db_session.commit()
+
+    inbox = client.get("/api/jobs/inbox").json()
+    assert inbox["count"] == len(top) - 1
+    feed = {i["id"]: i for i in client.get("/api/jobs/feed").json()["items"]}
+    excluded = feed[evaluation.job_parse_result.job_id]["evaluation"]
+    assert (excluded["work_mode_excluded"], excluded["match_probability"]) == (True, evaluation.match_probability)
+
+
 def test_feed_keyset_pagination_and_polling(client, db_session):
     seed_evaluated(db_session, 10)
 

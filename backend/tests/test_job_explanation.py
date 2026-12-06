@@ -100,7 +100,7 @@ def test_job_excluded_by_location_gets_a_fixed_explanation(client, db_session, e
     assert explainer["requests"] == []
 
 
-def test_job_excluded_by_work_mode_gets_a_fixed_explanation(client, db_session, explainer):
+def test_old_work_mode_placeholder_gets_a_fixed_explanation(client, db_session, explainer):
     first, _, new = _seed_outdated(db_session)
     first.work_mode = "office"
     evaluation = db_session.scalars(
@@ -108,6 +108,7 @@ def test_job_excluded_by_work_mode_gets_a_fixed_explanation(client, db_session, 
     ).one()
     evaluation.match_probability = 0.0
     evaluation.work_mode_excluded = True
+    evaluation.settings_key = None
     evaluation.growth_reach = 1
     db_session.commit()
 

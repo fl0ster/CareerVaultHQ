@@ -244,6 +244,7 @@ export default function SwipeDeck({
               explanation={top.evaluation.explanation}
               growthReach={top.evaluation.growth_reach}
               workModeExcluded={top.evaluation.work_mode_excluded}
+              workMode={top.work_mode}
               jobId={top.id}
               companyId={top.company_id}
               filteredOut={top.company_filtered_out}

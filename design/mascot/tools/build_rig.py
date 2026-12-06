@@ -68,6 +68,15 @@ FACE_ZOOM = 1.75
 # Close enough to the face that they stay inside the stage disc when zoomed.
 SPARKS = [(210.0, 180.0), (440.0, 160.0), (500.0, 300.0), (212.0, 402.0)]
 
+# `weekend`: the bird lounges on a sunbed. Source px of the bed's centre in the setup
+# pose, with its backrest on the right, behind the bird's back. The animation mirrors
+# the root so the bird faces right and shrinks the scene by WEEKEND_SCALE, carrying
+# WEEKEND_CENTER (the middle of bird plus bed) to WEEKEND_AT, so it fits the stage disc.
+SUNBED_AT = (500.0, 700.0)
+WEEKEND_SCALE = 0.8
+WEEKEND_CENTER = (500.0, 670.0)
+WEEKEND_AT = (560.0, 480.0)
+
 
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
@@ -103,6 +112,7 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "env1": ("root", (700, 215)),
     "env2": ("root", (820, 330)),
     "drop": ("head", (490, 222)),
+    "sunbed": ("root", SUNBED_AT),
     # Celebration sparkles: a ring around the face, which is what `celebrate` zooms in on.
     **{f"spark{i + 1}": ("root", at) for i, at in enumerate(SPARKS)},
 }
@@ -110,6 +120,7 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
 # Draw order, back to front: slot -> (bone, setup attachment or None, attachments).
 SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("shadow", "shadow", "shadow", ["shadow"]),
+    ("sunbed", "sunbed", None, ["sunbed"]),
     ("env1", "env1", None, ["envelope"]),
     ("env2", "env2", None, ["envelope"]),
     ("tail", "tail", "tail", ["tail"]),
@@ -880,6 +891,41 @@ def anim_celebrate() -> dict:
     }
 
 
+def anim_weekend() -> dict:
+    """Off duty: lounges on a sunbed facing right, eyes shut in a contented smile,
+    breathing slow and deep, the tail now and then swaying."""
+    d = 5.0
+    k = WEEKEND_SCALE
+    (cx, cy), (ax, ay) = P(*WEEKEND_CENTER), P(*WEEKEND_AT)
+    move = (round(ax + k * cx, 2), round(ay - k * cy, 2))  # mirrored: x -> -k x + tx
+    return {
+        "slots": {
+            **show({"sunbed": "sunbed", "eye": "eye-happy"}),
+            "pupil": {"attachment": [{"time": 0, "name": None}]},
+        },
+        "bones": {
+            # Mirror the whole scene so the bird faces right, then recentre it.
+            "root": {
+                "scale": keys2([(0, -k, k), (d, -k, k)]),
+                "translate": keys2([(0, *move), (d, *move)]),
+            },
+            # Leant back against the backrest, sitting on the seat.
+            "bird": {
+                "rotate": keys1([(0, -70), (d, -70)]),
+                "translate": keys2([(0, -52, 46), (d, -52, 46)]),
+            },
+            "body": {"scale": keys2([(0, 1, 1), (2.5, 0.985, 1.035), (d, 1, 1)])},
+            "head": {"rotate": keys1([(0, -18), (2.5, -15), (d, -18)])},
+            # Legs stretched out along the seat, toward its foot end.
+            "leg-front": {"rotate": keys1([(0, 13), (d, 13)])},
+            "leg-back": {"rotate": keys1([(0, 21), (d, 21)])},
+            "wing": {"rotate": keys1([(0, 4), (d, 4)])},
+            "tail": {"rotate": keys1([(0, -100), (3.4, -100, "out"), (3.8, -94), (4.3, -100), (d, -100)])},
+            "shadow": {"scale": keys2([(0, 1.9, 1), (d, 1.9, 1)])},
+        },
+    }
+
+
 ANIMATIONS = {
     "idle": anim_idle,
     "working": anim_working,
@@ -887,6 +933,7 @@ ANIMATIONS = {
     "error": anim_error,
     "loading": anim_loading,
     "celebrate": anim_celebrate,
+    "weekend": anim_weekend,
     "blink": anim_blink,
 }
 

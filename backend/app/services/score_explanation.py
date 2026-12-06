@@ -5,8 +5,8 @@ a probability only. ``explain_evaluation`` asks the chat model why the job score
 it did against the candidate profile the score was made with, and stores the answer on the
 ``JobEvaluation`` row: one explanation per (parsed job, candidate profile) pair, reused
 until the work history changes and the job is re-scored. A job the location check scored 0
-(``JobEvaluation.location_probability``) or the work-mode filter scored 0
-(``JobEvaluation.work_mode_excluded``) gets a fixed explanation without a chat call; the
+(``JobEvaluation.location_probability``), or that the work-mode filter scored 0 before excluded
+jobs were scored too (``work_mode_excluded`` without a ``settings_key``), gets a fixed explanation without a chat call; the
 career-growth level the job was scored with (``JobEvaluation.growth_reach``) is passed on
 so the explanation judges by the same standard.
 """
@@ -95,8 +95,8 @@ def explain_evaluation(session: Session, service: OpenRouterService, evaluation:
     Raises ``OpenRouterError`` when the chat call fails."""
     if evaluation.explanation:
         return evaluation.explanation
-    if evaluation.work_mode_excluded:
-        # Filtered out by the candidate's work modes before any LLM call.
+    if evaluation.work_mode_excluded and evaluation.settings_key is None:
+        # An old placeholder 0 for a job filtered out by its work mode, never scored.
         evaluation.explanation = work_mode_explanation(evaluation.job_parse_result.work_mode)
         session.commit()
         return evaluation.explanation

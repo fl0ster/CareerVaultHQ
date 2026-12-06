@@ -71,6 +71,7 @@ export default function ApplicationView({
                   explanation={evaluation.explanation}
                   growthReach={evaluation.growth_reach}
                   workModeExcluded={evaluation.work_mode_excluded}
+                  workMode={application.work_mode_override ?? application.parsed_work_mode}
                   jobId={job.id}
                   onRescored={onRescored}
                 />

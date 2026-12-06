@@ -505,7 +505,7 @@ def _set_work_modes(engine, modes):
         session.commit()
 
 
-def test_unchecked_work_mode_scores_zero_without_any_call(task_engine, requests_seen):
+def test_unchecked_work_mode_is_scored_and_flagged(task_engine, requests_seen):
     seeded = _seed(task_engine, jobs=3)
     _set_work_modes(task_engine, ["office", "remote", None])
     _set_preferences(task_engine, work_modes=["remote", "hybrid"])
@@ -514,12 +514,12 @@ def test_unchecked_work_mode_scores_zero_without_any_call(task_engine, requests_
     result = evaluate_task.evaluate_pending_jobs()
 
     assert result["evaluated"] == 3
-    # Only the remote job and the one without a known work mode reach OpenRouter.
-    assert len(requests_seen) == 2
+    # Every job is scored; the excluded one only carries the flag.
+    assert len(requests_seen) == 3
     with session_factory(task_engine)() as session:
         rows = {r.job_parse_result_id: r for r in session.scalars(select(models.JobEvaluation))}
         office, remote, unknown = (rows[i] for i in seeded["parsed_ids"])
-        assert (office.match_probability, office.work_mode_excluded, office.model) == (0.0, True, None)
+        assert (office.match_probability, office.work_mode_excluded) == (0.9, True)
         assert (remote.match_probability, remote.work_mode_excluded) == (0.9, False)
         assert (unknown.match_probability, unknown.work_mode_excluded) == (0.9, False)
 
@@ -607,12 +607,28 @@ def test_rescore_recent_excludes_and_restores_work_modes_without_calls(task_engi
     _set_preferences(task_engine, work_modes=["remote"])
     result = evaluate_task.rescore_recent_jobs()
     assert (result["cached"], result["unchanged"]) == (1, 1)
-    assert _scores(task_engine) == [(0.0, 2, True), (0.7, 2, False)]
+    assert _scores(task_engine) == [(0.7, 2, True), (0.7, 2, False)]  # the score stays
 
     _set_preferences(task_engine, work_modes=["remote", "office"])
     assert evaluate_task.rescore_recent_jobs()["cached"] == 1
     assert _scores(task_engine) == [(0.7, 2, False), (0.7, 2, False)]
     assert len(requests_seen) == 2
+
+
+def test_rescore_recent_scores_an_old_work_mode_placeholder(task_engine, requests_seen):
+    _seed(task_engine, jobs=1)
+    _set_work_modes(task_engine, ["office"])
+    _set_preferences(task_engine, work_modes=["remote"])
+    task_engine.set_handler(lambda req: httpx.Response(200, json=_decision(0.7)))
+    evaluate_task.evaluate_pending_jobs()
+    with session_factory(task_engine)() as session:
+        # As stored before excluded jobs were scored: a 0 without settings.
+        row = session.scalars(select(models.JobEvaluation)).one()
+        row.match_probability, row.settings_key = 0.0, None
+        session.commit()
+
+    assert evaluate_task.rescore_recent_jobs()["evaluated"] == 1
+    assert _scores(task_engine) == [(0.7, 2, True)]
 
 
 def test_rescore_recent_takes_only_the_newest_jobs(task_engine, requests_seen):
