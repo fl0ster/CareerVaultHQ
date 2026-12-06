@@ -4,6 +4,8 @@ import { type EvaluatedJobDetail, jobsApi } from './api.ts'
 import { describeError } from '../cv/api.ts'
 import { useCompanyFilteredOut } from '../companies/tags.ts'
 import { GROWTH_REACH_LABELS } from '../candidate-profile/api.ts'
+import { WORK_MODES, type WorkMode } from '../applications/api.ts'
+import { MODE_ICONS } from './workModeIcons.ts'
 
 /** How often a re-scored job is checked, in ms. */
 const RESCORE_POLL_MS = 2_500
@@ -74,12 +76,6 @@ const HUB = 2.2
 const NEEDLE_PATH =
   `M${CX - HUB} ${CY}L${CX} ${CY - R_NEEDLE}L${CX + HUB} ${CY}` + `A${HUB} ${HUB} 0 0 1 ${CX - HUB} ${CY}Z`
 
-/** Pip in the empty top-right corner of the gauge (outside the ring): the score was made
- * with the job-matching settings of the personal details. */
-const PIP = { cx: 40.5, cy: 3.5, r: 2.6 }
-/** Slash across the gauge of a job filtered out by its work mode. */
-const SLASH = 'M5 20.5L39 2.5'
-
 /** How the job-matching settings shaped a score, for the label and the popup. */
 function matchingBasis(growthReach: number | null | undefined, workModeExcluded: boolean): string | null {
   if (workModeExcluded) return 'Filtered out by the work modes in your personal details'
@@ -106,11 +102,13 @@ type Props = {
    * below-threshold colour even for a positive score. */
   filteredOut?: boolean
   /** Career-growth level (0-4) the score was made with; `null` for scores made before the
-   * setting existed. Marked with a pip on the gauge and named in the popup. */
+   * setting existed. Named in the popup. */
   growthReach?: number | null
-  /** Scored 0 because the job's work mode is unchecked in the personal details: the gauge
-   * is dimmed and struck through. */
+  /** The job's work mode is unchecked in the personal details: it is still scored, but the
+   * gauge gives way to the icon of `workMode` (the score is in the label and the popup). */
   workModeExcluded?: boolean
+  /** The job's work mode, shown in place of the gauge when it is excluded. */
+  workMode?: WorkMode | null
 }
 
 /** Enqueue a re-score of `jobId` and poll the job until its score is current. */
@@ -150,6 +148,7 @@ export default function RelevanceMeter({
   filteredOut,
   growthReach = null,
   workModeExcluded = false,
+  workMode = null,
 }: Props) {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -199,13 +198,16 @@ export default function RelevanceMeter({
   const isFilteredOut = useCompanyFilteredOut(companyId, filteredOut)
   const threshold = above ? 'Above the relevance threshold' : value < 0 ? 'Below the relevance threshold' : 'At the relevance threshold'
   const basis = matchingBasis(growthReach, workModeExcluded)
+  const modeLabel = WORK_MODES.find((m) => m.key === workMode)?.label
+  const ModeIcon = workModeExcluded && workMode ? MODE_ICONS[workMode] : null
   const label = [
-    workModeExcluded ? 'Work mode filtered out' : threshold,
+    workModeExcluded ? `Work mode filtered out${modeLabel ? ` (${modeLabel})` : ''}` : null,
+    workModeExcluded ? threshold.toLowerCase() : threshold,
     isFilteredOut ? 'company filtered out' : null,
   ]
     .filter(Boolean)
     .join(', ')
-  const score = workModeExcluded ? label : `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
+  const score = `${label} (${value > 0 ? '+' : ''}${value.toFixed(2)})`
   /** The plain `title` / `aria-label`: the score plus the settings it was made with. */
   const withBasis = (text: string) => (basis && !workModeExcluded ? `${text}. ${basis}` : text)
 
@@ -239,31 +241,32 @@ export default function RelevanceMeter({
           : withBasis(outdated ? `${score}, scored against an earlier work history` : score)
       }
     >
-      <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
-        {SEGMENT_PATHS.map((side, sideIndex) =>
-          side.map((d, i) => {
-            const on = sideIndex === litSide && i < lit
-            return (
-              <path
-                key={`${sideIndex}-${i}`}
-                d={d}
-                className={on ? 'relevance-seg on' : 'relevance-seg'}
-                style={on ? ({ '--seg': i } as CSSProperties) : undefined}
-              />
-            )
-          }),
-        )}
-        <path
-          className="relevance-needle"
-          d={NEEDLE_PATH}
-          style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
-        />
-        {workModeExcluded ? (
-          <path className="relevance-slash" d={SLASH} />
-        ) : (
-          growthReach !== null && <circle className="relevance-pip" {...PIP} />
-        )}
-      </svg>
+      {ModeIcon ? (
+        <span className="relevance-mode" aria-hidden="true">
+          <ModeIcon size={18} />
+        </span>
+      ) : (
+        <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
+          {SEGMENT_PATHS.map((side, sideIndex) =>
+            side.map((d, i) => {
+              const on = sideIndex === litSide && i < lit
+              return (
+                <path
+                  key={`${sideIndex}-${i}`}
+                  d={d}
+                  className={on ? 'relevance-seg on' : 'relevance-seg'}
+                  style={on ? ({ '--seg': i } as CSSProperties) : undefined}
+                />
+              )
+            }),
+          )}
+          <path
+            className="relevance-needle"
+            d={NEEDLE_PATH}
+            style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
+          />
+        </svg>
+      )}
     </span>
   )
   if (jobId === undefined || !(rescoreMode || explainMode)) return meter

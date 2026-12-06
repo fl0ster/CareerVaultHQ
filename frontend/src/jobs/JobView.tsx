@@ -170,6 +170,7 @@ export default function JobView({
                   explanation={evaluation.explanation}
                   growthReach={evaluation.growth_reach}
                   workModeExcluded={evaluation.work_mode_excluded}
+                  workMode={job.work_mode}
                   jobId={job.id}
                   companyId={job.company_id}
                   filteredOut={job.company_filtered_out}

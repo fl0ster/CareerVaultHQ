@@ -91,14 +91,14 @@ export type EvaluatedJobDetail = Omit<EvaluatedJob, 'evaluation'> & {
   evaluation: JobEvaluation | null
 }
 
-/** Highlighted on the jobs list (strictly above the relevance threshold). */
-export function isHighlighted(evaluation: Pick<JobEvaluation, 'relevance'>): boolean {
-  return evaluation.relevance > 0
+/** Highlighted on the jobs list (strictly above the relevance threshold, of an accepted work mode). */
+export function isHighlighted(evaluation: Pick<JobEvaluation, 'relevance' | 'work_mode_excluded'>): boolean {
+  return evaluation.relevance > 0 && !evaluation.work_mode_excluded
 }
 
-/** At or above the relevance threshold: an application can be created for it. */
-export function isRelevant(evaluation: Pick<JobEvaluation, 'relevance'>): boolean {
-  return evaluation.relevance >= 0
+/** At or above the relevance threshold and of an accepted work mode: an application can be created for it. */
+export function isRelevant(evaluation: Pick<JobEvaluation, 'relevance' | 'work_mode_excluded'>): boolean {
+  return evaluation.relevance >= 0 && !evaluation.work_mode_excluded
 }
 
 async function parse<T>(res: Response): Promise<T> {

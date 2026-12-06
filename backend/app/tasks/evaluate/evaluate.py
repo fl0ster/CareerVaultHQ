@@ -14,9 +14,9 @@ country was set are not rechecked.
 The other job-matching settings in the personal details also apply only to jobs scored after
 they change:
 
-* ``CandidateDetails.work_modes`` - a job whose parsed work mode is not among them is stored
-  with a score of 0 and ``work_mode_excluded`` set, without any OpenRouter call. Jobs with no
-  known work mode are scored as usual.
+* ``CandidateDetails.work_modes`` - a job whose parsed work mode is not among them is still
+  scored as usual, but stored with ``work_mode_excluded`` set, which keeps it out of the inbox
+  whatever its score. Jobs with no known work mode are never excluded.
 * ``CandidateDetails.growth_reach`` - the career-growth slider (0-4) picks the wording of the
   skill-fit question (``build_questions``), from roles matching the current skillset exactly
   to roles the experience transfers to. The level used is stored on the evaluation.
@@ -308,7 +308,7 @@ class CandidatePreferences:
     @property
     def key(self) -> str:
         """The settings the LLM sees (``JobEvaluation.settings_key``); work modes are left out
-        because an excluded job needs no LLM call."""
+        because they only set ``work_mode_excluded``, not the score."""
         return f"{self.growth_reach}|{self.country.lower()}"
 
     def excludes(self, parsed: JobParseResult) -> bool:
@@ -336,8 +336,8 @@ def evaluate_one(
 ) -> JobEvaluation:
     """Ask OpenRouter about one job and return the (unsaved) ``JobEvaluation``.
 
-    A job whose (known) work mode is not in ``prefs.work_modes`` gets a score of 0 without any
-    call. With a ``prefs.country`` the location question is asked next; a job that does not
+    A job whose (known) work mode is not in ``prefs.work_modes`` is scored like any other, with
+    ``work_mode_excluded`` set. With a ``prefs.country`` the location question is asked next; a job that does not
     accept candidates from there gets a score of 0 without the skill-fit call. The skill-fit
     question is worded for ``prefs.growth_reach``, which is stored on the row."""
     prefs = prefs or CandidatePreferences()
@@ -345,10 +345,9 @@ def evaluate_one(
         "job_parse_result_id": parsed.id,
         "candidate_profile_id": profile.id,
         "growth_reach": prefs.growth_reach,
+        "work_mode_excluded": prefs.excludes(parsed),
+        "settings_key": prefs.key,
     }
-    if prefs.excludes(parsed):
-        return JobEvaluation(**pair, match_probability=0.0, work_mode_excluded=True)
-    pair["settings_key"] = prefs.key
     location_probability = None
     if prefs.country:
         location = service.decide(
@@ -464,14 +463,17 @@ def _rescore_in_place(
     """Bring ``evaluation`` in line with ``prefs``: ``"unchanged"``, ``"cached"`` (no call) or
     ``"evaluated"`` (OpenRouter called). The active LLM score is stashed in ``score_cache`` first."""
     excluded = prefs.excludes(parsed)
-    if excluded == evaluation.work_mode_excluded and (excluded or evaluation.settings_key == prefs.key):
-        return "unchanged"
+    if evaluation.settings_key == prefs.key:
+        if excluded == evaluation.work_mode_excluded:
+            return "unchanged"
+        # Only the work modes changed: the score stays, the flag follows them.
+        evaluation.work_mode_excluded = excluded
+        return "cached"
     cache = dict(evaluation.score_cache or {})
-    if evaluation.settings_key is not None and not evaluation.work_mode_excluded:
+    # No settings key: an exclusion made before excluded jobs were scored (a placeholder 0).
+    if evaluation.settings_key is not None:
         cache[evaluation.settings_key] = {f: getattr(evaluation, f) for f in CACHED_FIELDS}
-    if excluded:
-        values, outcome = {"match_probability": 0.0}, "cached"  # the other fields become None
-    elif prefs.key in cache:
+    if prefs.key in cache:
         values, outcome = cache[prefs.key], "cached"
     else:
         fresh = evaluate_one(service, profile, parsed, prefs)
@@ -479,7 +481,7 @@ def _rescore_in_place(
     for field in CACHED_FIELDS:
         setattr(evaluation, field, values.get(field))
     evaluation.work_mode_excluded = excluded
-    evaluation.settings_key = None if excluded else prefs.key
+    evaluation.settings_key = prefs.key
     evaluation.growth_reach = prefs.growth_reach
     evaluation.score_cache = cache  # a new dict, so SQLAlchemy sees the change
     return outcome
@@ -502,8 +504,8 @@ def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
 
     Jobs without a score against the latest profile are scored as usual. The others are
     updated in place (applications keep pointing at the row); a score made earlier with the
-    same settings is restored from ``score_cache`` without an OpenRouter call, and so is a
-    work-mode exclusion. Returns ``{"candidate_profile_id", "evaluated", "cached",
+    same settings is restored from ``score_cache`` without an OpenRouter call, and a change of
+    work modes alone only updates ``work_mode_excluded``. Returns ``{"candidate_profile_id", "evaluated", "cached",
     "unchanged", "failed"}``; ``evaluated`` counts the jobs that needed OpenRouter."""
     with session_factory()() as session:
         profile = _current_profile(session)
