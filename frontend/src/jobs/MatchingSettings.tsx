@@ -13,6 +13,7 @@ import { describeError } from '../cv/api.ts'
 import { QUEUE_JOB_FINISHED, queueApi } from '../queue/api.ts'
 import { useStore } from '../shell/store.ts'
 import { jobsApi } from './api.ts'
+import { COUNTRIES, findCountry, flagOf } from './countries.ts'
 
 const MODE_ICONS = { remote: House, hybrid: Shuffle, office: Building2 } as const
 
@@ -173,22 +174,23 @@ export default function MatchingSettings({
     }
   }
 
-  // Typed freely and saved on blur / Enter / close, so a save never trims what is being typed.
-  const [countryInput, setCountryInput] = useState<string | null>(null)
-  const commitCountry = () => {
-    if (countryInput === null) return
-    if (countryInput.trim() !== shown.country) setDraft({ ...shown, country: countryInput.trim() })
-    setCountryInput(null)
-  }
-
   const close = () => {
-    commitCountry()
     dialogRef.current?.close()
     setOpen(false)
   }
 
   const modeNames = WORK_MODES.filter((m) => shown.work_modes.includes(m.key)).map((m) => m.label)
-  const where = shown.country || 'anywhere in the world'
+  const country = findCountry(shown.country)
+  const where = country?.name ?? (shown.country || 'anywhere in the world')
+  // The place as one icon: the country's flag, the globe for anywhere, a pin for an unlisted value.
+  const place = (size: number) =>
+    country ? (
+      <span className="match-flag">{flagOf(country.code)}</span>
+    ) : shown.country ? (
+      <MapPin size={size} />
+    ) : (
+      <Globe size={size} />
+    )
   const summary = `Job matching: ${modeNames.join(', ') || 'no work modes'}; career growth ${GROWTH_REACH_LABELS[shown.growth_reach]}; candidates from ${where}`
 
   return (
@@ -217,14 +219,7 @@ export default function MatchingSettings({
           </span>
         </span>
         <span className="match-chip-place" aria-hidden="true">
-          {shown.country ? (
-            <>
-              <MapPin size={16} />
-              <span className="match-country">{shown.country}</span>
-            </>
-          ) : (
-            <Globe size={16} />
-          )}
+          {place(16)}
         </span>
         {rescoreJob &&<RefreshCw size={14} className="match-spin" aria-hidden="true" />}
       </button>
@@ -233,10 +228,7 @@ export default function MatchingSettings({
         <dialog
           ref={dialogRef}
           className="company-dialog match-dialog"
-          onClose={() => {
-            commitCountry()
-            setOpen(false)
-          }}
+          onClose={() => setOpen(false)}
           onClick={(e) => e.target === dialogRef.current && close()}
           aria-labelledby="match-dialog-title"
         >
@@ -296,24 +288,20 @@ export default function MatchingSettings({
             <div className="match-place">
               <span id="match-place-label" className="match-head">Candidate location</span>
               <div className="match-place-row">
-                {shown.country || countryInput ? <MapPin size={18} aria-hidden="true" /> : <Globe size={18} aria-hidden="true" />}
-                <input
-                  value={countryInput ?? shown.country}
-                  onChange={(e) => setCountryInput(e.target.value)}
-                  onBlur={commitCountry}
-                  onKeyDown={(e) => e.key === 'Enter' && commitCountry()}
-                  placeholder="Anywhere in the world"
+                <select
+                  value={country?.name ?? shown.country}
+                  onChange={(e) => setDraft({ ...shown, country: e.target.value })}
                   aria-labelledby="match-place-label"
-                />
-                {shown.country && countryInput === null && (
-                  <button
-                    type="button"
-                    className="secondary small"
-                    onClick={() => setDraft({ ...shown, country: '' })}
-                  >
-                    Anywhere
-                  </button>
-                )}
+                >
+                  <option value="">Anywhere in the world</option>
+                  {/* An older free-text value stays selectable until another country is picked. */}
+                  {shown.country && !country && <option value={shown.country}>{shown.country}</option>}
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.name}>
+                      {flagOf(c.code)} {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
