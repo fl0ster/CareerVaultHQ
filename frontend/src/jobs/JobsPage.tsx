@@ -229,6 +229,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   /** Decisions made here, newest last. */
   const [history, setHistory] = useState<Decided[]>([])
   const [undoing, setUndoing] = useState(false)
+  /** Swipe mode celebrated the last card: hide the section until new jobs arrive. */
+  const [cleared, setCleared] = useState(false)
 
   // Mirrors of state for async callbacks so they never read stale values.
   const loadingRef = useRef(false)
@@ -679,8 +681,11 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const empty =
     profileId !== undefined && inbox.length === 0 && feed.length === 0 && !hasMore && shownProcessing.length === 0
 
-  // The inbox gets its own section; swipe mode keeps it while a decision can still be undone.
-  const showInbox = !searching && (shownInbox.length > 0 || (inboxMode === 'swipe' && history.length > 0))
+  // New jobs to decide bring the section back after a celebrated empty deck.
+  if (cleared && shownInbox.length > 0) setCleared(false)
+  // The inbox gets its own section; after the last swipe it stays until Pica's celebration ends.
+  const showInbox =
+    !searching && (shownInbox.length > 0 || (inboxMode === 'swipe' && history.length > 0 && !cleared))
   const renderRow = (job: EvaluatedJob, inInbox: boolean) => (
     <JobRow
       key={job.id}
@@ -801,6 +806,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                     onSelect={(j) => onOpen(j.id)}
                     onRescored={rescored}
                     onOpenCompany={setCompanyId}
+                    onCleared={() => setCleared(true)}
                   />
                 ) : (
                   <ul className="job-list">{shownInbox.map((job) => renderRow(job, true))}</ul>

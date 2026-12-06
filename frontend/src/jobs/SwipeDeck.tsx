@@ -6,7 +6,7 @@ import JobLink from './JobLink.tsx'
 import SourcePostmark from './SourcePostmark.tsx'
 import { formatSalary, WORK_MODES } from '../applications/api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
-import EmptyState from '../mascot/EmptyState.tsx'
+import Magpie from '../mascot/Magpie.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 
@@ -35,6 +35,8 @@ type Props = {
   onSelect: (job: EvaluatedJob) => void
   onRescored: (job: EvaluatedJobDetail) => void
   onOpenCompany: (companyId: string) => void
+  /** The last card was decided and Pica's celebration has finished. */
+  onCleared: () => void
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -52,6 +54,7 @@ export default function SwipeDeck({
   onSelect,
   onRescored,
   onOpenCompany,
+  onCleared,
 }: Props) {
   const top = jobs[0] ?? null
   const under = jobs.slice(1, 1 + DECK_DEPTH)
@@ -176,10 +179,13 @@ export default function SwipeDeck({
   )
 
   if (!top) {
+    // The last card is gone: Pica celebrates, then the page hides the section.
     return (
       <div className="swipe-deck">
-        <EmptyState variant="inline">All caught up. Nothing left to decide.</EmptyState>
-        {actions}
+        <div className="swipe-cleared" role="status">
+          <Magpie size={96} celebrate onCelebrateEnd={onCleared} />
+          <p>All caught up. Nothing left to decide.</p>
+        </div>
       </div>
     )
   }
