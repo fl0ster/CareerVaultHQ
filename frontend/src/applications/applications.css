@@ -1103,6 +1103,25 @@
   max-width: 24rem;
 }
 
+/* Search box with a magnifying glass inside, on the left. */
+.app-search-box {
+  position: relative;
+  display: flex;
+}
+.app-search-box input {
+  flex: 1;
+  width: 100%;
+  padding-left: 32px;
+}
+.app-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 /* Search on the left, status filter pushed to the right */
 .app-status-filter {
   margin-left: auto;
