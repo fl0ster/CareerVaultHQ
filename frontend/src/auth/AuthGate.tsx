@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalSto
 import { Eye, EyeOff, LockKeyhole, Sparkles, Workflow } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
 import { reportErrors } from '../shell/reportErrors.ts'
+import { useIdleTracking } from '../shell/useIdle.ts'
 import { type AuthState, authApi } from './api.ts'
 import { AuthContext } from './session.ts'
 import './auth.css'
@@ -20,6 +21,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (signedIn && managed) reportErrors()
   }, [signedIn, managed])
+  // A forgotten tab must not keep the managed service's database awake (shell/useIdle.ts).
+  useIdleTracking(signedIn && managed)
 
   if (failed) {
     return (

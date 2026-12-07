@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isAway } from '../shell/useIdle.ts'
 
 const API = '/api/feed'
 
@@ -70,7 +71,7 @@ export function useFeed() {
   useEffect(() => {
     const controller = new AbortController()
     const load = () => {
-      if (document.hidden) return
+      if (isAway()) return
       feedApi
         .status(controller.signal)
         .then((status) => {

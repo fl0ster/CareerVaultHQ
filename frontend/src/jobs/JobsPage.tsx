@@ -32,6 +32,7 @@ import EmptyState from '../mascot/EmptyState.tsx'
 import { FeedNotice } from './FeedBar.tsx'
 import { useFeed } from './feed.ts'
 import { useStoredState } from '../shell/useStoredState.ts'
+import { isAway, onBack as onUserBack } from '../shell/useIdle.ts'
 
 const PAGE_SIZE = 50
 /** Rows per request while polling for newly scored jobs (the API maximum). */
@@ -431,18 +432,18 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   useEffect(() => {
     const first = window.setTimeout(poll, 0)
     const timer = window.setInterval(() => {
-      if (!document.hidden) poll()
+      if (!isAway()) poll()
     }, POLL_INTERVAL)
     const onVisible = () => {
-      if (!document.hidden) poll()
+      if (!isAway()) poll()
     }
-    document.addEventListener('visibilitychange', onVisible)
+    const stopBack = onUserBack(onVisible)
     window.addEventListener('focus', onVisible)
     window.addEventListener(APPLICATIONS_CHANGED, onVisible)
     return () => {
       window.clearTimeout(first)
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
+      stopBack()
       window.removeEventListener('focus', onVisible)
       window.removeEventListener(APPLICATIONS_CHANGED, onVisible)
     }

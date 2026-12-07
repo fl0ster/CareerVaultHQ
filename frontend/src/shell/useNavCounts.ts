@@ -4,6 +4,7 @@ import { JOBS_CHANGED } from '../jobs/api.ts'
 import { QUEUE_JOB_FINISHED } from '../queue/api.ts'
 import { WORK_HISTORY_CHANGED } from '../work-history/api.ts'
 import { type NavCounts, navApi } from './api.ts'
+import { isAway, onBack } from './useIdle.ts'
 
 /** Fallback for changes nothing announces (e.g. another device), in ms. */
 const POLL_INTERVAL = 15_000
@@ -29,7 +30,7 @@ export function useNavCounts(refreshKey: unknown): { counts: NavCounts | null; f
     const refresh = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(refresh, POLL_INTERVAL)
-      if (document.hidden) return
+      if (isAway()) return
       controller?.abort()
       const current = new AbortController()
       controller = current
@@ -58,18 +59,18 @@ export function useNavCounts(refreshKey: unknown): { counts: NavCounts | null; f
         })
     }
     const onVisible = () => {
-      if (!document.hidden) refresh()
+      if (!isAway()) refresh()
     }
 
     refresh()
     const events = [APPLICATIONS_CHANGED, JOBS_CHANGED, QUEUE_JOB_FINISHED, WORK_HISTORY_CHANGED, 'focus']
     events.forEach((e) => window.addEventListener(e, refresh))
-    document.addEventListener('visibilitychange', onVisible)
+    const stopBack = onBack(onVisible)
     return () => {
       window.clearTimeout(timer)
       controller?.abort()
       events.forEach((e) => window.removeEventListener(e, refresh))
-      document.removeEventListener('visibilitychange', onVisible)
+      stopBack()
     }
   }, [refreshKey])
 

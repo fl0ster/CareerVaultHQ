@@ -3,6 +3,7 @@ import { APPLICATIONS_CHANGED } from '../applications/api.ts'
 import { JOBS_CHANGED } from '../jobs/api.ts'
 import { QUEUE_JOB_FINISHED } from '../queue/api.ts'
 import { type DashboardStats, dashboardApi } from './api.ts'
+import { isAway, onBack } from '../shell/useIdle.ts'
 
 /** Fallback for changes nothing announces (e.g. another device), in ms. */
 const POLL_INTERVAL = 60_000
@@ -24,7 +25,7 @@ export function useDashboardStats(): StatsState {
     const refresh = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(refresh, POLL_INTERVAL)
-      if (document.hidden) return
+      if (isAway()) return
       controller?.abort()
       const current = new AbortController()
       controller = current
@@ -38,18 +39,18 @@ export function useDashboardStats(): StatsState {
         })
     }
     const onVisible = () => {
-      if (!document.hidden) refresh()
+      if (!isAway()) refresh()
     }
 
     refresh()
     const events = [APPLICATIONS_CHANGED, JOBS_CHANGED, QUEUE_JOB_FINISHED, 'focus']
     events.forEach((e) => window.addEventListener(e, refresh))
-    document.addEventListener('visibilitychange', onVisible)
+    const stopBack = onBack(onVisible)
     return () => {
       window.clearTimeout(timer)
       controller?.abort()
       events.forEach((e) => window.removeEventListener(e, refresh))
-      document.removeEventListener('visibilitychange', onVisible)
+      stopBack()
     }
   }, [])
 

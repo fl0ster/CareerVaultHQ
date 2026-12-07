@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { QUEUE_JOB_FINISHED, queueApi, type QueueStatus } from './api.ts'
+import { isAway, onBack } from '../shell/useIdle.ts'
 
 const IDLE_INTERVAL = 5000
 const BUSY_INTERVAL = 1500
@@ -7,8 +8,8 @@ const BUSY_INTERVAL = 1500
 /**
  * Polls the worker queue. Polls faster while something is running or waiting so the
  * widget tracks job completion closely, and backs off when the queue is idle. Polling
- * pauses while the tab is hidden. Fires `QUEUE_JOB_FINISHED` whenever a job seen earlier has
- * left the queue (finished or failed).
+ * pauses while away (hidden, or idle on the managed service: shell/useIdle.ts). Fires
+ * `QUEUE_JOB_FINISHED` whenever a job seen earlier has left the queue (finished or failed).
  */
 export function useQueueStatus() {
   const [status, setStatus] = useState<QueueStatus | null>(null)
@@ -25,7 +26,7 @@ export function useQueueStatus() {
     }
 
     const poll = async () => {
-      if (document.hidden) {
+      if (isAway()) {
         schedule(false)
         return
       }
@@ -47,17 +48,17 @@ export function useQueueStatus() {
     }
 
     const onVisible = () => {
-      if (document.hidden) return
+      if (isAway()) return
       if (timer) window.clearTimeout(timer)
       poll()
     }
 
     poll()
-    document.addEventListener('visibilitychange', onVisible)
+    const stopBack = onBack(onVisible)
     return () => {
       cancelled = true
       if (timer) window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', onVisible)
+      stopBack()
     }
   }, [])
 

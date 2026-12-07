@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { QUEUE_JOB_FINISHED } from '../queue/api.ts'
 import { activityApi, type ActivitySummary } from './api.ts'
+import { isAway, onBack } from '../shell/useIdle.ts'
 
 /** While Pica stays visible, a visit every five minutes keeps new jobs coming. */
 const HEARTBEAT_MS = 5 * 60_000
@@ -13,7 +14,8 @@ let lastVisitAt = 0
  * The managed service runs no scheduler: the user's visits queue the feed sync, scoring and
  * Gmail checks (backend: app/scheduler/visit.py). This sends them: on opening Pica, on coming
  * back to the tab and every few minutes while it is visible. Nothing is sent while the tab is
- * hidden. Returns today's summary, refreshed whenever a background job finishes.
+ * hidden, nor (managed) after 10 minutes without input. Returns today's summary, refreshed
+ * whenever a background job finishes.
  */
 export function useActivity() {
   const [summary, setSummary] = useState<ActivitySummary | null>(null)
@@ -34,7 +36,7 @@ export function useActivity() {
       )
 
     const visit = () => {
-      if (document.hidden) return
+      if (isAway()) return
       if (Date.now() - lastVisitAt < MIN_GAP_MS) {
         show(activityApi.summary())
         return
@@ -44,22 +46,22 @@ export function useActivity() {
     }
     const refresh = () => show(activityApi.summary())
     const onVisible = () => {
-      if (!document.hidden) visit()
+      if (!isAway()) visit()
     }
 
     visit()
     const heartbeat = window.setInterval(() => {
-      if (!document.hidden) {
+      if (!isAway()) {
         lastVisitAt = Date.now()
         show(activityApi.visit())
       }
     }, HEARTBEAT_MS)
-    document.addEventListener('visibilitychange', onVisible)
+    const stopBack = onBack(onVisible)
     window.addEventListener(QUEUE_JOB_FINISHED, refresh)
     return () => {
       cancelled = true
       window.clearInterval(heartbeat)
-      document.removeEventListener('visibilitychange', onVisible)
+      stopBack()
       window.removeEventListener(QUEUE_JOB_FINISHED, refresh)
     }
   }, [])
