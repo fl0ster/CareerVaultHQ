@@ -1,16 +1,28 @@
-# Deploy the managed service (docs/managed-aws.md): runs pica-deploy on the AWS host through
-# SSM Run Command, which pulls the images CI published and restarts what changed. Manual only.
+# Deploy the managed service (docs/managed-aws.md). Manual only.
 #
-# Needs, in the "production" environment (add required reviewers there):
-#   vars.AWS_REGION, vars.AWS_DEPLOY_ROLE_ARN (tofu output github_deploy_role_arn),
-#   vars.PICA_INSTANCE_ID (tofu output instance_id)
+# 1. Wraps the GHCR images CI published (the app and the scraper, at the tag given) in the
+#    Lambda Web Adapter (deploy/aws/lambda.Dockerfile) for arm64, and pushes them to ECR as
+#    :live and :<tag>-<run>.
+# 2. Points the five functions at the new images, if they exist yet (the very first run only
+#    pushes the images: then  tofu apply  creates the functions).
+# 3. Invokes the admin function: "bootstrap" (database roles and databases), then "migrate".
+#
+# Needs, in the "production" environment (add required reviewers there): vars.AWS_REGION,
+# vars.AWS_DEPLOY_ROLE_ARN (tofu output github_deploy_role_arn), and vars.PICA_NAME when the
+# Terraform name/environment are not pica/prod.
 name: Deploy to AWS
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag on GHCR (main, X.Y.Z or sha-<short>)
+        required: true
+        default: main
 
 permissions:
   contents: read
+  packages: read # pull the base images from GHCR
   id-token: write # OIDC: no stored AWS keys
 
 concurrency:
@@ -19,36 +31,109 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy
+    name: Deploy ${{ inputs.tag }}
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 20
+    timeout-minutes: 45
+    env:
+      NAME: ${{ vars.PICA_NAME || 'pica-prod' }}
+      TAG: ${{ inputs.tag }}
     steps:
+      - uses: actions/checkout@v6
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Run pica-deploy on the host
-        env:
-          INSTANCE_ID: ${{ vars.PICA_INSTANCE_ID }}
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image names
+        id: names
         run: |
           set -euo pipefail
-          command_id=$(aws ssm send-command \
-            --instance-ids "$INSTANCE_ID" \
-            --document-name AWS-RunShellScript \
-            --comment "Deploy ${GITHUB_SHA::12} (run $GITHUB_RUN_ID)" \
-            --parameters 'commands=["/usr/local/bin/pica-deploy"],executionTimeout=["900"]' \
-            --query Command.CommandId --output text)
-          echo "SSM command $command_id"
-          # Up to 15 minutes ("aws ssm wait" gives up after 100 s, a deploy can take longer).
-          status=Pending
-          for _ in $(seq 1 180); do
-            sleep 5
-            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
-              --query Status --output text 2>/dev/null || echo Pending)
-            case "$status" in Pending | InProgress | Delayed) ;; *) break ;; esac
+          case "$TAG" in *[!A-Za-z0-9._-]*|"") echo "::error::bad tag: $TAG"; exit 1;; esac
+          echo "ghcr=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "ecr=${{ steps.ecr.outputs.registry }}/${NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG}-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push the app's Lambda image
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/aws
+          file: deploy/aws/lambda.Dockerfile
+          platforms: linux/arm64
+          build-args: BASE=${{ steps.names.outputs.ghcr }}:${{ inputs.tag }}
+          tags: |
+            ${{ steps.names.outputs.ecr }}-app:live
+            ${{ steps.names.outputs.ecr }}-app:${{ steps.names.outputs.version }}
+          push: true
+          provenance: false # Lambda takes a plain image manifest, not an index
+
+      - name: Build and push the scraper's Lambda image
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/aws
+          file: deploy/aws/lambda.Dockerfile
+          platforms: linux/arm64
+          build-args: BASE=${{ steps.names.outputs.ghcr }}-scraper:${{ inputs.tag }}
+          tags: |
+            ${{ steps.names.outputs.ecr }}-scraper:live
+            ${{ steps.names.outputs.ecr }}-scraper:${{ steps.names.outputs.version }}
+          push: true
+          provenance: false
+
+      - name: Update the functions
+        id: update
+        env:
+          ECR: ${{ steps.names.outputs.ecr }}
+          VERSION: ${{ steps.names.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! aws lambda get-function --function-name "$NAME-admin" > /dev/null 2>&1; then
+            echo "The functions don't exist yet: images pushed, now run  tofu apply  (docs/managed-aws.md)." >> "$GITHUB_STEP_SUMMARY"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for fn in api worker admin; do
+            aws lambda update-function-code --function-name "$NAME-$fn" --image-uri "$ECR-app:$VERSION" > /dev/null
           done
-          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
-            --query '{Status: Status, Output: StandardOutputContent, Errors: StandardErrorContent}' --output yaml
-          [ "$status" = Success ]
+          for fn in scraper-api scraper-tick; do
+            aws lambda update-function-code --function-name "$NAME-$fn" --image-uri "$ECR-scraper:$VERSION" > /dev/null
+          done
+          for fn in api worker admin scraper-api scraper-tick; do
+            aws lambda wait function-updated-v2 --function-name "$NAME-$fn"
+          done
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+
+      - name: Bootstrap and migrate the database
+        if: steps.update.outputs.exists == 'true'
+        run: |
+          set -euo pipefail
+          invoke() {
+            # A paused database takes ~15 s to resume; the admin function waits up to 5 min.
+            aws lambda invoke --function-name "$NAME-admin" --cli-binary-format raw-in-base64-out \
+              --cli-read-timeout 310 --payload "{\"action\": \"$1\"}" out.json > meta.json
+            if jq -e '.FunctionError' meta.json > /dev/null; then
+              echo "::error::$1 failed: $(cat out.json)"; exit 1
+            fi
+            if ! jq -e "$2" out.json > /dev/null; then
+              echo "::error::$1 failed: $(cat out.json)"; exit 1
+            fi
+            echo "$1: $(cat out.json)"
+          }
+          invoke bootstrap '.done'
+          invoke migrate '.migrated == true'
+          echo "Deployed $TAG." >> "$GITHUB_STEP_SUMMARY"

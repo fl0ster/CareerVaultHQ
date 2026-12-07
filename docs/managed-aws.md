@@ -4,9 +4,10 @@ Pica is self-hosted today: Docker on a Raspberry Pi, with the user's own OpenRou
 managed service is the same app hosted for people who don't want to run Docker or get an API
 key. For now it is free: the operator pays for the AI. It is built so that:
 
+- it costs almost nothing while nobody uses it (about $5 a month on AWS);
 - no single user, and no flood of sign-ups, can run up an unbounded bill;
-- payments can be added later without reworking it;
-- it starts cheap for a handful of users and grows in stages.
+- no user can ever see another user's data or files;
+- payments can be added later without reworking it.
 
 Everything managed-only switches on with `MULTITENANT=true`. A self-hosted install behaves
 exactly as before: it runs the scheduler, has no limits, and shows the classic magpie.
@@ -14,10 +15,11 @@ exactly as before: it runs the scheduler, has no limits, and shows the classic m
 - [How the cost is bounded](#how-the-cost-is-bounded)
 - [Work happens while you visit](#work-happens-while-you-visit)
 - [The forager magpie](#the-forager-magpie)
-- [AWS, stage by stage](#aws-stage-by-stage)
+- [On AWS: a near-free serverless setup](#on-aws-a-near-free-serverless-setup)
+- [Files: each tenant sees only its own](#files-each-tenant-sees-only-its-own)
+- [The scraper: its own service, page and admin](#the-scraper-its-own-service-page-and-admin)
 - [Observability](#observability)
 - [Runbook](#runbook)
-- [Launch-day checklist](#launch-day-checklist)
 - [Backups and restore](#backups-and-restore)
 - [Security](#security)
 - [Later: payments](#later-payments)
@@ -34,7 +36,7 @@ Every layer below has to fail before the bill can grow.
 | 3 | **Account cap and invite code** | `MAX_TENANTS=25`, `SIGNUP_INVITE_CODE` | The number of allowances: 25 × $3.50 = $87.50 a month. |
 | 4 | **Hard stop at OpenRouter**: two keys with monthly limits, prepaid credits, no auto top-up | app key $90, scraper key $10 | Everything, even a bug in layers 1–3: **$100 a month**. A refused key aborts the run instead of retrying each job. |
 | 5 | **Nothing runs without a visit** | (managed: no scheduler) | An account that stops coming costs nothing: no syncs, no scoring, no Gmail checks. |
-| 6 | **AWS Budgets** | `monthly_budget_usd=60` | The infrastructure: e-mails at 80% (actual) and 100% (forecast). |
+| 6 | **AWS Budgets** | `monthly_budget_usd=15` | The infrastructure: e-mails at 80% (actual) and 100% (forecast). |
 
 The `unlimited` plan (`python -m app.services.tenants set-plan <user> unlimited`) lifts layer 2
 for one account, e.g. your own. User-initiated scoring (adding a job by hand, rescoring) is not
@@ -62,9 +64,12 @@ app asks for work instead:
 - `POST /api/activity` is sent when Pica opens, when the tab comes back into view (at most once
   a minute) and every 5 minutes while it stays visible (`frontend/src/activity/useActivity.ts`).
 - `app.scheduler.visit.run_due` queues what is due for that account. It reuses the scheduler's
-  own classes, each throttled by a Redis key per account and task
-  (`SET visit:<tenant>:<task> NX EX <interval>`), so the throttle holds across processes and
-  restarts.
+  own classes, each throttled by a mark per account and task in Postgres
+  (`app/services/marks.py`, `visit:<tenant>:<task>` until `<interval>` has passed), so the
+  throttle holds across processes, functions and restarts.
+- A tab left open but untouched for 10 minutes stops asking, and stops polling the queue and
+  the job lists (`frontend/src/shell/useIdle.ts`). The database can then pause. Any key, click
+  or scroll resumes them.
 
 | Task | When a visit queues it |
 |---|---|
@@ -97,49 +102,172 @@ the next check), **Your jobs** (running and waiting, and your place in line) and
 allowance** (used of the month's limit, linking to Cost). The Cost page shows the allowance
 too.
 
-## AWS, stage by stage
+## On AWS: a near-free serverless setup
 
-Prices are approximate on-demand rates for eu-central-1: check them in the AWS Pricing
-Calculator. Every stage runs the same images.
+`deploy/aws` runs Pica for a handful of people at almost no cost while nobody uses it. Nothing
+runs, and nothing is billed by the hour, until someone opens Pica or the scraper's schedule
+fires.
 
-| Stage | When | Shape | ≈ AWS a month |
-|---|---|---|---|
-| **1 (`deploy/aws`)** | up to ~25 users | One Graviton `t4g.medium` running the compose stack: Caddy (HTTPS), the app, 3 workers, the scraper, Redis, Postgres. Encrypted data volume, Elastic IP, nightly `pg_dump` to S3 plus daily EBS snapshots, secrets in SSM Parameter Store, Session Manager instead of SSH, CloudWatch logs and alarms, a Route 53 health check, AWS Budgets. | instance ~$28, disks and snapshots ~$7, IPv4 ~$4, CloudWatch ~$12, the rest ~$2: **≈ $53** (≈ $45 with a 1-year Savings Plan) |
-| 2 | ~25–150 users, or once people pay | Postgres moves to RDS (`db.t4g.small`, point-in-time recovery; only `DATABASE_URL` changes). A bigger host or a second worker host. The RQ queue splits into interactive and background, and `GET /api/queue` gets a per-tenant index (today it reads the whole queue on every poll). | ~$100–120 |
-| 3 | 150+ users, or high availability | ECS Fargate on ARM: the web tier behind an ALB with WAF, autoscaled; workers autoscaled on queue depth; one scraper task. RDS Multi-AZ, ElastiCache, `/data` on EFS (no code change) or moved to S3. No NAT gateway: public subnets, or VPC endpoints. | ~$200–260 |
+```
+browser ─HTTPS─ CloudFront ─── /assets/* cached at the edge
+                    │  adds x-origin-verify (secret) and x-viewer-ip
+                    └─ Lambda api (Function URL) ── the app: FastAPI + the frontend
+                          ├─ Aurora PostgreSQL 16, Serverless v2: 0 ACU, pauses after 5 idle min
+                          ├─ S3 files ── only through the role "files", one tenant at a time
+                          └─ SQS jobs ──> Lambda worker: one background job per message (2 at once)
+Lambda admin (no trigger): bootstrap, migrate, kpis, tenants      (aws lambda invoke)
+browser ─HTTPS─ Lambda scraper-api (Function URL): the feed (/v1) and the config page (/)
+EventBridge Scheduler, every 6 h ──> Lambda scraper-tick: a scrape pass
+SSM Parameter Store (secrets) · SNS e-mail · error alarms · AWS Budgets
+```
 
-Also for later: one shared postings table instead of each tenant's copy of the feed, once
-storage or sync time matters.
+- **The same images.** The deploy workflow wraps CI's app and scraper images in the [Lambda
+  Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) (`deploy/aws/lambda.Dockerfile`),
+  which runs their own web servers. Events that aren't HTTP requests reach the app as
+  `POST /_lambda/event`: SQS messages for the worker, actions for the admin function, and the
+  schedule for the scraper. Only functions without a URL register that route.
+- **No Redis.** Background jobs are rows in Postgres (`background_jobs`, under row-level security)
+  plus one SQS message each (`app/lambda_jobs.py`): `get_queue()` returns this queue when
+  `JOB_QUEUE_URL` is set, and RQ otherwise. Throttles and rate limits are Postgres marks
+  (`app/services/marks.py`) in every install.
+- **The database** is one Aurora cluster with two databases, `careervault` (the app, row-level
+  security) and `scraper`, each owned by an ordinary role of its own. The functions connect
+  without a pool (`DATABASE_NULL_POOL`), so no idle connection keeps it awake.
+- **No VPC for the functions**, so there is no NAT gateway to pay for. They reach the database at
+  its public endpoint, over TLS only.
+
+**What it costs** (approximate, eu-central-1):
+
+| Item | A month | Note |
+|---|---|---|
+| Aurora's public IPv4 address | $3.65 | the price of a database the functions reach without a VPC |
+| Aurora storage and I/O | ~$0.30 | backups within the 7 days are free up to the database's size |
+| The master password in Secrets Manager | $0.40 | managed by RDS |
+| Scrape passes waking the database | ~$1 | 4 a day × ~10 min × 0.5 ACU; `scrape_schedule` |
+| ECR, the last 3 images of each | ~$0.15 | |
+| Lambda, SQS, CloudFront, S3, STS, SSM, logs, SNS, the scheduler, alarms, budget | $0 | within the always-free tiers |
+| **Idle** | **≈ $5** | plus $0.50 for a Route 53 zone, with a domain of your own |
+| **In use** | **+ ≈ $0.07 an hour** | the database awake at 0.5 ACU, while someone has Pica open and 5 min after |
+
+Lambda's free tier covers about 55 hours of the worker's jobs a month (2 GB) and well over a
+million requests. The AI bill is bounded separately, by the guardrails above.
+
+**The limits of this setup**, fine for a few friends:
+
+| Limit | Why |
+|---|---|
+| The first request after a quiet spell takes 15–25 s | the database resumes (~15 s) and the function starts |
+| Uploads up to 4 MB | a Function URL takes 6 MB, base64 included (`CV_IMPORT_MAX_UPLOAD_BYTES`) |
+| Two background jobs at a time, for everyone | `worker_concurrency`: the rest wait their turn in SQS |
+| A job runs at most 14 minutes | Lambda stops at 15; scoring stops in time and the next visit continues it |
+| A request answers within 60 s | CloudFront's origin timeout; long work is a background job anyway |
+| The database has a public endpoint | TLS only, long random passwords, and the app's role is neither a superuser nor `BYPASSRLS` |
+| The scraper has only its built-in sources | there is no drop-in sources folder on Lambda |
 
 ### What `deploy/aws` contains
 
 | Path | What |
 |---|---|
-| `compose.aws.yml` | The third compose file: Caddy, CloudWatch logging, health checks, memory limits, 3 workers, the scraper on its own key and on localhost only. |
-| `Caddyfile` | HTTPS for `$DOMAIN`, HSTS, and a JSON access log with masked client addresses and no headers. |
-| `host/pica-deploy.sh` | Fetches the compose files from S3, writes `.env` from SSM, pulls, restarts, waits for health. |
-| `host/pica-backup.sh` | Nightly `pg_dump` to S3, then the `BackupSucceeded` metric. |
-| `host/pica-metrics.sh` | Hourly: the KPI snapshot to CloudWatch. |
-| `host/pica-watchdog.sh` | Every 5 min: the count of stopped or unhealthy containers. |
-| `host/pica-digest.sh` | Weekly: the KPI report by e-mail. |
-| `terraform/` | The VPC, the host and its data volume, IAM, the bucket, snapshots, config parameters, logs, alarms, the uptime check, the budget, the dashboard, and optional DNS and GitHub deploy role. Works with Terraform and OpenTofu. |
+| `lambda.Dockerfile` | CI's image plus the Lambda Web Adapter and boto3, for arm64. |
+| `terraform/network.tf` | A VPC with two public subnets, only for Aurora's subnet group, and its security group. |
+| `terraform/aurora.tf` | Aurora PostgreSQL 16 Serverless v2: 0–2 ACU, pauses after 5 minutes, TLS only, encrypted, 7 days of point-in-time recovery, deletion protection. |
+| `terraform/lambda.tf` | The five functions, their roles (each with only what it uses), the two Function URLs, the SQS queue and its dead-letter queue, the scrape schedule, and logs kept 7 days. |
+| `terraform/files.tf` | The files bucket and the per-tenant role ([below](#files-each-tenant-sees-only-its-own)). |
+| `terraform/cloudfront.tf` | HTTPS, the cached assets, the origin header, the viewer's IP, and an optional domain of your own. |
+| `terraform/ecr.tf` | The two image repositories. |
+| `terraform/monitoring.tf` | The e-mail topic, the alarms and the budget. |
+| `terraform/github.tf` | An optional OIDC role for the deploy workflow. |
+
+Terraform and OpenTofu both work. `.github/workflows/deploy-aws.yml` deploys.
+
+### How it grows
+
+The same code runs on bigger infrastructure without changes:
+
+| When | Change | ≈ AWS a month |
+|---|---|---|
+| Pica open most of the day | A minimum of 0.5 ACU (`min_capacity` in `aurora.tf`) ends the pauses and the slow first request. | ~$50 |
+| More jobs than two at a time can take | Raise `worker_concurrency`. | per use |
+| ~25–150 users, or once people pay | The functions move into the VPC with RDS Proxy, so the database loses its public endpoint, or the app moves to ECS Fargate with RQ and ElastiCache. Each tenant's files are already on S3. | ~$100–200 |
+
+Also for later: one shared postings table instead of each tenant's copy of the feed, once
+storage or sync time matters.
+
+## Files: each tenant sees only its own
+
+Uploads and generated files (CVs, LaTeX builds and uploads, CV imports) live in one S3 bucket
+(`app/storage.py`). Self-hosted installs keep them on disk, as before.
+
+No tenant can read another tenant's files. Each layer below holds on its own, even if the one
+before it had a bug:
+
+1. **The database first.** Every file route loads the file's row (the CV, the LaTeX job, the
+   import) under row-level security. Another tenant's id is a 404 before storage is touched.
+2. **Keys from the session, never from the request.** Every key is
+   `<kind>/<signed-in tenant>/<path>`. `S3Storage.key` builds it from the tenant context and
+   refuses any path outside the app's own folders.
+3. **IAM per tenant.** The functions themselves have no S3 permissions. They assume the role
+   `files` with the session tag `tenant=<id>`. That role may only read and write
+   `<kind>/${aws:PrincipalTag/tenant}/*`, so S3 itself refuses another tenant's key. Its
+   credentials are cached per tenant for at most 15 minutes. A tenant id that isn't a valid
+   tag is refused.
+4. **The bucket.** It is private (all four Block Public Access settings, no ACLs), encrypted,
+   and refuses anything without TLS. Its policy denies object access to everyone but the
+   `files` role, including the operator.
+5. **No links, no leftovers.** There are no presigned or public URLs: downloads stream through
+   the app after step 1. Work happens in `/tmp` and is deleted as soon as it is uploaded, so a
+   function reused for another tenant keeps nothing behind.
+
+LaTeX uploads and builds expire after 2 days, CV imports after one (they are deleted as soon
+as they are parsed). Generated CVs stay until their CV is deleted.
+
+## The scraper: its own service, page and admin
+
+The scraper keeps its own database (`scraper`), its own functions and its own URL
+(`tofu output scraper_url`). Pica reads the feed (`/v1`) with `SCRAPER_TOKEN`.
+
+- **Scrape passes** run on the schedule (`scrape_schedule`, every 6 hours by default): each one
+  invokes `scraper-tick`, which scrapes what is due within 10 minutes. "Run now" on the config
+  page invokes it at once. Two passes never overlap (a Postgres advisory lock).
+- **The config page** is at the scraper's URL. Its admin accounts belong to the scraper alone:
+  they have nothing to do with Pica's accounts. Passwords are never sent in; an account is
+  created, or its password reset, by asking the scraper for a new random one (the runbook).
+  A session lasts 12 hours. Ten wrong passwords for a username lock it for 10 minutes.
+- **Settings** editable on the page: the default interval, the jitter, how long jobs are kept,
+  whether "Run now" is allowed, and the enrichment models. Each shows where its value comes
+  from (default, environment or the page) and can be reset. Sources can be switched on and
+  off and given their own intervals, as before. Secrets and what the deployment sets (the
+  database, tokens, the schedule) stay read-only.
+
+[scraper/README.md](../scraper/README.md) has the details.
 
 ## Observability
 
-**Errors and crashes**
-- [Sentry](https://sentry.io), EU region, free tier: unhandled exceptions in API requests and RQ
-  jobs, and every log line at ERROR (`app/observability.py`). The release is the image's git SHA.
-- No personal data is sent: no request bodies, cookies, auth headers, query strings, local
-  variables or job arguments. Tenants are tagged by a hash.
+Only what is free.
+
+**Errors**
+- [Sentry](https://sentry.io), optional, on its free plan (EU region): unhandled exceptions in
+  requests and jobs, and every log line at ERROR (`app/observability.py`). No personal data
+  is sent: no request bodies, cookies, auth headers, query strings, local variables or job
+  arguments. Tenants are tagged by a hash.
 - Browser errors go to `POST /api/client-errors` (signed in, rate-limited, cut to 4 KB), which
-  logs them at ERROR. From there they reach Sentry and CloudWatch, with no tracking script.
-- Docker health checks on every container, and a watchdog metric of unhealthy ones.
+  logs them at ERROR. From there they reach Sentry and the logs, with no tracking script.
+- Each function's log group, `/aws/lambda/pica-prod-<function>`, is kept 7 days.
 
-**Uptime**: a Route 53 HTTPS check of `/api/health/ready` every 30 s. It answers 200 only when
-the database, Redis and at least one worker are up.
+**Alarms**, by e-mail:
 
-**KPIs** come from Pica's own tables (`python -m app.services.kpis report`). There are no
-third-party analytics.
+| Alarm | When |
+|---|---|
+| `pica-prod-api-errors`, `-worker-errors`, `-scraper-tick-errors` | the function crashed or timed out in the last hour (an error the app answered is not one) |
+| `pica-prod-dead-jobs` | a job's message could not be handled three times and went to `pica-prod-jobs-dead` |
+| The budget | 80% of `monthly_budget_usd` spent, or 100% forecast |
+
+In Sentry, add two alert rules: "a new issue is created" and "an issue is seen more than 20
+times in an hour", both by e-mail.
+
+**KPIs** come from Pica's own tables, on demand (`{"action": "kpis"}`, below). There are no
+third-party analytics, and no CloudWatch metrics or dashboard: they would cost more than the
+rest together.
 
 | Group | KPIs |
 |---|---|
@@ -153,23 +281,6 @@ third-party analytics.
 | Queue | depth, oldest waiting job, failed jobs |
 | OpenRouter | failed calls, % |
 
-They are pushed to CloudWatch hourly (namespace `Pica`), shown on the dashboard, and e-mailed
-every Monday.
-
-**Alarms**, by e-mail:
-
-| Area | Alarm |
-|---|---|
-| Uptime | the ready check fails for 3 minutes |
-| Errors | more than 5 HTTP 5xx in 5 min; 5+ ERROR log lines in 5 min; more than 10 failed jobs |
-| Speed | requests over 2 s on average for 15 min; the oldest waiting job over 15 min |
-| Host | a container down or unhealthy for 10 min; memory over 90%; a disk over 80%; CPU credits low; EC2 status check failed (also recovers the instance) |
-| Backups | no successful backup for 26 h |
-| Spend | this month's AI spend over 80% of the OpenRouter key's limit; the AWS budget |
-
-Sentry's own alerts: add "a new issue is created" and "an issue is seen more than 20 times in
-an hour", both by e-mail.
-
 ## Runbook
 
 ### 1. OpenRouter
@@ -181,125 +292,164 @@ an hour", both by e-mail.
 3. Under Settings → Privacy, turn off providers that train on inputs, and prefer zero data
    retention.
 
-### 2. Sentry (optional, recommended)
+### 2. Sentry (optional)
 
 Create an organisation in the **EU** region, then a Python project. Copy its DSN and add the
 two alert rules above.
 
 ### 3. AWS
 
+You need the AWS CLI signed in to the account, Docker with buildx, and Terraform or OpenTofu.
+The commands use the defaults: region `eu-central-1`, names `pica-prod-*`.
+
 ```sh
 cd deploy/aws/terraform
-cp terraform.tfvars.example terraform.tfvars   # domain, alert_email, optional zone and repo
-tofu init
-tofu apply                                      # or terraform
+cp terraform.tfvars.example terraform.tfvars   # alert_email; optional domain, github_repository
+tofu init                                       # or terraform
 ```
 
-Then:
-
-1. **Confirm the two SNS e-mails**, one from eu-central-1 and one from us-east-1. Without them
-   no alarm reaches you.
-2. **Point the domain** at the `public_ip` output, unless you gave `route53_zone_id`.
-3. **Create the secrets** (`tofu output secrets_to_set`). They are written with the CLI so they
-   never enter Terraform's state. `read -s` keeps them out of your shell history:
+1. **The image repositories first.** A function can only be created from an image:
 
    ```sh
-   P=/pica/prod/secrets
-   put() { aws ssm put-parameter --type SecureString --overwrite --name "$P/$1" --value "$2" >/dev/null; }
-   read -rsp 'App OpenRouter key: ' v && put OPENROUTER_API_KEY "$v"; echo
-   read -rsp 'Scraper OpenRouter key: ' v && put SCRAPER_OPENROUTER_API_KEY "$v"; echo
-   for n in POSTGRES_PASSWORD APP_DB_PASSWORD SCRAPER_ADMIN_TOKEN; do put "$n" "$(openssl rand -hex 32)"; done
-   read -rsp 'Invite code (or NONE for open sign-up): ' v && put SIGNUP_INVITE_CODE "$v"; echo
-   read -rsp 'Sentry DSN (or NONE): ' v && put SENTRY_DSN "$v"; echo
+   tofu apply -target=aws_ecr_repository.main -target=aws_iam_role_policy.github_deploy
    ```
 
-4. **Deploy.** The first boot ran `pica-deploy` and stopped at the missing secrets. Run it again:
+2. **Push the images.** From GitHub: set `AWS_REGION` and `AWS_DEPLOY_ROLE_ARN`
+   (`tofu output github_deploy_role_arn`) as variables of the repository's `production`
+   environment, then run **Deploy to AWS** (Actions tab) with the image tag to deploy. With no
+   functions yet, it stops after pushing. Or by hand (log in to `ghcr.io` first if the images are
+   private):
 
    ```sh
-   aws ssm start-session --target "$(tofu output -raw instance_id)"
-   sudo pica-deploy
+   REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.eu-central-1.amazonaws.com
+   aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+   for image in app scraper; do
+     base=ghcr.io/fl0ster/careervaulthq$([ "$image" = scraper ] && echo -scraper):main
+     docker buildx build --platform linux/arm64 --provenance=false --push \
+       -f ../lambda.Dockerfile --build-arg BASE="$base" -t "$REGISTRY/pica-prod-$image:live" ..
+   done
    ```
 
-   Or use the **Deploy to AWS** workflow (Actions tab). It needs `github_repository` in your
-   tfvars, and these variables in the repository's `production` environment: `AWS_REGION`,
-   `AWS_DEPLOY_ROLE_ARN` (the `github_deploy_role_arn` output) and `PICA_INSTANCE_ID`.
-5. Check `https://<domain>/api/health/ready`, then sign up with the invite code and set your
-   own plan to unlimited (below).
+3. **The secrets.** They are written with the CLI, so they never enter Terraform's state.
+   `read -s` keeps them out of your shell history:
+
+   ```sh
+   put() { aws ssm put-parameter --type SecureString --overwrite --name "/pica/prod/$1" --value "$2" >/dev/null; }
+   read -rsp 'App OpenRouter key: ' v && put app/OPENROUTER_API_KEY "$v"; echo
+   read -rsp 'Scraper OpenRouter key: ' v && put scraper/SCRAPER_OPENROUTER_API_KEY "$v"; echo
+   read -rsp 'Invite code (or NONE for open sign-up): ' v && put app/SIGNUP_INVITE_CODE "$v"; echo
+   read -rsp 'Sentry DSN (or NONE): ' v && put app/SENTRY_DSN "$v"; echo
+   put app/APP_DB_PASSWORD "$(openssl rand -hex 32)"
+   put scraper/SCRAPER_DB_PASSWORD "$(openssl rand -hex 32)"
+   put shared/SCRAPER_TOKEN "$(openssl rand -hex 32)"
+   ```
+
+   `tofu output secrets_to_set` lists them all.
+
+4. **Everything else:** `tofu apply`. Aurora takes about 10 minutes, CloudFront a few more.
+5. **Confirm the SNS e-mail.** Without it, no alarm reaches you.
+6. **Create the databases.** Run **Deploy to AWS** again, or by hand:
+
+   ```sh
+   fn() { aws lambda invoke --function-name "pica-prod-$1" --cli-binary-format raw-in-base64-out \
+            --cli-read-timeout 310 --payload "$2" /tmp/pica-out.json >/dev/null && cat /tmp/pica-out.json; echo; }
+   fn admin '{"action": "bootstrap"}'   # the roles careervault and scraper, and their databases
+   fn admin '{"action": "migrate"}'
+   ```
+
+7. **The scraper's admin account:**
+
+   ```sh
+   fn scraper-tick '{"action": "admin-reset-password", "username": "admin"}'
+   ```
+
+   It answers with a new password, once. Open `tofu output -raw scraper_url`, sign in, switch
+   on the sources you want, and press "Run now" for a first pass.
+8. **Your own account.** Open `tofu output -raw url`, sign up with the invite code, then lift
+   your own allowance:
+
+   ```sh
+   fn admin '{"action": "tenants", "args": ["set-plan", "<your username>", "unlimited"]}'
+   ```
 
 ### Everyday operation
 
-The host shell is `aws ssm start-session --target <instance_id>`.
+`fn` is the function from step 6.
 
 | Task | How |
 |---|---|
-| Deploy what `main` published | the Deploy to AWS workflow, or `sudo pica-deploy` on the host |
-| Pin a release | `image = "ghcr.io/fl0ster/careervaulthq:sha-<commit>"` in tfvars, `tofu apply`, deploy |
-| Change a guardrail | the variable in tfvars, `tofu apply`, deploy |
-| Rotate the invite code or a key | `aws ssm put-parameter --overwrite ...`, deploy |
-| List accounts | `sudo docker exec careervaulthq python -m app.services.tenants list` |
-| Lift an account's allowance | `sudo docker exec careervaulthq python -m app.services.tenants set-plan <user> unlimited` |
-| The KPI report now | `sudo docker exec careervaulthq python -m app.services.kpis report` |
-| Logs | CloudWatch log group `/pica/prod`, one stream per container |
-| The scraper's config page | `aws ssm start-session --target <id> --document-name AWS-StartPortForwardingSession --parameters portNumber=8100,localPortNumber=8100`, then http://localhost:8100 with `SCRAPER_ADMIN_TOKEN` |
+| Deploy, or roll back | **Deploy to AWS** with the image tag (`main`, a version, `sha-<commit>`). It migrates too. |
+| Change a guardrail or the schedule | the variable in `terraform.tfvars`, then `tofu apply` |
+| Rotate the invite code or a key | `put` it again, then `fresh api worker admin` (below): functions read their secrets when they start |
+| Rotate a database password | `put` it, `fn admin '{"action": "bootstrap"}'`, then `fresh` the functions that use it |
+| List accounts | `fn admin '{"action": "tenants", "args": ["list"]}'` |
+| Lift an account's allowance | `fn admin '{"action": "tenants", "args": ["set-plan", "<user>", "unlimited"]}'` |
+| The KPI report | `fn admin '{"action": "kpis"}' \| jq -r .report` |
+| A scraper admin, new or locked out | `fn scraper-tick '{"action": "admin-reset-password", "username": "<name>"}'` |
+| Failed jobs | the `pica-prod-jobs-dead` queue in the SQS console; the log group of `pica-prod-worker` |
+| Logs | CloudWatch, `/aws/lambda/pica-prod-<function>` |
+| Empty the files bucket | remove the statement `OnlyTheTenantRole` from the bucket policy (the S3 console), then `aws s3 rm s3://$(tofu output -raw files_bucket) --recursive` |
 
-Changes to the compose files or host scripts reach the host with `tofu apply` (which uploads
-them to S3) and then a deploy.
+`fresh` makes functions start afresh, so they read their secrets again:
 
-## Launch-day checklist
+```sh
+fresh() { for f in "$@"; do aws lambda update-function-configuration --function-name "pica-prod-$f" \
+            --description "refreshed $(date -u +%FT%TZ)" >/dev/null; done; }
+```
 
-Open the CloudWatch dashboard (`tofu output dashboard_url`) and Sentry. A healthy launch looks
-like this:
+**Taking it all down:** empty the files bucket (above) and the two ECR repositories, set
+`deletion_protection = false` in `aurora.tf` and `tofu apply`, then `tofu destroy`. It leaves a
+final snapshot of the database, `pica-prod-final`.
 
-- [ ] **Errors**: `Http5xx` 0, `ErrorLines` near 0, `UnhealthyContainers` 0, no new Sentry issues.
-- [ ] **Speed**: `RequestSeconds` average under 0.5 s; `OldestQueuedJobSeconds` under a minute.
-- [ ] **Host**: memory under 75%, CPU credit balance steady or rising, disks under 50%.
-- [ ] **Sign-ups**: `Signups24h` rising, `SignupSlotsLeft` not at 0 before you meant it to be.
-- [ ] **Activation**: `ActivatedPercent` climbing over the first days. Low means onboarding needs work.
-- [ ] **Spend**: `LlmCost24hUsd` under ~$0.10 per active user; nobody in `TenantsOutOfAllowance` on day one.
-- [ ] **OpenRouter**: the activity page agrees with `LlmCostMonthUsd`; credits remain.
-- [ ] **Backups**: the next morning, a dump under `s3://<bucket>/pg/` and no backup alarm.
+### Launch-day checklist
+
+- [ ] `tofu output -raw url` opens Pica: the first time, after up to ~25 s.
+- [ ] Sign-up works with the invite code, and `tenants list` shows the account.
+- [ ] The scraper's page shows a successful run, and Pica's Jobs page fills after a feed sync.
+- [ ] A CV generates and downloads. Its download URL answers 404 for another account.
+- [ ] No alarm e-mails. The next day, Cost Explorer shows cents, and the cluster's
+      `ServerlessDatabaseCapacity` drops to 0 when nobody uses Pica.
+- [ ] OpenRouter's activity page agrees with Pica's Cost page.
 
 ## Backups and restore
 
-- **What**: a nightly `pg_dump` to S3, kept 35 days, and daily snapshots of the data volume
-  (the database files, uploads, generated CVs), kept 7.
-- **RPO** 24 hours. **RTO** about 30 minutes.
+- **The databases** (Pica's and the scraper's, one cluster): Aurora's continuous backups, with
+  point-in-time recovery for the last 7 days. They are free up to the size of the database.
+- **Files**: the bucket is neither versioned nor backed up. LaTeX files and imports are
+  temporary; a lost CV can be generated again.
 
-**The database from a dump**
+**To restore the databases to a point in time:**
 
-```sh
-cd /srv/pica/app
-sudo docker compose stop careervaulthq worker caddy
-aws s3 ls s3://<bucket>/pg/      # pick a dump
-aws s3 cp s3://<bucket>/pg/<dump> - | sudo docker compose exec -T postgres \
-  pg_restore --username postgres --dbname careervault --clean --if-exists --no-owner --role careervault
-sudo pica-deploy
-```
-
-**The whole data volume from a snapshot** (e.g. a lost volume):
-
-1. Create a volume from the snapshot in the host's availability zone, tagged
-   `Snapshot=pica-prod-daily`.
-2. Stop the instance. Detach the old volume and attach the new one as `/dev/sdf`. Start it.
-3. Tell Terraform:
-   `tofu state rm aws_ebs_volume.data && tofu import aws_ebs_volume.data <new volume id>`.
-
-A lost instance needs nothing restored: `tofu apply -replace=aws_instance.app` builds a new
-one, which mounts the same data volume and deploys.
+1. In the RDS console, on `pica-prod`: Actions → Restore to point in time. Keep Serverless v2
+   (0–2 ACU), the subnet group `pica-prod`, the security group `pica-prod-db` and public
+   access. Name it `pica-prod-restored`, and add a `db.serverless` instance.
+2. Rename the old cluster and its instance (`pica-prod-old`, `pica-prod-old-1`), then the
+   restored ones (`pica-prod`, `pica-prod-1`), applying immediately. Endpoints follow the
+   names, so the functions reach the restored database without a change.
+3. `tofu apply` puts back what the restore left out, such as the parameter group and the
+   managed master password.
+4. Once you are happy, turn off deletion protection on `pica-prod-old` and delete it.
 
 ## Security
 
-- **Network**: only 80 and 443 are open; there is no SSH (Session Manager instead). IMDSv2 is
-  required with a hop limit of 1, so containers can't take the instance's credentials.
-- **Secrets**: SSM SecureStrings, written with the CLI, never in Terraform state or the repo.
-  The `.env` on the host is readable by root only.
-- **Data at rest**: encrypted volumes, snapshots and bucket. The bucket blocks public access.
-- **Isolation**: Postgres row-level security per tenant, and the app refuses to connect as a role
-  that bypasses it.
+- **Network**: only the app (behind CloudFront) and the scraper have URLs. The app answers 403
+  to a request without CloudFront's secret header. The worker, admin and tick functions have
+  no URL. The database accepts TLS only (`rds.force_ssl`), from `db_allowed_cidrs`.
+- **Secrets**: SSM SecureStrings, written with the CLI, never in Terraform's state or the repo.
+  Each function reads only its own paths: the app never sees the scraper's key, nor the
+  scraper the app's. The master password is kept by RDS in Secrets Manager, and only the
+  admin function can read it. `pdflatex` runs without the function's secrets in its
+  environment.
+- **Least privilege**: each function has a role of its own with only what it uses. The deploy
+  role can push the two images, update the five functions and invoke the admin one.
+- **Data at rest**: the database, the bucket and the queue are encrypted.
+- **Isolation**: Postgres row-level security per tenant, and the app refuses to connect as a
+  role that bypasses it. Files: the five layers [above](#files-each-tenant-sees-only-its-own).
+  The scraper's admin accounts are separate from Pica's.
 - **Abuse**: sign-up needs the invite code and stops at `MAX_TENANTS`. Sign-in (10 a minute),
-  sign-up (5 an hour) and error reports (20 a minute) are rate-limited per IP.
-- **Logs**: Caddy keeps no headers and masks client addresses to their /16. Sentry gets no
-  personal data. Logs are kept 14 days.
+  sign-up (5 an hour) and error reports (20 a minute) are rate-limited per IP: the address
+  CloudFront saw, which a client cannot set.
+- **Logs**: no request bodies or headers. Sentry gets no personal data. Logs are kept 7 days.
 
 ## Later: payments
 
@@ -309,7 +459,8 @@ one, which mounts the same data volume and deploys.
   `tenants.plan` on `checkout.session.completed` and back on `customer.subscription.deleted`.
 - `llm_budget.period()` is the one place to change for billing-anniversary periods instead of
   calendar months.
-- Price from `LlmCostPerActiveUserUsd` plus about $2 of infrastructure per user at stage 1.
+- Price from `LlmCostPerActiveUserUsd` plus the infrastructure: about $5 a month, plus ~$0.07 for
+  each hour the database is awake.
 
 ## Before a public launch
 

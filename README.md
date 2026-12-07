@@ -170,9 +170,11 @@ docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
   Sign-in and sign-up are rate-limited per IP.
 - `python -m app.services.tenants list | set-plan <user> <free|unlimited>` manages accounts, and
   `python -m app.services.kpis report` prints the launch KPIs.
-- **On AWS:** `deploy/aws` holds the Terraform and compose files for a single-host setup with
-  backups, alarms and a cost budget. [docs/managed-aws.md](docs/managed-aws.md) has the design,
-  the cost model and the runbook.
+- **On AWS:** `deploy/aws` holds the Terraform of a near-free serverless setup, about $5 a
+  month while nobody uses it. The app and the scraper run on Lambda; background jobs go through
+  SQS and Postgres, with no Redis. Aurora Serverless v2 pauses when idle, and files go to S3,
+  where each tenant can reach only its own. [docs/managed-aws.md](docs/managed-aws.md) has
+  the design, the cost model and the runbook.
 - Upgrading a self-hosted database moves all existing data to the `default` tenant, which is
   what a single-tenant install uses.
 

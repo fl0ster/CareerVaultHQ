@@ -1,8 +1,0 @@
-[Unit]
-Description=Push Pica's KPIs to CloudWatch
-After=docker.service
-Requires=docker.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/pica-metrics

@@ -1,5 +1,5 @@
 variable "region" {
-  description = "AWS region of everything but the uptime alarm (us-east-1)."
+  description = "AWS region of everything but a custom domain's certificate (us-east-1)."
   type        = string
   default     = "eu-central-1"
 }
@@ -16,67 +16,75 @@ variable "environment" {
   default     = "prod"
 }
 
-variable "domain" {
-  description = "The public host name, e.g. app.example.com. Caddy gets its certificate; its A record must point at the Elastic IP."
+variable "alert_email" {
+  description = "Where Lambda error alarms and budget alerts go (confirm the SNS e-mail)."
   type        = string
 }
 
-variable "route53_zone_id" {
-  description = "Hosted zone to create the A record in; empty: point the domain at the Elastic IP yourself."
+# --- optional: a domain of your own (else the CloudFront *.cloudfront.net name) ------------
+
+variable "domain" {
+  description = "Public host name, e.g. pica.example.com; empty: use the CloudFront domain."
   type        = string
   default     = ""
 }
 
-variable "alert_email" {
-  description = "Where alarms, the weekly KPI digest and budget alerts go (confirm the two SNS e-mails)."
+variable "route53_zone_id" {
+  description = "Hosted zone of the domain: the certificate is validated and the alias record created there. Required with domain."
   type        = string
+  default     = ""
 }
 
-variable "instance_type" {
-  description = "Graviton (arm64) instance type. t4g.medium (4 GiB) fits the stack for ~25 users."
-  type        = string
-  default     = "t4g.medium"
-}
+# --- the database ------------------------------------------------------------------------------
 
-variable "cpu_credits" {
-  description = "standard: throttle once burst credits run out (bounded cost, alarmed); unlimited: pay for the surplus."
-  type        = string
-  default     = "standard"
-
-  validation {
-    condition     = contains(["standard", "unlimited"], var.cpu_credits)
-    error_message = "cpu_credits must be standard or unlimited."
-  }
-}
-
-variable "data_volume_gb" {
-  description = "The encrypted data volume: Docker, Postgres, uploads and generated CVs."
+variable "db_max_acu" {
+  description = "Aurora Serverless v2 ceiling in ACUs (1 ACU ~ 2 GiB). It pauses at 0 when idle."
   type        = number
-  default     = 30
+  default     = 2
 }
 
-variable "image" {
-  description = "The app image (CI publishes ghcr.io/fl0ster/careervaulthq:main and :sha-<commit>)."
-  type        = string
-  default     = "ghcr.io/fl0ster/careervaulthq:main"
-}
-
-variable "scraper_image" {
-  description = "The scraper image."
-  type        = string
-  default     = "ghcr.io/fl0ster/careervaulthq-scraper:main"
-}
-
-variable "compose_version" {
-  description = "Docker Compose plugin release installed on the host (2.24.4 or later: compose.aws.yml uses !override)."
-  type        = string
-  default     = "v2.32.4"
-}
-
-variable "workers" {
-  description = "RQ workers (each runs one job at a time)."
+variable "db_auto_pause_seconds" {
+  description = "Idle time (no connections) before the database pauses; the minimum is 300."
   type        = number
-  default     = 3
+  default     = 300
+}
+
+variable "db_allowed_cidrs" {
+  description = "Who may reach the database's public endpoint (the Lambdas run outside the VPC, from AWS's own ranges). Narrow it if you can."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+# --- the functions ------------------------------------------------------------------------------
+
+variable "worker_concurrency" {
+  description = "Background jobs running at once (the SQS trigger's maximum concurrency, at least 2)."
+  type        = number
+  default     = 2
+}
+
+variable "scrape_schedule" {
+  description = "How often the scraper makes a pass. Each pass wakes the database for a few minutes."
+  type        = string
+  default     = "rate(6 hours)"
+}
+
+variable "scrape_period_seconds" {
+  description = "The same period in seconds, shown on the scraper's config page."
+  type        = number
+  default     = 21600
+}
+
+variable "image_tag" {
+  description = "ECR tag the functions run; the deploy workflow pushes it and updates the functions."
+  type        = string
+  default     = "live"
+}
+
+variable "log_retention_days" {
+  description = "CloudWatch Logs retention of every function."
+  type        = number
+  default     = 7
 }
 
 # --- the cost guardrails (docs/managed-aws.md: "How the cost is bounded") ------------------
@@ -105,16 +113,10 @@ variable "evaluation_max_age_days" {
   default     = 3
 }
 
-variable "openrouter_key_limit_usd" {
-  description = "The monthly limit set on the app's OpenRouter key; the spend alarm fires at 80% of it."
-  type        = number
-  default     = 90
-}
-
 variable "monthly_budget_usd" {
   description = "AWS Budgets limit for the account (alerts at 80% actual and 100% forecast)."
   type        = number
-  default     = 60
+  default     = 15
 }
 
 # --- optional: deploys from GitHub Actions (.github/workflows/deploy-aws.yml) ----------------

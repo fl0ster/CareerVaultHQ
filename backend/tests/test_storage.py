@@ -138,10 +138,15 @@ def test_the_same_path_is_a_different_object_for_each_tenant(store, roots, s3):
     assert s3.calls[-1] == ("bob", "get", "cv/bob/5/cv.pdf")
 
 
-def test_the_bucket_policy_refuses_another_tenants_key(s3):
+def test_a_key_the_role_refuses_is_not_found(store, roots, s3, monkeypatch):
     s3.objects["cv/alice/5/cv.pdf"] = b"alice's CV"
     with pytest.raises(S3Error, match="AccessDenied"):
         s3.client_for("bob").get_object(Bucket="pica-files", Key="cv/alice/5/cv.pdf")
+    # Were the app to build alice's key while acting as bob, S3 refuses, and that is a 404.
+    monkeypatch.setattr(store, "key", lambda path: "cv/alice/5/cv.pdf")
+    with tenant_context("bob"), pytest.raises(HTTPException) as refused:
+        store.response(roots.cv_root / "5" / "cv.pdf", "application/pdf", "cv.pdf")
+    assert refused.value.status_code == 404
 
 
 # --- moving files -------------------------------------------------------------------------

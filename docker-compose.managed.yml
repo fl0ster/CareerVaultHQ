@@ -12,7 +12,7 @@
 # There is no scheduler: each user's visits queue their periodic work (feed sync, scoring,
 # Gmail, cleanup; app.scheduler.visit), so a user who stays away costs nothing. Optional
 # guardrails (docs/managed-aws.md): MAX_TENANTS, SIGNUP_INVITE_CODE, LLM_MONTHLY_LIMIT_USD,
-# EVALUATION_DAILY_CAP, EVALUATION_MAX_AGE_DAYS; deploy/aws/compose.aws.yml sets them all.
+# EVALUATION_DAILY_CAP, EVALUATION_MAX_AGE_DAYS; deploy/aws/terraform sets them all on AWS.
 x-managed-env: &managed-env
   DATABASE_URL: postgresql+psycopg://careervault:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@postgres:5432/careervault
   MULTITENANT: "true"

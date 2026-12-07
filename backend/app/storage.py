@@ -177,7 +177,12 @@ class S3Storage:
 
 
 def _is_missing(exc: Exception) -> bool:
+    """A missing object: S3 says 403 rather than 404 to a role that may not list the bucket,
+    which the files role may not (it would see other tenants' keys)."""
     code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
+    if code in ("AccessDenied", "403"):
+        log.warning("S3 refused a read (a missing file, or the files role's policy): %s", exc)
+        return True
     return code in ("NoSuchKey", "404", "NotFound")
 
 
