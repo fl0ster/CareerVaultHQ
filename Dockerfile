@@ -121,6 +121,12 @@ RUN useradd --system --uid 1001 --create-home appuser \
 USER appuser
 VOLUME ["/data"]
 
+# The release this image is (CI passes X.Y.Z, or sha-<short> for an unreleased build); the
+# app compares it with the latest GitHub release to offer updates. Last, so it never busts
+# the layer cache above.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
+
 EXPOSE 8000
 
 # Default: the API. The background worker runs from the same image with

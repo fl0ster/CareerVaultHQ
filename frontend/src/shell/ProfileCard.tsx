@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { UserRound } from 'lucide-react'
 import { candidateDetailsStore, isProfileComplete, loadCandidateDetails } from '../candidate-profile/store.ts'
+import { openUpdate, useUpdates } from '../updates/store.ts'
 import { DASHBOARD_PAGE, type PageId, pageHref } from './nav.ts'
 import { useStore } from './store.ts'
 import type { Setup } from './useSetup.ts'
@@ -26,6 +27,7 @@ const initials = (first: string, last: string) => `${first.trim().charAt(0)}${la
  */
 export default function ProfileCard({ dashboardActive, collapsed, setup, onNavigate }: Props) {
   const details = useStore(candidateDetailsStore)
+  const update = useUpdates().info
 
   useEffect(() => {
     // A failed load just leaves the card in its setup state; the Personal details tab reports errors.
@@ -56,6 +58,20 @@ export default function ProfileCard({ dashboardActive, collapsed, setup, onNavig
           onNavigate(DASHBOARD_PAGE.id)
         }}
       />
+      {update && (
+        <span className="update-ribbon-clip">
+          <button
+            type="button"
+            className="update-ribbon"
+            aria-haspopup="dialog"
+            aria-label={`New version ${update.latest} available: how to update`}
+            title={`New version ${update.latest} available`}
+            onClick={openUpdate}
+          >
+            New version
+          </button>
+        </span>
+      )}
       <span className="profile-avatar" aria-hidden="true">
         {details?.photo ? (
           <img src={details.photo} alt="" />

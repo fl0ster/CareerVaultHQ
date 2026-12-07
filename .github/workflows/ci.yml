@@ -13,10 +13,11 @@ env:
   # Platforms to build. linux/arm/v7 = Raspberry Pi 2; amd64/arm64 for workstations and newer Pis.
   PLATFORMS: linux/amd64,linux/arm64,linux/arm/v7
 
-# Cancel in-progress runs for the same branch / PR
+# Cancel in-progress runs for the same branch / PR. Never on main: a cancelled run could leave
+# a release tagged but its image unbuilt.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -106,10 +107,78 @@ jobs:
       - name: Test
         run: pytest -q
 
+  # Every merge to main is a release: the next semantic version is tagged (vX.Y.Z) and
+  # published as a GitHub Release, which self-hosted installs check for updates. The merged
+  # PR's label picks the bump: release:major, release:minor, release:patch (the default), or
+  # skip-release for none.
+  release:
+    name: Tag release
+    needs: [test, test-backend-postgres]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Bump from the merged PR's label
+        id: bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          labels=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[0].labels[].name' 2>/dev/null || true)
+          echo "PR labels: ${labels:-<none>}"
+          bump=patch
+          if grep -qx 'skip-release' <<<"$labels"; then bump=none
+          elif grep -qx 'release:major' <<<"$labels"; then bump=major
+          elif grep -qx 'release:minor' <<<"$labels"; then bump=minor
+          fi
+          echo "bump=$bump" >> "$GITHUB_OUTPUT"
+
+      - name: Next version
+        id: next
+        if: steps.bump.outputs.bump != 'none'
+        env:
+          BUMP: ${{ steps.bump.outputs.bump }}
+        run: |
+          last=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          if [ -z "$last" ]; then
+            next=0.1.0   # the first release
+          else
+            IFS=. read -r major minor patch <<<"${last#v}"
+            case "$BUMP" in
+              major) next="$((major + 1)).0.0" ;;
+              minor) next="$major.$((minor + 1)).0" ;;
+              *)     next="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          echo "Last release: ${last:-<none>}, next: v$next ($BUMP)"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Tag and publish the release
+        if: steps.next.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.next.outputs.version }}
+        # A tag pushed with GITHUB_TOKEN starts no new workflow run: build-and-push below
+        # builds the release images in this run.
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+          echo "### Released v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
   build-and-push:
     name: Build & push ${{ matrix.image.name }} image
-    needs: [test, test-backend-postgres]
-    if: github.event_name != 'pull_request'
+    needs: [test, test-backend-postgres, release]
+    # release is skipped for tag pushes and manual runs; build those all the same.
+    if: >-
+      always() && github.event_name != 'pull_request'
+      && needs.test.result == 'success' && needs.test-backend-postgres.result == 'success'
+      && (needs.release.result == 'success' || needs.release.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -158,13 +227,18 @@ jobs:
         with:
           images: ${{ steps.image.outputs.name }}
           # Versioning:
-          #   git tag v1.2.3      -> 1.2.3, 1.2, 1, latest
-          #   push to main        -> main, sha-<short>, edge
+          #   merge to main (release job: vX.Y.Z) -> X.Y.Z, X.Y, X, latest, main, sha-<short>, edge
+          #   git tag v1.2.3 (manual)             -> 1.2.3, 1.2, 1, latest
+          #   skip-release / manual run on main   -> main, sha-<short>, edge
+          # The major-only tag (X) is not published for 0.x releases.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=semver,pattern={{version}},value=v${{ needs.release.outputs.version }},enable=${{ needs.release.outputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.release.outputs.version }},enable=${{ needs.release.outputs.version != '' }}
+            type=semver,pattern={{major}},value=v${{ needs.release.outputs.version }},enable=${{ needs.release.outputs.version != '' && !startsWith(needs.release.outputs.version, '0.') }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') || needs.release.outputs.version != '' }}
             type=ref,event=branch
             type=raw,value=edge,enable={{is_default_branch}}
             type=sha,prefix=sha-
@@ -172,12 +246,26 @@ jobs:
             org.opencontainers.image.title=${{ matrix.image.title }}
             org.opencontainers.image.description=${{ matrix.image.description }}
 
+      - name: App version
+        id: version
+        # What the app reports (APP_VERSION): the release, a pushed tag, or sha-<short>.
+        env:
+          RELEASE: ${{ needs.release.outputs.version }}
+        run: |
+          if [ -n "$RELEASE" ]; then v="$RELEASE"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"
+          else v="sha-${GITHUB_SHA::7}"
+          fi
+          echo "value=$v" >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.image.dockerfile }}
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.value }}
           platforms: ${{ env.PLATFORMS }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -207,7 +295,7 @@ jobs:
     name: Prune old ${{ matrix.package }} versions
     runs-on: ubuntu-latest
     needs: build-and-push
-    if: github.event_name != 'pull_request'
+    if: always() && github.event_name != 'pull_request' && needs.build-and-push.result == 'success'
     permissions:
       packages: write
     strategy:

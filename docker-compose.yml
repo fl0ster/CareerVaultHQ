@@ -8,9 +8,10 @@
 services:
   careervaulthq:
 
-    # Published by .github/workflows/ci.yml. Override with IMAGE=... (e.g. a local build
-    # or a pinned version such as ghcr.io/fl0ster/careervaulthq:1.2.3).
-    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:main}
+    # Published by .github/workflows/ci.yml: latest = the newest release. Override with
+    # IMAGE=... (e.g. a local build, :1.2 for patch updates only, or a pinned :1.2.3).
+    # Updating: docker compose pull && docker compose up -d (see README.md).
+    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
     container_name: careervaulthq
     restart: unless-stopped
     ports:
@@ -47,7 +48,7 @@ services:
   # RQ worker: runs every background job enqueued by the API (LaTeX -> PDF compiles,
   # job feed syncs, parsing, evaluation) from one queue. Same image, same /data volume.
   worker:
-    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:main}
+    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
     container_name: careervaulthq-worker
     restart: unless-stopped
     command: ["python", "-m", "app.workers.worker"]
@@ -77,7 +78,7 @@ services:
   # the worker's queue. The Gmail scheduler keeps its plan in the SQLite database, so it
   # needs the same /data volume (but no API key).
   scheduler:
-    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:main}
+    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
     container_name: careervaulthq-scheduler
     restart: unless-stopped
     command: ["python", "-m", "app.scheduler.scheduler"]
