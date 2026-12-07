@@ -27,8 +27,10 @@ The same image runs both ways:
 - **Bundled:** the `scraper` profile of the root `docker-compose.yml` runs it next to the app
   on the Pi, on the private compose network. No token is needed, and the app's default
   `SCRAPER_URL` is `http://scraper:8100`.
-- **Managed:** run it on a host the app installs can reach, with `SCRAPER_TOKEN` and
-  `SCRAPER_ADMIN_TOKEN` set and HTTPS in front of it. You may set `SCRAPER_ALLOW_RUN_NOW=false` so clients cannot trigger scrapes.
+- **Managed:** run it on a host the app installs can reach, with `SCRAPER_TOKEN` set, HTTPS
+  in front of it and an admin account for the config page (below). You may set
+  `SCRAPER_ALLOW_RUN_NOW=false` so clients cannot trigger scrapes. The managed service on AWS
+  runs it as two Lambdas on Postgres (`SCRAPER_LAMBDA_ROLE`; see `docs/managed-aws.md`).
   Each app sets `SCRAPER_URL` and `SCRAPER_TOKEN` (see "Switching to a managed scraper" in
   the root README). With `OPENROUTER_API_KEY` set, enrichment runs once per posting on the
   service's key and is shared by every client.
@@ -44,14 +46,35 @@ and `arm/v7`.
   "Run now" (it also runs a disabled source and ignores `SCRAPER_ALLOW_RUN_NOW`), health, and
   last and next runs.
 - **Recent runs:** status, duration, listed, new, known and unfetched counts (updated while a run is going), and errors.
-- **Service:** the effective settings and feed size. Secrets appear only as "set" or "not set".
-  These settings come from the environment, so change them there and restart.
+- **Settings:** the default interval, jitter, retention, whether clients may run now, and the
+  enrichment models. A value changed here beats the environment's until you reset it; the
+  page shows where each value comes from (default, environment or changed here). A new
+  default interval re-plans the sources that use it.
+- **Service:** the rest of the effective settings and the feed size. Secrets appear only as
+  "set" or "not set". These come from the environment, so change them there and restart.
 
-The page asks for the admin token: `SCRAPER_ADMIN_TOKEN`, or `SCRAPER_TOKEN` when no admin
-token is set. When neither is set it is open. **On a managed service, set
-`SCRAPER_ADMIN_TOKEN`.** Clients share `SCRAPER_TOKEN`, and they must not be able to change
-sources. The page calls `/v1/admin/*`: `config`, `sources`, `PATCH sources/{key}`,
-`sources/{key}/run` and `runs`. These endpoints are not part of the feed contract.
+**Signing in.** The page has admin accounts of its own, unrelated to CareerVaultHQ accounts.
+Create one, or reset its password, from the command line; it prints a new random password
+once:
+
+```sh
+docker compose exec scraper python -m careervault_scraper admin reset-password <username>
+```
+
+(On AWS: the tick function's `admin-reset-password` event, see `docs/managed-aws.md`.)
+Signing in sets an HttpOnly, SameSite=Strict session cookie for 12 hours (Secure over HTTPS).
+10 failed sign-ins for a username within 10 minutes lock it for 10 minutes. Changes made
+with the cookie must come from the page itself (`Origin`).
+
+Until an admin account exists, the page takes the older token instead: `SCRAPER_ADMIN_TOKEN`,
+or `SCRAPER_TOKEN` when no admin token is set, and it is open when neither is set (the
+bundled default on a private network). Once an account exists, `SCRAPER_TOKEN` no longer
+opens it: clients share that token, and they must not be able to change sources.
+`SCRAPER_ADMIN_TOKEN` keeps working for scripts.
+
+The page calls `/v1/admin/*`: `config`, `PATCH settings`, `DELETE settings/{key}`, `sources`,
+`PATCH sources/{key}`, `sources/{key}/run` and `runs`; and `/admin/login`, `/admin/logout`
+and `/admin/me`. These endpoints are not part of the feed contract.
 
 The app has no scraping settings. Its Jobs page has a **Sync** button that pulls the feed,
 and it shows a notice only when the feed has a problem. All scraping configuration lives here.
@@ -60,14 +83,15 @@ and it shows a notice only when the feed has a problem. All scraping configurati
 
 | Variable | Default | |
 |---|---|---|
-| `SCRAPER_DB` | `sqlite:////data/scraper.db` | SQLAlchemy URL |
+| `SCRAPER_DB` | `sqlite:////data/scraper.db` | SQLAlchemy URL (SQLite, or `postgresql+psycopg://...` on amd64/arm64) |
 | `SCRAPER_TOKEN` | *(empty)* | Bearer token required on `/v1`. Leave it empty only when bundled on a private network. |
-| `SCRAPER_ADMIN_TOKEN` | *(empty)* | Token for the config page and `/v1/admin`. Falls back to `SCRAPER_TOKEN`. |
+| `SCRAPER_ADMIN_TOKEN` | *(empty)* | Token for the config page and `/v1/admin`, for scripts. Until an admin account exists, falls back to `SCRAPER_TOKEN`. |
 | `SCRAPER_EXTRA_SOURCES_DIR` | `/sources` | Folder for drop-in `<key>.py` sources |
 | `SCRAPER_INTERVAL_SECONDS` | `43200` | Default time between two scrapes of a source (per-source override on the config page), plus up to `SCRAPER_JITTER_RATIO` (0.1) of it |
 | `SCRAPER_RETENTION_DAYS` | `30` | Postings not seen in any listing for this long are pruned |
 | `SCRAPER_ALLOW_RUN_NOW` | `true` | Whether `POST /v1/sources/{key}/run` is allowed |
 | `SCRAPER_SCHEDULER_ENABLED` | `true` | Run the scrape loop in this process |
+| `SCRAPER_LAMBDA_ROLE` | *(empty)* | AWS Lambda only: `api` or `tick` (with `SCRAPER_TICK_FUNCTION`, `SCRAPER_TICK_BUDGET_SECONDS`, `SCRAPER_TICK_PERIOD_SECONDS`, `SCRAPER_DB_NULL_POOL`) |
 | `OPENROUTER_API_KEY` | *(empty)* | Enables enrichment (`SCRAPER_OPENROUTER_API_KEY` also works) |
 | `OPENROUTER_CHAT_MODEL` / `OPENROUTER_DECISION_MODEL` | `openai/gpt-4o-mini` / `typesafe/jev-1.14` | |
 

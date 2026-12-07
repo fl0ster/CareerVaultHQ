@@ -15,6 +15,11 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
     && pip install -r requirements.txt \
     && rm requirements.txt
 
+# The managed service's Postgres driver (the "postgres" extra), kept out of the Pi image: no
+# armv7 wheels, and the Pi runs on SQLite.
+ARG TARGETARCH
+RUN if [ "$TARGETARCH" != "arm" ]; then pip install "psycopg[binary]>=3.2"; fi
+
 COPY scraper/careervault_scraper ./careervault_scraper
 
 ENV SCRAPER_DB=sqlite:////data/scraper.db \

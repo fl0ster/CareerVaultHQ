@@ -1,12 +1,11 @@
-import sqlite3
-
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 
 from careervault_scraper import db, fetch, pipeline
 from careervault_scraper.catalog import sync_sources
+from careervault_scraper.db import make_engine
 from careervault_scraper.pipeline import run_source
 from careervault_scraper.store import Posting, Run, Source
 from tests.conftest import page, write_source
@@ -89,29 +88,28 @@ def test_failing_listing_is_recorded(session, sources_dir):
     assert row.consecutive_failures == 1 and row.health == Source.HEALTH_DEGRADED
 
 
-def _db_path(settings) -> str:
-    return settings.db.removeprefix("sqlite:///")
-
-
 def test_postings_are_committed_as_they_are_parsed_and_no_lock_is_held(session, sources_dir, settings):
     """While a run fetches a page, earlier postings are already in the feed and another
     writer gets the database at once (no write transaction spans the fetches)."""
     seen = []
+    other_engine = make_engine(settings.db)
 
     def fetch_page(link):
-        other = sqlite3.connect(_db_path(settings), timeout=0.2)
-        try:
-            links = [row[0] for row in other.execute("SELECT link FROM postings ORDER BY id")]
-            other.execute("UPDATE sources SET enabled = enabled WHERE key = 'fake'")
-            other.commit()  # raises "database is locked" if the run held the lock
-            running = other.execute("SELECT status, new_count FROM runs ORDER BY id DESC LIMIT 1").fetchone()
-        finally:
-            other.close()
+        with other_engine.connect() as other:
+            if other.dialect.name == "postgresql":
+                other.exec_driver_sql("SET lock_timeout = '200ms'")
+            else:
+                other.exec_driver_sql("PRAGMA busy_timeout = 200")
+            links = list(other.execute(text("SELECT link FROM postings ORDER BY id")).scalars())
+            other.execute(text("UPDATE sources SET enabled = enabled WHERE key = 'fake'"))
+            other.commit()  # raises "database is locked" / a lock timeout if the run held the lock
+            running = tuple(other.execute(text("SELECT status, new_count FROM runs ORDER BY id DESC LIMIT 1")).one())
         seen.append((links, running))
         return page(f"Dev {link[-1]}", "ACME")
 
     result = _run(session, sources_dir, [A, B, C], {})  # registers the source; nothing fetched
     result = run_source(session, "fake", fetch_page=fetch_page)
+    other_engine.dispose()
     assert result.new == 3
     assert seen[-1] == ([A, B], ("running", 2))  # A and B committed (and counted) before C was fetched
 

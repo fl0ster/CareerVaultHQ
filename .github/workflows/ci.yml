@@ -109,6 +109,22 @@ jobs:
       - name: Test
         run: pytest -q
 
+      # The scraper's suite on Postgres too (the managed service's scraper database).
+      - name: Create the scraper's test database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE scraper_test OWNER careervault"
+
+      - name: Install the scraper
+        working-directory: scraper
+        run: pip install -e ".[dev,postgres]"
+
+      - name: Test the scraper
+        working-directory: scraper
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://careervault:careervault@localhost:5432/scraper_test
+        run: pytest -q
+
   # Every merge to main is a release: the next semantic version is tagged (vX.Y.Z) and
   # published as a GitHub Release, which self-hosted installs check for updates. The merged
   # PR's label picks the bump: release:major, release:minor, release:patch (the default), or

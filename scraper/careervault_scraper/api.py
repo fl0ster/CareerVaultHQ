@@ -1,26 +1,32 @@
 """The ``/v1`` HTTP API: the feed (postings), the source list, run now,
 extract-from-URL and enrichment. Auth: ``Authorization: Bearer $SCRAPER_TOKEN`` when the
-token is set (always set it for a managed service); open otherwise (bundled mode)."""
+token is set (always set it for a managed service); open otherwise (bundled mode).
+
+The config page (``/``) and ``/v1/admin`` are for the operator: see ``admin_auth`` for who
+gets in. On AWS Lambda (``SCRAPER_LAMBDA_ROLE``) the ``api`` function serves all of this and
+the ``tick`` function takes ``POST /_lambda/event``: a scrape pass, or an admin password reset.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import secrets
+import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
 from careervault_jobparse.text.company import COMPANY_KEY_VERSION
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from careervault_scraper import __version__, enrich, extract, safe_fetch
+from careervault_scraper import __version__, admin_auth, enrich, extract, overrides, safe_fetch
 from careervault_scraper.catalog import sync_sources
 from careervault_scraper.companies import company_for
 from careervault_scraper.config import Settings, get_settings
@@ -150,14 +156,35 @@ def require_token(
 
 
 def require_admin(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
     authorization: Annotated[str | None, Header()] = None,
 ) -> None:
-    """The config page: ``SCRAPER_ADMIN_TOKEN``, else ``SCRAPER_TOKEN`` (open when both unset)."""
-    _check_bearer(settings.admin_token or settings.token, authorization)
+    """The config page and ``/v1/admin``: a signed-in admin (``admin_auth``), else the bearer
+    ``SCRAPER_ADMIN_TOKEN``; while no admin account exists (and off Lambda), the older rule:
+    ``SCRAPER_ADMIN_TOKEN``, else ``SCRAPER_TOKEN``, open when both are unset."""
+    if admin_auth.signed_in(session, request) is not None:
+        admin_auth.check_origin(request)
+        return
+    scheme, _, token = (authorization or "").partition(" ")
+    if settings.admin_token and scheme.lower() == "bearer":
+        if secrets.compare_digest(token.encode(), settings.admin_token.encode()):
+            return
+    if not settings.lambda_role and not admin_auth.has_accounts(session):
+        _check_bearer(settings.admin_token or settings.token, authorization)
+        return
+    raise HTTPException(401, "sign in on the config page", headers={"WWW-Authenticate": "Bearer"})
 
 
-MIN_INTERVAL_SECONDS = 15 * 60
+def get_effective_settings(
+    session: Annotated[Session, Depends(get_session)], settings: Annotated[Settings, Depends(get_settings)]
+) -> Settings:
+    """The environment's settings with the config page's overrides."""
+    return overrides.effective_settings(session, settings)
+
+
+MIN_INTERVAL_SECONDS = overrides.MIN_INTERVAL_SECONDS
 
 
 class SourceUpdate(BaseModel):
@@ -200,6 +227,12 @@ class ConfigOut(BaseModel):
     postings: int
     companies: int
     pruned_through: int
+    origins: dict[str, str]
+    """Where each setting the page can change comes from: ``default``, ``env`` or ``override``."""
+    lambda_role: str
+    tick_period_seconds: int | None
+    """On Lambda: how often a scrape pass runs (sources are scraped at the first pass after
+    they are due)."""
 
 
 def _source_out(row: Source, settings: Settings) -> SourceOut:
@@ -226,7 +259,62 @@ def get_llm(session: Annotated[Session, Depends(get_session)], settings: Annotat
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
-SettingsDep = Annotated[Settings, Depends(get_settings)]
+SettingsDep = Annotated[Settings, Depends(get_effective_settings)]
+BaseSettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def _config_out(session: Session, settings: Settings, base: Settings) -> ConfigOut:
+    return ConfigOut(
+        version=__version__,
+        company_key_version=COMPANY_KEY_VERSION,
+        db=_redacted(settings.db),
+        extra_sources_dir=str(settings.extra_sources_dir) if settings.extra_sources_dir else None,
+        scheduler_enabled=settings.scheduler_enabled,
+        tick_seconds=settings.tick_seconds,
+        interval_seconds=settings.interval_seconds,
+        jitter_ratio=settings.jitter_ratio,
+        retention_days=settings.retention_days,
+        allow_run_now=settings.allow_run_now,
+        token_set=bool(settings.token),
+        admin_token_set=bool(settings.admin_token),
+        enrichment_enabled=bool(settings.openrouter_api_key),
+        chat_model=settings.openrouter_chat_model,
+        decision_model=settings.openrouter_decision_model,
+        postings=session.scalar(select(func.count()).select_from(Posting)) or 0,
+        companies=session.scalar(select(func.count()).select_from(Company)) or 0,
+        pruned_through=pruned_through(session),
+        origins=overrides.origins(session, base),
+        lambda_role=settings.lambda_role,
+        tick_period_seconds=settings.tick_period_seconds,
+    )
+
+
+def _redacted(url: str) -> str:
+    """The database URL without its password."""
+    scheme, sep, rest = url.partition("://")
+    credentials, at, host = rest.rpartition("@")
+    if not sep or not at or ":" not in credentials:
+        return url
+    return f"{scheme}://{credentials.split(':', 1)[0]}:***@{host}"
+
+
+def invoke_tick(function_name: str):
+    """ "Run now" on the api Lambda: invoke the tick function (asynchronously); the source is
+    flagged in the database already, so the invocation carries nothing."""
+
+    def invoke(_key: str) -> None:
+        import json
+
+        import boto3  # the "aws" extra
+
+        boto3.client("lambda").invoke(
+            FunctionName=function_name, InvocationType="Event", Payload=json.dumps({"action": "tick"}).encode()
+        )
+
+    return invoke
+
+
+LAMBDA_MAX_SECONDS = 900
 
 
 def _company_out(company: Company | None) -> CompanyRef | None:
@@ -259,10 +347,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        init_db()
-        scheduler = Scheduler(session_factory(), settings)
+        if settings.lambda_role:
+            # Another Lambda may be mid-run: only a run older than a Lambda can last is dead.
+            init_db(stale_after=timedelta(seconds=LAMBDA_MAX_SECONDS + 60))
+        else:
+            init_db()
+        on_request = (
+            invoke_tick(settings.tick_function) if settings.lambda_role == "api" and settings.tick_function else None
+        )
+        scheduler = Scheduler(session_factory(), settings, on_request=on_request)
         app.state.scheduler = scheduler
-        task = asyncio.create_task(scheduler.run_forever()) if settings.scheduler_enabled else None
+        loop = settings.scheduler_enabled and not settings.lambda_role
+        task = asyncio.create_task(scheduler.run_forever()) if loop else None
         try:
             yield
         finally:
@@ -282,6 +378,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    app.include_router(admin_auth.router)
+    if settings.lambda_role == "tick":
+
+        @app.post("/_lambda/event", include_in_schema=False)
+        def lambda_event(request: Request, event: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+            """The tick Lambda: ``{"action": "tick"}`` (the schedule, run now) makes a pass within
+            ``SCRAPER_TICK_BUDGET_SECONDS``; ``{"action": "admin-reset-password", "username":
+            ...}`` creates that admin or resets its password, and returns the password."""
+            action = event.get("action", "tick")
+            if action == "admin-reset-password":
+                username = str(event.get("username") or "")
+                with session_factory()() as session:
+                    try:
+                        password = admin_auth.reset_password(session, username)
+                    except ValueError as exc:
+                        raise HTTPException(400, str(exc)) from exc
+                return {"username": username, "password": password}
+            if action != "tick":
+                raise HTTPException(400, f"unknown action: {action!r}")
+            deadline = time.monotonic() + get_settings().tick_budget_seconds
+            return {"actions": request.app.state.scheduler.tick(deadline=deadline)}
 
     v1 = Depends(require_token)
 
@@ -315,31 +433,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/", include_in_schema=False)
     @app.get("/admin", include_in_schema=False)
     def config_page() -> HTMLResponse:
-        """The config page; it asks for the admin token itself and calls ``/v1/admin``."""
+        """The config page; it signs in itself (``/admin/login``) and calls ``/v1/admin``."""
         return HTMLResponse(ADMIN_PAGE.read_text(encoding="utf-8"))
 
     @app.get("/v1/admin/config", response_model=ConfigOut, dependencies=[admin])
-    def admin_config(session: SessionDep, settings: SettingsDep) -> ConfigOut:
-        return ConfigOut(
-            version=__version__,
-            company_key_version=COMPANY_KEY_VERSION,
-            db=settings.db,
-            extra_sources_dir=str(settings.extra_sources_dir) if settings.extra_sources_dir else None,
-            scheduler_enabled=settings.scheduler_enabled,
-            tick_seconds=settings.tick_seconds,
-            interval_seconds=settings.interval_seconds,
-            jitter_ratio=settings.jitter_ratio,
-            retention_days=settings.retention_days,
-            allow_run_now=settings.allow_run_now,
-            token_set=bool(settings.token),
-            admin_token_set=bool(settings.admin_token),
-            enrichment_enabled=bool(settings.openrouter_api_key),
-            chat_model=settings.openrouter_chat_model,
-            decision_model=settings.openrouter_decision_model,
-            postings=session.scalar(select(func.count()).select_from(Posting)) or 0,
-            companies=session.scalar(select(func.count()).select_from(Company)) or 0,
-            pruned_through=pruned_through(session),
-        )
+    def admin_config(session: SessionDep, settings: SettingsDep, base: BaseSettingsDep) -> ConfigOut:
+        return _config_out(session, settings, base)
+
+    @app.patch("/v1/admin/settings", response_model=ConfigOut, dependencies=[admin])
+    def admin_update_settings(body: overrides.SettingsPatch, session: SessionDep, base: BaseSettingsDep) -> ConfigOut:
+        """Override settings (``null``: back to the environment's value). A new default
+        interval re-plans the sources that use it."""
+        overrides.apply(session, body)
+        return _config_out(session, overrides.effective_settings(session, base), base)
+
+    @app.delete("/v1/admin/settings/{key}", response_model=ConfigOut, dependencies=[admin])
+    def admin_reset_setting(key: str, session: SessionDep, base: BaseSettingsDep) -> ConfigOut:
+        """Back to the environment's value."""
+        if key not in overrides.FIELDS:
+            raise HTTPException(404, f"{key!r} is not a setting the page can change")
+        overrides.remove(session, key)
+        return _config_out(session, overrides.effective_settings(session, base), base)
 
     @app.get("/v1/admin/sources", response_model=list[SourceOut], dependencies=[admin])
     def admin_sources(session: SessionDep, settings: SettingsDep) -> list[SourceOut]:

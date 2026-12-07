@@ -42,15 +42,18 @@
   button { font: inherit; padding: 5px 12px; border-radius: 7px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
   button.secondary { background: transparent; color: var(--accent); }
   button:disabled { opacity: 0.5; cursor: default; }
-  input[type=number], input[type=password] { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+  input[type=number], input[type=password], input[type=text] { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
   input[type=number] { width: 5.5em; }
   input[type=checkbox] { width: 16px; height: 16px; }
   dl.config { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 14px 16px; }
   dl.config dt { color: var(--muted); }
   dl.config dd { margin: 0; }
   #login { max-width: 420px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px; }
-  #login form { display: flex; gap: 8px; margin-top: 12px; }
-  #login input { flex: 1; }
+  #login form { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  #login input { flex: 1; min-width: 140px; }
+  table.settings th { font-weight: 400; color: var(--muted); width: 34%; }
+  table.settings input[type=text] { width: 100%; max-width: 360px; }
+  .badge.override { color: var(--accent); }
   .toolbar { display: flex; gap: 8px; align-items: center; margin-left: auto; }
   [hidden] { display: none !important; }
 </style>
@@ -58,8 +61,14 @@
 <body>
 <div id="login" hidden>
   <h1>Scraper config</h1>
-  <p class="muted">This service needs its admin token (<code>SCRAPER_ADMIN_TOKEN</code>, or <code>SCRAPER_TOKEN</code> when no admin token is set).</p>
-  <form id="login-form">
+  <form id="account-form" hidden>
+    <input id="username" type="text" placeholder="Username" autocomplete="username" required>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+  </form>
+  <p id="account-help" class="muted small" hidden>The scraper's own admin account, not a CareerVaultHQ one. Create it, or reset its password, with <code>python -m careervault_scraper admin reset-password &lt;username&gt;</code> (on AWS: the tick function's <code>admin-reset-password</code> event, see docs/managed-aws.md).</p>
+  <p id="token-help" class="muted" hidden>This service needs its admin token (<code>SCRAPER_ADMIN_TOKEN</code>, or <code>SCRAPER_TOKEN</code> when no admin token is set), until an admin account exists.</p>
+  <form id="token-form" hidden>
     <input id="token" type="password" placeholder="Admin token" autocomplete="current-password" required>
     <button type="submit">Open</button>
   </form>
@@ -73,7 +82,8 @@
     <div class="toolbar">
       <span class="muted small" id="updated"></span>
       <button class="secondary" id="refresh" type="button">Refresh</button>
-      <button class="secondary" id="logout" type="button" hidden>Forget token</button>
+      <span class="muted small" id="who"></span>
+      <button class="secondary" id="logout" type="button" hidden>Sign out</button>
     </div>
   </header>
   <p id="error" class="error" hidden></p>
@@ -95,15 +105,22 @@
     </table>
   </section>
 
+  <h2>Settings</h2>
+  <section class="card">
+    <table class="settings"><tbody id="settings"></tbody></table>
+  </section>
+  <p class="muted small">A value changed here beats the environment's until you reset it. A new default interval re-plans the sources that use it.</p>
+
   <h2>Service</h2>
   <section class="card"><dl class="config" id="config"></dl></section>
-  <p class="muted small">Settings come from the environment (<code>SCRAPER_*</code>, <code>OPENROUTER_*</code>); change them there and restart the container.</p>
+  <p class="muted small">The rest comes from the environment (<code>SCRAPER_*</code>, <code>OPENROUTER_*</code>): change it there and restart, or redeploy.</p>
 </main>
 
 <script>
 const MIN_INTERVAL_HOURS = 0.25
 const $ = (id) => document.getElementById(id)
 let token = localStorage.getItem('scraperAdminToken') || ''
+let me = { signed_in: false, username: null, mode: 'token' }
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag)
@@ -125,8 +142,9 @@ function took(run) {
 }
 
 async function api(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
-  const res = await fetch(path, { ...options, headers })
+  const bearer = token && !me.signed_in ? { Authorization: `Bearer ${token}` } : {}
+  const headers = { 'Content-Type': 'application/json', ...bearer }
+  const res = await fetch(path, { ...options, headers, credentials: 'same-origin' })
   if (res.status === 401) throw Object.assign(new Error('unauthorized'), { status: 401 })
   if (!res.ok) {
     let detail = `HTTP ${res.status}`
@@ -187,37 +205,77 @@ function runRow(r) {
   )
 }
 
+const EDITABLE = [
+  { key: 'interval_seconds', label: 'Default interval (hours)', type: 'number', min: MIN_INTERVAL_HOURS, step: 'any',
+    shown: hours, parse: (v) => Math.round(parseFloat(v) * 3600) },
+  { key: 'jitter_ratio', label: 'Jitter (% of the interval)', type: 'number', min: 0, max: 100, step: 1,
+    shown: (v) => String(Math.round(v * 100)), parse: (v) => parseFloat(v) / 100 },
+  { key: 'retention_days', label: 'Retention (days since last listed)', type: 'number', min: 1, max: 365, step: 1,
+    shown: String, parse: (v) => parseInt(v, 10) },
+  { key: 'allow_run_now', label: 'Clients may run now', type: 'checkbox' },
+  { key: 'chat_model', label: 'Enrichment chat model', type: 'text', shown: String, parse: (v) => v.trim() },
+  { key: 'decision_model', label: 'Enrichment decision model', type: 'text', shown: String, parse: (v) => v.trim() },
+]
+
+function settingRow(c, s) {
+  const origin = c.origins[s.key] || 'default'
+  const input = s.type === 'checkbox'
+    ? el('input', { type: 'checkbox', checked: c[s.key], 'aria-label': s.label,
+        onchange: (e) => saveSetting(s.key, e.target.checked) })
+    : el('input', { type: s.type, value: s.shown(c[s.key]), min: s.min, max: s.max, step: s.step, 'aria-label': s.label,
+        onchange: (e) => {
+          const value = s.parse(e.target.value)
+          if (value === '' || (typeof value === 'number' && !Number.isFinite(value))) {
+            e.target.value = s.shown(c[s.key])
+            return showError(`${s.label}: enter a value, or reset it.`)
+          }
+          saveSetting(s.key, value)
+        } })
+  return el('tr', {},
+    el('th', {}, s.label),
+    el('td', {}, input),
+    el('td', {}, el('span', { class: `badge ${origin}`, title: { default: 'built-in default', env: 'from the environment', override: 'changed here' }[origin] }, origin)),
+    el('td', { class: 'keep' }, origin === 'override'
+      ? el('button', { type: 'button', class: 'secondary', onclick: () => resetSetting(s.key) }, 'Reset')
+      : ''),
+  )
+}
+
 function configRows(c) {
   const yes = (v) => el('span', { class: `badge ${v ? 'yes' : 'no'}` }, v ? 'yes' : 'no')
+  const scheduler = c.lambda_role
+    ? `a pass every ${hours(c.tick_period_seconds) || '?'} h (AWS Lambda): a source runs at the first pass after it is due`
+    : c.scheduler_enabled ? `on, checks every ${c.tick_seconds} s` : 'off'
   const rows = [
     ['Version', `${c.version} (company key v${c.company_key_version})`],
     ['Database', el('code', {}, c.db)],
     ['Extra sources folder', c.extra_sources_dir ? el('code', {}, c.extra_sources_dir) : '—'],
-    ['Scheduler', c.scheduler_enabled ? `on, checks every ${c.tick_seconds} s` : 'off'],
-    ['Default interval', `${hours(c.interval_seconds)} h, plus up to ${Math.round(c.jitter_ratio * 100)}% jitter`],
-    ['Retention', `${c.retention_days} days since a posting was last listed`],
+    ['Scheduler', scheduler],
     ['Feed', `${c.postings} postings, ${c.companies} companies${c.pruned_through ? `, pruned through #${c.pruned_through}` : ''}`],
-    ['Clients may run now', yes(c.allow_run_now)],
     ['Feed token set', yes(c.token_set)],
     ['Admin token set', yes(c.admin_token_set)],
-    ['Enrichment (OpenRouter)', c.enrichment_enabled ? `${c.chat_model} · ${c.decision_model}` : yes(false)],
+    ['Enrichment (OpenRouter)', yes(c.enrichment_enabled)],
   ]
   return rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])
 }
 
 async function load() {
   try {
+    me = await api('/admin/me')
     const [config, sources, runs] = await Promise.all([api('/v1/admin/config'), api('/v1/admin/sources'), api('/v1/admin/runs')])
     $('login').hidden = true
     $('app').hidden = false
-    $('logout').hidden = !token
+    $('logout').hidden = !(me.signed_in || token)
+    $('logout').textContent = me.signed_in ? 'Sign out' : 'Forget token'
+    $('who').textContent = me.signed_in ? `signed in as ${me.username}` : ''
     $('version').textContent = `v${config.version}`
+    if (!document.activeElement?.closest('#settings')) $('settings').replaceChildren(...EDITABLE.map((s) => settingRow(config, s)))
     $('config').replaceChildren(...configRows(config))
     $('sources').replaceChildren(...(sources.length ? sources.map(sourceRow) : [el('tr', {}, el('td', { colspan: 7, class: 'muted' }, 'No sources found.'))]))
     $('runs').replaceChildren(...(runs.length ? runs.map(runRow) : [el('tr', {}, el('td', { colspan: 9, class: 'muted' }, 'No runs yet.'))]))
     $('updated').textContent = `updated ${new Date().toLocaleTimeString()}`
   } catch (e) {
-    if (e.status === 401) return askToken(token ? 'That token was not accepted.' : '')
+    if (e.status === 401) return askSignIn(token ? 'That token was not accepted.' : '')
     showError(`Could not load: ${e.message}`)
   }
 }
@@ -228,6 +286,26 @@ async function update(key, patch) {
     showError('')
   } catch (e) {
     showError(`Could not update ${key}: ${e.message}`)
+  }
+  load()
+}
+
+async function saveSetting(key, value) {
+  try {
+    await api('/v1/admin/settings', { method: 'PATCH', body: JSON.stringify({ [key]: value }) })
+    showError('')
+  } catch (e) {
+    showError(`Could not change ${key}: ${e.message}`)
+  }
+  load()
+}
+
+async function resetSetting(key) {
+  try {
+    await api(`/v1/admin/settings/${encodeURIComponent(key)}`, { method: 'DELETE' })
+    showError('')
+  } catch (e) {
+    showError(`Could not reset ${key}: ${e.message}`)
   }
   load()
 }
@@ -244,24 +322,49 @@ async function runNow(key, button) {
   setTimeout(load, 3000)
 }
 
-function askToken(message) {
+async function askSignIn(message) {
+  try {
+    me = await (await fetch('/admin/me', { credentials: 'same-origin' })).json()
+  } catch { /* keep the last answer */ }
+  const account = me.mode === 'account'
   $('app').hidden = true
   $('login').hidden = false
+  $('account-form').hidden = $('account-help').hidden = !account
+  $('token-form').hidden = $('token-help').hidden = account
   $('login-error').textContent = message
   $('login-error').hidden = !message
-  $('token').focus()
+  ;(account ? $('username') : $('token')).focus()
 }
 
-$('login-form').addEventListener('submit', (e) => {
+$('account-form').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const res = await fetch('/admin/login', {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: $('username').value.trim(), password: $('password').value }),
+  })
+  $('password').value = ''
+  if (res.ok) {
+    token = ''
+    localStorage.removeItem('scraperAdminToken')
+    return load()
+  }
+  const minutes = Math.ceil((parseInt(res.headers.get('Retry-After') || '600', 10)) / 60)
+  askSignIn(res.status === 429 ? `Too many failed sign-ins: try again in ${minutes} min.` : 'Wrong username or password.')
+})
+$('token-form').addEventListener('submit', (e) => {
   e.preventDefault()
   token = $('token').value.trim()
   localStorage.setItem('scraperAdminToken', token)
   load()
 })
-$('logout').addEventListener('click', () => {
+$('logout').addEventListener('click', async () => {
+  if (me.signed_in) {
+    await fetch('/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+    me = { ...me, signed_in: false, username: null }
+  }
   token = ''
   localStorage.removeItem('scraperAdminToken')
-  askToken('')
+  askSignIn('')
 })
 $('refresh').addEventListener('click', load)
 setInterval(() => { if (!$('app').hidden && !document.activeElement?.matches('input')) load() }, 15000)

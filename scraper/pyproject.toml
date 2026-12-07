@@ -18,6 +18,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
+# Postgres (the managed service: SCRAPER_DB=postgresql+psycopg://...). No armv7 wheels: the
+# Raspberry Pi stays on SQLite.
+postgres = ["psycopg[binary]>=3.2"]
+# AWS SDK for the serverless managed service (SSM settings, "run now" invoking the tick).
+# Only the Lambda image installs it.
+aws = ["boto3>=1.35"]
 
 [tool.uv.sources]
 careervault-jobparse = { path = "../packages/jobparse", editable = true }

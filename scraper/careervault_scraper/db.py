@@ -1,19 +1,32 @@
-"""Engine and sessions of the scraper's database (``SCRAPER_DB``)."""
+"""Engine and sessions of the scraper's database (``SCRAPER_DB``): SQLite, or Postgres for
+the managed service."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, event, inspect, text, update
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from careervault_scraper.config import get_settings
 from careervault_scraper.store import Base, Run
 
+SCHEMA_LOCK = 0x5C4A9E00
+"""Postgres advisory lock taken while the schema is created or updated: two Lambdas may
+start at once."""
 
-def make_engine(url: str) -> Engine:
-    engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
+NEW_COLUMNS = {
+    # Columns added after the first release: create_all doesn't add them to existing tables.
+    ("runs", "unfetched_count"): "INTEGER NOT NULL DEFAULT 0",
+    ("sources", "run_requested"): "BOOLEAN NOT NULL DEFAULT false",
+}
+
+
+def make_engine(url: str, *, null_pool: bool = False) -> Engine:
+    pool = {"poolclass": NullPool} if null_pool else {}
+    engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {}, **pool)
     if url.startswith("sqlite"):
 
         @event.listens_for(engine, "connect")
@@ -29,7 +42,8 @@ def make_engine(url: str) -> Engine:
 
 @lru_cache
 def get_engine() -> Engine:
-    return make_engine(get_settings().db)
+    settings = get_settings()
+    return make_engine(settings.db, null_pool=settings.db_null_pool)
 
 
 @lru_cache
@@ -37,17 +51,21 @@ def session_factory() -> sessionmaker[Session]:
     return sessionmaker(get_engine(), expire_on_commit=False)
 
 
-def init_db(engine: Engine | None = None) -> None:
-    """Create the schema, add columns newer than an existing database, and fail the runs a
-    restart interrupted (they would otherwise stay ``running`` forever)."""
+def init_db(engine: Engine | None = None, *, stale_after: timedelta | None = None) -> None:
+    """Create the schema, add columns newer than an existing database, and fail the runs
+    left ``running``. Without ``stale_after``, all of them: a restart interrupted them. With
+    it (Lambda, where another function may be scraping right now), those started longer ago."""
     engine = engine or get_engine()
-    Base.metadata.create_all(engine)
-    columns = {column["name"] for column in inspect(engine).get_columns("runs")}
     with engine.begin() as conn:
-        if "unfetched_count" not in columns:
-            conn.execute(text("ALTER TABLE runs ADD COLUMN unfetched_count INTEGER NOT NULL DEFAULT 0"))
-        conn.execute(
-            update(Run)
-            .where(Run.status == "running")
-            .values(status="failed", error="interrupted (the scraper restarted)", finished_at=datetime.now(UTC))
-        )
+        if conn.dialect.name == "postgresql":
+            conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SCHEMA_LOCK})
+        Base.metadata.create_all(conn)
+        inspector = inspect(conn)
+        for (table, column), ddl in NEW_COLUMNS.items():
+            if column not in {c["name"] for c in inspector.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+        now = datetime.now(UTC)
+        stale = update(Run).where(Run.status == "running")
+        if stale_after is not None:
+            stale = stale.where(Run.started_at < now - stale_after)
+        conn.execute(stale.values(status="failed", error="interrupted (the scraper stopped mid-run)", finished_at=now))

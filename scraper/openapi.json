@@ -96,6 +96,17 @@
             "title": "Jitter Ratio",
             "type": "number"
           },
+          "lambda_role": {
+            "title": "Lambda Role",
+            "type": "string"
+          },
+          "origins": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Origins",
+            "type": "object"
+          },
           "postings": {
             "title": "Postings",
             "type": "integer"
@@ -111,6 +122,17 @@
           "scheduler_enabled": {
             "title": "Scheduler Enabled",
             "type": "boolean"
+          },
+          "tick_period_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tick Period Seconds"
           },
           "tick_seconds": {
             "title": "Tick Seconds",
@@ -143,7 +165,10 @@
           "decision_model",
           "postings",
           "companies",
-          "pruned_through"
+          "pruned_through",
+          "origins",
+          "lambda_role",
+          "tick_period_seconds"
         ],
         "title": "ConfigOut",
         "type": "object"
@@ -531,6 +556,90 @@
         "title": "RunOut",
         "type": "object"
       },
+      "SettingsPatch": {
+        "additionalProperties": false,
+        "description": "``PATCH /v1/admin/settings``: the settings to change; ``null`` goes back to the\nenvironment's value.",
+        "properties": {
+          "allow_run_now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Run Now"
+          },
+          "chat_model": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][\\w.:/@-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Model"
+          },
+          "decision_model": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][\\w.:/@-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Model"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "maximum": 2592000.0,
+                "minimum": 900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "jitter_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jitter Ratio"
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          }
+        },
+        "title": "SettingsPatch",
+        "type": "object"
+      },
       "SourceOut": {
         "properties": {
           "enabled": {
@@ -856,6 +965,119 @@
           }
         },
         "summary": "Admin Runs"
+      }
+    },
+    "/v1/admin/settings": {
+      "patch": {
+        "description": "Override settings (``null``: back to the environment's value). A new default\ninterval re-plans the sources that use it.",
+        "operationId": "admin_update_settings_v1_admin_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Update Settings"
+      }
+    },
+    "/v1/admin/settings/{key}": {
+      "delete": {
+        "description": "Back to the environment's value.",
+        "operationId": "admin_reset_setting_v1_admin_settings__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Reset Setting"
       }
     },
     "/v1/admin/sources": {

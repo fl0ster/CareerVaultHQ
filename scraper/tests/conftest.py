@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import textwrap
 from pathlib import Path
 
@@ -7,12 +8,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from careervault_scraper import config, db
+from careervault_scraper.store import Base
+
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+"""Run the tests on this (emptied) Postgres database instead of a SQLite file per test."""
 
 
 @pytest.fixture(autouse=True)
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """A fresh database and an empty drop-in folder per test; no scheduler, no key."""
-    monkeypatch.setenv("SCRAPER_DB", f"sqlite:///{tmp_path / 'scraper.db'}")
+    monkeypatch.setenv("SCRAPER_DB", TEST_DATABASE_URL or f"sqlite:///{tmp_path / 'scraper.db'}")
     monkeypatch.setenv("SCRAPER_EXTRA_SOURCES_DIR", str(tmp_path / "sources"))
     monkeypatch.setenv("SCRAPER_SCHEDULER_ENABLED", "false")
     monkeypatch.setenv("SCRAPER_TOKEN", "")
@@ -21,8 +26,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     (tmp_path / "sources").mkdir()
     for cached in (config.get_settings, db.get_engine, db.session_factory):
         cached.cache_clear()
+    if TEST_DATABASE_URL:
+        Base.metadata.drop_all(db.get_engine())
     db.init_db()
     yield config.get_settings()
+    db.get_engine().dispose()
     for cached in (config.get_settings, db.get_engine, db.session_factory):
         cached.cache_clear()
 

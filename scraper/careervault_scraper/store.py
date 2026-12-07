@@ -8,6 +8,9 @@
 - ``companies``: hiring companies by their deterministic key (``company_key``).
 - ``llm_calls``: every OpenRouter call made for enrichment.
 - ``state``: small key/value facts (``pruned_through``).
+- ``admins``, ``admin_sessions``, ``login_failures``: the config page's accounts, which have
+  nothing to do with the app's (``careervault_scraper.admin_auth``).
+- ``settings_overrides``: settings changed on the config page (``careervault_scraper.overrides``).
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -61,6 +64,8 @@ class Source(Base):
     """Time between scrapes of this source; ``None`` uses ``SCRAPER_INTERVAL_SECONDS``."""
     next_scrape_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the scheduler runs the source next; ``None`` = plan it on the next tick."""
+    run_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """"Run now": scrape it on the next pass, even when disabled."""
 
     @property
     def health(self) -> str:
@@ -163,3 +168,43 @@ class State(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
+
+
+class Admin(Base):
+    """An account of the config page. Created and reset only from outside the web
+    (``admin_auth.reset_password``)."""
+
+    __tablename__ = "admins"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AdminSession(Base):
+    __tablename__ = "admin_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    """SHA-256 of the cookie's token: a leaked table signs nobody in."""
+    admin_id: Mapped[int] = mapped_column(ForeignKey("admins.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class LoginFailure(Base):
+    """Failed sign-ins per username in the current window, and the lock they led to."""
+
+    __tablename__ = "login_failures"
+
+    username: Mapped[str] = mapped_column(String(64), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    window_ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SettingOverride(Base):
+    __tablename__ = "settings_overrides"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
