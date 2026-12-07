@@ -11,3 +11,4 @@ def test_health() -> None:
     body = response.json()
     assert body["status"] == "ok"
     assert body["app"]
+    assert body["version"]

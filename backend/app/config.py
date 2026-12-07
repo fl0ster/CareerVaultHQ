@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "CareerVaultHQ"
+    # The release this build is (``X.Y.Z``); CI bakes it into the image (``APP_VERSION``).
+    # ``dev`` (a local build) or ``sha-*`` (an unreleased one) never sees updates.
+    app_version: str = "dev"
+    # Self-hosted only: ask GitHub (``update_repo``'s latest release) whether a newer version
+    # exists, to show "New version" in the menu. Off: no outbound call. Never in multitenant.
+    update_check: bool = True
+    update_repo: str = "fl0ster/careervaulthq"
     debug: bool = False
     host: str = "0.0.0.0"
     port: int = 8000

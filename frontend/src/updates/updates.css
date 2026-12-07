@@ -1,0 +1,125 @@
+.update-dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: 26px 26px 22px;
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 21px;
+  }
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
+  .update-versions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+}
+
+.update-steps {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding-left: 20px;
+
+  li > span {
+    display: block;
+    margin-bottom: 5px;
+  }
+}
+
+.update-command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--r-md, 10px);
+  background: var(--surface-2, var(--neutral-bg));
+  border: 1px solid var(--border);
+
+  code {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    padding: 0;
+    white-space: pre;
+    overflow-x: auto;
+  }
+}
+
+.update-dialog .update-note {
+  margin-top: 16px;
+  font-size: 12.5px;
+}
+
+.update-buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+/* The ribbon across the dashboard card's top-right corner: sun, because it is something new. */
+.update-ribbon-clip {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Keep the name and setup bar clear of the ribbon. */
+.profile-card:has(.update-ribbon) .profile-text {
+  padding-right: 18px;
+}
+
+button.update-ribbon {
+  position: absolute;
+  /* Centred ~40px in from the corner along the diagonal, so the whole label shows. */
+  top: 20px;
+  right: -27px;
+  width: 112px;
+  min-height: 0;
+  height: auto;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 0;
+  transform: rotate(45deg);
+  background: var(--sun);
+  color: var(--on-sun);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--sun-hover);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+/* The 52px tile of the collapsed rail: just the sun corner (wide screens only, as the rail). */
+@media (min-width: 901px) {
+  .shell.rail .sidebar .profile-card:has(.update-ribbon) .profile-text {
+    padding-right: 0;
+  }
+  .shell.rail .sidebar button.update-ribbon {
+    top: -9px;
+    right: -9px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    font-size: 0;
+  }
+}

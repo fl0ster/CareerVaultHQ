@@ -88,6 +88,53 @@ Always set `SCRAPER_TOKEN` when the service is reachable from outside, and put i
 HTTPS. Set a separate `SCRAPER_ADMIN_TOKEN` for its config page (`/`), because clients share
 `SCRAPER_TOKEN`. See `scraper/README.md` for all the settings.
 
+### Updating
+
+When a newer release is out, a "New version" ribbon appears on the dashboard card in the
+menu; click it for these steps. The server asks GitHub for the latest release every few
+hours. Set `UPDATE_CHECK=false` in `.env` to turn that off.
+
+```sh
+cd <the folder with docker-compose.yml>
+docker compose pull      # download the new images
+docker compose up -d     # restart on them; the data volume is kept, migrations run on start
+docker image prune -f    # optional: free the space of the old images
+```
+
+The image tags you can put in `IMAGE=`:
+
+| Tag | Follows |
+| --- | --- |
+| `latest` (default) | every release |
+| `1.2` | patch releases of 1.2 only |
+| `1.2.3` | that release, never moves |
+| `main`, `edge` | every merge to main, released or not |
+
+To update automatically, run [Watchtower](https://containrrr.dev/watchtower/) next to it,
+e.g. `docker run -d --name watchtower -v /var/run/docker.sock:/var/run/docker.sock containrrr/watchtower careervaulthq careervaulthq-worker careervaulthq-scheduler`.
+
+## Releases
+
+Every merge to `main` is a release. CI tags the next semantic version (`vX.Y.Z`), publishes a
+GitHub Release with generated notes, and pushes the images as `X.Y.Z`, `X.Y`, `X` (not for
+0.x) and `latest`. The merged PR's label picks the bump:
+
+| Label | Bump |
+| --- | --- |
+| `release:major` | breaking change: `1.4.2` to `2.0.0` |
+| `release:minor` | new feature: `1.4.2` to `1.5.0` |
+| `release:patch` or no label | fix: `1.4.2` to `1.4.3` |
+| `skip-release` | no release (images still go to `main` and `edge`) |
+
+The first release is `v0.1.0`. Create the labels once:
+
+```sh
+gh label create release:major --color B60205 --description "Next release bumps the major version"
+gh label create release:minor --color FBCA04 --description "Next release bumps the minor version"
+gh label create release:patch --color 0E8A16 --description "Next release bumps the patch version (the default)"
+gh label create skip-release  --color CCCCCC --description "Merging to main cuts no release"
+```
+
 ## Run it as a managed service (multi-tenant, Postgres)
 
 The self-hosted install above is a single user on SQLite, and stays that way. The same image

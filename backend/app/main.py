@@ -24,6 +24,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
+        version=settings.app_version,
         debug=settings.debug,
         lifespan=lifespan,
         docs_url=f"{settings.api_prefix}/docs",
