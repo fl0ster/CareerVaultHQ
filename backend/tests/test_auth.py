@@ -168,6 +168,18 @@ def test_managed_sign_in_is_rate_limited(managed, monkeypatch):
     assert limited.headers["Retry-After"] == "40"
 
 
+def test_managed_rate_limit_counts_the_ip_cloudfront_reports(guardrails, monkeypatch):
+    guardrails(client_ip_header="x-viewer-ip")  # the serverless service: every request comes from CloudFront
+    monkeypatch.setattr(rate_limit.time, "time", lambda: 1_000_040.0)
+    sign_up("alice")
+    browser = TestClient(app, base_url="https://testserver")
+    wrong = {"username": "alice", "password": "wrong horse"}
+    first, second = {"x-viewer-ip": "203.0.113.7"}, {"x-viewer-ip": "198.51.100.9"}
+    assert [browser.post("/api/auth/login", json=wrong, headers=first).status_code for _ in range(10)] == [401] * 10
+    assert browser.post("/api/auth/login", json=wrong, headers=first).status_code == 429
+    assert browser.post("/api/auth/login", json=wrong, headers=second).status_code == 401
+
+
 def test_self_hosted_sign_in_is_not_rate_limited(browser):
     browser.post("/api/auth/register", json=ADMIN)
     wrong = {"username": "admin", "password": "wrong horse"}

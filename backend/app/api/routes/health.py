@@ -1,10 +1,11 @@
 """Health checks, reachable without signing in.
 
 * ``GET /api/health``: the API process answers.
-* ``GET /api/health/ready``: it can also do its work. That means the database answers, Redis
-  answers, and at least one RQ worker is alive (a dead worker's registration expires within
-  minutes). It returns 503 otherwise. The managed service's uptime check polls it
-  (docs/managed-aws.md). Which check failed is logged, not returned.
+* ``GET /api/health/ready``: it can also do its work. That means the database answers and,
+  with RQ, Redis answers and at least one worker is alive (a dead worker's registration
+  expires within minutes). On the serverless backend there is no Redis and the worker is a
+  Lambda that SQS starts, so only the database is checked. It returns 503 otherwise. Which
+  check failed is logged, not returned.
 """
 
 import logging
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_session
-from app.queue import get_queue
+from app.queue import get_queue, is_serverless
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +55,17 @@ def ready(
     except Exception:
         log.exception("Readiness: the database does not answer")
         failed.append("database")
+    if not is_serverless(queue):
+        failed += _redis_and_worker(queue)
+    if failed:
+        log.warning("Not ready: %s", ", ".join(failed))
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return Readiness(status="unavailable")
+    return Readiness(status="ok")
+
+
+def _redis_and_worker(queue: Queue) -> list[str]:
+    failed = []
     try:
         queue.connection.ping()
         if not Worker.count(connection=queue.connection):
@@ -61,8 +73,4 @@ def ready(
     except Exception:
         log.exception("Readiness: Redis does not answer")
         failed.append("redis")
-    if failed:
-        log.warning("Not ready: %s", ", ".join(failed))
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return Readiness(status="unavailable")
-    return Readiness(status="ok")
+    return failed

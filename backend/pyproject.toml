@@ -30,6 +30,9 @@ postgres = ["psycopg[binary]>=3.2"]
 # Error reports to Sentry (the managed service; app.observability). Pure Python, but the Pi
 # has no use for it, so only the amd64/arm64 images install it.
 observability = ["sentry-sdk[fastapi,rq]>=3.0,<4"]
+# AWS SDK for the serverless managed service (SQS jobs, S3 files, SSM settings;
+# docs/managed-aws.md). Only the Lambda image installs it.
+aws = ["boto3>=1.35"]
 dev = [
     # uvicorn extras (uvloop, httptools, watchfiles) have no armv7 wheels, so they are dev-only
     "uvicorn[standard]>=0.30",

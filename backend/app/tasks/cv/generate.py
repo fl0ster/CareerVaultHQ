@@ -85,6 +85,7 @@ from app.services.openrouter import (
     Usage,
 )
 from app.services.work_journal import refresh_stale_journals
+from app.storage import get_storage
 from app.tasks.cv import prompts
 from app.tasks.cv.history import Role, build_coherent_history
 from app.tasks.cv.render import collect_technologies, load_template, render_cv
@@ -956,7 +957,8 @@ def generate_cv(generated_cv_id: int) -> dict[str, Any]:
         session.commit()
 
         try:
-            result = apply_overrides(session, cv) if cv.base_cv_id is not None else run_pipeline(session, cv)
+            with get_storage().publishing(cv_dir(get_settings(), cv.id)):  # S3 on the serverless worker
+                result = apply_overrides(session, cv) if cv.base_cv_id is not None else run_pipeline(session, cv)
         except Exception as exc:
             session.rollback()
             cv = session.get(GeneratedCV, generated_cv_id)

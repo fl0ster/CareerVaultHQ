@@ -3,6 +3,10 @@
 Returns the job currently being processed (from RQ's started-job registry) and the jobs
 still waiting in the queue, in the order the worker will pick them up. Meant for cheap
 polling by the UI, so only lightweight job metadata is returned (no results / HTML).
+
+On the serverless backend (``app.lambda_jobs``) every job runs in a Lambda of its own: the
+tenant's running and waiting jobs come from ``background_jobs``, and nobody waits in line
+behind other users (``ahead`` stays ``None``).
 """
 
 from __future__ import annotations
@@ -16,7 +20,7 @@ from rq.job import Job
 from rq.registry import StartedJobRegistry
 
 from app.config import get_settings
-from app.queue import get_queue
+from app.queue import get_queue, is_serverless
 from app.tenancy import DEFAULT_TENANT, current_tenant
 
 router = APIRouter()
@@ -90,8 +94,19 @@ def _own_ids(queue: Queue, job_ids: list[str], tenant: str) -> list[str]:
     return own
 
 
+def _serverless_status(queue, limit: int) -> QueueStatus:
+    started, queued = queue.started_jobs(), queue.queued_jobs()
+    return QueueStatus(
+        current=_to_out(started[0]) if started else None,
+        pending=[_to_out(job) for job in (started[1:] + queued)[:limit]],
+        pending_count=len(started[1:]) + len(queued),
+    )
+
+
 @router.get("", response_model=QueueStatus)
 def queue_status(queue: Annotated[Queue, Depends(get_queue)], limit: int = 50) -> QueueStatus:
+    if is_serverless(queue):
+        return _serverless_status(queue, limit)
     registry = StartedJobRegistry(queue=queue)
     started_ids, pending_ids = registry.get_job_ids(), queue.get_job_ids()
     ahead = None

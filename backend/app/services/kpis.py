@@ -1,8 +1,10 @@
 """The managed service's launch KPIs, counted from Pica's own tables. There are no
 third-party analytics and no tracking in the browser (docs/managed-aws.md)::
 
-    python -m app.services.kpis json     # a snapshot as CloudWatch metric data; the host pushes it hourly
-    python -m app.services.kpis report   # the same as text; the weekly e-mail digest
+    python -m app.services.kpis json     # a snapshot, {name: value}
+    python -m app.services.kpis report   # the same as text
+
+On the serverless deployment the admin Lambda answers ``{"action": "kpis"}`` with the report.
 
 Accounts, sign-ups and visits (``activity_days``) are global tables. Everything else is read
 as each tenant in turn, because row-level security hides every other tenant's rows.
@@ -16,7 +18,6 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 from rq import Queue
-from rq.registry import FailedJobRegistry
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -128,16 +129,12 @@ def _tenant_counts(session: Session, settings: Settings, now: datetime) -> dict[
     }
 
 
-def _queue(queue: Queue, now: datetime) -> dict[str, float]:
-    oldest = 0.0
-    if first := queue.get_jobs(0, 1):
-        enqueued = first[0].enqueued_at
-        if enqueued is not None:
-            oldest = max(0.0, (now - (enqueued if enqueued.tzinfo else enqueued.replace(tzinfo=UTC))).total_seconds())
+def _queue(stats: list[dict[str, float]]) -> dict[str, float]:
+    """The queue KPIs from ``app.queue.queue_stats``: one queue, or one per tenant (serverless)."""
     return {
-        "QueueDepth": float(queue.count),
-        "OldestQueuedJobSeconds": round(oldest, 1),
-        "FailedJobs": float(FailedJobRegistry(queue=queue).count),
+        "QueueDepth": sum(s["depth"] for s in stats),
+        "OldestQueuedJobSeconds": round(max((s["oldest_seconds"] for s in stats), default=0.0), 1),
+        "FailedJobs": sum(s["failed"] for s in stats),
     }
 
 
@@ -152,10 +149,18 @@ def snapshot(queue: Queue | None = None, settings: Settings | None = None, now: 
         dau, wau, mau, visits = _activity(session, today)
     signed_up = {t: c if c.tzinfo else c.replace(tzinfo=UTC) for t, c in signed_up.items()}
 
+    from app.queue import is_serverless, queue_stats
+
+    per_tenant_queue = queue is not None and is_serverless(queue)
     totals: dict[str, float] = {}
+    stats: list[dict[str, float]] = []
     for _, session in as_each_tenant(tenant_ids()):
         for key, value in _tenant_counts(session, settings, now).items():
             totals[key] = totals.get(key, 0.0) + value
+        if per_tenant_queue:  # background_jobs is tenant-scoped
+            stats.append(queue_stats(queue, now))
+    if queue is not None and not per_tenant_queue:
+        stats.append(queue_stats(queue, now))
 
     kpis: dict[str, float] = {
         "Accounts": accounts,
@@ -180,13 +185,8 @@ def snapshot(queue: Queue | None = None, settings: Settings | None = None, now: 
     if settings.max_tenants is not None:
         kpis["SignupSlotsLeft"] = max(0, settings.max_tenants - accounts)
     if queue is not None:
-        kpis.update(_queue(queue, now))
+        kpis.update(_queue(stats))
     return kpis
-
-
-def as_metric_data(kpis: dict[str, float]) -> list[dict]:
-    """``kpis`` as the ``--metric-data`` of ``aws cloudwatch put-metric-data``."""
-    return [{"MetricName": k.name, "Value": float(kpis[k.name]), "Unit": k.unit} for k in KPIS if k.name in kpis]
 
 
 def report(kpis: dict[str, float], now: datetime | None = None) -> str:
@@ -212,7 +212,7 @@ def main(argv: list[str]) -> int:
 
     init_db()
     kpis = snapshot(get_queue())
-    print(json.dumps(as_metric_data(kpis)) if argv == ["json"] else report(kpis))
+    print(json.dumps(kpis) if argv == ["json"] else report(kpis))
     return 0
 
 

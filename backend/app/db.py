@@ -17,6 +17,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.config import get_settings
 
@@ -27,14 +28,16 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_engine(database_url: str) -> Engine:
+def make_engine(database_url: str, *, null_pool: bool = False) -> Engine:
+    """``null_pool``: a connection per session, closed with it (``database_null_pool``)."""
     if database_url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
     elif database_url.startswith("postgresql"):
         connect_args = {"options": "-c timezone=UTC"}  # timestamps come back in UTC, as on SQLite
     else:
         connect_args = {}
-    engine = create_engine(database_url, connect_args=connect_args)
+    pool = {"poolclass": NullPool} if null_pool else {}
+    engine = create_engine(database_url, connect_args=connect_args, **pool)
     if database_url.startswith("sqlite"):
 
         @event.listens_for(engine, "connect")
@@ -49,7 +52,8 @@ def make_engine(database_url: str) -> Engine:
 
 @lru_cache
 def get_engine() -> Engine:
-    return make_engine(get_settings().database_url)
+    settings = get_settings()
+    return make_engine(settings.database_url, null_pool=settings.database_null_pool)
 
 
 def init_db(engine: Engine | None = None) -> None:

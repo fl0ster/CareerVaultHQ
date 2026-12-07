@@ -5,13 +5,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fakeredis import FakeStrictRedis
 from sqlalchemy import select
 
 from app import models
 from app.models import ActivityDay, User
 from app.scheduler import scheduler, visit
-from app.services import activity
+from app.services import activity, marks
 from app.tenancy import tenant_context
 from tests.conftest import as_tenant, ensure_source, sign_up
 
@@ -30,7 +29,7 @@ def tenant(alice, db_session):
 
 def _not_due(fake_queue, tenant, task, seconds=600):
     with tenant_context(tenant):
-        fake_queue.connection.set(visit.visit_key(task), 1, ex=seconds)
+        assert marks.claim(visit.visit_key(task), seconds)
 
 
 def _score(session, *, probability, created_at=None, **fields):
@@ -134,19 +133,19 @@ def test_todays_summary(guardrails, alice, tenant, db_session):
 
 
 def test_visits_are_counted_in_sessions(engine, db_session):
-    redis = FakeStrictRedis()
     day = datetime(2026, 5, 4, 10, tzinfo=UTC)
     db_session.add(models.Tenant(id="t1"))
     db_session.commit()
     with tenant_context("t1"):
-        assert activity.record_visit(db_session, redis, day)
-        assert not activity.record_visit(db_session, redis, day + timedelta(minutes=5))
-        redis.delete(visit.visit_key("session"))  # 30 minutes without a visit
-        assert activity.record_visit(db_session, redis, day + timedelta(hours=2))
-        assert not activity.record_visit(db_session, redis, day + timedelta(days=1))  # past midnight, same session
+        assert activity.record_visit(db_session, day)
+        assert not activity.record_visit(db_session, day + timedelta(minutes=5))
+        assert not activity.record_visit(db_session, day + timedelta(minutes=30))  # 25 minutes after the last
+        assert activity.record_visit(db_session, day + timedelta(hours=2))  # over 30 minutes without a visit
+        assert activity.record_visit(db_session, day.replace(hour=23, minute=50))
+        assert not activity.record_visit(db_session, day.replace(hour=23, minute=50) + timedelta(minutes=20))
     db_session.expire_all()
     rows = db_session.execute(select(ActivityDay.day, ActivityDay.sessions).order_by(ActivityDay.day)).all()
-    assert rows == [(day.date(), 2), (day.date() + timedelta(days=1), 0)]
+    assert rows == [(day.date(), 3), (day.date() + timedelta(days=1), 0)]  # past midnight, same session
 
 
 def test_the_scheduler_does_not_run_in_the_managed_service(monkeypatch):

@@ -6,12 +6,14 @@ The function runs inside the RQ worker process, never in the web server.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
 from app.config import get_settings
+from app.storage import get_storage
 
 LOG_TAIL_CHARS = 4000
 
@@ -27,6 +29,16 @@ def _log_tail(log_file: Path) -> str:
     return text[-LOG_TAIL_CHARS:]
 
 
+SECRET_ENV = re.compile(r"^(AWS_|OPENROUTER_|SENTRY_|SCRAPER_TOKEN$|DATABASE_URL$|.*(PASSWORD|SECRET|TOKEN)$)")
+"""Environment variables TeX never sees: credentials and the app's secrets."""
+
+
+def _tex_env(out_path: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not SECRET_ENV.match(k)}
+    # Keep TeX from reading/writing outside the job folder (TeX Live "paranoid" mode).
+    return {**env, "openin_any": "p", "openout_any": "p", "TEXMFOUTPUT": str(out_path)}
+
+
 def compile_latex(
     tex_path: str,
     *,
@@ -34,13 +46,20 @@ def compile_latex(
     passes: int | None = None,
     timeout: int | None = None,
     compiler: str | None = None,
+    stored: bool = False,
 ) -> dict[str, Any]:
-    """Compile ``tex_path`` and return where the PDF landed.
+    """Compile ``tex_path`` and return where the PDF landed. ``stored``: an uploaded document
+    kept in ``app.storage`` (``POST /api/latex/compile``), fetched first, with the output
+    published there.
 
     Returns ``{"pdf": <abs path>, "log": <abs path>, "log_tail": str, "passes": int}``.
     Raises :class:`LatexCompileError` (with the log tail in the message) on failure so
     RQ marks the job as failed and the API can surface the reason.
     """
+    if stored:
+        storage = get_storage()
+        with storage.fetched(Path(tex_path)), storage.publishing(Path(out_dir or Path(tex_path).parent)):
+            return compile_latex(tex_path, out_dir=out_dir, passes=passes, timeout=timeout, compiler=compiler)
     settings = get_settings()
     passes = passes or settings.latex_passes
     timeout = timeout or settings.latex_timeout
@@ -69,8 +88,7 @@ def compile_latex(
         f"-jobname={jobname}",
         source.name,
     ]
-    # Keep TeX from reading/writing outside the job folder (TeX Live "paranoid" mode).
-    env = {**os.environ, "openin_any": "p", "openout_any": "p", "TEXMFOUTPUT": str(out_path)}
+    env = _tex_env(out_path)
 
     for i in range(1, passes + 1):
         try:

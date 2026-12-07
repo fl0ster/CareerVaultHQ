@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from redis import Redis
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
@@ -17,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.models import ActivityDay, JobEvaluation, JobParseResult, utcnow
 from app.scheduler.visit import next_feed_sync_in, visit_key
-from app.services import llm_budget
+from app.services import llm_budget, marks
 from app.tasks.evaluate.evaluate import scored_today
 from app.tenancy import current_tenant
 
@@ -29,15 +28,16 @@ def _midnight(now: datetime) -> datetime:
     return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def record_visit(session: Session, redis: Redis, now: datetime | None = None) -> bool:
+def record_visit(session: Session, now: datetime | None = None) -> bool:
     """Count the visit in today's ``activity_days`` row. Returns whether it started a
-    session. The database is only written on a new session or a new day."""
-    today = (now or utcnow()).astimezone(UTC).date()
+    session. ``activity_days`` is only written on a new session or a new day."""
+    now = now or utcnow()
+    today = now.astimezone(UTC).date()
     session_key = visit_key("session")
-    new_session = bool(redis.set(session_key, 1, nx=True, ex=SESSION_GAP_SECONDS))
+    new_session = marks.claim(session_key, SESSION_GAP_SECONDS, now)
     if not new_session:
-        redis.expire(session_key, SESSION_GAP_SECONDS)
-    new_day = bool(redis.set(visit_key("day", today.isoformat()), 1, nx=True, ex=26 * 3600))
+        marks.extend(session_key, SESSION_GAP_SECONDS, now)
+    new_day = marks.claim(visit_key("day", today.isoformat()), 26 * 3600, now)
     if new_session or new_day:
         _add_sessions(session, today, 1 if new_session else 0)
     return new_session
@@ -70,7 +70,7 @@ class Today:
     """Why nothing more gets scored today, or ``None``."""
 
 
-def today(session: Session, redis: Redis, settings: Settings, now: datetime | None = None) -> Today:
+def today(session: Session, settings: Settings, now: datetime | None = None) -> Today:
     now = now or utcnow()
     midnight = _midnight(now)
     found = session.scalar(select(func.count(JobParseResult.id)).where(JobParseResult.parsed_at >= midnight)) or 0
@@ -91,7 +91,7 @@ def today(session: Session, redis: Redis, settings: Settings, now: datetime | No
     resting = allowance.blocked
     if resting is None and cap is not None and scored >= cap:
         resting = f"Today's {cap} jobs are scored. More tomorrow."
-    wait = next_feed_sync_in(redis)
+    wait = next_feed_sync_in()
     return Today(
         found=found,
         scored=scored,

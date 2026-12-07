@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
@@ -55,6 +56,33 @@ class Settings(BaseSettings):
     evaluation_daily_cap: int | None = None
     # ... only among jobs parsed within this many days (unset: 7, as self-hosted).
     evaluation_max_age_days: int | None = None
+
+    # --- Serverless (AWS Lambda, docs/managed-aws.md) ---
+    # All empty or off by default: a self-hosted install and docker compose never use them.
+    # Which Lambda this process is: "api" (behind CloudFront), "worker" (runs the jobs SQS
+    # delivers), "admin" (migrations and operator actions); empty when not on Lambda. The
+    # worker and admin get ``POST /_lambda/event`` (app.api.routes.lambda_events).
+    lambda_role: str = ""
+    # SQS queue the background jobs go to instead of RQ (app.lambda_jobs); set: no Redis.
+    job_queue_url: str = ""
+    # A job may run this long (seconds), whatever its own timeout: the worker Lambda stops at 900.
+    worker_time_budget_seconds: int = 840
+    # S3 bucket for CVs, LaTeX and CV imports, instead of the local folders (app.storage) ...
+    storage_bucket: str = ""
+    # ... reached only through this role, assumed per tenant (it can read its own files only).
+    files_role_arn: str = ""
+    # Open a database connection per session instead of pooling them, so that an idle Lambda
+    # holds none and Aurora can pause.
+    database_null_pool: bool = False
+    # Bring the database to the latest migration at startup. Off on Lambda: the admin
+    # function's "migrate" action runs them, once per deploy.
+    run_migrations_on_start: bool = True
+    # Requests must carry this value in ``x-origin-verify`` (CloudFront adds it), so the Lambda
+    # URL can't be called around CloudFront. Empty: not checked.
+    origin_verify: str = ""
+    # Header holding the client's IP, set by the proxy in front (CloudFront: ``x-viewer-ip``).
+    # Empty: the connection's address. Used by the rate limits.
+    client_ip_header: str = ""
 
     # --- Observability (app.observability) ---
     # Sentry DSN for error reports (empty: off). Needs the ``observability`` extra.
@@ -195,4 +223,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    if os.environ.get("PICA_SSM_PATH"):  # a Lambda of the serverless managed service
+        from app import aws_env
+
+        aws_env.load()
     return Settings()

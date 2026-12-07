@@ -94,8 +94,6 @@ def test_the_kpi_snapshot(managed, db_session):
     assert snapshot["TenantsOutOfAllowance"] == 1
     assert snapshot["QueueDepth"] == 1 and snapshot["FailedJobs"] == 0
 
-    metrics = kpis.as_metric_data(snapshot)
-    assert {"MetricName": "Accounts", "Value": 3.0, "Unit": "Count"} in metrics
-    assert json.dumps(metrics)
+    assert json.loads(json.dumps(snapshot))["Accounts"] == 3
     assert "Week-1 retention (sign-ups 7-13 days ago)" in kpis.report(snapshot, NOW)
     assert "SignupSlotsLeft" not in kpis.snapshot(None, Settings(cors_origins=[], multitenant=True), NOW)

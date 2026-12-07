@@ -1,3 +1,4 @@
+import hmac
 import logging
 from contextlib import asynccontextmanager
 
@@ -16,7 +17,8 @@ from app.spa import mount_spa
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
+    if get_settings().run_migrations_on_start:  # on Lambda, the admin function migrates
+        init_db()
     # Fail at startup, not on the first LLM call, when the model override file is invalid.
     load_model_overrides(get_settings().openrouter_models_file)
     yield
@@ -28,6 +30,19 @@ async def _openrouter_error(request: Request, exc: Exception) -> JSONResponse:
     allowance is used up, 502 otherwise (``OpenRouterError.http_status``)."""
     status_code = exc.http_status if isinstance(exc, OpenRouterError) else 502
     return JSONResponse({"detail": str(exc)}, status_code=status_code)
+
+
+def _require_origin_header(app: FastAPI, secret: str, health_path: str) -> None:
+    """Refuse requests that didn't come through CloudFront, which adds ``x-origin-verify``
+    (the Lambda's own URL is public). The health checks stay open."""
+
+    @app.middleware("http")
+    async def origin_verify(request: Request, call_next):
+        if not request.url.path.startswith(health_path) and not hmac.compare_digest(
+            request.headers.get("x-origin-verify", ""), secret
+        ):
+            return JSONResponse({"detail": "forbidden"}, status_code=403)
+        return await call_next(request)
 
 
 def create_app() -> FastAPI:
@@ -57,8 +72,15 @@ def create_app() -> FastAPI:
             allow_headers=["*"],
         )
 
+    if settings.origin_verify:
+        _require_origin_header(app, settings.origin_verify, f"{settings.api_prefix}/health")
+
     app.add_exception_handler(OpenRouterError, _openrouter_error)
     app.include_router(api_router, prefix=settings.api_prefix)
+    if settings.lambda_role in ("worker", "admin"):
+        from app.api.routes import lambda_events
+
+        app.include_router(lambda_events.router)
 
     # Must be registered last so API routes take precedence.
     mount_spa(app, settings.frontend_dist, settings.api_prefix)

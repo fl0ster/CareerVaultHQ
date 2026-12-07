@@ -582,6 +582,10 @@ def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
         return {"candidate_profile_id": profile.id, **counts}
 
 
+DEADLINE_MARGIN_SECONDS = 60
+"""On the serverless worker, no new job is scored with less time than this left."""
+
+
 def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobParseResult]) -> dict[str, Any]:
     """Score ``pending`` one by one, committing each ``JobEvaluation`` on its own.
 
@@ -602,7 +606,11 @@ def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobPars
     retried after a backoff (see ``_record_failure``). A missing or refused API key aborts the
     whole run. When the tenant's AI allowance runs out the run stops where it is, with the
     reason in ``paused``: the remaining jobs stay pending, and nothing is recorded as failed.
+    On the serverless worker the run also stops a minute before its time is up (``paused``
+    says so); the next visit's catch-up scores the rest.
     """
+    from app.lambda_jobs import deadline_left
+
     log.info("Evaluating %d parsed job(s) against candidate profile %d", len(pending), profile.id)
     service = OpenRouterService(session)
     prefs = candidate_preferences(session)
@@ -612,6 +620,11 @@ def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobPars
     skipped = 0
     paused = None
     for parsed in pending:
+        left = deadline_left()
+        if left is not None and left < DEADLINE_MARGIN_SECONDS:
+            paused = "out of time for this run: the rest is scored on the next one"
+            log.info("Stopped scoring: %s", paused)
+            break
         try:
             evaluation = evaluate_one(service, profile, parsed, prefs)
         except LlmAllowanceExceeded as exc:

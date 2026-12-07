@@ -31,6 +31,7 @@ from rq.job import Job
 
 from app.config import Settings, get_settings
 from app.queue import fetch_tenant_job, get_queue
+from app.storage import get_storage
 from app.tasks.cv_import import CvImportResult, import_cv
 
 log = logging.getLogger(__name__)
@@ -101,7 +102,9 @@ def start_import(
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "the file is not a PDF")
 
     path = _store(data, settings.cv_import_upload_root)
+    storage = get_storage(settings)
     try:
+        storage.push(path)
         job = queue.enqueue(
             import_cv,
             str(path),
@@ -114,6 +117,8 @@ def start_import(
         )
     except Exception as exc:
         log.exception("Could not enqueue the CV import")
+        with contextlib.suppress(Exception):
+            storage.remove(path)
         with contextlib.suppress(OSError):
             path.unlink(missing_ok=True)
             path.parent.rmdir()

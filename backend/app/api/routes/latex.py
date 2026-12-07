@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from rq import Queue
 from rq.exceptions import NoSuchJobError
@@ -29,6 +29,7 @@ from rq.job import Job
 
 from app.config import Settings, get_settings
 from app.queue import fetch_tenant_job, get_queue
+from app.storage import get_storage
 from app.tasks.latex import compile_latex
 
 router = APIRouter()
@@ -168,11 +169,13 @@ async def compile_tex(
     source = await _store_upload(file, root, settings.latex_max_upload_bytes)
     relative = str(source.relative_to(root))
     out_dir = _latex_jobs_root(settings) / source.parent.name
+    get_storage(settings).push(source)
 
     job = queue.enqueue(
         compile_latex,
         str(source),
         out_dir=str(out_dir),
+        stored=True,
         job_id=uuid.uuid4().hex,
         job_timeout=settings.latex_timeout + 30,
         result_ttl=settings.job_result_ttl,
@@ -233,7 +236,7 @@ def job_pdf(
     job_id: str,
     settings: Annotated[Settings, Depends(get_settings)],
     queue: Annotated[Queue, Depends(get_queue)],
-) -> FileResponse:
+) -> Response:
     """Download the generated PDF (``409`` while the job is still running)."""
     job = _fetch_job(job_id, queue)
     job_status = job.get_status(refresh=False)
@@ -244,6 +247,6 @@ def job_pdf(
 
     result = job.return_value() or {}
     pdf = Path(result.get("pdf", "")).resolve()
-    if not pdf.is_relative_to(_latex_jobs_root(settings)) or not pdf.is_file():
+    if not pdf.is_relative_to(_latex_jobs_root(settings)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pdf not found on disk")
-    return FileResponse(pdf, media_type="application/pdf", filename=pdf.name)
+    return get_storage(settings).response(pdf, "application/pdf", pdf.name)

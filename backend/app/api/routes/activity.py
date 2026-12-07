@@ -49,8 +49,8 @@ def _managed(settings: Annotated[Settings, Depends(get_settings)]) -> Settings:
     return settings
 
 
-def _summary(session: Session, queue: Queue, settings: Settings, started: list[str]) -> ActivitySummary:
-    today = activity.today(session, queue.connection, settings)
+def _summary(session: Session, settings: Settings, started: list[str]) -> ActivitySummary:
+    today = activity.today(session, settings)
     return ActivitySummary(
         started=started,
         found_today=today.found,
@@ -69,15 +69,14 @@ def visit(
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(_managed)],
 ) -> ActivitySummary:
-    activity.record_visit(session, queue.connection)
+    activity.record_visit(session)
     started = run_due(session, queue, settings)
-    return _summary(session, queue, settings, started)
+    return _summary(session, settings, started)
 
 
 @router.get("", response_model=ActivitySummary)
 def summary(
     session: Annotated[Session, Depends(get_session)],
-    queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(_managed)],
 ) -> ActivitySummary:
-    return _summary(session, queue, settings, [])
+    return _summary(session, settings, [])

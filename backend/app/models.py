@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -60,6 +61,47 @@ class ActivityDay(Base):
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True, index=True)
     sessions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class Mark(Base):
+    """A key that expires, with a counter: the managed service's throttles and rate limits
+    (``app.services.marks``), which self-hosted keeps in Redis. Not tenant-scoped: the keys
+    carry the tenant where they need one, and hold no personal content."""
+
+    __tablename__ = "marks"
+
+    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class BackgroundJob(TenantMixin, Base):
+    """A background job of the serverless managed service (``app.lambda_jobs``): the
+    database's stand-in for an RQ job, where there is no Redis. SQS carries only its id to the
+    worker Lambda. Self-hosted never writes it."""
+
+    __tablename__ = "background_jobs"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    func: Mapped[str] = mapped_column(String(255))
+    """Dotted path of the function, as RQ's ``func_name``."""
+    payload: Mapped[bytes] = mapped_column(LargeBinary)
+    """The pickled ``(args, kwargs)``, as RQ stores them."""
+    description: Mapped[str] = mapped_column(Text, default="")
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    """An ``rq.job.JobStatus`` value: queued, started, finished or failed."""
+    timeout: Mapped[int] = mapped_column(Integer)
+    result_ttl: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    failure_ttl: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enqueued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    result: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    """The pickled return value of a finished job."""
+    exc_string: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    """When the outcome is forgotten (``result_ttl`` / ``failure_ttl``); ``None``: kept."""
 
 
 class User(Base):

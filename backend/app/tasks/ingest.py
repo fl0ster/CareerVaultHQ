@@ -27,7 +27,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from careervault_jobparse.text.company import COMPANY_KEY_VERSION
-from rq import get_current_job
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -158,8 +157,9 @@ def _check_company_keys(client: ScraperClient) -> None:
 
 
 def _current_rq_job_id() -> str | None:
-    job = get_current_job()
-    return job.id if job is not None else None
+    from app.queue import current_job_id
+
+    return current_job_id()
 
 
 def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:

@@ -24,19 +24,19 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from rq import Queue
 from rq.exceptions import NoSuchJobError
-from rq.job import Job as RqJob
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import Application, CandidateDetails, Company, GeneratedCV, Job, JobParseResult, WorkHistoryEntry
-from app.queue import get_queue
+from app.queue import fetch_tenant_job, get_queue
 from app.services.applications import TAILOR_FAILED, TAILOR_QUEUED, store_tailored
+from app.storage import get_storage
 from app.tasks.cv import generate_cv
 from app.tasks.cv.generate import TAILOR_TIMEOUT, CvGenerationError, check_details, tailor_moved_role
 
@@ -209,10 +209,10 @@ def reconcile_cv(session: Session, queue: Queue, cv: GeneratedCV) -> None:
     if cv.status not in (GeneratedCV.STATUS_QUEUED, GeneratedCV.STATUS_RUNNING) or not cv.rq_job_id:
         return
     try:
-        rq_job = RqJob.fetch(cv.rq_job_id, connection=queue.connection)
+        rq_job = fetch_tenant_job(cv.rq_job_id, queue)
     except NoSuchJobError:
         return
-    except Exception:  # Redis unreachable: show what the database knows
+    except Exception:  # the queue unreachable: show what the database knows
         log.debug("Could not fetch RQ job %s", cv.rq_job_id, exc_info=True)
         return
     if rq_job.get_status(refresh=False) == "failed":
@@ -285,7 +285,7 @@ def _file_or_409(settings: Settings, cv: GeneratedCV, path: str | None) -> Path:
     if cv.status != GeneratedCV.STATUS_FINISHED or not path:
         raise HTTPException(status.HTTP_409_CONFLICT, f"generation is {cv.status}")
     file = Path(path).resolve()
-    if not file.is_relative_to(settings.cv_root.resolve()) or not file.is_file():
+    if not file.is_relative_to(settings.cv_root.resolve()):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found on disk")
     return file
 
@@ -350,10 +350,10 @@ def reconcile_tailoring(session: Session, queue: Queue, application: Application
             if (made or {}).get("status") != TAILOR_QUEUED or not made.get("rq_job_id"):
                 continue
             try:
-                rq_job = RqJob.fetch(made["rq_job_id"], connection=queue.connection)
+                rq_job = fetch_tenant_job(made["rq_job_id"], queue)
             except NoSuchJobError:
                 continue
-            except Exception:  # Redis unreachable: show what the database knows
+            except Exception:  # the queue unreachable: show what the database knows
                 log.debug("Could not fetch RQ job %s", made["rq_job_id"], exc_info=True)
                 return
             if rq_job.get_status(refresh=False) == "failed":
@@ -488,11 +488,11 @@ def get_pdf(
     cv_id: int,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> FileResponse:
+) -> Response:
     """Download the PDF (``409`` while the generation is still running or has failed)."""
     cv = _get_or_404(session, cv_id)
     pdf = _file_or_409(settings, cv, cv.pdf_path)
-    return FileResponse(pdf, media_type="application/pdf", filename=_download_name(session, cv, ".pdf"))
+    return get_storage(settings).response(pdf, "application/pdf", _download_name(session, cv, ".pdf"))
 
 
 @router.get("/{cv_id}/tex", name="generated_cv_tex")
@@ -500,11 +500,11 @@ def get_tex(
     cv_id: int,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> FileResponse:
+) -> Response:
     """Download the LaTeX source the PDF was built from."""
     cv = _get_or_404(session, cv_id)
     tex = _file_or_409(settings, cv, cv.tex_path)
-    return FileResponse(tex, media_type="application/x-tex", filename=_download_name(session, cv, ".tex"))
+    return get_storage(settings).response(tex, "application/x-tex", _download_name(session, cv, ".tex"))
 
 
 @router.get("/{cv_id}/pipeline", response_model=dict[str, Any])

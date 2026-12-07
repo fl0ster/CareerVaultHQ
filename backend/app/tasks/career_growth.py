@@ -26,13 +26,13 @@ from typing import Any
 
 from rq import Queue
 from rq.exceptions import NoSuchJobError
-from rq.job import Job as RqJob
 from sqlalchemy.orm import Session
 
 from app import llm_calls
 from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import Application
+from app.queue import fetch_tenant_job
 from app.services.applications import OFFER_STATUS
 from app.services.candidate_profile import _work_history_payload, work_history_id
 from app.services.openrouter import OpenRouterError, OpenRouterService
@@ -267,10 +267,10 @@ def reconcile_career_growth(session: Session, queue: Queue, application: Applica
     if assessment.get("status") != QUEUED or not assessment.get("rq_job_id"):
         return
     try:
-        rq_job = RqJob.fetch(assessment["rq_job_id"], connection=queue.connection)
+        rq_job = fetch_tenant_job(assessment["rq_job_id"], queue)
     except NoSuchJobError:
         return
-    except Exception:  # Redis unreachable: show what the database knows
+    except Exception:  # the queue unreachable: show what the database knows
         log.debug("Could not fetch RQ job %s", assessment["rq_job_id"], exc_info=True)
         return
     if rq_job.get_status(refresh=False) == "failed":

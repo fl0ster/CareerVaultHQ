@@ -16,6 +16,7 @@ from typing import Any
 from app.config import get_settings
 from app.db import session_factory
 from app.services.openrouter import OpenRouterService
+from app.storage import get_storage
 from app.tasks.cv_import.extract import CvImportError, CvImportResult, extract_cv, extract_pdf
 
 log = logging.getLogger(__name__)
@@ -36,16 +37,20 @@ def import_cv(path: str) -> dict[str, Any]:
     to the user) or ``OpenRouterError`` so RQ marks the job failed."""
     settings = get_settings()
     pdf_path = Path(path)
+    storage = get_storage(settings)
     try:
-        pdf = extract_pdf(
-            pdf_path,
-            max_pages=settings.cv_import_max_pages,
-            max_chars=settings.cv_import_max_chars,
-            min_chars=settings.cv_import_min_text_chars,
-        )
+        with storage.fetched(pdf_path):
+            pdf = extract_pdf(
+                pdf_path,
+                max_pages=settings.cv_import_max_pages,
+                max_chars=settings.cv_import_max_chars,
+                min_chars=settings.cv_import_min_text_chars,
+            )
         with session_factory()() as session:
             result = extract_cv(OpenRouterService(session, settings), pdf, settings)
     finally:
         _remove_upload(pdf_path)
+        with contextlib.suppress(Exception):
+            storage.remove(pdf_path)
     log.info("Imported CV: %d positions, %d warnings", len(result.work_history), len(result.warnings))
     return result.model_dump(mode="json")
