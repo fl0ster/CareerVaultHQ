@@ -574,17 +574,37 @@ a.stat-tile:focus-visible {
 
 .quick-log-entry {
   display: flex;
+  align-items: center;
   gap: 8px;
 
   input {
     flex: 1;
     min-width: 0;
   }
-  button {
+  .quick-log-day {
+    flex: none;
+  }
+  > button {
     flex: none;
     display: inline-flex;
     align-items: center;
     gap: 6px;
+  }
+}
+
+/* Narrow: the text box gets its own line; the day toggle and a wide Log it share the next. */
+@media (max-width: 640px) {
+  .quick-log-entry {
+    flex-wrap: wrap;
+
+    input {
+      order: -1;
+      flex-basis: 100%;
+    }
+    > button {
+      flex: 1;
+      justify-content: center;
+    }
   }
 }
 
