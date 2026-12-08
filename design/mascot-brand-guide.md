@@ -39,7 +39,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 |---|---|---|
 | Full bird (rig) | `frontend/src/mascot/rig/magpie.json`, `.atlas` and `.png` | Spine 4.2 cutout rig, animated |
 | Head mark | `frontend/src/mascot/rig/magpie-mark.png` | static PNG, round head plus beak |
-| Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | head on a sun disc |
+| Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: head on a full-bleed sun square |
 | Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
 | Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
 | Setup wizard scenes | `frontend/src/onboarding/art/{password,cv,details,career}.webp` | still scenes, transparent, 640px; originals in `design/mascot/source/scenes/` |
@@ -62,7 +62,7 @@ The head means **"something is here for you"**. It is static and never animated 
 
 | Use | Size | Background |
 |---|---|---|
-| Favicon / touch icon | 16, 32, 64, 180 | sun disc (baked in) |
+| Favicon / touch icon | 16, 32, 64, 180 | blue square / full-bleed sun (baked in) |
 | Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
 | "Jobs to review" stat tile | 30px | sun tile, top-right corner |
 | Inline empty state | 20px | 28px `stage` disc |
@@ -110,7 +110,7 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
   - `--stage-danger`: error.
   
   In Sunset, `--stage` is a brighter periwinkle, which is what keeps the black bird readable on the dark ink-violet UI.
-- The **head mark** stands on `--sun` (pills, tile, favicon) or on a small `--stage` disc (inline empty state).
+- The **head mark** stands on `--sun` (pills, tile, home-screen icon), on `--accent` in the browser favicon, or on a small `--stage` disc (inline empty state).
 
 **Forbidden:**
 - The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage. Black on ink violet disappears.
