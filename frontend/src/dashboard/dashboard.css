@@ -419,9 +419,9 @@ a.stat-tile:focus-visible {
 .quick-log-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 4px 16px;
+  gap: 10px 20px;
 }
 
 .quick-log-who {
@@ -449,12 +449,12 @@ a.stat-tile:focus-visible {
   color: var(--text);
 }
 
+/* The week dots sit right beside the Today / Yesterday switch, on the title's line when it fits. */
 .quick-log-when {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px 20px;
+  gap: 8px 14px;
 }
 
 /* The last seven days: a feather dot per logged day, a ring on the day being logged. */

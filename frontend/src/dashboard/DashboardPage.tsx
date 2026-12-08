@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { type ComponentType, Fragment } from 'react'
 import './dashboard.css'
 import type { DashboardStats } from './api.ts'
 import { useDashboardStats } from './useDashboardStats.ts'
@@ -36,10 +36,12 @@ export default function DashboardPage() {
   }
   return (
     <div className="dashboard">
-      {/* Loads its own data and shows only while a position is held. */}
-      <WorkJournalWidget />
       {WIDGETS.map(({ id, Component }) => (
-        <Component key={id} stats={stats} />
+        <Fragment key={id}>
+          <Component stats={stats} />
+          {/* Under the headline tiles; loads its own data and shows only while a position is held. */}
+          {id === 'stats' && <WorkJournalWidget />}
+        </Fragment>
       ))}
     </div>
   )
