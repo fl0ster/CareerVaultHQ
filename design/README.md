@@ -5,7 +5,7 @@ This folder holds brand and design sources that aren't code. The app's design sy
 | Path | What |
 |---|---|
 | [`mascot-brand-guide.md`](mascot-brand-guide.md) | **The magpie:** character, palette, usage levels, sizes, backgrounds, moods and motion, do's and don'ts, and how to rebuild it |
-| [`mascot-realistic-brand-guide.md`](mascot-realistic-brand-guide.md) | **The golden-hour magpie:** the detailed, painterly bird for the website and marketing art, its forest world and palette, brand colour over art, formats, and a prompt kit for generating matching art |
+| [`mascot-realistic-brand-guide.md`](mascot-realistic-brand-guide.md) | **The golden-hour magpie:** the whimsical, stylized painted bird for the website and marketing art, its forest world and palette, brand colour over art, formats, and a prompt kit for generating matching art |
 | `mascot/realistic/` | The generated reference set (hero, CV, night key, portrait) and approved masters for the golden-hour magpie |
 | `mascot/prompts.md` | Every image-model prompt behind the mascot, round by round |
 | `mascot/concepts/` | All generated concepts (rounds A–D) and the user's reference image. **D1** was chosen |

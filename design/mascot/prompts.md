@@ -122,13 +122,33 @@ A first try with `openai/gpt-image-2.6-sunburst` ignored the chroma-green backgr
 
 ## Golden-hour (marketing) reference set (`realistic/`)
 
-These were generated on 2026-12-08 to test the prompt kit in `mascot-realistic-brand-guide.md` §8, and are committed unedited. Every prompt is the kit's four parts verbatim: the reference line, the master style block, one scene and the avoid list. Reference image 1 is `source/magpie-master.png` and reference image 2 is `realistic/realistic-hero-flight-16x9.webp`, both passed as raw GitHub URLs.
+Generated on 2026-12-08 with the prompt kit in `mascot-realistic-brand-guide.md` §8 and committed unedited. Each prompt is the kit's four parts verbatim: the reference line, the three-paragraph master style block, one scene, and the avoid list.
+
+- **Image 1** is `source/magpie-master.png`.
+- **Image 2** is `realistic/realistic-hero-flight-16x9.webp`, pinned to commit `3263ec4`.
+- Both are passed as raw GitHub URLs.
 
 | File | Model | Aspect / size | References | Scene |
 |---|---|---|---|---|
-| `realistic-hero-flight-16x9.webp` | google/gemini-3-pro-image | 16:9, 2K | image 1 only (the reference line without its image-2 sentence) | Hero, flight with a job |
-| `realistic-perched-cv-4x3.webp` | google/gemini-3-pro-image | 4:3, 2K | images 1 and 2 | Perched with a CV (before "its eye and beak point at the sheet" was added) |
-| `realistic-night-key-4x3.webp` | google/gemini-3-pro-image | 4:3, 2K | images 1 and 2 | The key, night variant |
+| `realistic-hero-flight-16x9.webp` | google/gemini-3-pro-image | 16:9, 2K | image 1 only (the reference line without its image-2 sentence) | Hero, flight with a job (hero run 4 below) |
+| `realistic-perched-cv-4x3.webp` | google/gemini-3-pro-image | 4:3, 2K | images 1 and 2 | Perched with a CV |
+| `realistic-night-key-4x3.webp` | google/gemini-3-pro-image | 4:3, 2K | images 1 and 2 | The key, night variant (before "kept smaller and cooler than the sun" was added) |
 | `realistic-spot-portrait-1x1.webp` | openai/gpt-image-2 | 1:1, 1024 | images 1 and 2 | Spot portrait |
 
-A first hero, made before the master block had its value-structure sentence, its "dense ranks of tall pines" and its "never grey or lilac" belly note, came out pastel and light, with a grey belly. It wasn't committed. The guide's model notes record the fix.
+### How the kit got here
+
+**First guide: a "detailed, painterly" bird.** It asked for a hand-painted animated-film background with a cel-shaded character, layered feathers and bird-like proportions.
+
+- The first hero came out pastel, with a grey belly.
+- After adding the value-structure sentence it matched the mock-up's light, but the bird read as a **realistic** magpie: natural proportions, feather detail, a nature-illustration feel.
+
+The user rejected that set. What they wanted from the mock-up was a whimsical, expressive bird with flatter colours, between a cartoon and a painting, in a painted art direction close to stylized team-based game art. None of those images were kept.
+
+**Second guide: the "stylized painted" bird.** Four hero runs, none of them kept except the last:
+
+1. **Right style, wrong details.** The new style paragraph was plump, cartoony and "flat colour blocks with soft painted gradient shading". It got the style, but the head turned back against the direction of flight and the wings came out pale pastel blue.
+2. **Too flat.** The run added "deep saturated cobalt … never pale" and "facing right". It swung to flat vector clip-art: thick orange rims, a busy pine pattern, a smaller eye.
+3. **The right balance, wrong silhouette.** The style paragraph was rewritten as "halfway between a flat cartoon and a painting … every shape painted with soft gradient shading that gives it round volume". That got the balance, but the bird was a ball with tucked wings and the find was a scroll.
+4. **Accepted.** This run added "clearly a bird shape and not a ball", "both wings spread wide and raised high" and "one flat sheet (not a scroll)".
+
+With the accepted hero as image 2, the perched CV, night key and portrait scenes each landed on the first run.

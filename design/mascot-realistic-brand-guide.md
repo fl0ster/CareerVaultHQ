@@ -1,17 +1,19 @@
 # Pica mascot brand guide: the golden-hour magpie
 
-This guide covers the **detailed** magpie: a painterly version of the same bird for the website and marketing art. It describes the character, the world it lives in, the colours, how brand colour is used on top of the art, and a prompt kit for generating new pictures that match.
+This guide covers the **painted** magpie: a stylized, more detailed version of the same bird for the website and marketing art. It describes the character, the world it lives in, the colours, how brand colour is used on top of the art, and a tested prompt kit for generating new pictures that match.
 
 The flat magpie in [`mascot-brand-guide.md`](mascot-brand-guide.md) stays the app's mascot and the source of truth for who the bird is. This guide only adds a richer way to draw it. If the two disagree about the character, the flat guide wins.
 
-![Hero: the magpie flies over a misty pine valley at sunrise, carrying a glowing job posting](mascot/realistic/realistic-hero-flight-16x9.webp)
+**The look in one line:** a whimsical, expressive cartoon bird built from big simple shapes and mostly flat colours, painted with soft gradients that give it volume, in a painted golden-hour forest. It's halfway between a flat cartoon and a painting, never realistic.
+
+![Hero: the magpie flies over a misty pine valley at sunrise, shouting with joy and carrying a glowing job posting](mascot/realistic/realistic-hero-flight-16x9.webp)
 
 | | | |
 |---|---|---|
-| ![Perched on a pine branch with a glowing CV](mascot/realistic/realistic-perched-cv-4x3.webp) | ![Night variant: perched under the moon with a glowing gold key](mascot/realistic/realistic-night-key-4x3.webp) | ![Close-up portrait against the sunrise](mascot/realistic/realistic-spot-portrait-1x1.webp) |
+| ![Perched on a branch, delighted by a glowing CV](mascot/realistic/realistic-perched-cv-4x3.webp) | ![Night variant: perched under the moon with a glowing gold key](mascot/realistic/realistic-night-key-4x3.webp) | ![Close-up portrait, shouting happily against the sunrise](mascot/realistic/realistic-spot-portrait-1x1.webp) |
 | Perched with a CV (gemini-3-pro-image) | The key, night variant (gemini-3-pro-image) | Spot portrait (gpt-image-2) |
 
-*The reference set. Every image above was generated with the prompt kit in section 8, unedited, and is the benchmark new art is judged against. The hero is also the style reference (image 2) for all other prompts. The section 4 hexes were sampled from the original website mock-up these were made to match. The prompts are logged in `mascot/prompts.md`.*
+*The reference set. Every image above was generated with the prompt kit in section 8 and committed unedited. It's the benchmark new art is judged against. The hero is also the style reference (image 2) for every other prompt. The prompts and the calibration runs are logged in `mascot/prompts.md`.*
 
 ## 1. Scope
 
@@ -19,49 +21,85 @@ The flat magpie in [`mascot-brand-guide.md`](mascot-brand-guide.md) stays the ap
 |---|---|
 | The marketing website: hero, section illustrations, 404 and maintenance pages | Anything inside the app shell (top bar, sidebar, pages, dialogs, setup wizard) |
 | README hero banner and docs cover images | Favicons, app icons, counters and status (always the flat bird or head mark) |
-| Social and Open Graph cards, launch posts, blog headers | Small sizes. Below about 160px wide, the detail turns to mush: use the flat bird |
+| Social and Open Graph cards, launch posts, blog headers | Small sizes. Below about 160px wide, the painting turns to mush: use the flat bird |
 | Store and listing screenshots' backdrop art | Anywhere next to the flat bird in the same composition |
 
-**One bird, two renderings.** The detailed magpie and the flat magpie are the same character. A viewer who knows one must recognise the other at a glance: same silhouette, same eye, same three colours. Never show both in one image or one viewport section.
+**One bird, two renderings.** The painted magpie and the flat magpie are the same character. A viewer who knows one must recognise the other at a glance: same silhouette, same eye, same three colours. Never show both in one image or one viewport section.
 
-## 2. The character, detailed
+## 2. The character
 
-The silhouette and identity come from the flat D1 bird (`design/mascot/source/magpie-master.png`). The detailed version adds feathers, light and a little life.
+The identity comes from the flat D1 bird (`design/mascot/source/magpie-master.png`). The painted version keeps its cartoon simplicity, and adds volume, light and a lot more expression.
 
 **Anatomy checklist.** Every image must have all of these:
 
-- **Head and back:** glossy blue-black (`#16161a` in shadow), a round head that's slightly large for the body. Friendly, but bird-like, not chibi.
-- **Eye:** one big round white eye with a solid black pupil and a small white catchlight. The pupil looks at what the bird is going for: the find, the sun, or the headline. This eye is the single most important recognition feature. Never draw a small black bead eye.
-- **Beak:** pointed, dark (magpie black), clearly breaking the head's outline. It may be open: to carry a find, or in an eager "found it!" call.
-- **Belly:** clean white (`#fffdf9`), sharply separated from the black chest. Lit by the sun, it warms to cream (`#f2d4c9`), never grey.
+- **Body:** plump and chunky, with a full round chest. It's clearly a bird shape with a chest, back and tail, not a ball and not a realistic songbird.
+- **Head and back:** a big round head and glossy black (`#16161a`) plumage with a soft blue sheen in the light.
+- **Eye:** one **huge** round white eye with a large solid black pupil and a white catchlight. It's the face's main feature and carries the expression. Never draw a small eye or a bead eye.
+- **Beak:** chunky, pointed and dark, clearly breaking the head's outline. It's usually open: in a happy shout, an excited "ooh", a grin, or holding a find.
+- **Belly:** a big egg-shaped white (`#fffdf9`) belly, cleanly separated from the black chest. In sunlight it warms to cream (`#f2d4c9`), never grey or lilac.
 - **Shoulder flash:** a white patch where the wing meets the body.
-- **Wings:** layered flight feathers in deep cobalt (`#12338e`), shading to navy (`#0e2244`) in the shadows. They show a few painted highlights in a brighter feather blue (`#3a4fc8`) where light hits. Primaries are long and separated when spread.
-- **Tail:** long, straight and graduated, in the same cobalt to navy. It's at least as long as the body.
-- **Legs and feet:** thin and dark, with small curled claws. They may grip a find or tuck up in flight.
+- **Wings:** big, built from a few large, rounded, simple feather shapes in deep saturated cobalt (`#12338e`) shading to navy (`#0e2244`). A lighter blue (`#3a4fc8`) appears only along the top edges where light catches. Spread, they make most of the silhouette.
+- **Tail:** long, made of three or four simple deep-cobalt feathers.
+- **Legs and feet:** thin and dark, with small curled claws.
 
-**Personality.** Curious, eager, a little proud of its find. It's a collector, not a thief: it carries things home carefully.
+**Personality.** Whimsical, eager and very expressive. It's the star of its own animated film: delighted by every find, proud of its collection, curious about everything. It's a collector, not a thief, and carries things home carefully.
+
+**Expressions.** Show the emotion with the whole body, not just the face.
+
+| Expression | Eye | Beak | Body |
+|---|---|---|---|
+| Found it! (the default) | wide open | wide open, shouting | wings up, leaning forward |
+| Delighted "ooh" | wide, looking at the find | slightly open | leaning toward the find |
+| Proud | wide, looking at the viewer | closed, holding the find | chest puffed out |
+| Curious | wide, with a little head tilt | slightly open in a grin | still, head cocked |
 
 **Poses.**
 
 | Allowed | Forbidden |
 |---|---|
-| Flying with wings spread, carrying a find (the hero pose) | Human gestures: thumbs up, waving a wing like a hand, pointing |
+| Flying with wings spread high, carrying a find (the hero pose) | Human gestures: thumbs up, waving a wing like a hand, pointing |
 | Perched on a branch, looking at or holding a find | Clothes, hats, glasses, headsets, briefcases |
 | Landing on a stack of papers or a branch | Holding a laptop, pen or phone like a person |
 | Peeking from behind a frame edge or a branch | Angry, sad, sleeping or scared expressions (the `weekend` sunbed is app-only) |
-| Close-up portrait with the find glinting in the eye | More than one magpie, or any other animal as a co-star |
+| Close-up portrait, shouting or grinning | More than one magpie, or any other animal as a co-star |
 
 ## 3. Rendering style
 
-A **painterly 2D illustration**, like a hand-painted animated-film background with a cel-shaded character on top.
+**Halfway between a flat cartoon and a painting.**
 
-- **Character:** clean, readable shapes with soft cel shading (one shadow tone and one highlight per area), a warm rim light along the top edges from the sun behind, and thin soft dark edges where the shapes need them. Feathers are suggested by a few grouped shapes, not drawn one by one.
-- **Background:** soft brushwork and gradients, strong atmospheric perspective (each layer further back is lighter, hazier and more violet), and no outlines at all.
+- **Shapes:** bold, simple and slightly exaggerated, like a cartoon.
+- **Colour:** every shape keeps one flat local colour.
+- **Volume:** shapes are painted with soft gradient shading (two or three values per shape), so they read as round, like a digital painting.
+- **Light:** painted, warm and soft. There's a warm rim light wherever the sun hits, against cool shadows.
+
+**Art-direction touchstone.** The look is close to the painted character art of stylized team-based games such as *Team Fortress 2*, itself drawn from mid-century commercial illustration. That means:
+
+- exaggerated, readable silhouettes;
+- flat colour blocks with painted gradients;
+- warm-against-cool light;
+- impressionistic painted backgrounds.
+
+This is a direction for people, not a prompt: never name a game, studio or artist in a prompt. Section 8 describes the look in plain words instead.
+
+- **Character:** a slim, soft, dark contour. No feather texture, no feather barbs and no fine detail. Feathers are a few big shapes.
+- **Background:** broad, soft brush strokes and simple shapes. Pines are soft cone silhouettes, clouds are round and puffy, and atmospheric perspective is strong. There are no outlines.
 - **Light:** golden hour. The sun sits low behind or beside the bird, so the bird is backlit and rim-lit, and its find glows warmest in the frame.
 
-**Unlike the flat guide**, gradients, soft light, glow and texture are allowed here, but only in this world. They never leak into the app UI.
+**Unlike the flat guide**, gradients, soft light, glow and painted texture are allowed here, but only in this world. They never leak into the app UI.
 
-**Never:** photoreal feathers, 3D or CGI renders, plastic or glossy toy shading, heavy grain or paper texture, thick black cartoon outlines, chibi or kawaii proportions, or blush cheeks.
+**The two ways it goes wrong** (both seen while calibrating the kit):
+
+- **Too realistic:** natural magpie proportions, a small eye, layered feather detail, a wildlife-painting look. This was the first version of this guide. The fix is the huge eye, the plump body and "no feather texture".
+- **Too flat:** vector clip-art with hard flat fills, thick orange rim outlines, a small head and a busy background. The fix is "every shape is painted with soft gradient shading that gives it round volume".
+
+**Never:**
+
+- photoreal or detailed feathers;
+- 3D or CGI renders, or plastic toy shading;
+- flat vector clip-art;
+- thick outlines;
+- chibi or kawaii sticker proportions, a ball-shaped body, or blush cheeks;
+- heavy grain.
 
 ## 4. The world: a golden-hour forest
 
@@ -77,7 +115,7 @@ The bird always lives in the same place: a quiet pine forest valley at sunrise, 
 
 The centre third stays calm and low in detail: that's where type goes. Detail lives at the edges.
 
-**Moods.** Dawn (the default) is the reference. Two variants use the same palette:
+**Moods.** Dawn (the default) is the hero. Two variants use the same palette:
 
 - **Dusk:** the sun is lower and warmer, and the foreground darker. Use it for footers and closing sections.
 - **Night:** a pale moon replaces the sun, the sky deepens to the ink end of the palette, and there are a few small stars. Use it for dark-section art or "self-host / privacy" stories. The bird keeps its warm find glow: the find is the light.
@@ -86,7 +124,7 @@ The centre third stays calm and low in detail: that's where type goes. Detail li
 
 ### Palette
 
-Sampled from the reference and snapped to existing tokens where one is close. These are targets for prompts and for retouching, not CSS tokens.
+Sampled from the original website mock-up that inspired this style, and snapped to existing tokens where one is close. The reference set above was generated from these values. These are targets for prompts and for retouching, not CSS tokens.
 
 | Role | Name | Hex | Where |
 |---|---|---|---|
@@ -194,38 +232,63 @@ For a public repo, raw GitHub URLs work as reference URLs. The reference set at 
 
 ### Reference line
 
-> Image 1 is the character reference: keep its identity (big white eye with black pupil, dark pointed beak, black head and chest, white belly and shoulder patch, deep blue wing and long straight tail) but repaint it in the detailed style below; do not copy its flat style or background. Image 2 is the style and world reference: match its painting style, light, palette and darkness, but not its composition.
+> Image 1 is the character reference: keep its identity (huge white eye with black pupil, dark pointed beak, black head and chest, white belly and shoulder patch, deep blue wing and long straight tail) and its cartoon simplicity, but repaint it in the stylized painted style below; do not copy its flat vector look or background. Image 2 is the style and world reference: match its painting style, character design, light, palette and darkness exactly, but not its composition.
 
 Drop the second sentence when there's no image 2.
 
 ### Master style block
 
-> Original mascot character: a friendly magpie bird, painted as a high-quality 2D illustration in the style of a hand-painted animated-film background with a cel-shaded character. The magpie has a glossy blue-black head and back (#16161a), a slightly large round head, one big round white eye with a solid black pupil and a small catchlight, a pointed dark beak that breaks the head's outline, a bright clean white belly (#fffdf9, warmed to cream #f2d4c9 where the sun hits, never grey or lilac) sharply separated from the black chest, a white shoulder patch, layered deep cobalt-blue wing and tail feathers (#12338e) shading to navy (#0e2244) with a few brighter blue highlights (#3a4fc8), a long straight graduated tail, and thin dark legs with small claws. Bird-like proportions, curious and eager expression, no outlines except thin soft dark edges on the bird. Setting: a quiet misty pine forest valley at golden-hour sunrise. Dusky lilac sky (#7b7c9d to #a49aaf), a large soft pale cream sun (#fbdcbe) with a warm amber glow (#edc491) low behind the bird, a few rose-lilac clouds (#cbb0b8), periwinkle distant hills (#9093b3), dense ranks of tall slate-blue pines (#495471, #2e3853) filling the valley and fading into haze with strong atmospheric perspective, a thin warm mist band behind the nearest trees, and near-black indigo foreground leaves, ferns, branches, tree trunks and boulders (#121725) framing the left and right edges and bottom corners as almost-silhouettes with a faint violet rim. Value structure: the image is moody and mostly mid-to-dark; the only bright area is the sun and the sky around the bird, and the lower half darkens to deep slate-indigo (#2e3853 to #121725) so white headline text placed over it would read clearly. The bird is backlit and rim-lit by the sun. Its find glows warm yellow (#fde8a0 with #f8c64a rays). About 70% cool lilac and blue tones, 25% warm light, under 5% yellow. Calm, low-detail centre.
+It has three paragraphs: style, character and world. Paste them together.
+
+> Style: stylized painted key art for an animated film or a stylized game, halfway between a flat cartoon and a painting. Shapes are bold, simple and exaggerated, like a cartoon, but every shape is painted with soft gradient shading that gives it round volume, like a digital painting, and the light is painted, warm and soft. Mostly flat local colours with smooth painted value changes; no fine texture, no feather barbs, no line-art look, no flat vector clip-art look. A slim soft dark contour on the character, and a soft warm rim light where the sun hits it. Influence: mid-century commercial illustration and stylized game promo paintings with exaggerated, appealing character shapes.
+>
+> The magpie, a whimsical and very expressive cartoon character: a plump, chunky bird body with a full round chest, clearly a bird shape and not a ball; a big round head; one huge round white eye with a large solid black pupil and a white catchlight, wide with excitement; a chunky pointed dark beak; a big egg-shaped white belly (#fffdf9, warm cream #f2d4c9 in the sunlight, never grey or lilac) cleanly separated from the black chest; a white shoulder patch; glossy black head and back (#16161a) with a soft blue sheen; big wings made of a few large rounded feather shapes, painted in deep saturated cobalt (#12338e) shading to navy (#0e2244), with a lighter blue (#3a4fc8) only along the top edges where light catches; a long tail of three or four simple deep-cobalt feathers; thin dark legs with small curled claws. Full of personality, like the star of an animated film.
+>
+> The world: a quiet pine forest valley at golden-hour sunrise, painted with soft broad brush strokes and simple shapes, like an animated-film background. Dusky lilac sky (#7b7c9d at the top to #a49aaf), a large soft pale cream sun disc (#fbdcbe) with a big warm amber glow (#edc491) behind the bird, a few soft rounded rose-peach clouds (#cbb0b8), periwinkle distant hills (#9093b3), slate-blue pine silhouettes (#495471, #2e3853) fading into haze with strong atmospheric perspective, a warm mist band behind the nearest trees, and near-black indigo foreground leaves, branches, tree trunks and boulders (#121725) framing the edges and bottom corners as near-silhouettes. Value structure: moody and mostly mid-to-dark; the only bright area is the sun and the sky around the bird; the lower half darkens to deep misty slate-indigo (#2e3853 to #121725) and stays simple so white text over it reads clearly. The bird is backlit by the sun. Its find glows warm yellow (#fde8a0 with #f8c64a rays). About 70% cool lilac and blue tones, 25% warm light, under 5% yellow.
 
 ### Scenes
 
-- **Hero, flight with a job.** The magpie flies from left to right across the upper middle of a wide 16:9 frame, wings spread wide, beak open, carrying a glowing cream sheet of paper with the bold word "JOB" and a few lines on it, held in its beak and claws, with short yellow ray strokes. The sun is directly behind its upper body. A few leaves are falling. The lower half is a dark, misty, low-detail pine valley for a headline.
-- **Perched with a CV.** The magpie perches on a pine branch on the right third, looking down with curiosity at a glowing sheet labelled "CV" held under one foot; its eye and beak point at the sheet. The left half is calm sky and mist.
-- **Landing on the stash.** The magpie lands with wings raised on a neat tied stack of cream papers on a mossy rock in the foreground, looking pleased. Square 1:1 composition, centred.
-- **The key (privacy and self-hosting).** Night variant: a pale moon instead of the sun, the sky deepened toward ink (#121725), and a few small stars. The magpie perches holding a small glowing gold key in its beak, which is the warmest light in the scene.
-- **The offer (a win).** The magpie flies upward toward the sun with a folded letter sealed with a gold star, with sparkles around it. Triumphant but gentle.
-- **Spot portrait.** A close-up of the magpie's head and shoulders, three-quarter view facing right, a gold sparkle reflected in its big white eye, with a soft blurred forest and sun glow behind. 1:1.
+Each scene says what the bird does, how it feels and where its eye looks. Scenes marked *tested* produced the reference set.
+
+- **Hero, flight with a job** *(tested)*. The magpie flies to the right across the upper middle of a wide 16:9 frame in a big dynamic flap: both wings spread wide and raised high above its body, so the two big blue wings make most of its silhouette against the sun; long tail streaming behind. Body, head and beak face right in the direction of flight; beak open in an excited shout, eye wide. It carries one flat, chunky, glowing cream sheet of paper (not a scroll) with the bold word "JOB" and a few lines on it, gripped at the tip of its beak and steadied by its claws, with a few short yellow ray strokes. The sun is directly behind its upper body. Two or three leaves drift down. The lower half is a dark, misty, low-detail pine valley for a headline.
+
+  *Add to the avoid list:* no folded wings, no head turned backwards.
+- **Perched with a CV** *(tested)*. The magpie perches on a dark pine branch on the right third of a 4:3 frame, wings folded neatly at its sides, leaning forward and looking down with wide-eyed delight at one flat glowing cream sheet of paper labelled "CV", with a few lines on it, held under one foot; its eye and beak point at the sheet, beak slightly open in an excited "ooh". The sun glows behind its head. The left half is calm sky, hills and mist.
+- **The key, night variant** *(tested)*. A night variant of the same world: a pale cream moon replaces the sun, kept smaller and cooler than the sun so the key stays the warmest light; the sky deepens from navy-indigo to ink (#121725) with a few small soft stars, and the pines and mist turn cool moonlit slate-blue. The magpie perches on a dark branch in the left half of a 4:3 frame, wings folded, chest puffed out proudly, holding a small chunky glowing gold key in its beak, with a few short yellow ray strokes. Its eye is wide and pleased, looking toward the viewer. The right half is calm night sky and misty valley.
+
+  *Avoid list:* "No text at all" replaces the first sentence.
+- **Spot portrait** *(tested)*. A close-up portrait of the magpie's head and shoulders in a 1:1 frame, three-quarter view facing right, the huge eye sparkling with a tiny gold glint, beak slightly open in a delighted grin, a little head tilt full of curiosity. Behind it, a soft out-of-focus painted forest and the warm sun glow framing its head.
+
+  *Avoid list:* "No text at all" replaces the first sentence.
+- **Landing on the stash.** The magpie lands with wings raised high on a neat tied stack of chunky cream papers on a mossy boulder in the foreground of a 1:1 frame, beak open in a proud "ta-da", eye wide. Centred.
+- **The offer (a win).** The magpie flies upward toward the sun in a joyful spiral, wings spread high, beak wide open, carrying a folded cream letter sealed with a gold star, with a few sparkles around it.
 - **Cut-out for layering.** The same character and pose as the scene, alone on a flat chroma-green background (#00ff00) with no forest, no glow on the background and no shadow, for keying out.
 
 ### Avoid list
 
-> No text other than the single word on the prop. No logos, no watermark, no signature, no UI, no frame. No photorealism, no 3D render, no CGI, no plastic toy look, no thick black outlines, no chibi or kawaii proportions, no blush cheeks, no small black bead eyes, no yellow or orange beak or feet, no purple or teal feathers, no extra birds or animals, no humans, no clothes or accessories on the bird, no city, office or computers, no autumn reds or spring greens, no lens flare, no heavy grain, no pastel washed-out look, no light or lilac foreground, no grey belly.
+> No text other than the single word on the prop. No logos, no watermark, no signature, no UI, no frame. No photorealism, no realistic feathers or feather texture, no realistic bird proportions, no wildlife illustration look, no flat vector clip-art, no 3D render, no CGI, no plastic toy look, no thick outlines, no chibi or kawaii sticker style, no round ball body, no blush cheeks, no small eyes, no yellow or orange beak or feet, no pale, pastel, purple or teal feathers, no extra birds or animals, no humans, no clothes or accessories, no city, office or computers, no autumn reds or spring greens, no lens flare, no heavy grain, no washed-out look, no light foreground, no grey belly, no busy background.
 
 ### Model notes
 
-- **Default to `google/gemini-3-pro-image`** (through OpenRouter, at 2K). In testing it held the character, the palette and the dark value structure on every scene: dawn, perched and night. It's about $0.14 per image.
-- **`openai/gpt-image-2`** keeps the character just as well and paints softer, finer feathers. But in testing it warmed the sun toward yellow, dropped small details such as the eye sparkle, and was capped at 1024px for 1:1. Use it for close-ups and character fixes, then check the yellow budget. It's about $0.03 per image.
-- **What the first test showed** (the kit without the value-structure sentence): the picture came out pastel and light, the belly greyed toward lilac, and the pines thinned out. The master block's value-structure sentence and the "never grey or lilac" belly note fix this. Don't remove them.
-- **Watch the gaze.** The models sometimes point the eye away from the find. Say where the eye looks in the scene.
+- **Default to `google/gemini-3-pro-image`**, through OpenRouter at 2K, for about $0.14 per image. With the hero as image 2, it held the character, the style and the palette on every scene it was given.
+- **`openai/gpt-image-2`** matches the style well for close-ups, for about $0.03 per image. But it warms the sun toward yellow, drops small details such as the eye glint, and is capped at 1024px for 1:1. Use it for spots and portraits, then check the yellow budget.
+- **Calibration.** The hero took four runs, all logged in `mascot/prompts.md`. Each run fixed one miss:
+
+  | Run | What came out | What fixed it |
+  |---|---|---|
+  | 1 | right style, but the head turned back and the wings were pale pastel blue | "body, head and beak all facing right", "deep saturated cobalt … never pale" |
+  | 2 | flat vector clip-art: thick orange rims, a busy background, a small eye | the "halfway between a flat cartoon and a painting" style paragraph |
+  | 3 | the right balance, but a ball body with tucked wings | "clearly a bird shape and not a ball", "both wings spread wide and raised high" |
+  | 4 | **accepted** as the hero | |
+
+  Expect to need two or three runs for a new hero composition. Scenes that pass the hero as image 2 usually land on the first run.
+- **Watch the gaze and the direction.** Say where the eye looks and which way the bird faces in every scene. Unprompted, the models turn the head back or look away from the find.
+- **Watch the night light.** In the night scene the moon came out large and bright and competed with the key. The scene text now asks for a smaller, cooler moon.
 - Ask for the target aspect ratio directly (16:9, 1:1, 9:16) at the highest size offered, then upscale and retouch. Don't crop a square into a hero.
-- Generate the bird and the world together for heroes (the light has to match). Use the chroma-green cut-out only for layered parallax or for reusing one bird on several backgrounds.
-- Never prompt with, or reference, another brand's mascot or a named studio's style. Describe the look instead, as the blocks above do.
-- **Log every committed image** in `design/mascot/prompts.md` under a "Golden-hour (marketing)" section, the same way as the flat rounds: file, model, reference images and the full prompt.
+- Generate the bird and the world together for heroes, because the light has to match. Use the chroma-green cut-out only for layered parallax, or for reusing one bird on several backgrounds.
+- Pin image 2 to a commit (`raw.githubusercontent.com/<owner>/<repo>/<sha>/…`). Branch URLs can serve a cached older image for a few minutes after a push.
+- Never prompt with, or reference, another brand's mascot or a named game, studio or artist. Describe the look instead, as the blocks above do.
+- **Log every committed image** in `design/mascot/prompts.md` under the "Golden-hour (marketing)" section: file, model, reference images and any changes to the kit's text.
 
 ## 9. Assets
 
@@ -251,6 +314,8 @@ Drop the second sentence when there's no image 2.
 **Do:**
 
 - Keep the bird instantly recognisable as the flat Pica magpie: same eye, same three colours, same long tail.
+- Make it whimsical and expressive: a huge eye, an open beak, and a body that acts out the feeling.
+- Keep shapes simple and colours mostly flat, with painted shading for volume.
 - Light every scene from a low golden-hour sun behind the bird, and make the find the warmest point.
 - Keep the centre calm and put the detail in the frame.
 - Use sun yellow for the find, one headline line and one CTA, and nothing else.
@@ -258,8 +323,9 @@ Drop the second sentence when there's no image 2.
 
 **Don't:**
 
-- Use the detailed bird inside the app, at small sizes, or next to the flat bird.
-- Paint photoreal feathers, chibi proportions, blush, or a yellow beak or feet.
+- Use the painted bird inside the app, at small sizes, or next to the flat bird.
+- Paint realistic feathers or bird proportions, or slide into flat vector clip-art.
+- Draw chibi or ball-shaped bodies, blush, or a yellow beak or feet.
 - Recolour the wing purple, teal or sky-blue, or tint the whole bird with the scene's colour grading.
 - Put text over the sun disc or the bird, or give text a drop shadow.
 - Add a second sun pill, a second find, a second bird, or any baked-in text beyond the find's one word.
