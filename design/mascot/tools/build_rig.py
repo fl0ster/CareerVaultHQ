@@ -11,7 +11,7 @@ Reads ``design/mascot/parts/`` (written by ``cut_parts.py``) and writes:
 * ``frontend/src/mascot/rig/magpie.json``: Spine 4.2 skeleton, skin and animations
 * ``frontend/src/mascot/rig/magpie.atlas`` + ``magpie.png``: Spine atlas, one page
 * ``frontend/src/mascot/rig/magpie-mark.png`` + ``mark.ts``: static head mark and its ratio
-* ``frontend/public/favicon.png`` / ``apple-touch-icon.png``: head on a sun disc
+* ``frontend/public/favicon.png`` / ``apple-touch-icon.png``: head on blue / full-bleed sun
 * ``design/mascot/spine/``: a copy of the skeleton, atlas and images for the Spine Editor
   (Import Data -> magpie.json)
 
@@ -39,6 +39,7 @@ RIG = REPO / "frontend" / "src" / "mascot" / "rig"
 PUBLIC = REPO / "frontend" / "public"
 
 SUN = (246, 184, 41)  # --sun
+BLUE = (58, 79, 200)  # --accent
 # The working props: an earthworm and the dirt it comes out of. Warm and earthy,
 # so they read against the feather stage in both themes and against the white belly.
 WORM = (236, 124, 146)
@@ -952,24 +953,34 @@ def brand_images() -> None:
         f"export const MARK_RATIO = {m.width} / {m.height}\n"
     )
 
-    # Favicons: the head rising out of the bottom of a sun disc.
-    def icon(size: int) -> Image.Image:
+    # Home-screen icon: full-bleed sun square (iOS rounds the corners itself), the round head
+    # sitting low, its chin sinking below the bottom edge.
+    def touch_icon(size: int) -> Image.Image:
         ss = 4
         big = size * ss
-        disc = Image.new("L", (big, big), 0)
-        ImageDraw.Draw(disc).ellipse((0, 0, big - 1, big - 1), fill=255)
         art = Image.new("RGBA", (big, big), (*SUN, 255))
-        # The round head sits low in the disc, its chin sinking below the rim.
         k = big * 0.8 / m.width
         head = m.resize((round(m.width * k), round(m.height * k)), Image.Resampling.LANCZOS)
         art.alpha_composite(
             head, ((big - head.width) // 2 + big // 40, (big - head.height) // 2 + big // 10)
         )
-        art.putalpha(disc)
         return art.resize((size, size), Image.Resampling.LANCZOS)
 
-    icon(64).save(PUBLIC / "favicon.png", optimize=True)
-    icon(180).save(PUBLIC / "apple-touch-icon.png", optimize=True)
+    # Browser favicon: the whole head mark (as in the sidebar badges) on a blue rounded square.
+    def favicon(size: int) -> Image.Image:
+        ss = 4
+        big = size * ss
+        art = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        ImageDraw.Draw(art).rounded_rectangle(
+            (0, 0, big - 1, big - 1), radius=big // 5, fill=(*BLUE, 255)
+        )
+        k = big * 0.72 / m.width
+        head = m.resize((round(m.width * k), round(m.height * k)), Image.Resampling.LANCZOS)
+        art.alpha_composite(head, ((big - head.width) // 2, (big - head.height) // 2))
+        return art.resize((size, size), Image.Resampling.LANCZOS)
+
+    favicon(64).save(PUBLIC / "favicon.png", optimize=True)
+    touch_icon(180).save(PUBLIC / "apple-touch-icon.png", optimize=True)
 
 
 def main() -> None:
