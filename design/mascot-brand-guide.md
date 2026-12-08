@@ -21,6 +21,8 @@ The design came from four rounds of image generation, logged in `mascot/prompts.
 
 The magpie is an original character. Never prompt for, copy or reference another brand's mascot by name.
 
+For the website and marketing art, the same bird is also drawn as a detailed, painterly version in a golden-hour forest. That version, its world and its prompt kit are in [`mascot-realistic-brand-guide.md`](mascot-realistic-brand-guide.md). It never appears inside the app.
+
 ### Palette (fixed)
 
 | Role | Hex | Where |
