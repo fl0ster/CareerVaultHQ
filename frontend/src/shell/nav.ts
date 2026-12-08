@@ -59,14 +59,9 @@ export const SETTINGS: NavGroup = {
   icon: Settings,
   // Each tab opens with its description as a one-line introduction (see SettingsHeader).
   items: [
-    // The form has its own heading and status line, so the tab needs no introduction.
+    // These forms have their own heading and status line, so the tabs need no introduction.
     { id: 'candidate-profile', label: 'Personal details', icon: UserRound },
-    {
-      id: 'cv-settings',
-      label: 'CV Settings',
-      icon: FileText,
-      description: 'The consent clause and the rules that decide which roles a generated CV lists in full.',
-    },
+    { id: 'cv-settings', label: 'CV Settings', icon: FileText },
     {
       id: 'gmail',
       label: 'Gmail monitor',
