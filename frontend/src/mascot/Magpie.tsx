@@ -16,7 +16,7 @@ type Props = {
   size?: number
   /** Only the head, for the brand mark and counters. A static image, never animated. */
   head?: boolean
-  /** Play the one-shot celebration (zoom in, sparkly blink, zoom out). Fires `onCelebrateEnd` when it ends; set it back to false to rearm. */
+  /** Play the one-shot celebration (party hat, blowout toot, confetti; ends in the idle pose). Fires `onCelebrateEnd` when it ends; set it back to false to rearm. */
   celebrate?: boolean
   onCelebrateEnd?: () => void
   className?: string

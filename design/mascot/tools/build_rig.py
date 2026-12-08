@@ -61,15 +61,36 @@ HOLE = (292.0, 772.0)  # source px of the worm hole's centre
 GRIP = (206.0, 281.0)  # source px, between the beak halves: where the worm is held
 WORM_SEGS = 4
 
-# `celebrate` zooms the view in on the face: FACE (head plus beak) is carried to
-# FACE_AT and scaled by FACE_ZOOM. FACE_AT sits above the frame's centre because the
-# bird is pushed below its stage disc's centre.
-FACE = (335.0, 292.0)
-FACE_AT = (452.0, 420.0)
-FACE_ZOOM = 1.75
-# Source px of the sparkles: above the beak, above the crown, behind the head, under the chin.
-# Close enough to the face that they stay inside the stage disc when zoomed.
-SPARKS = [(210.0, 180.0), (440.0, 160.0), (500.0, 300.0), (212.0, 402.0)]
+# `celebrate`: a party where the bird stands. A party hat drops onto its crown, it
+# toots a party blowout that unrolls from its beak, and confetti falls in front of it.
+# Then the props pop away and it is back in its idle pose. Source px.
+CORAL = (236, 92, 74)  # the weekend shirt's coral, the party's second colour
+FEATHER = (18, 51, 142)  # magpie blue
+WHITE = (255, 253, 249)  # magpie white
+HAT_AT = (412.0, 190.0)  # the hat's seat on the crown: its bone and the bottom of its cone
+HAT_TILT = 24.0  # degrees the cone leans back, along the head's normal at the seat
+HAT_H, HAT_W = 122, 108  # the cone's height to the pom-pom and its width at the base
+POM_R = 17
+HAT_DROP = 320  # how far above its seat the hat starts falling: out of the canvas
+MOUTH = (226.0, 279.0)  # the blowout's mouthpiece, held between the beak halves
+MOUTHPIECE = 50  # its length, mostly inside the beak
+BLOW_SEGS = 6
+BLOW_SEG = 22  # one paper-tube segment's length; the tube unrolls to BLOW_SEGS of them
+BLOW_W = 32  # the tube's thickness
+# Each joint's bend when the tube is rolled up, base to tip: tighter toward the tip, so
+# it coils into a spiral under the beak.
+BLOW_CURL = [26, 40, 52, 64, 76, 88]
+# Confetti: (source x, when it starts falling, colour) per piece. Each falls from above
+# the canvas to below it, in front of the bird.
+CONFETTI = [
+    (420.0, 0.98, SUN), (250.0, 1.02, CORAL), (610.0, 1.05, FEATHER), (150.0, 1.1, SUN),
+    (520.0, 1.13, CORAL), (330.0, 1.18, FEATHER), (720.0, 1.2, SUN), (460.0, 1.26, CORAL),
+    (200.0, 1.3, FEATHER), (580.0, 1.34, SUN), (370.0, 1.4, CORAL), (660.0, 1.45, FEATHER),
+]
+CONFETTI_NAME = {SUN: "confetti-sun", CORAL: "confetti-coral", FEATHER: "confetti-blue"}
+CONFETTI_Y = (10.0, 960.0)  # source y it falls from and to
+CONFETTI_FALL = 1.4  # seconds to fall that far
+CONFETTI_SIZE = (30, 52)
 
 # `weekend`: a beach day. The bird stands where it always does, in a Hawaiian shirt
 # (cut by cut_parts.py), with a coconut drink on the ground in front of its beak. Source px.
@@ -144,8 +165,19 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
     # The weekend's coconut drink, in front of the beak.
     "drink": ("root", DRINK_AT),
-    # Celebration sparkles: a ring around the face, which is what `celebrate` zooms in on.
-    **{f"spark{i + 1}": ("root", at) for i, at in enumerate(SPARKS)},
+    # The party hat, seated on the crown, and the blowout: a mouthpiece held in the beak
+    # and a chain of paper-tube segments that roll up and unroll.
+    "hat": ("head", HAT_AT),
+    "blow": ("head", MOUTH),
+    **{
+        f"blow{i + 1}": (
+            "blow" if i == 0 else f"blow{i}",
+            (MOUTH[0] - MOUTHPIECE - i * BLOW_SEG, MOUTH[1]),
+        )
+        for i in range(BLOW_SEGS)
+    },
+    # Confetti hangs off the root, each piece above the canvas, where it starts falling.
+    **{f"confetti{i + 1}": ("root", (x, CONFETTI_Y[0])) for i, (x, _, _) in enumerate(CONFETTI)},
 }
 
 # Draw order, back to front: slot -> (bone, setup attachment or None, attachments).
@@ -170,17 +202,28 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("head", "head", "head", ["head"]),
     ("eye", "eye", "eye", ["eye", "eye-happy", "eye-x"]),
     ("pupil", "pupil", "pupil", ["pupil"]),
+    ("hat", "hat", None, ["hat"]),
+    # The blowout is drawn under the beak, which closes over its mouthpiece.
+    ("blow", "blow", None, ["blow-mouth"]),
+    *[
+        (f"blow{i + 1}", f"blow{i + 1}", None, ["blow-tip" if i == BLOW_SEGS - 1 else "blow-seg"])
+        for i in range(BLOW_SEGS)
+    ],
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
     ("sleeve", "wing", None, ["sleeve"]),
     *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
-    *[(f"spark{i + 1}", f"spark{i + 1}", None, ["sparkle"]) for i in range(len(SPARKS))],
+    # Confetti falls in front of everything.
+    *[
+        (f"confetti{i + 1}", f"confetti{i + 1}", None, [CONFETTI_NAME[c]])
+        for i, (_, _, c) in enumerate(CONFETTI)
+    ],
 ]
 
 # Props are centred on their bone; their setup rotation (degrees) gives them a
 # hand-placed tilt.
-PROP_ROTATION = {"paper": 6.0, "sparkle": 0.0}
+PROP_ROTATION = {"paper": 6.0}
 
 
 def make_shadow() -> None:
@@ -421,6 +464,46 @@ def make_drink() -> None:
     foot = (8.0, sy0 - cut + 2)
     sk.line(foot, (foot[0] + (tx - foot[0]) * 0.12, foot[1] + (ty - foot[1]) * 0.12), 13, FLESH)
     sk.save("drink")
+
+
+def make_party() -> None:
+    """The celebration props: a party hat, a party blowout (mouthpiece, tube segment and
+    tip) and confetti, flat like the art."""
+    # The hat, upright on its bone (the bone tilts it): a sun cone whose base curves round
+    # the crown, a white trim and dots, and a coral pom-pom.
+    w, h = HAT_W, HAT_H
+    sk = Sketch((-w / 2 - 4, -h - POM_R - 2, w / 2 + 4, 20.0))
+    xs = [w * (j / 20 - 0.5) for j in range(21)]
+    base = [(x, 12 * (1 - (2 * x / w) ** 2)) for x in xs]  # bowed down round the crown
+    sk.poly([(0, -h), *base], SUN)
+    trim = 11
+    narrow = 1 - trim / h
+    sk.poly([*base, *[(x * narrow, y - trim) for x, y in reversed(base)]], WHITE)
+    for x, y, r in ((-12.0, -36.0, 7.0), (13.0, -58.0, 6.0), (-3.0, -80.0, 4.5)):
+        sk.ellipse(x, y, r, r, WHITE)
+    sk.ellipse(0, -h, POM_R, POM_R, CORAL)
+    sk.save("hat")
+
+    # The blowout runs along its bones' -x axis, away from the beak.
+    sk = Sketch((-MOUTHPIECE - 9, -9, 9, 9))
+    sk.line((0, 0), (-MOUTHPIECE, 0), 15, WHITE)
+    sk.save("blow-mouth")
+    r = BLOW_W / 2
+    for name in ("blow-seg", "blow-tip"):
+        sk = Sketch((-BLOW_SEG - r - 5, -r - 5, r + 1, r + 5))
+        sk.line((0, 0), (-BLOW_SEG, 0), BLOW_W, CORAL)
+        # A white paper stripe round the middle of each segment.
+        sk.line((-BLOW_SEG / 2, 3 - r), (-BLOW_SEG / 2, r - 3), 6, WHITE)
+        if name == "blow-tip":
+            # A small sun end: the tip of the tube unrolled, the heart of the coil rolled up.
+            sk.ellipse(-BLOW_SEG, 0, r * 0.6, r * 0.6, SUN)
+        sk.save(name)
+
+    cw, ch = CONFETTI_SIZE
+    for color, name in CONFETTI_NAME.items():
+        sk = Sketch((-cw / 2, -ch / 2, cw / 2, ch / 2))
+        sk.poly([(-cw / 2, -ch / 2), (cw / 2, -ch / 2), (cw / 2, ch / 2), (-cw / 2, ch / 2)], color)
+        sk.save(name)
 
 
 # --------------------------------------------------------------------------- atlas
@@ -1045,56 +1128,231 @@ def anim_error() -> dict:
     }
 
 
-def zoom_keys(frames: list[tuple]) -> dict:
-    """[(time, amount, ease?), ...] -> root scale and translate timelines that take
-    the view from the whole bird (amount 0) to FACE_ZOOM on the face (amount 1).
-
-    The face point travels in a straight line from FACE to FACE_AT while the view
-    scales. Both values are affine in the amount, so the two timelines can share
-    times and easing and the face stays on that line at every frame."""
-    fx, fy = P(*FACE)
-    cx, cy = P(*FACE_AT)
-    scale, move = [], []
-    for f in frames:
-        t, a, rest = f[0], f[1], f[2:]
-        z = 1 + a * (FACE_ZOOM - 1)
-        scale.append((t, round(z, 4), round(z, 4), *rest))
-        move.append(
-            (t, round(fx + a * (cx - fx) - z * fx, 2), round(fy + a * (cy - fy) - z * fy, 2), *rest)
-        )
-    return {"scale": keys2(scale), "translate": keys2(move)}
+CELEBRATE_LAND = 0.45  # the hat lands on the crown
+CELEBRATE_BLOW = 1.0  # the big toot: the blowout unrolls and the confetti starts
 
 
 def anim_celebrate() -> dict:
-    """A batch finished: the view zooms in on the face, the bird blinks twice as sun
-    sparkles pop and twinkle around its head, opens into happy eyes and a smile,
-    then blinks back and the view zooms out to the whole bird."""
-    d = 2.4
-    blink1, blink2, blink3 = 0.5, 0.8, 1.82  # each shuts over 0.06s and opens over 0.1s
-    happy = blink2 + 0.06  # the eye swaps while shut, so it opens happy
-    unhappy = blink3 + 0.06
-    zoom_out = 1.75
-    happy_eye = 1.5
+    """A party where the bird stands: a party hat drops onto its crown and it beams; it
+    puffs up and toots a party blowout that unrolls from its beak while confetti falls in
+    front of it; a second little toot, then hat and blowout pop away and it is back in its
+    idle pose, so the mood it returns to picks up without a jump."""
+    d = 3.0
+    land, blow = CELEBRATE_LAND, CELEBRATE_BLOW
+    pop_in = 0.6  # the rolled-up blowout pops into the beak
+    inhale = 0.8
+    reroll = 1.6  # rolls back up after the big toot
+    toot2 = 2.0  # a second, little toot
+    pop_out = 2.4  # hat and blowout pop away
+    happy = land + 0.1  # the eye swaps while shut, so it opens happy
+    unhappy = 2.5 + 0.06
+    happy_eye = 1.5  # the happy arc is a thin line, so the eye opens bigger to show it
 
     def blink(t: float, before: float = 1, after: float = 1) -> list[tuple]:
         """Shut from `before` size, open to `after` size."""
         return [(t, before, before, "in"), (t + 0.06, 1, 0.1, "out"), (t + 0.16, after, after)]
 
-    def spark(pop: float, turn: float) -> dict:
-        """Pops in on the first blink, twinkles while the face holds, shrinks away
-        as the view zooms out."""
-        scale: list[tuple] = [(0, 0, 0), (pop, 0, 0, "spring"), (pop + 0.16, 1.2, 1.2)]
-        t, big = pop + 0.16, False
-        while t + 0.17 < zoom_out:
-            t += 0.17
-            v = 1.2 if big else 0.82
-            scale.append((round(t, 4), v, v))
-            big = not big
-        scale += [(zoom_out, 1, 1, "in"), (zoom_out + 0.28, 0, 0), (d, 0, 0)]
-        return {
-            "scale": keys2(scale),
-            "rotate": keys1([(0, 0), (pop, 0, "linear"), (zoom_out + 0.28, turn), (d, turn)]),
+    def pop(t: float) -> list[tuple]:
+        """Swell a little, then shrink to nothing."""
+        return [(t, 1, 1, "out"), (t + 0.1, 1.14, 1.14, "in"), (t + 0.25, 0, 0), (d, 0, 0)]
+
+    tilt = -HAT_TILT  # clockwise: the cone leans back along the head's normal
+    bones: dict = {
+        # The hat falls out of the sky with a swing, lands with a squash and settles.
+        "hat": {
+            "translate": keys2(
+                [(0, 0, HAT_DROP * S), (0.06, 0, HAT_DROP * S, "in"), (land, 0, 0), (d, 0, 0)]
+            ),
+            "rotate": keys1(
+                [
+                    (0, tilt - 30),
+                    (0.06, tilt - 30),
+                    (land, tilt + 8, "out"),
+                    (land + 0.1, tilt - 6),
+                    (land + 0.22, tilt + 2),
+                    (land + 0.34, tilt),
+                    (d, tilt),
+                ]
+            ),
+            "scale": keys2(
+                [
+                    (0, 1, 1),
+                    (land, 1, 1, "out"),
+                    (land + 0.06, 1.18, 0.8),
+                    (land + 0.18, 0.94, 1.08),
+                    (land + 0.3, 1, 1),
+                    *pop(pop_out),
+                ]
+            ),
+        },
+        # Looks up at the falling hat, nods under it, beams. Puffs up for the toot and
+        # pushes it out, a little toot again, then settles.
+        "head": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (0.1, 0),
+                    (0.32, -8),
+                    (land, -8, "out"),
+                    (land + 0.08, 4),
+                    (land + 0.32, -2),
+                    (inhale, -2),
+                    (blow, -10, "out"),
+                    (blow + 0.14, -6),
+                    (reroll, -6),
+                    (reroll + 0.28, -3),
+                    (toot2, -3, "out"),
+                    (toot2 + 0.1, -7),
+                    (toot2 + 0.34, -3),
+                    (pop_out + 0.1, -3),
+                    (2.75, 0),
+                    (d, 0),
+                ]
+            )
+        },
+        "pupil": {
+            "translate": keys2(
+                [(0, 0, 0), (0.1, 0, 0), (0.3, 1, 3.5), (happy, 1, 3.5, "stepped"), (unhappy, 0, 0), (d, 0, 0)]
+            )
+        },
+        "eye": {
+            "scale": keys2(
+                [
+                    (0, 1, 1),
+                    *blink(happy - 0.06, after=happy_eye),
+                    *blink(unhappy - 0.06, before=happy_eye),
+                    (d, 1, 1),
+                ]
+            )
+        },
+        # The beak parts round the mouthpiece while it holds the blowout.
+        "jaw": {
+            "rotate": keys1(
+                [(0, 0), (pop_in, 0, "out"), (pop_in + 0.1, 5), (pop_out, 5), (pop_out + 0.2, 0), (d, 0)]
+            )
+        },
+        # Squashed by the hat landing, puffed up by the breath in, emptied by the toot.
+        "body": {
+            "scale": keys2(
+                [
+                    (0, 1, 1),
+                    (land, 1, 1, "out"),
+                    (land + 0.06, 1.03, 0.95),
+                    (land + 0.26, 1, 1),
+                    (inhale, 1, 1),
+                    (blow, 1.05, 1.04, "out"),
+                    (blow + 0.16, 0.97, 0.99),
+                    (blow + 0.42, 1, 1),
+                    (toot2, 1, 1, "out"),
+                    (toot2 + 0.1, 0.98, 0.99),
+                    (toot2 + 0.3, 1, 1),
+                    (d, 1, 1),
+                ]
+            )
+        },
+        # A happy flap with each toot. Wing and tail move together, so their seam stays shut.
+        "wing": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (blow, 0, "out"),
+                    (blow + 0.12, 8),
+                    (blow + 0.28, 2),
+                    (blow + 0.4, 7),
+                    (blow + 0.6, 0),
+                    (toot2, 0, "out"),
+                    (toot2 + 0.12, 6),
+                    (toot2 + 0.36, 0),
+                    (d, 0),
+                ]
+            )
+        },
+        "tail": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (land, 0, "out"),
+                    (land + 0.12, 8),
+                    (land + 0.3, -2),
+                    (land + 0.45, 0),
+                    (blow, 0, "out"),
+                    (blow + 0.12, -3),
+                    (blow + 0.28, -1),
+                    (blow + 0.4, -3),
+                    (blow + 0.6, 0),
+                    (d, 0),
+                ]
+            )
+        },
+        # The blowout pops into the beak rolled up, lifts as it unrolls and droops as
+        # it rolls back up.
+        "blow": {
+            "scale": keys2([(0, 0, 0), (pop_in, 0, 0, "spring"), (pop_in + 0.18, 1, 1), *pop(pop_out)]),
+            "rotate": keys1(
+                [
+                    (0, 10),
+                    (blow, 10, "out"),
+                    (blow + 0.16, -4),
+                    (reroll, -4),
+                    (reroll + 0.28, 10),
+                    (toot2, 10, "out"),
+                    (toot2 + 0.1, 2),
+                    (toot2 + 0.34, 10),
+                    (d, 10),
+                ]
+            ),
+        },
+    }
+    # Each joint of the tube: rolled up, it unrolls base first and shoots out a touch too
+    # far, flutters while it is held, rolls back up tip first, half unrolls for the
+    # second toot and rolls up again.
+    for j, curl in enumerate(BLOW_CURL):
+        out = blow + 0.025 * j
+        back = reroll + 0.025 * (BLOW_SEGS - 1 - j)
+        flutter = [
+            (round(blow + 0.3 + 0.06 * i, 4), (4 if i % 2 else -4) * (j + 1) / BLOW_SEGS)
+            for i in range(round((reroll - blow - 0.3) / 0.06))
+        ]
+        bones[f"blow{j + 1}"] = {
+            "rotate": keys1(
+                [
+                    (0, curl),
+                    (out, curl, "out"),
+                    (out + 0.14, -6 * (j + 1) / BLOW_SEGS),
+                    *flutter,
+                    (back, 0),
+                    (back + 0.26, curl),
+                    (toot2, curl, "out"),
+                    (toot2 + 0.1, curl * 0.4),
+                    (toot2 + 0.34, curl),
+                    (d, curl),
+                ]
+            )
         }
+
+    # Confetti: each piece falls past the bird, swaying from side to side and spinning,
+    # flipping over as it goes (its width swings through its narrow edge).
+    n = round(CONFETTI_FALL * 30)
+    fall = (CONFETTI_Y[1] - CONFETTI_Y[0]) * S
+    for i, (_, t0, _) in enumerate(CONFETTI):
+        sway, flip = 0.55 + 0.05 * (i % 3), 0.42 + 0.04 * (i % 4)
+        spin = (1 if i % 2 else -1) * (160 + 25 * (i % 3))
+        move, turn, size = [(0, 0, 0, "stepped")], [(0, 0, "stepped")], [(0, 1, 1, "stepped")]
+        for k in range(n + 1):
+            u = k / n
+            t = round(t0 + CONFETTI_FALL * u, 4)
+            dt = CONFETTI_FALL * u
+            x = 14 * math.sin(2 * math.pi * dt / sway + i)
+            move.append((t, round(x, 2), round(-fall * u, 2), "linear"))
+            turn.append((t, round(spin * dt + 37 * i, 2), "linear"))
+            w = max(0.2, abs(math.cos(2 * math.pi * dt / flip + i)))
+            size.append((t, round(w, 3), 1, "linear"))
+        bones[f"confetti{i + 1}"] = {
+            "translate": keys2(move),
+            "rotate": keys1(turn),
+            "scale": keys2(size),
+        }
+    assert max(t0 for _, t0, _ in CONFETTI) + CONFETTI_FALL <= d, "confetti must be gone by the end"
 
     return {
         "slots": {
@@ -1112,60 +1370,16 @@ def anim_celebrate() -> dict:
                     {"time": unhappy, "name": "pupil"},
                 ]
             },
-            **show({f"spark{i + 1}": "sparkle" for i in range(len(SPARKS))}),
-        },
-        "bones": {
-            # The camera: in on the face, hold, back out to the whole bird.
-            "root": zoom_keys(
-                [(0, 0, "out"), (0.45, 1), (zoom_out, 1), (zoom_out + 0.55, 0), (d, 0)]
+            **show(
+                {
+                    "hat": "hat",
+                    "blow": "blow-mouth",
+                    **{f"blow{j + 1}": "blow-tip" if j == BLOW_SEGS - 1 else "blow-seg" for j in range(BLOW_SEGS)},
+                    **{f"confetti{i + 1}": CONFETTI_NAME[c] for i, (_, _, c) in enumerate(CONFETTI)},
+                }
             ),
-            # The happy arc is a thin line, so the eye opens bigger to show it.
-            "eye": {
-                "scale": keys2(
-                    [
-                        (0, 1, 1),
-                        *blink(blink1),
-                        *blink(blink2, after=happy_eye),
-                        *blink(blink3, before=happy_eye),
-                        (d, 1, 1),
-                    ]
-                )
-            },
-            "head": {
-                "rotate": keys1(
-                    [
-                        (0, 0),
-                        (0.45, -4),
-                        (happy, -4, "out"),
-                        (happy + 0.2, -9),
-                        (zoom_out, -6),
-                        (zoom_out + 0.55, 0),
-                        (d, 0),
-                    ]
-                )
-            },
-            "jaw": {
-                "rotate": keys1(
-                    [(0, 0), (happy, 0, "out"), (happy + 0.15, 14), (blink3, 14), (2.0, 0), (d, 0)]
-                )
-            },
-            # A happy puff of the chest as the smile opens.
-            "body": {
-                "scale": keys2(
-                    [
-                        (0, 1, 1),
-                        (happy, 1, 1, "out"),
-                        (happy + 0.14, 1.03, 0.97),
-                        (happy + 0.4, 1, 1),
-                        (d, 1, 1),
-                    ]
-                )
-            },
-            "spark1": spark(blink1, 80),
-            "spark2": spark(blink1 + 0.08, -70),
-            "spark3": spark(blink1 + 0.12, -90),
-            "spark4": spark(blink1 + 0.04, 60),
         },
+        "bones": bones,
     }
 
 
@@ -1250,6 +1464,7 @@ def main() -> None:
     make_star()
     make_sky()
     make_drink()
+    make_party()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)

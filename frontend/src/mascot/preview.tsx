@@ -26,8 +26,8 @@ const view = params.get('view') ?? 'strips'
 document.documentElement.dataset.theme = params.get('theme') ?? 'light'
 
 const MOODS: Mood[] = ['idle', 'working', 'waiting', 'error', 'weekend']
-/** Celebrate's beats, not even steps: zoom in, both blinks shut, happy, blink back, zoom out. */
-const CELEBRATE_AT = [0, 0.2, 0.45, 0.56, 0.7, 0.86, 1.1, 1.45, 1.88, 2.05, 2.2, 2.4]
+/** Celebrate's beats, not even steps: hat falls and lands, blowout pops in, inhale, the big toot and confetti, rolled up, the little toot, pop away, idle. */
+const CELEBRATE_AT = [0, 0.3, 0.5, 0.7, 0.85, 1.05, 1.25, 1.5, 1.95, 2.1, 2.5, 2.7, 3]
 const page: CSSProperties = {
   minHeight: '100vh',
   padding: 28,
