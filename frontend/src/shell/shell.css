@@ -490,7 +490,8 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   animation: pop-in var(--t-med) var(--ease-out);
 }
 
-/* Something for you (new jobs, an overdue journal): the magpie peeks out of a sun counter. */
+/* Something for you (new jobs, an overdue journal): the magpie peeks out of a sun counter,
+   sunk a little so the pill clips its chin, with the beak level with the number. */
 .nav-pill.finds {
   gap: 2px;
   padding: 0 0 0 8px;
@@ -500,13 +501,19 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 
   .magpie {
     flex: none;
+    align-self: flex-start;
+    margin-top: -1px;
     transform-origin: 50% 85%;
     animation: magpie-peek 620ms var(--ease-spring) 120ms both;
   }
 }
 
+/* Hover adds a nod on top of the finished peek. The peek keeps its place in the list,
+   so it is not restarted when the cursor leaves. */
 .nav-item:hover .nav-pill.finds .magpie {
-  animation: magpie-tilt 520ms var(--ease-out);
+  animation:
+    magpie-peek 620ms var(--ease-spring) 120ms both,
+    magpie-tilt 520ms var(--ease-out);
 }
 
 @keyframes magpie-peek {
