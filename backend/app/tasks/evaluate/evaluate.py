@@ -10,7 +10,9 @@ question (``llm_calls.JOB_LOCATION``) is asked first and its probability stored 
 ``location_probability``: a posting that only accepts candidates living or authorised to work
 elsewhere (e.g. "US only") is still scored on skills, but kept out of the inbox whatever its
 score (``app.services.relevance.location_excluded``). Scores made before the country was set
-are not rechecked.
+are not rechecked. The answer depends only on the job and the country, so it is asked once per
+(job, country) and reused (``known_location_probability``) when the job is scored again against
+a new profile or another career-growth level.
 
 The other job-matching settings in the personal details also apply only to jobs scored after
 they change:
@@ -293,6 +295,25 @@ def build_state(profile: CandidateProfile, parsed: JobParseResult) -> dict[str, 
     return {"candidate_profile": profile.content, "job": _job_state(parsed)}
 
 
+def _country_of(settings_key: str | None) -> str | None:
+    """The country part of a ``JobEvaluation.settings_key`` (``growth_reach|country``)."""
+    return None if settings_key is None else settings_key.rpartition("|")[2]
+
+
+def known_location_probability(session: Session, parse_result_id: int, country: str) -> float | None:
+    """A location answer already stored for this job and ``country`` (on any profile's row, or in
+    a row's ``score_cache``), so the location question need not be asked again."""
+    country = country.lower()
+    rows = session.scalars(select(JobEvaluation).where(JobEvaluation.job_parse_result_id == parse_result_id))
+    for row in rows:
+        if row.location_probability is not None and _country_of(row.settings_key) == country:
+            return row.location_probability
+        for key, values in (row.score_cache or {}).items():
+            if _country_of(key) == country and values.get("location_probability") is not None:
+                return values["location_probability"]
+    return None
+
+
 def build_location_state(country: str, parsed: JobParseResult) -> dict[str, Any]:
     """``state`` object of the location question."""
     return {"candidate_country": country, "job": _job_state(parsed)}
@@ -339,7 +360,8 @@ def evaluate_one(
 
     A job whose (known) work mode is not in ``prefs.work_modes`` is scored like any other, with
     ``work_mode_excluded`` set. With a ``prefs.country`` the location question is asked too and its answer stored in
-    ``location_probability``; a job that does not accept candidates from there is still scored. The skill-fit
+    ``location_probability`` (an answer already stored for this job and country is reused); a job that does
+    not accept candidates from there is still scored. The skill-fit
     question is worded for ``prefs.growth_reach``, which is stored on the row."""
     prefs = prefs or CandidatePreferences()
     pair = {
@@ -351,6 +373,8 @@ def evaluate_one(
     }
     location_probability = None
     if prefs.country:
+        location_probability = known_location_probability(service.session, parsed.id, prefs.country)
+    if prefs.country and location_probability is None:
         location = service.decide(
             state=build_location_state(prefs.country, parsed),
             questions=LOCATION_QUESTIONS,
