@@ -1533,3 +1533,10 @@ button.accept-dialog-submit {
     align-items: center;
   }
 }
+
+/* Phones: the list row has no room for the round dots; the application view still shows them. */
+@media (max-width: 600px) {
+  .app-badges .interview-progress.compact {
+    display: none;
+  }
+}
