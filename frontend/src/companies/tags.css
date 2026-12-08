@@ -92,6 +92,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  /* Phones: truncate much sooner so the pill does not crowd the row */
+  @media (max-width: 600px) {
+    max-width: 9ch;
+  }
 }
 
 /* The company is filtered out of To decide: its name is crossed out (the name link is an
