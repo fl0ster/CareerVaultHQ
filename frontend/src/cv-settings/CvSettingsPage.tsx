@@ -1,71 +1,66 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { RotateCcw } from 'lucide-react'
 import '../candidate-profile/candidate-profile.css'
 import './cv-settings.css'
-import { type CvSettings, type CvSettingsInput, type RuleKey, cvSettingsApi } from './api.ts'
+import { type CvSettings, type CvSettingsInput, type RuleKey, type TimelineRules, cvSettingsApi } from './api.ts'
+import { DualSlider, Slider } from './RangeSlider.tsx'
 
-type Rule = {
-  key: RuleKey
-  label: string
-  hint: string
-  /** Relevance thresholds are 0-1 fractions; the rest are whole numbers. */
-  fraction?: boolean
-  min: number
-  max: number
-}
+const RULE_KEYS: RuleKey[] = ['max_entries', 'min_entries', 'high_relevance', 'irrelevant_relevance', 'min_months']
 
-const RULES: Rule[] = [
-  {
-    key: 'max_entries',
-    label: 'Maximum roles listed in full',
-    hint: 'Older roles beyond this are condensed into "Additional experience".',
-    min: 1,
-    max: 20,
-  },
-  {
-    key: 'min_entries',
-    label: 'Minimum roles listed in full',
-    hint: 'Backfilled with the most relevant condensed roles when the history has enough.',
-    min: 0,
-    max: 20,
-  },
-  {
-    key: 'high_relevance',
-    label: 'High relevance threshold',
-    hint: 'A role at or above this may win an overlap as the shorter job.',
-    fraction: true,
-    min: 0,
-    max: 1,
-  },
-  {
-    key: 'irrelevant_relevance',
-    label: 'Irrelevant threshold',
-    hint: 'A role below this is always condensed, even if it leaves a gap.',
-    fraction: true,
-    min: 0,
-    max: 1,
-  },
-  {
-    key: 'min_months',
-    label: 'Minimum months to keep a trimmed role',
-    hint: 'A shorter job losing an overlap is trimmed instead of dropped when it covers at least this many months.',
-    min: 0,
-    max: 120,
-  },
-]
-
-/** Form values are strings so a field can be cleared while typing; blank = default. */
-type Draft = { consent_text: string } & Record<RuleKey, string>
+type Draft = { consent_text: string } & TimelineRules
 
 function toDraft(s: CvSettings): Draft {
-  const draft = { consent_text: s.consent_text } as Draft
-  for (const { key } of RULES) draft[key] = s.overridden.includes(key) ? String(s.rules[key]) : ''
-  return draft
+  return { consent_text: s.consent_text, ...s.rules }
 }
 
-function toInput(draft: Draft): CvSettingsInput {
+/** A rule left at its default is sent as `null`, so it follows the default if that changes. */
+function toInput(draft: Draft, defaults: TimelineRules): CvSettingsInput {
   const input = { consent_text: draft.consent_text } as CvSettingsInput
-  for (const { key } of RULES) input[key] = draft[key].trim() === '' ? null : Number(draft[key])
+  for (const key of RULE_KEYS) input[key] = draft[key] === defaults[key] ? null : draft[key]
   return input
+}
+
+const percent = (v: number) => `${Math.round(v * 100)}%`
+const roles = (n: number) => `${n} ${n === 1 ? 'role' : 'roles'}`
+
+function months(n: number) {
+  if (n === 0) return 'any length'
+  const y = Math.floor(n / 12)
+  const m = n % 12
+  return [y && `${y} yr`, m && `${m} mo`].filter(Boolean).join(' ')
+}
+
+/** One group of settings: title, current value, a Default/Custom chip with its reset. */
+function Card({
+  title,
+  value,
+  custom,
+  onReset,
+  children,
+}: {
+  title: string
+  value?: ReactNode
+  custom?: boolean
+  onReset?: () => void
+  children: ReactNode
+}) {
+  return (
+    <section className="cs-card">
+      <header className="cs-card-head">
+        <h3>{title}</h3>
+        {custom !== undefined && (
+          <span className={`cs-chip${custom ? ' custom' : ''}`}>{custom ? 'Custom' : 'Default'}</span>
+        )}
+        {custom && onReset && (
+          <button type="button" className="cs-reset" onClick={onReset}>
+            <RotateCcw size={13} aria-hidden="true" /> Reset
+          </button>
+        )}
+        {value !== undefined && <output className="cs-value">{value}</output>}
+      </header>
+      {children}
+    </section>
+  )
 }
 
 export default function CvSettingsPage() {
@@ -110,15 +105,18 @@ export default function CvSettingsPage() {
   }
   if (!saved || !draft) return <p>Loading…</p>
 
+  const { defaults } = saved
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(saved))
-  const set = (key: keyof Draft, value: string) => setDraft({ ...draft, [key]: value })
+  const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch })
+  const custom = (...keys: RuleKey[]) => keys.some((k) => draft[k] !== defaults[k])
+  const reset = (...keys: RuleKey[]) => update(Object.fromEntries(keys.map((k) => [k, defaults[k]])))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setSaving(true)
     setSaveError(null)
     try {
-      apply(await cvSettingsApi.save(toInput(draft)))
+      apply(await cvSettingsApi.save(toInput(draft, defaults)))
     } catch (err) {
       setSaveError(String(err instanceof Error ? err.message : err))
     } finally {
@@ -126,40 +124,139 @@ export default function CvSettingsPage() {
     }
   }
 
-  return (
-    <form className="cp-form cd-form" onSubmit={submit}>
-      <h2>Consent clause</h2>
-      <label>
-        Printed at the end of every generated CV; leave empty to omit.
-        <textarea rows={4} value={draft.consent_text} onChange={(e) => set('consent_text', e.target.value)} />
-      </label>
+  const { min_entries: lo, max_entries: hi, irrelevant_relevance: weak, high_relevance: strong } = draft
 
-      <h2>Experience timeline</h2>
-      <p className="cp-status">
-        How generated CVs pick which roles to list in full. Leave a field empty to use its default.
-      </p>
-      <div className="cs-rules">
-        {RULES.map((rule) => (
-          <label key={rule.key}>
-            {rule.label}
-            <input
-              type="number"
-              inputMode={rule.fraction ? 'decimal' : 'numeric'}
-              min={rule.min}
-              max={rule.max}
-              step={rule.fraction ? 0.05 : 1}
-              value={draft[rule.key]}
-              placeholder={`Default: ${saved.defaults[rule.key]}`}
-              onChange={(e) => set(rule.key, e.target.value)}
-            />
-            <span className="cs-hint">{rule.hint}</span>
-          </label>
-        ))}
+  return (
+    <form className="cs-page" onSubmit={submit}>
+      <div className="cs-intro">
+        <h2>Experience timeline</h2>
+        <p className="cp-status">
+          How generated CVs choose which roles get a full entry. The <span className="cs-default-mark inline" />{' '}
+          marks on each slider show the default.
+        </p>
       </div>
+
+      <Card
+        title="Roles listed in full"
+        value={lo === hi ? roles(hi) : `${lo} – ${roles(hi)}`}
+        custom={custom('min_entries', 'max_entries')}
+        onReset={() => reset('min_entries', 'max_entries')}
+      >
+        <DualSlider
+          min={0}
+          max={20}
+          step={1}
+          value={[lo, hi]}
+          onChange={([min_entries, max_entries]) => update({ min_entries, max_entries: Math.max(max_entries, 1) })}
+          defaults={[defaults.min_entries, defaults.max_entries]}
+          labels={['Minimum roles listed in full', 'Maximum roles listed in full']}
+          valueText={roles}
+        />
+        <div className="cs-ends" aria-hidden="true">
+          <span>0</span>
+          <span>20</span>
+        </div>
+        <p className="cs-hint">
+          Up to <b>{roles(hi)}</b> get a full entry; older ones are condensed into “Additional experience”.
+          {lo > 0 && (
+            <>
+              {' '}
+              If fewer than <b>{lo}</b> make it, the most relevant condensed roles are brought back.
+            </>
+          )}
+        </p>
+      </Card>
+
+      <Card
+        title="Relevance thresholds"
+        value={`${percent(weak)} · ${percent(strong)}`}
+        custom={custom('irrelevant_relevance', 'high_relevance')}
+        onReset={() => reset('irrelevant_relevance', 'high_relevance')}
+      >
+        <DualSlider
+          variant="zones"
+          min={0}
+          max={1}
+          step={0.05}
+          value={[weak, strong]}
+          onChange={([irrelevant_relevance, high_relevance]) => update({ irrelevant_relevance, high_relevance })}
+          defaults={[defaults.irrelevant_relevance, defaults.high_relevance]}
+          labels={['Irrelevant threshold', 'High relevance threshold']}
+          valueText={percent}
+        />
+        <div className="cs-ends" aria-hidden="true">
+          <span>0%</span>
+          <span>100%</span>
+        </div>
+        <ul className="cs-legend">
+          <li>
+            <span className="cs-swatch low" />
+            <span>
+              <b>Below {percent(weak)}</b> — irrelevant: always condensed, even if it leaves a gap.
+            </span>
+          </li>
+          <li>
+            <span className="cs-swatch mid" />
+            <span>
+              <b>
+                {percent(weak)} – {percent(strong)}
+              </b>{' '}
+              — regular roles.
+            </span>
+          </li>
+          <li>
+            <span className="cs-swatch high" />
+            <span>
+              <b>{percent(strong)} and up</b> — highly relevant: may win an overlap as the shorter job.
+            </span>
+          </li>
+        </ul>
+      </Card>
+
+      <Card
+        title="Keep a trimmed role if it spans"
+        value={draft.min_months === 0 ? 'Any length' : `≥ ${months(draft.min_months)}`}
+        custom={custom('min_months')}
+        onReset={() => reset('min_months')}
+      >
+        <Slider
+          min={0}
+          max={120}
+          step={1}
+          value={draft.min_months}
+          onChange={(min_months) => update({ min_months })}
+          defaultValue={defaults.min_months}
+          label="Minimum months to keep a trimmed role"
+          valueText={months}
+        />
+        <div className="cs-ends" aria-hidden="true">
+          <span>0</span>
+          <span>10 yr</span>
+        </div>
+        <p className="cs-hint">
+          When two jobs overlap, the shorter one is trimmed rather than dropped if it still covers{' '}
+          <b>{draft.min_months === 0 ? 'any time at all' : `at least ${months(draft.min_months)}`}</b>.
+        </p>
+      </Card>
+
+      <Card title="Consent clause">
+        <label className="cs-consent">
+          <span className="cs-hint">
+            Printed at the end of every generated CV.{' '}
+            {draft.consent_text.trim() === '' && <b>Empty — no clause will be printed.</b>}
+          </span>
+          <textarea
+            rows={4}
+            value={draft.consent_text}
+            placeholder="e.g. I hereby consent to the processing of my personal data…"
+            onChange={(e) => update({ consent_text: e.target.value })}
+          />
+        </label>
+      </Card>
 
       {saveError && <p className="error">{saveError}</p>}
 
-      <div className="cp-actions">
+      <div className={`cp-actions cs-actions${dirty ? ' dirty' : ''}`}>
         <button type="submit" disabled={saving || !dirty}>
           {saving ? 'Saving…' : 'Save settings'}
         </button>
@@ -169,11 +266,12 @@ export default function CvSettingsPage() {
         <button
           type="button"
           className="secondary"
-          disabled={saving || RULES.every(({ key }) => draft[key] === '')}
-          onClick={() => setDraft({ ...draft, ...Object.fromEntries(RULES.map(({ key }) => [key, ''])) })}
+          disabled={saving || !custom(...RULE_KEYS)}
+          onClick={() => reset(...RULE_KEYS)}
         >
-          Reset to defaults
+          Reset all to defaults
         </button>
+        {dirty && <span className="cs-unsaved">Unsaved changes</span>}
       </div>
     </form>
   )
