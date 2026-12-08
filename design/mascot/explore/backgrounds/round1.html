@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Magpie stage exploration, round 1</title>
+<style>
+  body { margin: 0; padding: 28px 32px; background: #ece7f3; font: 14px/1.4 'Plus Jakarta Sans Variable', system-ui, sans-serif; color: #1d1838; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 22px; color: #5d5677; max-width: 900px; }
+  .row { display: grid; grid-template-columns: 230px 1fr 1fr; gap: 14px; align-items: stretch; margin-bottom: 14px; }
+  .label b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .label span { color: #5d5677; font-size: 12.5px; }
+  .panel { border-radius: 16px; padding: 14px 16px; display: flex; gap: 18px; align-items: center; }
+  .sunrise { background: #fdfcff; }
+  .sunset { background: #221f41; }
+  .state { display: flex; gap: 8px; align-items: center; }
+  .panel small { display: block; font-size: 10.5px; text-align: center; color: #8a83a6; margin-top: 4px; }
+  .sunset small { color: #8a83b0; }
+  .head { font-weight: 700; color: #5d5677; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+
+  .disc { --s: 84px; width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden; position: relative; flex: none; box-sizing: border-box; }
+  .disc.sm { --s: 40px; }
+  .disc img { position: absolute; width: 80%; left: 11%; top: 19%; }
+
+  /* ---- Options. Each sets --idle, --queued, --error (backgrounds). ---- */
+  .o-current.sunrise-vals { --idle: #e6e9fc; --queued: #fdf0c9; --error: #fbe1e6; }
+  .o-current.sunset-vals  { --idle: #b4c1ff; --queued: #4a4128; --error: #4a2c47; }
+
+  .o-daylight { --idle: #bccaff; --queued: #ffd36e; --error: #ffadbd; }
+
+  .o-dawn {
+    --idle:   radial-gradient(circle at 45% 38%, #fff8e6 0 18%, #ffe2b8 55%, #ffc99a 100%);
+    --queued: radial-gradient(circle at 45% 38%, #fff4cf 0 18%, #ffdb7a 60%, #f6b829 110%);
+    --error:  radial-gradient(circle at 45% 38%, #fff0f2 0 18%, #ffc4cf 60%, #f59aac 105%);
+  }
+
+  .o-sky {
+    --idle:   linear-gradient(180deg, #a9b9ff 0%, #d4dcff 55%, #ffe0c4 100%);
+    --queued: linear-gradient(180deg, #ffd27a 0%, #ffe3a6 55%, #ffd0a8 100%);
+    --error:  linear-gradient(180deg, #c9bfe3 0%, #e7d6ec 55%, #ffb8c3 100%);
+  }
+
+  .o-hill {
+    --idle:   radial-gradient(ellipse 75% 30% at 50% 100%, #ffe9b8 0 99%, transparent 100%), linear-gradient(180deg, #b3c2ff, #dfe5ff);
+    --queued: radial-gradient(ellipse 75% 30% at 50% 100%, #fff3d6 0 99%, transparent 100%), linear-gradient(180deg, #ffcf6a, #ffe6ad);
+    --error:  radial-gradient(ellipse 75% 30% at 50% 100%, #ffe9ec 0 99%, transparent 100%), linear-gradient(180deg, #f7a0b2, #ffd3db);
+  }
+
+  .o-rays {
+    --idle:   repeating-conic-gradient(from 0deg at 42% 34%, #c5d1ff 0 10deg, #d8e0ff 10deg 20deg);
+    --queued: repeating-conic-gradient(from 0deg at 42% 34%, #ffd36e 0 10deg, #ffe3a0 10deg 20deg);
+    --error:  repeating-conic-gradient(from 0deg at 42% 34%, #ffb6c4 0 10deg, #ffd0d9 10deg 20deg);
+  }
+
+  .o-dots {
+    --idle:   radial-gradient(circle, #b7c5ff 28%, transparent 31%) 0 0 / 8px 8px, #d5ddff;
+    --queued: radial-gradient(circle, #ffcf5e 28%, transparent 31%) 0 0 / 8px 8px, #ffe7ad;
+    --error:  radial-gradient(circle, #ffa8b9 28%, transparent 31%) 0 0 / 8px 8px, #ffd6de;
+  }
+
+  .o-halo {
+    --idle:   radial-gradient(circle at 42% 34%, #ffffff 0 14%, #dfe5ff 34%, #a9b9ff 100%);
+    --queued: radial-gradient(circle at 42% 34%, #ffffff 0 14%, #ffeec2 34%, #ffc54a 100%);
+    --error:  radial-gradient(circle at 42% 34%, #ffffff 0 14%, #ffe0e6 34%, #f593a7 100%);
+  }
+
+  .o-ring { --idle: linear-gradient(180deg, #b9c6ff, #e1e7ff); --queued: var(--idle); --error: var(--idle); }
+  .o-ring .disc.queued { border: calc(var(--s) * 0.075) solid #f6b829; }
+  .o-ring .disc.error  { border: calc(var(--s) * 0.075) solid #e5566f; }
+
+  .disc.idle   { background: var(--idle); }
+  .disc.queued { background: var(--queued); }
+  .disc.error  { background: var(--error); }
+</style>
+</head>
+<body>
+<h1>Magpie stage, round 1: what the bird stands on</h1>
+<p class="lead">Each row is one direction. Every disc shows the bird at 84px (Level 2 page size) and 40px (worker pill), in the three worker states, on the Sunrise and Sunset surfaces. Except row 1, every option is theme-independent: the stage is always a lit window, never a dark one.</p>
+
+<div id="rows"></div>
+
+<template id="tpl">
+  <div class="row">
+    <div class="label"><b></b><span></span></div>
+    <div class="panel sunrise"></div>
+    <div class="panel sunset"></div>
+  </div>
+</template>
+
+<script>
+const options = [
+  ['o-current', '0 · Current', 'Pastel tints in Sunrise; in Sunset, queued and error go near-black and the bird vanishes.'],
+  ['o-daylight', 'A · Daylight', 'Flat, but one step more saturated than today: periwinkle, sun amber, rose. Same in both themes.'],
+  ['o-dawn', 'B · Dawn glow', 'Radial gradient: a warm light behind the head fading to peach at the rim. Golden hour, in a disc.'],
+  ['o-sky', 'C · Golden-hour sky', 'Vertical sky gradient, blue at the top to warm at the horizon. Status changes the weather.'],
+  ['o-hill', 'D · Sky and hill', 'Sky gradient plus a pale sun-cream hill the feet stand on. Grounds the bird.'],
+  ['o-rays', 'E · Sunburst', 'Retro rays from behind the head, two close tones. A badge look.'],
+  ['o-dots', 'F · Halftone dots', 'A quiet dot grid on a light tone. Texture test for small sizes.'],
+  ['o-halo', 'G · Halo', 'White spotlight behind the head, deeper colour at the rim. Maximum head contrast.'],
+  ['o-ring', 'H · One sky, status ring', 'The fill never changes; queued and error add a sun or rose ring. Status reads even at 40px.'],
+];
+const states = [['idle', 'idle'], ['queued', 'queued'], ['error', 'error']];
+const rows = document.getElementById('rows');
+for (const [cls, title, desc] of options) {
+  const row = document.getElementById('tpl').content.firstElementChild.cloneNode(true);
+  row.classList.add(cls);
+  row.querySelector('b').textContent = title;
+  row.querySelector('span').textContent = desc;
+  for (const panel of row.querySelectorAll('.panel')) {
+    if (cls === 'o-current') panel.classList.add(cls, panel.classList.contains('sunset') ? 'sunset-vals' : 'sunrise-vals');
+    for (const [st, name] of states) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<div class="state"><div class="disc ${st}"><img src="bird.png" alt=""></div><div class="disc sm ${st}"><img src="bird.png" alt=""></div></div><small>${name}</small>`;
+      panel.append(wrap);
+    }
+  }
+  rows.append(row);
+}
+</script>
+</body>
+</html>
