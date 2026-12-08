@@ -7,10 +7,14 @@ import { DualSlider, Slider } from './RangeSlider.tsx'
 
 const RULE_KEYS: RuleKey[] = ['max_entries', 'min_entries', 'high_relevance', 'irrelevant_relevance', 'min_months']
 
+/** The months slider's end: three years. The API accepts more, so a larger saved value is
+ * brought down to it here and is written back as this on the next save. */
+const MAX_MONTHS = 36
+
 type Draft = { consent_text: string } & TimelineRules
 
 function toDraft(s: CvSettings): Draft {
-  return { consent_text: s.consent_text, ...s.rules }
+  return { consent_text: s.consent_text, ...s.rules, min_months: Math.min(s.rules.min_months, MAX_MONTHS) }
 }
 
 /** A rule left at its default is sent as `null`, so it follows the default if that changes. */
@@ -213,7 +217,7 @@ export default function CvSettingsPage() {
       >
         <Slider
           min={0}
-          max={120}
+          max={MAX_MONTHS}
           step={1}
           value={draft.min_months}
           onChange={(min_months) => update({ min_months })}
@@ -223,7 +227,7 @@ export default function CvSettingsPage() {
         />
         <div className="cs-ends" aria-hidden="true">
           <span>0</span>
-          <span>10 yr</span>
+          <span>{months(MAX_MONTHS)}</span>
         </div>
         <p className="cs-hint">
           When two jobs overlap, the shorter one is trimmed rather than dropped if it still covers{' '}
