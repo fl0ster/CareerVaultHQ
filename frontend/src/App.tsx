@@ -51,7 +51,7 @@ function App() {
   const onEmploymentCrumbs = useCallback((c: Crumb[]) => setCrumbs((all) => ({ ...all, employment: c })), [])
   const detailHeading = route.detail !== null ? crumbs[page]?.at(-1)?.heading : undefined
   // Menu badges. Only the page on screen is mounted, so the shell keeps these fresh itself.
-  const { counts } = useNavCounts(page)
+  const counts = useNavCounts(page)
   const jobsInbox = counts?.jobs_inbox ?? 0
   // Applications / Interviews / Offers only appear in the menu while they have applications.
   const hiddenPages: PageId[] = [
