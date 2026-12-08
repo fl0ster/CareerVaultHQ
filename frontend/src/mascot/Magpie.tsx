@@ -7,8 +7,8 @@ import { MARK_RATIO } from './rig/mark.ts'
 import { loadRig, SpinePlayer, type Rig } from './spine/player.ts'
 import './mascot.css'
 
-/** Worker moods, plus `weekend` (lounging on a sunbed, facing right) for the dashboard's work log. */
-export type Mood = 'idle' | 'working' | 'queued' | 'error' | 'loading' | 'weekend'
+/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the dashboard's work log. */
+export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend'
 
 type Props = {
   mood?: Mood
@@ -16,7 +16,7 @@ type Props = {
   size?: number
   /** Only the head, for the brand mark and counters. A static image, never animated. */
   head?: boolean
-  /** Play the one-shot celebration (zoom in, sparkly blink, zoom out). Fires `onCelebrateEnd` when it ends; set it back to false to rearm. */
+  /** Play the one-shot celebration (turning rays, party hat, blowout toot, confetti; ends in the idle pose). Fires `onCelebrateEnd` when it ends; set it back to false to rearm. */
   celebrate?: boolean
   onCelebrateEnd?: () => void
   className?: string
@@ -26,14 +26,13 @@ type Props = {
 const BLINKS: Record<Mood, boolean> = {
   idle: true,
   working: true,
-  queued: true,
-  loading: true,
+  waiting: true,
   error: false,
-  weekend: false, // eyes already shut in a contented smile
+  weekend: true,
 }
 
 /** The frame shown for each mood when motion is reduced. */
-const STILL_AT: Record<Mood, number> = { idle: 0, working: 0.8, queued: 0, error: 1.2, loading: 0, weekend: 0 }
+const STILL_AT: Record<Mood, number> = { idle: 0, working: 0.8, waiting: 0.8, error: 1.2, weekend: 0 }
 
 const reducedQuery = '(prefers-reduced-motion: reduce)'
 function subscribeReduced(cb: () => void) {

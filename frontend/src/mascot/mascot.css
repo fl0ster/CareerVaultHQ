@@ -87,7 +87,7 @@
 .worker.mood-error :is(.worker-avatar, .worker-stage) {
   background: var(--stage-danger);
 }
-.worker.mood-queued :is(.worker-avatar, .worker-stage) {
+.worker.mood-waiting :is(.worker-avatar, .worker-stage) {
   background: var(--stage-warn);
 }
 
@@ -180,7 +180,7 @@
 .worker.mood-error .worker-panel-head {
   background: var(--danger-bg);
 }
-.worker.mood-queued .worker-panel-head {
+.worker.mood-waiting .worker-panel-head {
   background: var(--warn-bg);
 }
 

@@ -30,7 +30,7 @@ import math
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 REPO = Path(__file__).resolve().parents[3]
 PARTS = REPO / "design" / "mascot" / "parts"
@@ -61,24 +61,83 @@ HOLE = (292.0, 772.0)  # source px of the worm hole's centre
 GRIP = (206.0, 281.0)  # source px, between the beak halves: where the worm is held
 WORM_SEGS = 4
 
-# `celebrate` zooms the view in on the face: FACE (head plus beak) is carried to
-# FACE_AT and scaled by FACE_ZOOM. FACE_AT sits above the frame's centre because the
-# bird is pushed below its stage disc's centre.
-FACE = (335.0, 292.0)
-FACE_AT = (452.0, 420.0)
-FACE_ZOOM = 1.75
-# Source px of the sparkles: above the beak, above the crown, behind the head, under the chin.
-# Close enough to the face that they stay inside the stage disc when zoomed.
-SPARKS = [(210.0, 180.0), (440.0, 160.0), (500.0, 300.0), (212.0, 402.0)]
+# `celebrate`: a party where the bird stands. A party hat drops onto its crown, it
+# toots a party blowout that unrolls from its beak, and confetti falls in front of it.
+# Then the props pop away and it is back in its idle pose. Source px.
+CORAL = (236, 92, 74)  # the weekend shirt's coral, the party's second colour
+FEATHER = (18, 51, 142)  # magpie blue
+WHITE = (255, 253, 249)  # magpie white
+HAT_AT = (412.0, 190.0)  # the hat's seat on the crown: its bone and the bottom of its cone
+HAT_TILT = 24.0  # degrees the cone leans back, along the head's normal at the seat
+HAT_H, HAT_W = 122, 108  # the cone's height to the pom-pom and its width at the base
+POM_R = 17
+HAT_DROP = 320  # how far above its seat the hat starts falling: out of the canvas
+MOUTH = (226.0, 279.0)  # the blowout's mouthpiece, held between the beak halves
+MOUTHPIECE = 50  # its length, mostly inside the beak
+BLOW_SEGS = 6
+BLOW_SEG = 22  # one paper-tube segment's length; the tube unrolls to BLOW_SEGS of them
+BLOW_W = 32  # the tube's thickness
+# Each joint's bend when the tube is rolled up, base to tip: tighter toward the tip, so
+# it coils into a spiral under the beak.
+BLOW_CURL = [26, 40, 52, 64, 76, 88]
+# Confetti: (source x, when it starts falling, colour) per piece. Each falls from above
+# the canvas to below it, in front of the bird.
+CONFETTI = [
+    (420.0, 0.98, SUN), (250.0, 1.02, CORAL), (610.0, 1.05, FEATHER), (150.0, 1.1, SUN),
+    (520.0, 1.13, CORAL), (330.0, 1.18, FEATHER), (720.0, 1.2, SUN), (460.0, 1.26, CORAL),
+    (200.0, 1.3, FEATHER), (580.0, 1.34, SUN), (370.0, 1.4, CORAL), (660.0, 1.45, FEATHER),
+]
+CONFETTI_NAME = {SUN: "confetti-sun", CORAL: "confetti-coral", FEATHER: "confetti-blue"}
+CONFETTI_Y = (10.0, 960.0)  # source y it falls from and to
+CONFETTI_FALL = 1.4  # seconds to fall that far
+CONFETTI_SIZE = (30, 52)
+# A burst of sun rays turning slowly behind the bird for the whole party: RAYS wedges
+# fanned round BURST_AT, each RAY_SPREAD degrees wide, so light and sky alternate evenly.
+# The canvas is smaller than every stage disc it sits on, so a ray that reached the
+# canvas's edge would show its straight cut: the hub is the canvas's centre (the frame
+# is fitted by its width, so the canvas runs 820px square from y 50) and each ray fades
+# out from RAY_FADE of its length to nothing at RAY_LEN, inside the canvas's circle.
+RAYS = 12
+BURST_AT = ((FRAME[0] + FRAME[2]) / 2, (FRAME[1] + FRAME[3]) / 2)
+RAY_LEN = 400  # under half the canvas's 820px side
+RAY_FADE = 0.5
+RAY_SPREAD = 15.0
+RAY_COLOR = WHITE
+RAY_ALPHA = 0.75
 
-# `weekend`: the bird lounges on a sunbed. Source px of the bed's centre in the setup
-# pose, with its backrest on the right, behind the bird's back. The animation mirrors
-# the root so the bird faces right and shrinks the scene by WEEKEND_SCALE, carrying
-# WEEKEND_CENTER (the middle of bird plus bed) to WEEKEND_AT, so it fits the stage disc.
-SUNBED_AT = (500.0, 700.0)
-WEEKEND_SCALE = 0.8
-WEEKEND_CENTER = (500.0, 670.0)
-WEEKEND_AT = (502.0, 480.0)
+# `weekend`: a beach day. The bird stands where it always does, in a Hawaiian shirt
+# (cut by cut_parts.py), with a coconut drink on the ground in front of its beak. Source px.
+DRINK_AT = (252.0, 798.0)  # the coconut's bottom, on the ground
+COCONUT_R = 70
+STRAW_TOP = (-22.0, -190.0)  # the straw's top, from DRINK_AT, leaning toward the beak
+SHELL = (110, 72, 46)
+SHELL_DARK = (78, 50, 32)
+FLESH = (255, 253, 249)  # magpie white
+DRINK = (255, 214, 170)
+STRAW_STRIPE = (236, 92, 74)  # the shirt's coral
+UMBRELLA = (246, 184, 41)  # --sun
+
+# `error`: the bird is stunned. DIZZY stars circle the crown on a flat ellipse
+# (centre and radii in source px), drawn in front of the head and carried by it.
+DIZZY = 3
+DIZZY_C = (414.0, 162.0)
+DIZZY_R = (136.0, 24.0)
+DIZZY_STAR = 88  # a star's size across, source px
+DIZZY_COLOR = (255, 253, 249)  # magpie white: reads on the warm error sky and the black head
+
+# `waiting`: time passes while the bird waits. A sun and then a moon cross the sky
+# behind it, each rising off the horizon behind its back, arcing over its head and
+# sinking in front of its beak; the bird's eye follows them. In source px: where a
+# body rises and sets, and the top of its arc. The arc stays inside the canvas, which
+# is smaller than the 84px panel disc, so a body never shows the canvas's straight edge.
+# A flat, gentle arc: the bodies drift across rather than leap over the bird.
+SKY_RISE = (790.0, 450.0)
+SKY_SET = (100.0, 450.0)
+SKY_TOP_Y = 118.0
+SUN_R = 58  # the sun's disc, source px
+SUN_RAY = (78, 98)  # its rays run from this radius to this one
+MOON_R = 58
+SKY_COLOR = (255, 253, 249)  # magpie white, sun and moon alike
 
 
 def P(sx: float, sy: float) -> tuple[float, float]:
@@ -112,24 +171,45 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     **{f"worm{i + 1}": ("root", HOLE) for i in range(WORM_SEGS)},
     "crumb1": ("root", HOLE),
     "crumb2": ("root", HOLE),
-    "env1": ("root", (700, 215)),
-    "env2": ("root", (820, 330)),
-    "drop": ("head", (490, 222)),
-    "sunbed": ("root", SUNBED_AT),
-    # Celebration sparkles: a ring around the face, which is what `celebrate` zooms in on.
-    **{f"spark{i + 1}": ("root", at) for i, at in enumerate(SPARKS)},
+    # Sun and moon: keyed along the sky arc, relative to its top.
+    "sun": ("root", ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)),
+    "moon": ("root", ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)),
+    # Dizzy stars: each is keyed around the orbit, which sits on the crown.
+    **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
+    # The weekend's coconut drink, in front of the beak.
+    "drink": ("root", DRINK_AT),
+    # The party hat, seated on the crown, and the blowout: a mouthpiece held in the beak
+    # and a chain of paper-tube segments that roll up and unroll.
+    # The celebration's ray burst: a hub that turns, and one bone per ray fanned round it.
+    "burst": ("root", BURST_AT),
+    **{f"ray{i + 1}": ("burst", BURST_AT) for i in range(RAYS)},
+    "hat": ("head", HAT_AT),
+    "blow": ("head", MOUTH),
+    **{
+        f"blow{i + 1}": (
+            "blow" if i == 0 else f"blow{i}",
+            (MOUTH[0] - MOUTHPIECE - i * BLOW_SEG, MOUTH[1]),
+        )
+        for i in range(BLOW_SEGS)
+    },
+    # Confetti hangs off the root, each piece above the canvas, where it starts falling.
+    **{f"confetti{i + 1}": ("root", (x, CONFETTI_Y[0])) for i, (x, _, _) in enumerate(CONFETTI)},
 }
 
 # Draw order, back to front: slot -> (bone, setup attachment or None, attachments).
 SLOTS: list[tuple[str, str, str | None, list[str]]] = [
+    # The waiting sky, behind the whole bird.
+    ("sun", "sun", None, ["sun"]),
+    ("moon", "moon", None, ["moon"]),
+    # The celebration's rays, behind the whole bird too.
+    *[(f"ray{i + 1}", f"ray{i + 1}", None, ["ray"]) for i in range(RAYS)],
     ("shadow", "shadow", "shadow", ["shadow"]),
-    ("sunbed", "sunbed", None, ["sunbed"]),
-    ("env1", "env1", None, ["envelope"]),
-    ("env2", "env2", None, ["envelope"]),
     ("tail", "tail", "tail", ["tail"]),
     ("leg-back", "leg-back", "leg-back", ["leg-back"]),
     ("leg-front", "leg-front", "leg-front", ["leg-front"]),
     ("body", "body", "body", ["body"]),
+    ("shirt", "body", None, ["shirt"]),
+    ("drink", "drink", None, ["drink"]),
     # The worm runs from inside the hole to under the beak: the hole is drawn behind
     # it and the mound's front lip in front, so it comes out of the ground.
     ("dirt", "dirt", None, ["dirt"]),
@@ -138,18 +218,30 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("crumb1", "crumb1", None, ["crumb"]),
     ("crumb2", "crumb2", None, ["crumb"]),
     ("head", "head", "head", ["head"]),
-    ("eye", "eye", "eye", ["eye", "eye-happy"]),
+    ("eye", "eye", "eye", ["eye", "eye-happy", "eye-x"]),
     ("pupil", "pupil", "pupil", ["pupil"]),
+    ("hat", "hat", None, ["hat"]),
+    # The blowout is drawn under the beak, which closes over its mouthpiece.
+    ("blow", "blow", None, ["blow-mouth"]),
+    *[
+        (f"blow{i + 1}", f"blow{i + 1}", None, ["blow-tip" if i == BLOW_SEGS - 1 else "blow-seg"])
+        for i in range(BLOW_SEGS)
+    ],
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
-    ("drop", "drop", None, ["drop"]),
-    *[(f"spark{i + 1}", f"spark{i + 1}", None, ["sparkle"]) for i in range(len(SPARKS))],
+    ("sleeve", "wing", None, ["sleeve"]),
+    *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
+    # Confetti falls in front of everything.
+    *[
+        (f"confetti{i + 1}", f"confetti{i + 1}", None, [CONFETTI_NAME[c]])
+        for i, (_, _, c) in enumerate(CONFETTI)
+    ],
 ]
 
 # Props are centred on their bone; their setup rotation (degrees) gives them a
 # hand-placed tilt.
-PROP_ROTATION = {"paper": 6.0, "envelope": -8.0, "drop": 0.0, "sparkle": 0.0}
+PROP_ROTATION = {"paper": 6.0}
 
 
 def make_shadow() -> None:
@@ -175,7 +267,7 @@ HOLE_DY = 22  # hole centre below the mound's top
 CRUMB = 18
 
 
-def _flat(mask: Image.Image, color: tuple[int, int, int]) -> Image.Image:
+def _flat(mask: Image.Image, color: Color) -> Image.Image:
     rgba = Image.new("RGBA", mask.size, (*color, 0))
     rgba.putalpha(mask)
     return rgba
@@ -246,6 +338,207 @@ def make_dirt() -> None:
     crumb = Image.new("L", (c, c), 0)
     ImageDraw.Draw(crumb).ellipse((0, 0, c - 1, c - 1), fill=255)
     _save_prop("crumb", _flat(crumb, DIRT), ss)
+
+
+def make_star() -> None:
+    """A dizzy star: a plump five-pointed star with softened points, flat like the art."""
+    ss = 4
+    k = S * ss
+    size = round(DIZZY_STAR * k)
+    c = size / 2
+    outer, inner = c * 0.92, c * 0.48
+    cy = c * 1.06  # a five-pointed star's middle sits below its box's centre
+    pts = []
+    for i in range(10):
+        r = outer if i % 2 == 0 else inner
+        a = math.radians(-90 + 36 * i)
+        pts.append((c + r * math.cos(a), cy + r * math.sin(a)))
+    mask = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(mask)
+    d.polygon(pts, fill=255)
+    tip = c * 0.13
+    for x, y in pts[::2]:
+        x, y = c + (x - c) * 0.88, cy + (y - cy) * 0.88
+        d.ellipse((x - tip, y - tip, x + tip, y + tip), fill=255)
+    _save_prop("star", _flat(mask, DIZZY_COLOR), ss)
+
+
+def make_sky() -> None:
+    """The waiting sky's sun (a disc with eight round-ended rays) and moon (a
+    crescent), flat like the art."""
+    ss = 4
+    k = S * ss
+    size = round(2 * SUN_RAY[1] * k) + 4
+    c = size / 2
+    mask = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(mask)
+    r = SUN_R * k
+    d.ellipse((c - r, c - r, c + r, c + r), fill=255)
+    w = 18 * k
+    for i in range(8):
+        a = math.radians(22.5 + 45 * i)
+        (x0, y0), (x1, y1) = ((c + q * k * math.cos(a), c + q * k * math.sin(a)) for q in SUN_RAY)
+        d.line((x0, y0, x1, y1), fill=255, width=round(w))
+        for x, y in ((x0, y0), (x1, y1)):
+            d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
+    _save_prop("sun", _flat(mask, SKY_COLOR), ss)
+
+    size = round(2 * MOON_R * k) + 4
+    c = size / 2
+    r = MOON_R * k
+    mask = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(mask)
+    d.ellipse((c - r, c - r, c + r, c + r), fill=255)
+    # Bite out the right side: a crescent lit on its left, toward where it is heading.
+    bx, by = c + 0.62 * r, c - 0.34 * r
+    d.ellipse((bx - r * 0.78, by - r * 0.78, bx + r * 0.78, by + r * 0.78), fill=0)
+    _save_prop("moon", _flat(mask, SKY_COLOR), ss)
+
+
+class Sketch:
+    """A flat prop drawn in source px around its bone (y down), shapes painted in order.
+    Saved with its image centre's offset from the bone, so it can hang off any point."""
+
+    def __init__(self, box: tuple[float, float, float, float], ss: int = 4) -> None:
+        self.x0, self.y0, x1, y1 = box
+        self.box, self.ss, self.k = box, ss, S * ss
+        size = (round((x1 - self.x0) * self.k), round((y1 - self.y0) * self.k))
+        self.im = Image.new("RGBA", size, (0, 0, 0, 0))
+        self.d = ImageDraw.Draw(self.im)
+
+    def p(self, x: float, y: float) -> tuple[float, float]:
+        return ((x - self.x0) * self.k, (y - self.y0) * self.k)
+
+    def poly(self, pts: list[Point], color: Color) -> None:
+        self.d.polygon([self.p(*q) for q in pts], fill=(*color, 255))
+
+    def ellipse(self, cx: float, cy: float, rx: float, ry: float, color: Color) -> None:
+        self.d.ellipse((*self.p(cx - rx, cy - ry), *self.p(cx + rx, cy + ry)), fill=(*color, 255))
+
+    def line(self, a: Point, b: Point, width: float, color: Color) -> None:
+        """A straight stroke with round ends."""
+        self.d.line((*self.p(*a), *self.p(*b)), fill=(*color, 255), width=round(width * self.k))
+        for q in (a, b):
+            self.ellipse(*q, width / 2, width / 2, color)
+
+    def save(self, name: str) -> None:
+        x0, y0, x1, y1 = self.box
+        # Resize premultiplied, so the edges between flat colours and nothing stay clean.
+        im = self.im.convert("RGBa")
+        size = (round(im.width / self.ss), round(im.height / self.ss))
+        im = im.resize(size, Image.Resampling.BOX)
+        im = im.convert("RGBA")
+        im.save(PARTS / f"{name}.png", optimize=True)
+        parts[name] = {
+            "x": 0.0, "y": 0.0, "w": im.width, "h": im.height, "prop": True,
+            "offset": ((x0 + x1) / 2, (y0 + y1) / 2),
+        }
+
+
+def make_drink() -> None:
+    """A coconut drink: a brown shell, its top sliced off to show the white flesh and the
+    drink, a striped straw and a little sun umbrella."""
+    r = COCONUT_R
+    cut = 0.42 * r  # the slice, above the shell's centre
+    tx, ty = STRAW_TOP
+    sk = Sketch((-190.0, -240.0, r + 10, 6.0))
+    sy0 = -r  # the shell's centre, the bone sits on the ground under it
+    # The umbrella, leaning out to the left behind the straw.
+    stick_top = (-112.0, -178.0)
+    sk.line((-10.0, sy0 - cut + 4), stick_top, 6, FLESH)
+    ux, uy = stick_top[0] + 10, stick_top[1] - 4
+    tilt = math.radians(-24)
+    canopy = []
+    for j in range(21):
+        a = math.pi * j / 20
+        x, y = -52 * math.cos(a), -26 * math.sin(a)
+        ct, st = math.cos(tilt), math.sin(tilt)
+        canopy.append((ux + x * ct - y * st, uy + x * st + y * ct))
+    sk.poly(canopy, UMBRELLA)
+    for j in (5, 15):  # two white panels
+        sk.poly([(ux, uy), canopy[j - 2], canopy[j], canopy[j + 2]], FLESH)
+    # The straw: from inside the opening, leaning toward the beak, with coral stripes.
+    base = (8.0, sy0 - cut)
+    sk.line(base, (tx, ty), 13, FLESH)
+    for j in range(1, 8):
+        u = j / 8
+        q = (base[0] + (tx - base[0]) * u, base[1] + (ty - base[1]) * u)
+        ln = math.hypot(tx - base[0], ty - base[1])
+        ex, ey = (tx - base[0]) / ln * 7, (ty - base[1]) / ln * 7
+        if j % 2:
+            sk.line((q[0] - ex, q[1] - ey), (q[0] + ex, q[1] + ey), 13, STRAW_STRIPE)
+    # The shell: a circle with its top sliced off, in front of the straw's foot.
+    half = math.sqrt(r * r - cut * cut)
+    shell = []
+    for j in range(41):
+        a = math.asin(-cut / r) + (math.pi + 2 * math.asin(cut / r)) * j / 40
+        shell.append((r * math.cos(a), sy0 + r * math.sin(a)))
+    sk.poly(shell, SHELL)
+    for x, y in ((-26.0, -30.0), (14.0, -20.0), (30.0, -46.0)):
+        sk.ellipse(x, y, 4, 4, SHELL_DARK)
+    sk.ellipse(0, sy0 - cut, half, 12, FLESH)
+    sk.ellipse(2, sy0 - cut + 1, half - 10, 7, DRINK)
+    # The straw again, just above the drink, so it dips into it rather than ending behind the rim.
+    foot = (8.0, sy0 - cut + 2)
+    sk.line(foot, (foot[0] + (tx - foot[0]) * 0.12, foot[1] + (ty - foot[1]) * 0.12), 13, FLESH)
+    sk.save("drink")
+
+
+def make_party() -> None:
+    """The celebration props: a party hat, a party blowout (mouthpiece, tube segment and
+    tip) and confetti, flat like the art."""
+    # The hat, upright on its bone (the bone tilts it): a sun cone whose base curves round
+    # the crown, a white trim and dots, and a coral pom-pom.
+    w, h = HAT_W, HAT_H
+    sk = Sketch((-w / 2 - 4, -h - POM_R - 2, w / 2 + 4, 20.0))
+    xs = [w * (j / 20 - 0.5) for j in range(21)]
+    base = [(x, 12 * (1 - (2 * x / w) ** 2)) for x in xs]  # bowed down round the crown
+    sk.poly([(0, -h), *base], SUN)
+    trim = 11
+    narrow = 1 - trim / h
+    sk.poly([*base, *[(x * narrow, y - trim) for x, y in reversed(base)]], WHITE)
+    for x, y, r in ((-12.0, -36.0, 7.0), (13.0, -58.0, 6.0), (-3.0, -80.0, 4.5)):
+        sk.ellipse(x, y, r, r, WHITE)
+    sk.ellipse(0, -h, POM_R, POM_R, CORAL)
+    sk.save("hat")
+
+    # The blowout runs along its bones' -x axis, away from the beak.
+    sk = Sketch((-MOUTHPIECE - 9, -9, 9, 9))
+    sk.line((0, 0), (-MOUTHPIECE, 0), 15, WHITE)
+    sk.save("blow-mouth")
+    r = BLOW_W / 2
+    for name in ("blow-seg", "blow-tip"):
+        sk = Sketch((-BLOW_SEG - r - 5, -r - 5, r + 1, r + 5))
+        sk.line((0, 0), (-BLOW_SEG, 0), BLOW_W, CORAL)
+        # A white paper stripe round the middle of each segment.
+        sk.line((-BLOW_SEG / 2, 3 - r), (-BLOW_SEG / 2, r - 3), 6, WHITE)
+        if name == "blow-tip":
+            # A small sun end: the tip of the tube unrolled, the heart of the coil rolled up.
+            sk.ellipse(-BLOW_SEG, 0, r * 0.6, r * 0.6, SUN)
+        sk.save(name)
+
+    # One ray: a wedge from the hub out along +x, its point on the bone, fading out
+    # smoothly toward its far end.
+    half = RAY_LEN * math.tan(math.radians(RAY_SPREAD / 2))
+    sk = Sketch((0.0, -half, float(RAY_LEN), half))
+    sk.poly([(0, 0), (RAY_LEN, -half), (RAY_LEN, half)], RAY_COLOR)
+    w = sk.im.width
+
+    def fade(x: int) -> int:
+        u = min(1.0, max(0.0, (x / (w - 1) - RAY_FADE) / (1 - RAY_FADE)))
+        return round(255 * (1 - u * u * (3 - 2 * u)))  # smoothstep down to 0
+
+    ramp = Image.new("L", (w, 1))
+    ramp.putdata([fade(x) for x in range(w)])
+    ramp = ramp.resize(sk.im.size, Image.Resampling.NEAREST)
+    sk.im.putalpha(ImageChops.multiply(sk.im.getchannel("A"), ramp))
+    sk.save("ray")
+
+    cw, ch = CONFETTI_SIZE
+    for color, name in CONFETTI_NAME.items():
+        sk = Sketch((-cw / 2, -ch / 2, cw / 2, ch / 2))
+        sk.poly([(-cw / 2, -ch / 2), (cw / 2, -ch / 2), (cw / 2, ch / 2), (-cw / 2, ch / 2)], color)
+        sk.save(name)
 
 
 # --------------------------------------------------------------------------- atlas
@@ -443,6 +736,7 @@ def world_point(bones: dict, t: float, bone: str, src: tuple[float, float]) -> t
 
 
 Point = tuple[float, float]
+Color = tuple[int, int, int]
 
 
 def cubic(pts: tuple[Point, Point, Point, Point], u: float) -> Point:
@@ -688,141 +982,434 @@ def anim_working() -> dict:
     }
 
 
-def anim_queued() -> dict:
-    """Sits back and watches the letters waiting to go."""
-    d = 2.6
+WAITING_CROSS = 2.4  # how long the sun, then the moon, takes to cross the sky (s)
+WAITING_STILL = 0.8  # a frame of `waiting` with the sun up behind the head (reduced-motion still)
+
+
+def anim_waiting() -> dict:
+    """Waiting on the worker: time passes. A sun crosses the sky behind the bird, then a
+    moon, each rising behind its back and setting in front of its beak. The bird cocks
+    its head up at the sky with a springy bob, follows the sun and moon with its eye and
+    taps a foot impatiently, once a crossing."""
+    d = 2 * WAITING_CROSS
+    n = round(WAITING_CROSS * 30)  # samples per crossing
+    top = ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)
+
+    def on_arc(u: float) -> tuple[float, float]:
+        """Source px at u (0 rising, 1 set) along the arc: linear across, parabolic up."""
+        x = SKY_RISE[0] + (SKY_SET[0] - SKY_RISE[0]) * u
+        y = SKY_TOP_Y + (SKY_RISE[1] - SKY_TOP_Y) * (2 * u - 1) ** 2
+        return x, y
+
+    def crossing(t0: float) -> tuple[dict, dict]:
+        """Bone and slot timelines for one body crossing from t0 to t0 + WAITING_CROSS."""
+        move, size, alpha = [], [], []
+        for i in range(n + 1):
+            u = i / n
+            t = round(t0 + WAITING_CROSS * u, 4)
+            x, y = on_arc(u)
+            move.append((t, round((x - top[0]) * S, 2), round((top[1] - y) * S, 2), "linear"))
+            # Grows as it climbs and shrinks as it sinks; fades in and out at the horizon.
+            k = round(0.7 + 0.3 * math.sin(math.pi * u), 3)
+            size.append((t, k, k, "linear"))
+            alpha.append((t, min(1.0, u / 0.15, (1 - u) / 0.15)))
+        # Out of sight for the other half of the loop.
+        hold = [(0, *move[0][1:3], "stepped")] if t0 else []
+        tail = [(d, *move[-1][1:3])] if t0 + WAITING_CROSS < d else []
+        bone = {
+            "translate": keys2(hold + move + tail),
+            "scale": keys2([(0, 0.7, 0.7)] * bool(t0) + size + [(d, 0.7, 0.7)] * bool(tail)),
+        }
+        keyed = ([(0, 0.0)] if t0 else []) + alpha + ([(d, 0.0)] if tail else [])
+        slot = {"rgba": [{"time": t, "color": f"ffffff{round(a * 255):02x}"} for t, a in keyed]}
+        return bone, slot
+
+    sun_bone, sun_slot = crossing(0)
+    moon_bone, moon_slot = crossing(WAITING_CROSS)
+
+    # The eye follows whichever body is up: back and low as it rises, up as it peaks,
+    # forward as it sets, then a glance back for the next one.
+    look = []
+    for half in range(2):
+        for i in range(n + 1):
+            u = i / n
+            t = round(half * WAITING_CROSS + WAITING_CROSS * u, 4)
+            if half and not i:
+                continue
+            look.append((t, round(2.4 - 4.8 * u, 2), round(1.0 + 1.6 * (1 - (2 * u - 1) ** 2), 2), "linear"))
+
+    def twice(frames: list[tuple]) -> list[tuple]:
+        """One crossing's keys, played for the sun and again for the moon."""
+        return frames[:-1] + [(t + WAITING_CROSS, *rest) for t, *rest in frames]
+
     return {
-        "slots": show({"env1": "envelope", "env2": "envelope"}),
+        "slots": {
+            "sun": {"attachment": [{"time": 0, "name": "sun"}], **sun_slot},
+            "moon": {"attachment": [{"time": 0, "name": "moon"}], **moon_slot},
+        },
         "bones": {
-            "body": {"rotate": keys1([(0, -3), (1.3, -4), (d, -3)])},
-            "head": {"rotate": keys1([(0, -6), (1.3, -4), (d, -6)])},
-            "pupil": {"translate": keys2([(0, 2.5, 2.5), (d, 2.5, 2.5)])},
-            "tail": {"rotate": keys1([(0, 0), (1.3, 3), (d, 0)])},
-            "env1": {
-                "translate": keys2([(0, 0, 0), (1.3, 0, 7), (d, 0, 0)]),
-                "rotate": keys1([(0, -5), (1.3, 4), (d, -5)]),
+            "sun": sun_bone,
+            "moon": moon_bone,
+            # Head up at the sky, cocking further with a spring twice a crossing.
+            "head": {
+                "rotate": keys1(
+                    twice(
+                        [
+                            (0, -10),
+                            (0.3, -10, "spring"),
+                            (0.55, -19),
+                            (1.0, -19),
+                            (1.3, -10),
+                            (1.5, -10, "spring"),
+                            (1.75, -16),
+                            (2.1, -16),
+                            (WAITING_CROSS, -10),
+                        ]
+                    )
+                )
             },
-            "env2": {
-                "translate": keys2([(0, 0, 6), (1.3, 0, 0), (d, 0, 6)]),
-                "rotate": keys1([(0, 5), (1.3, -4), (d, 5)]),
+            "pupil": {"translate": keys2(look)},
+            # A leaning-in sway with each cock of the head.
+            "body": {
+                "rotate": keys1(
+                    twice([(0, -1), (0.55, -3), (1.3, -1), (1.75, -2.5), (WAITING_CROSS, -1)])
+                ),
+                "scale": keys2(twice([(0, 1, 1), (1.2, 0.99, 1.02), (WAITING_CROSS, 1, 1)])),
+            },
+            "tail": {
+                "rotate": keys1(
+                    twice([(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (WAITING_CROSS, 0)])
+                )
+            },
+            # Tap, tap: the front foot swings forward twice.
+            "leg-front": {
+                "rotate": keys1(
+                    twice(
+                        [
+                            (0, 0),
+                            (1.5, 0, "out"),
+                            (1.6, -9),
+                            (1.7, 0, "out"),
+                            (1.8, -9),
+                            (1.9, 0),
+                            (WAITING_CROSS, 0),
+                        ]
+                    )
+                )
             },
         },
     }
+
+
+ERROR_WOBBLE = 1.6  # one sway, left and back, of the stunned bird (s)
+ERROR_STILL = 1.2  # a frame of `error` leaning back, stars over the crown (reduced-motion still)
 
 
 def anim_error() -> dict:
-    """Ruffled and worried: a shiver, squinted eye, drooping head, a sweat drop."""
-    d = 3.2
-    shiver = [(0, 0), (0.08, -2.5), (0.16, 2.5), (0.24, -2), (0.32, 2), (0.4, 0), (d, 0)]
+    """Stunned: X for an eye and the beak hanging open, the bird sways on its feet
+    like a punch-drunk boxer, each part a beat behind the one below it, while white
+    stars circle its crown. Big shapes and slow motion, so it reads at 40px."""
+    d = 2 * ERROR_WOBBLE
+    n = 48  # samples per loop for the sampled waves
+
+    def wave(amp: float, lag: float = 0.0, base: float = 0.0) -> list[dict]:
+        """A sine sway of ERROR_WOBBLE period, `lag` seconds behind the bird's."""
+        frames = []
+        for i in range(n + 1):
+            t = d * i / n
+            v = base + amp * math.sin(2 * math.pi * (t - lag) / ERROR_WOBBLE)
+            frames.append((round(t, 4), round(v, 2), "linear"))
+        return keys1(frames)
+
+    bones: dict = {
+        # Sways on its feet (the bird bone is on the ground between them).
+        "bird": {"rotate": wave(7)},
+        # The body and head follow late, so the bird bends like a noodle.
+        "body": {"rotate": wave(3, lag=0.18)},
+        "head": {"rotate": wave(9, lag=0.36, base=7)},  # drooping, lolling
+        # Wing and tail hang loose together, so the seam between them stays shut.
+        "tail": {"rotate": wave(-1.5, lag=0.3, base=-4)},
+        "wing": {"rotate": keys1([(0, -4), (d, -4)])},
+        "jaw": {"rotate": keys1([(0, 12), (d, 12)])},  # beak hanging open
+        # The X throbs a little at each end of the sway.
+        "eye": {
+            "scale": keys2([(i * d / 8, *((1.12, 1.12) if i % 2 else (1, 1))) for i in range(9)])
+        },
+    }
+    # The stars go round the crown twice a loop, evenly spaced, bigger when they
+    # pass in front of the head and smaller behind it, turning as they go.
+    rx, ry = DIZZY_R[0] * S, DIZZY_R[1] * S
+    for j in range(DIZZY):
+        move, size, turn = [], [], []
+        for i in range(n + 1):
+            t = round(d * i / n, 4)
+            a = 2 * math.pi * (2 * t / d + j / DIZZY)
+            front = (1 + math.sin(a)) / 2  # 1 nearest the viewer, under the orbit's centre
+            move.append((t, round(rx * math.cos(a), 2), round(-ry * math.sin(a), 2), "linear"))
+            k = round(0.72 + 0.28 * front, 3)
+            size.append((t, k, k, "linear"))
+            turn.append((t, round(-720 * t / d + 360 * j / DIZZY, 2), "linear"))
+        bones[f"dizzy{j + 1}"] = {
+            "translate": keys2(move),
+            "scale": keys2(size),
+            "rotate": keys1(turn),
+        }
     return {
         "slots": {
-            "drop": {
-                "attachment": [{"time": 0, "name": "drop"}],
-                "rgba": [
-                    {"time": 0, "color": "ffffff00"},
-                    {"time": 0.5, "color": "ffffffff"},
-                    {"time": 2.2, "color": "ffffffff"},
-                    {"time": 2.8, "color": "ffffff00"},
-                    {"time": d, "color": "ffffff00"},
-                ],
-            }
+            **show({"eye": "eye-x", **{f"dizzy{j + 1}": "star" for j in range(DIZZY)}}),
+            "pupil": {"attachment": [{"time": 0, "name": None}]},
         },
-        "bones": {
-            "body": {
-                "rotate": keys1(shiver),
-                "scale": keys2([(0, 1.03, 1.0), (d, 1.03, 1.0)]),
-            },
-            "head": {"rotate": keys1([(0, 4), (1.6, 6), (d, 4)])},
-            "eye": {"scale": keys2([(0, 1, 0.6), (d, 1, 0.6)])},
-            "pupil": {"translate": keys2([(0, 0, -2), (d, 0, -2)])},
-            "wing": {"rotate": keys1([(0, -4), (d, -4)])},
-            "tail": {"rotate": keys1([(0, -4), (d, -4)])},
-            "drop": {
-                "translate": keys2([(0, 0, 4), (0.5, 0, 0), (2.8, 0, -22, "in"), (d, 0, -22)])
-            },
-        },
+        "bones": bones,
     }
 
 
-def anim_loading() -> dict:
-    """Checking on the worker: looks one way, then the other."""
-    d = 2.4
-    return {
-        "bones": {
-            "head": {"rotate": keys1([(0, -6), (0.5, -6), (0.8, 5), (1.4, 5), (1.7, -6), (d, -6)])},
-            "pupil": {
-                "translate": keys2(
-                    [
-                        (0, 2, 1),
-                        (0.5, 2, 1),
-                        (0.8, -2.5, -1),
-                        (1.4, -2.5, -1),
-                        (1.7, 2, 1),
-                        (d, 2, 1),
-                    ]
-                )
-            },
-            "bird": {
-                "translate": keys2([(0, 0, 0), (0.6, 0, 3), (1.2, 0, 0), (1.8, 0, 3), (d, 0, 0)])
-            },
-            "tail": {"rotate": keys1([(0, 2), (1.2, -2), (d, 2)])},
-        }
-    }
-
-
-def zoom_keys(frames: list[tuple]) -> dict:
-    """[(time, amount, ease?), ...] -> root scale and translate timelines that take
-    the view from the whole bird (amount 0) to FACE_ZOOM on the face (amount 1).
-
-    The face point travels in a straight line from FACE to FACE_AT while the view
-    scales. Both values are affine in the amount, so the two timelines can share
-    times and easing and the face stays on that line at every frame."""
-    fx, fy = P(*FACE)
-    cx, cy = P(*FACE_AT)
-    scale, move = [], []
-    for f in frames:
-        t, a, rest = f[0], f[1], f[2:]
-        z = 1 + a * (FACE_ZOOM - 1)
-        scale.append((t, round(z, 4), round(z, 4), *rest))
-        move.append(
-            (t, round(fx + a * (cx - fx) - z * fx, 2), round(fy + a * (cy - fy) - z * fy, 2), *rest)
-        )
-    return {"scale": keys2(scale), "translate": keys2(move)}
+CELEBRATE_LAND = 0.45  # the hat lands on the crown
+CELEBRATE_BLOW = 1.0  # the big toot: the blowout unrolls and the confetti starts
 
 
 def anim_celebrate() -> dict:
-    """A batch finished: the view zooms in on the face, the bird blinks twice as sun
-    sparkles pop and twinkle around its head, opens into happy eyes and a smile,
-    then blinks back and the view zooms out to the whole bird."""
-    d = 2.4
-    blink1, blink2, blink3 = 0.5, 0.8, 1.82  # each shuts over 0.06s and opens over 0.1s
-    happy = blink2 + 0.06  # the eye swaps while shut, so it opens happy
-    unhappy = blink3 + 0.06
-    zoom_out = 1.75
-    happy_eye = 1.5
+    """A party where the bird stands: a party hat drops onto its crown and it beams; it
+    puffs up and toots a party blowout that unrolls from its beak while confetti falls in
+    front of it; a second little toot, then hat and blowout pop away and it is back in its
+    idle pose, so the mood it returns to picks up without a jump."""
+    d = 3.0
+    land, blow = CELEBRATE_LAND, CELEBRATE_BLOW
+    pop_in = 0.6  # the rolled-up blowout pops into the beak
+    inhale = 0.8
+    reroll = 1.6  # rolls back up after the big toot
+    toot2 = 2.0  # a second, little toot
+    pop_out = 2.4  # hat and blowout pop away
+    happy = land + 0.1  # the eye swaps while shut, so it opens happy
+    unhappy = 2.5 + 0.06
+    happy_eye = 1.5  # the happy arc is a thin line, so the eye opens bigger to show it
 
     def blink(t: float, before: float = 1, after: float = 1) -> list[tuple]:
         """Shut from `before` size, open to `after` size."""
         return [(t, before, before, "in"), (t + 0.06, 1, 0.1, "out"), (t + 0.16, after, after)]
 
-    def spark(pop: float, turn: float) -> dict:
-        """Pops in on the first blink, twinkles while the face holds, shrinks away
-        as the view zooms out."""
-        scale: list[tuple] = [(0, 0, 0), (pop, 0, 0, "spring"), (pop + 0.16, 1.2, 1.2)]
-        t, big = pop + 0.16, False
-        while t + 0.17 < zoom_out:
-            t += 0.17
-            v = 1.2 if big else 0.82
-            scale.append((round(t, 4), v, v))
-            big = not big
-        scale += [(zoom_out, 1, 1, "in"), (zoom_out + 0.28, 0, 0), (d, 0, 0)]
-        return {
-            "scale": keys2(scale),
-            "rotate": keys1([(0, 0), (pop, 0, "linear"), (zoom_out + 0.28, turn), (d, turn)]),
+    def pop(t: float) -> list[tuple]:
+        """Swell a little, then shrink to nothing."""
+        return [(t, 1, 1, "out"), (t + 0.1, 1.14, 1.14, "in"), (t + 0.25, 0, 0), (d, 0, 0)]
+
+    tilt = -HAT_TILT  # clockwise: the cone leans back along the head's normal
+    bones: dict = {
+        # The hat falls out of the sky with a swing, lands with a squash and settles.
+        "hat": {
+            "translate": keys2(
+                [(0, 0, HAT_DROP * S), (0.06, 0, HAT_DROP * S, "in"), (land, 0, 0), (d, 0, 0)]
+            ),
+            "rotate": keys1(
+                [
+                    (0, tilt - 30),
+                    (0.06, tilt - 30),
+                    (land, tilt + 8, "out"),
+                    (land + 0.1, tilt - 6),
+                    (land + 0.22, tilt + 2),
+                    (land + 0.34, tilt),
+                    (d, tilt),
+                ]
+            ),
+            "scale": keys2(
+                [
+                    (0, 1, 1),
+                    (land, 1, 1, "out"),
+                    (land + 0.06, 1.18, 0.8),
+                    (land + 0.18, 0.94, 1.08),
+                    (land + 0.3, 1, 1),
+                    *pop(pop_out),
+                ]
+            ),
+        },
+        # Looks up at the falling hat, nods under it, beams. Puffs up for the toot and
+        # pushes it out, a little toot again, then settles.
+        "head": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (0.1, 0),
+                    (0.32, -8),
+                    (land, -8, "out"),
+                    (land + 0.08, 4),
+                    (land + 0.32, -2),
+                    (inhale, -2),
+                    (blow, -10, "out"),
+                    (blow + 0.14, -6),
+                    (reroll, -6),
+                    (reroll + 0.28, -3),
+                    (toot2, -3, "out"),
+                    (toot2 + 0.1, -7),
+                    (toot2 + 0.34, -3),
+                    (pop_out + 0.1, -3),
+                    (2.75, 0),
+                    (d, 0),
+                ]
+            )
+        },
+        "pupil": {
+            "translate": keys2(
+                [(0, 0, 0), (0.1, 0, 0), (0.3, 1, 3.5), (happy, 1, 3.5, "stepped"), (unhappy, 0, 0), (d, 0, 0)]
+            )
+        },
+        "eye": {
+            "scale": keys2(
+                [
+                    (0, 1, 1),
+                    *blink(happy - 0.06, after=happy_eye),
+                    *blink(unhappy - 0.06, before=happy_eye),
+                    (d, 1, 1),
+                ]
+            )
+        },
+        # The beak parts round the mouthpiece while it holds the blowout.
+        "jaw": {
+            "rotate": keys1(
+                [(0, 0), (pop_in, 0, "out"), (pop_in + 0.1, 5), (pop_out, 5), (pop_out + 0.2, 0), (d, 0)]
+            )
+        },
+        # Squashed by the hat landing, puffed up by the breath in, emptied by the toot.
+        "body": {
+            "scale": keys2(
+                [
+                    (0, 1, 1),
+                    (land, 1, 1, "out"),
+                    (land + 0.06, 1.03, 0.95),
+                    (land + 0.26, 1, 1),
+                    (inhale, 1, 1),
+                    (blow, 1.05, 1.04, "out"),
+                    (blow + 0.16, 0.97, 0.99),
+                    (blow + 0.42, 1, 1),
+                    (toot2, 1, 1, "out"),
+                    (toot2 + 0.1, 0.98, 0.99),
+                    (toot2 + 0.3, 1, 1),
+                    (d, 1, 1),
+                ]
+            )
+        },
+        # A happy flap with each toot. Wing and tail move together, so their seam stays shut.
+        "wing": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (blow, 0, "out"),
+                    (blow + 0.12, 8),
+                    (blow + 0.28, 2),
+                    (blow + 0.4, 7),
+                    (blow + 0.6, 0),
+                    (toot2, 0, "out"),
+                    (toot2 + 0.12, 6),
+                    (toot2 + 0.36, 0),
+                    (d, 0),
+                ]
+            )
+        },
+        "tail": {
+            "rotate": keys1(
+                [
+                    (0, 0),
+                    (land, 0, "out"),
+                    (land + 0.12, 8),
+                    (land + 0.3, -2),
+                    (land + 0.45, 0),
+                    (blow, 0, "out"),
+                    (blow + 0.12, -3),
+                    (blow + 0.28, -1),
+                    (blow + 0.4, -3),
+                    (blow + 0.6, 0),
+                    (d, 0),
+                ]
+            )
+        },
+        # The blowout pops into the beak rolled up, lifts as it unrolls and droops as
+        # it rolls back up.
+        "blow": {
+            "scale": keys2([(0, 0, 0), (pop_in, 0, 0, "spring"), (pop_in + 0.18, 1, 1), *pop(pop_out)]),
+            "rotate": keys1(
+                [
+                    (0, 10),
+                    (blow, 10, "out"),
+                    (blow + 0.16, -4),
+                    (reroll, -4),
+                    (reroll + 0.28, 10),
+                    (toot2, 10, "out"),
+                    (toot2 + 0.1, 2),
+                    (toot2 + 0.34, 10),
+                    (d, 10),
+                ]
+            ),
+        },
+    }
+    # Each joint of the tube: rolled up, it unrolls base first and shoots out a touch too
+    # far, flutters while it is held, rolls back up tip first, half unrolls for the
+    # second toot and rolls up again.
+    for j, curl in enumerate(BLOW_CURL):
+        out = blow + 0.025 * j
+        back = reroll + 0.025 * (BLOW_SEGS - 1 - j)
+        flutter = [
+            (round(blow + 0.3 + 0.06 * i, 4), (4 if i % 2 else -4) * (j + 1) / BLOW_SEGS)
+            for i in range(round((reroll - blow - 0.3) / 0.06))
+        ]
+        bones[f"blow{j + 1}"] = {
+            "rotate": keys1(
+                [
+                    (0, curl),
+                    (out, curl, "out"),
+                    (out + 0.14, -6 * (j + 1) / BLOW_SEGS),
+                    *flutter,
+                    (back, 0),
+                    (back + 0.26, curl),
+                    (toot2, curl, "out"),
+                    (toot2 + 0.1, curl * 0.4),
+                    (toot2 + 0.34, curl),
+                    (d, curl),
+                ]
+            )
         }
+
+    # Confetti: each piece falls past the bird, swaying from side to side and spinning,
+    # flipping over as it goes (its width swings through its narrow edge).
+    n = round(CONFETTI_FALL * 30)
+    fall = (CONFETTI_Y[1] - CONFETTI_Y[0]) * S
+    for i, (_, t0, _) in enumerate(CONFETTI):
+        sway, flip = 0.55 + 0.05 * (i % 3), 0.42 + 0.04 * (i % 4)
+        spin = (1 if i % 2 else -1) * (160 + 25 * (i % 3))
+        move, turn, size = [(0, 0, 0, "stepped")], [(0, 0, "stepped")], [(0, 1, 1, "stepped")]
+        for k in range(n + 1):
+            u = k / n
+            t = round(t0 + CONFETTI_FALL * u, 4)
+            dt = CONFETTI_FALL * u
+            x = 14 * math.sin(2 * math.pi * dt / sway + i)
+            move.append((t, round(x, 2), round(-fall * u, 2), "linear"))
+            turn.append((t, round(spin * dt + 37 * i, 2), "linear"))
+            w = max(0.2, abs(math.cos(2 * math.pi * dt / flip + i)))
+            size.append((t, round(w, 3), 1, "linear"))
+        bones[f"confetti{i + 1}"] = {
+            "translate": keys2(move),
+            "rotate": keys1(turn),
+            "scale": keys2(size),
+        }
+    assert max(t0 for _, t0, _ in CONFETTI) + CONFETTI_FALL <= d, "confetti must be gone by the end"
+
+    # The rays open out from behind the bird as they fade in, turn slowly the whole time,
+    # then draw in a little as they fade out, so the stage is bare again for the next mood.
+    bones["burst"] = {
+        "rotate": keys1([(0, 0, "linear"), (d, -40)]),
+        "scale": keys2([(0, 0.4, 0.4, "out"), (0.5, 1, 1), (2.45, 1, 1), (2.95, 0.7, 0.7), (d, 0.7, 0.7)]),
+    }
+    for i in range(RAYS):
+        bones[f"ray{i + 1}"] = {"rotate": keys1([(0, 360 * i / RAYS)])}
+    a = f"{round(RAY_ALPHA * 255):02x}"
+    ray_alpha = [(0, "00"), (0.45, a), (2.45, a), (2.95, "00")]
+    rays = {
+        f"ray{i + 1}": {
+            "attachment": [{"time": 0, "name": "ray"}],
+            "rgba": [{"time": t, "color": f"ffffff{v}"} for t, v in ray_alpha],
+        }
+        for i in range(RAYS)
+    }
 
     return {
         "slots": {
+            **rays,
             "eye": {
                 "attachment": [
                     {"time": 0, "name": "eye"},
@@ -837,104 +1424,42 @@ def anim_celebrate() -> dict:
                     {"time": unhappy, "name": "pupil"},
                 ]
             },
-            **show({f"spark{i + 1}": "sparkle" for i in range(len(SPARKS))}),
-        },
-        "bones": {
-            # The camera: in on the face, hold, back out to the whole bird.
-            "root": zoom_keys(
-                [(0, 0, "out"), (0.45, 1), (zoom_out, 1), (zoom_out + 0.55, 0), (d, 0)]
+            **show(
+                {
+                    "hat": "hat",
+                    "blow": "blow-mouth",
+                    **{f"blow{j + 1}": "blow-tip" if j == BLOW_SEGS - 1 else "blow-seg" for j in range(BLOW_SEGS)},
+                    **{f"confetti{i + 1}": CONFETTI_NAME[c] for i, (_, _, c) in enumerate(CONFETTI)},
+                }
             ),
-            # The happy arc is a thin line, so the eye opens bigger to show it.
-            "eye": {
-                "scale": keys2(
-                    [
-                        (0, 1, 1),
-                        *blink(blink1),
-                        *blink(blink2, after=happy_eye),
-                        *blink(blink3, before=happy_eye),
-                        (d, 1, 1),
-                    ]
-                )
-            },
-            "head": {
-                "rotate": keys1(
-                    [
-                        (0, 0),
-                        (0.45, -4),
-                        (happy, -4, "out"),
-                        (happy + 0.2, -9),
-                        (zoom_out, -6),
-                        (zoom_out + 0.55, 0),
-                        (d, 0),
-                    ]
-                )
-            },
-            "jaw": {
-                "rotate": keys1(
-                    [(0, 0), (happy, 0, "out"), (happy + 0.15, 14), (blink3, 14), (2.0, 0), (d, 0)]
-                )
-            },
-            # A happy puff of the chest as the smile opens.
-            "body": {
-                "scale": keys2(
-                    [
-                        (0, 1, 1),
-                        (happy, 1, 1, "out"),
-                        (happy + 0.14, 1.03, 0.97),
-                        (happy + 0.4, 1, 1),
-                        (d, 1, 1),
-                    ]
-                )
-            },
-            "spark1": spark(blink1, 80),
-            "spark2": spark(blink1 + 0.08, -70),
-            "spark3": spark(blink1 + 0.12, -90),
-            "spark4": spark(blink1 + 0.04, 60),
         },
+        "bones": bones,
     }
 
 
 def anim_weekend() -> dict:
-    """Off duty: lounges on a sunbed facing right, eyes shut in a contented smile,
-    breathing slow and deep, the tail now and then swaying."""
-    d = 5.0
-    k = WEEKEND_SCALE
-    (cx, cy), (ax, ay) = P(*WEEKEND_CENTER), P(*WEEKEND_AT)
-    move = (round(ax + k * cx, 2), round(ay - k * cy, 2))  # mirrored: x -> -k x + tx
+    """A beach day, in a Hawaiian shirt with a coconut drink: the bird just sways
+    slowly on its feet, its body and head a beat behind, like a contented wobble."""
+    d = 4.0
+    n = 40
+
+    def wave(amp: float, lag: float = 0.0) -> dict:
+        """One slow sine sway a loop, `lag` seconds behind the bird's."""
+        ts = [d * i / n for i in range(n + 1)]
+        vals = [amp * math.sin(2 * math.pi * (t - lag) / d) for t in ts]
+        return {"rotate": keys1([(round(t, 4), round(v, 2), "linear") for t, v in zip(ts, vals)])}
+
     return {
-        "slots": {
-            **show({"sunbed": "sunbed", "eye": "eye-happy"}),
-            "pupil": {"attachment": [{"time": 0, "name": None}]},
-        },
-        "bones": {
-            # Mirror the whole scene so the bird faces right, then recentre it.
-            "root": {
-                "scale": keys2([(0, -k, k), (d, -k, k)]),
-                "translate": keys2([(0, *move), (d, *move)]),
-            },
-            # Leant back against the backrest, sitting on the seat.
-            "bird": {
-                "rotate": keys1([(0, -70), (d, -70)]),
-                "translate": keys2([(0, -52, 46), (d, -52, 46)]),
-            },
-            "body": {"scale": keys2([(0, 1, 1), (2.5, 0.985, 1.035), (d, 1, 1)])},
-            "head": {"rotate": keys1([(0, -18), (2.5, -15), (d, -18)])},
-            # Legs stretched out along the seat, toward its foot end.
-            "leg-front": {"rotate": keys1([(0, 13), (d, 13)])},
-            "leg-back": {"rotate": keys1([(0, 21), (d, 21)])},
-            "wing": {"rotate": keys1([(0, 4), (d, 4)])},
-            "tail": {"rotate": keys1([(0, -100), (3.4, -100, "out"), (3.8, -94), (4.3, -100), (d, -100)])},
-            "shadow": {"scale": keys2([(0, 1.9, 1), (d, 1.9, 1)])},
-        },
+        "slots": show({"shirt": "shirt", "sleeve": "sleeve", "drink": "drink"}),
+        "bones": {"bird": wave(2), "body": wave(1, lag=0.3), "head": wave(3, lag=0.6)},
     }
 
 
 ANIMATIONS = {
     "idle": anim_idle,
     "working": anim_working,
-    "queued": anim_queued,
+    "waiting": anim_waiting,
     "error": anim_error,
-    "loading": anim_loading,
     "celebrate": anim_celebrate,
     "weekend": anim_weekend,
     "blink": anim_blink,
@@ -990,6 +1515,10 @@ def main() -> None:
     make_shadow()
     make_worm()
     make_dirt()
+    make_star()
+    make_sky()
+    make_drink()
+    make_party()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)

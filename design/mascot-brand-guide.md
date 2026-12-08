@@ -11,7 +11,7 @@ A magpie collects things worth keeping and spots anything shiny. Pica does the s
 - **Minimal.** It is about six flat shapes (head and body, belly, shoulder flash, wing, tail and stick legs) plus one eye. There are no outlines, gradients, textures or feather detail.
 - **Bird-like, not chibi.** It has real magpie proportions: a round head, a pointed beak that breaks the head's outline, a long straight tail and thin legs.
 - **Friendly.** The eye is white with a black pupil, and the bird looks slightly upward or at the thing it is working on.
-- **Facing either way.** It stands facing left by default, which points it toward the content and the counter it watches. A mood may mirror the whole scene to face right, as `weekend` does.
+- **Facing left.** It always stands facing left, in the same spot on its stage, which points it toward the content and the counter it watches. Moods change what it does and what's around it, never where it stands.
 
 The design came from four rounds of image generation, logged in `mascot/prompts.md`:
 1. A kawaii style brief built from transit-card-mascot traits: a chubby body, dot eyes and flat colour.
@@ -26,10 +26,12 @@ The magpie is an original character. Never prompt for, copy or reference another
 | Role | Hex | Where |
 |---|---|---|
 | Magpie black | `#16161a` | head, back, chest, beak, legs |
-| Magpie white | `#fffdf9` | belly, shoulder flash, eye |
-| Magpie blue | `#12338e` | wing and tail |
-| Sun (props only) | `#f6b829` | celebration sparkles |
-| Feather periwinkle (props only) | `#8fa8ff` | sweat drop |
+| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars, waiting sun and moon, shirt hibiscus, celebration rays, party hat trim and dots, blowout stripes and mouthpiece (props) |
+| Magpie blue | `#12338e` | wing and tail; blue confetti (props) |
+| Sun (props only) | `#f6b829` | party hat, blowout tip, sun confetti, hibiscus hearts, the drink's umbrella |
+| Coral (props only) | `#ec5c4a` | the weekend shirt; the party hat's pom-pom, the blowout's tube, coral confetti |
+
+The `weekend` beach props add their own fixed tones: a darker coral shirt trim (`#c44036`) with green leaves (`#2e9668`), and warm browns for the coconut. They appear in that scene only. Coral is shared by the `weekend` shirt and the `celebrate` party props, and appears nowhere else.
 
 The art is raster and its colours are fixed. It does **not** follow the theme, so never tint, recolour, invert or filter it. Theme contrast comes from what the bird stands on (section 4).
 
@@ -47,7 +49,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the PNGs directly (the setup wizard's still scenes are the one exception, see Level 3):
 - `<Magpie mood="idle" size={64} />` gives the full animated bird.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
-- `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration: a zoom in on the face, blinks and sparkles, and a zoom back out.
+- `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels
 
@@ -79,7 +81,7 @@ The bird is the app's **status character**. Its mood always means something.
 | Worker pill (top bar) | 40px | 42px |
 | Worker panel header | 72px | 84px |
 | Page empty state | 64px | 84px |
-| Weekend work log (dashboard) | 84px canvas, the `weekend` scene | 84px |
+| Weekend work log (dashboard) | 84px, the `weekend` scene | 84px |
 
 - It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
 - Horizontally, the disc's centre is the centre of the head and body, not of all the bird's pixels. The long, thin tail would otherwise pull the bird left. The rig's `FRAME` in `build_rig.py` bakes this in, so never nudge the canvas with CSS.
@@ -109,7 +111,7 @@ The full bird stands on a **golden-hour sky**: a vertical gradient that's blue d
 | Token | State | Sky, top to horizon |
 |---|---|---|
 | `--stage` | idle, working, loading (and every non-worker bird) | `#b3c2ff` → `#d9e0ff` (62%) → `#ffe6c7` (80%) → `#ffd3a8` |
-| `--stage-warn` | queued | `#ffd885` → `#ffe9b8` (62%) → `#ffd6a6` (80%) → `#ffbf8a` |
+| `--stage-warn` | waiting | `#ffd885` → `#ffe9b8` (62%) → `#ffd6a6` (80%) → `#ffbf8a` |
 | `--stage-danger` | error | `#f6b3c2` → `#ffdbe2` (62%) → `#ffd3c2` (80%) → `#ffb39e` |
 
 All three are `linear-gradient(180deg, …)` values in `index.css`, used as `background: var(--stage)`.
@@ -118,7 +120,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - **The stage is always light.** Black is half the bird, so every colour in a stage is a light tone the black head and blue wing stand out from. The white belly keeps its black and blue edges, so it still reads at 40px.
 - **The stage is the same in both themes.** Like the bird's art, it doesn't follow Sunrise or Sunset. On the ink-violet Sunset UI it reads as a lit window, which is what keeps the bird visible. Never add a dark-theme override.
 - **The horizon sits at the feet.** The warm band starts at 62% of the disc's height, just under the bird when it's pushed below centre (section 3). Don't change the stops for one component.
-- **The weather follows the worker's mood**, switched by the `mood-queued` and `mood-error` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`.
+- **The weather follows the worker's mood**, switched by the `mood-waiting` and `mood-error` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`.
 
 **The head mark** stands on `--sun` (pills, tile, home-screen icon), on `--accent` in the browser favicon, or on a small `--stage` disc (inline empty state).
 
@@ -128,7 +130,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage.
 - `--accent-fill` or any feather-blue fill. It fights the wing and breaks the Two Lights rule.
 - A flat pastel disc. It's too close to the belly and the UI, so the bird floats on nothing.
-- Any other gradient (diagonal, radial or multi-hue), and photos, patterns, textures or illustrations. Patterns turn into noise at 40px.
+- Any other gradient (diagonal, radial or multi-hue), and photos, patterns, textures or illustrations. Patterns turn into noise at 40px. The one exception is the `celebrate` ray burst (section 5): a rig prop that exists only during that animation, never a stage of its own.
 - The full bird on sun. Sun belongs to the head and means "new".
 - More than one magpie inside one component.
 
@@ -144,23 +146,23 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 |---|---|---|---|---|
 | `idle` | queue empty | 4.0s loop | slow breath, a glance up, a tail flick | `stage` |
 | `working` | a job is running | 2.2s loop | pulls a worm out of a dirt mound: bends down and bites, yanks back so the worm stretches taut, gives a little, yanks again harder, then dips for a new grip | `stage` |
-| `queued` | jobs are waiting | 2.6s loop | sits back watching two floating envelopes | `stage-warn` |
-| `error` | the worker can't be reached | 3.2s loop | shiver, squinted eye, drooping head, sweat drop | `stage-danger` |
-| `loading` | first status not yet in | 2.4s loop | looks one way, then the other | `stage` |
-| `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
-| `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 5.0s loop | the whole scene mirrored to face right: lounges back on a striped sunbed, eyes shut in a contented smile, slow deep breath, a lazy tail sway now and then. No blink | `stage` |
-| `blink` | overlay on idle, working, queued and loading | every 4.6s | the eye squashes shut for 0.2s | |
+| `waiting` | jobs are waiting, or the first status isn't in yet | 4.8s loop | time passes: a white sun crosses the sky behind the bird, then a white crescent moon. Each rises behind its back on a gentle arc, passes over its head and sets in front of its beak, fading in and out at the ends. The bird cocks its head up with a springy bob and follows each one with its eye, glancing back as the next rises. It flicks its tail and taps a foot impatiently once a crossing. The sky's colour never changes | `stage-warn` |
+| `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
+| `celebrate` | queue drained / first accepted offer | 3.0s once | a party, in its usual spot and facing left. A burst of soft white sun rays fades in behind the bird, opening out as it comes, and turns slowly for the whole party. The rays fade toward their tips, so they never show the canvas's edge, and fade out again at the end. A sun party hat with a coral pom-pom drops out of the sky; the bird looks up, the hat lands on its crown with a squash and a wobble, and it blinks into happy eyes. A rolled-up coral party blowout pops into its beak. It puffs up and toots: the blowout unrolls with a flutter while sun, coral and blue confetti falls in front of it. The blowout rolls back up, gives one little toot more, then hat and blowout pop away, it blinks back and ends in its idle pose, so the mood it returns to picks up without a jump | as the mood |
+| `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 4.0s loop | a beach day. In its usual spot and facing left, the bird wears a coral Hawaiian shirt with white hibiscus, and a coconut drink with a striped straw and a sun umbrella stands in front of its beak. It just wobbles slowly on its feet, the body and head a beat behind. The props carry the meaning, so the motion stays calm | `stage` |
+| `blink` | overlay on idle, working, waiting and weekend | every 4.6s | the eye squashes shut for 0.2s | |
 
 Rules:
 - **One mood at a time.** A mood change crossfades over 0.25s. Never cut between moods.
-- **Celebrate only on a real completion.** The worker celebrates after the queue has stayed empty for 2s following real work. The support dialog celebrates once for an accepted offer. Never loop it, and never trigger it on page load or a click.
+- **Celebrate only on a real completion.** It's the only mood with a ray burst, a party hat and confetti, so they always mean "done". The worker celebrates after the queue has stayed empty for 2s following real work. The support dialog celebrates once for an accepted offer. Never loop it, and never trigger it on page load or a click.
 - **At most two animated birds on screen.** In practice that is the worker pill plus one page-level bird. All birds share one `requestAnimationFrame` loop, and birds that are scrolled away or in a hidden tab don't tick.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
-  - every bird renders one still frame of its mood (for error, the frame with the drop showing);
+  - every bird renders one still frame of its mood (for error, the bird leaning back with the stars spread over its crown);
   - `celebrate` is skipped and reports done straight away;
   - CSS peeks on the mark collapse to 1ms through the global rule in `index.css`.
 - Motion is always character motion: breathing, tugging, looking. The bird never moves around the layout or leaves its stage.
-- **The `celebrate` zoom is the only camera move.** It happens inside the canvas and is cropped by the stage disc, so the component never changes size. The zoom exists because a whole-body hop was too small to read at the 40px pill. Don't add camera moves to the looping moods.
+- **No camera moves.** Every animation, `celebrate` included, keeps the bird at the same size and in the same spot on its stage. At the 40px pill the props carry a celebration: the turning rays, the sun hat on the black head, the coral blowout and the falling confetti read where a small hop or a zoom on the face did not.
+- **Props come and go inside the animation.** The rays, party hat, blowout and confetti exist only during `celebrate`: the rays fade in and out, the hat falls in from above the canvas, the confetti falls out past its bottom, and the hat and blowout pop away before the end. The stage is bare again when the next mood starts.
 
 ## 6. Do's and don'ts
 
@@ -171,9 +173,9 @@ Rules:
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Mirror it only inside the rig (a mood's root scale), never with CSS.
-- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, envelopes, drop, sparkles, sunbed).
-- Zoom or scale the bird's canvas with CSS. The celebration zoom lives in the rig.
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Never mirror it.
+- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, and the celebration's rays, party hat, blowout and confetti). The shirt is worn in `weekend` only, the party hat in `celebrate` only.
+- Zoom or scale the bird's canvas, with CSS or in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
 - Animate the bird with CSS transforms on its parts. All rig motion lives in the Spine animations.
@@ -183,7 +185,7 @@ Rules:
 The pipeline is deterministic: the same inputs give the same files.
 
 ```
-prompts.md ──(image model)──▶ source/magpie-master.png, source/props-sheet.png, source/sunbed.png
+prompts.md ──(image model)──▶ source/magpie-master.png, source/props-sheet.png
              uv run design/mascot/tools/cut_parts.py  ──▶ design/mascot/parts/*.png + parts.json
              uv run design/mascot/tools/build_rig.py  ──▶ frontend/src/mascot/rig/* , public favicons,
                                                          design/mascot/spine/ (Spine Editor bundle)
@@ -192,13 +194,23 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
 - **`cut_parts.py`** classifies the flat master art by colour and cuts the rig parts:
   - body, head disc, beak (split for the open beak), eye, pupil, wing, tail and both legs;
   - hidden fills under the wing and tail extensions, so moving parts never show holes;
-  - the happy-eye arc, drawn procedurally;
+  - the happy-eye arc and the stunned X eye, drawn procedurally (`EYE_HAPPY`, `EYE_X`);
+  - the `weekend` Hawaiian shirt, cut from the bird's own body and wing masks so it fits exactly: a `shirt` torso open at the chest in a V, with a hem above the belly's bottom, and a `sleeve` over the wing's shoulder. `NECK`, `SHIRT_V`, `SHIRT_HEM` and `SLEEVE_LEN` shape it, and `SHIRT_FLOWERS` and `SHIRT_LEAVES` place its print;
   - the props, keyed from chroma green.
 
   It writes `_check-assembled.png` and `_check-exploded.png` for a visual check.
 - **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
   - It also draws the `working` props procedurally: the shadow, a worm segment, the dirt mound (and its front lip, drawn in front of the worm so it comes out of the hole) and a clod.
-  - The `celebrate` zoom is the `root` bone's scale and translate, which act as the camera, written by `zoom_keys()`. `FACE`, `FACE_AT` and `FACE_ZOOM` set which point is zoomed on, where it lands and how far. `SPARKS` places the sparkles around the face so they stay inside the disc when zoomed.
+  - It also draws the `celebrate` props (`make_party()`):
+    - the ray burst: `RAYS` white wedges, each `RAY_SPREAD` degrees wide and with its own bone, fanned round a `burst` hub at `BURST_AT`, the canvas's centre. They are drawn behind the whole bird at `RAY_ALPHA`, so the sky shows through and the white belly keeps its edge.
+      - Every stage disc is larger than its canvas, so a ray that reached the canvas's edge would show a straight cut. Each ray therefore fades out from `RAY_FADE` of its length to nothing at `RAY_LEN`, which is under half the canvas's side. Don't lengthen the rays past that.
+      - The hub turns the rays slowly and opens and closes them while they fade in and out;
+    - the party hat, a sun cone with a white trim and dots and a coral pom-pom, on a `hat` bone seated on the crown at `HAT_AT` and tilted back by `HAT_TILT`. It falls from `HAT_DROP` above its seat;
+    - the party blowout, a white mouthpiece on a `blow` bone held between the beak halves at `MOUTH`, and a coral paper tube of `BLOW_SEGS` chained bones. `BLOW_CURL` bends each joint to roll it into a spiral, and the animation unrolls it base first and rolls it back tip first;
+    - the confetti, sun, coral and blue strips listed in `CONFETTI` (where each falls and when). They fall from `CONFETTI_Y[0]` to `CONFETTI_Y[1]` in `CONFETTI_FALL`, swaying, spinning and flipping, and are drawn in front of the bird. The build asserts that the last piece is gone before the animation ends.
+  - It also draws the `waiting` sun (a disc with eight rays) and crescent moon, both in magpie white (`SKY_COLOR`) and drawn behind the whole bird. `SKY_RISE`, `SKY_SET` and `SKY_TOP_Y` set their arc, which is sampled at 30fps, and `WAITING_CROSS` sets how long one crossing takes. The arc stays inside the canvas, because the 72px panel canvas is smaller than its 84px disc and would show a straight cut at its edge. The pupil is keyed from the same arc, so the eye follows whichever body is up.
+  - It also draws the `error` dizzy star, a soft five-pointed star in magpie white (`DIZZY_COLOR`), so it reads on the warm `stage-danger` sky and stays apart from the sun of the celebration props. `DIZZY_C` and `DIZZY_R` set the orbit around the crown. It sits above and behind the eye, so a star never covers the X. `ERROR_WOBBLE` sets the sway's period.
+  - It also draws the `weekend` coconut `drink` (shell, flesh, a striped straw and a sun umbrella) at `DRINK_AT`, its straw leaning toward the beak up to `STRAW_TOP`.
   - The worm is four overlapping segments. Their keys are computed from the bird's own timelines (forward kinematics on the beak, sampled at 30fps), so the worm never leaves the beak: it bows and wriggles when slack and pulls straight, stretching thinner, when taut. Change the bird's `working` keys and the worm follows on the next build.
 - **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
   - `?view=strips`: frame-by-frame filmstrips (celebrate shows its key beats, not even steps);
