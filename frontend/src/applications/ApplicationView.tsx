@@ -6,6 +6,7 @@ import ApplicationStatusControl from './ApplicationStatusControl.tsx'
 import ApplicationDetail from './ApplicationDetail.tsx'
 import { type EvaluatedJobDetail, jobsApi } from '../jobs/api.ts'
 import RelevanceMeter from '../jobs/RelevanceMeter.tsx'
+import JobLink from '../jobs/JobLink.tsx'
 import '../jobs/jobs.css'
 
 type Props = {
@@ -77,7 +78,10 @@ export default function ApplicationView({
                   onRescored={onRescored}
                 />
               )}
-              <h2 id={`application-${application.id}`}>{job.title ?? 'Untitled job'}</h2>
+              <h2 id={`application-${application.id}`}>
+                {job.title ?? 'Untitled job'}
+                <JobLink href={job.link} title={job.title} />
+              </h2>
             </div>
             <div className="job-meta">
               {job.company && (

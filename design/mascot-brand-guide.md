@@ -42,8 +42,9 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 | Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | head on a sun disc |
 | Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
 | Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
+| Setup wizard scenes | `frontend/src/onboarding/art/{password,cv,details,career}.webp` | still scenes, transparent, 640px; originals in `design/mascot/source/scenes/` |
 
-In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the PNGs directly:
+In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the PNGs directly (the setup wizard's still scenes are the one exception, see Level 3):
 - `<Magpie mood="idle" size={64} />` gives the full animated bird.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration: a zoom in on the face, blinks and sparkles, and a zoom back out.
@@ -91,10 +92,12 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 | Use | Bird | Stage disc |
 |---|---|---|
 | Support dialog | 80px | 96px |
-| README / docs / onboarding (future) | 96 to 200px | about 1.15× |
+| README / docs | 96 to 200px | about 1.15× |
+| Setup wizard step scenes (still) | 136px, 264px and 288px | the same size as the scene |
 
 - It is crisp up to **200px** CSS on 2× screens, because the atlas is drawn at half the source resolution. For bigger art, raise `OUT_SCALE` in `cut_parts.py` and rebuild.
 - It may celebrate **once** on a real win, such as the first accepted offer. Otherwise it idles.
+- **Setup wizard scenes** are still images, not the rig: one per step, the bird with that step's prop (a sun key, a CV sheet, a name badge, a stack of papers). They're shown on the `stage` disc on the wizard's ink brand panel and crossfade between steps. Those props belong to these scenes only. To change one, generate it on chroma green from `source/magpie-master.png` (log the prompt in `mascot/prompts.md`), save it to `source/scenes/` and run `uv run design/mascot/tools/cut_scenes.py`, which keys it and re-fills every pixel with the exact palette.
 
 ## 4. Backgrounds
 

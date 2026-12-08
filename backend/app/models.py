@@ -59,6 +59,8 @@ class User(Base):
     """``scrypt$n$r$p$<salt hex>$<hash hex>``."""
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    onboarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    """When the first-run setup wizard was finished; until then the app opens on the wizard."""
 
 
 class UserSession(Base):

@@ -139,8 +139,8 @@ JOB_LOCATION = DecisionCall(
     key="job_location",
     source="tasks.evaluate.location",
     model=DEFAULT_DECISION_MODEL,
-    purpose="Yes/no: does the job accept candidates living in the candidate's country? A job restricted to "
-    "other countries is scored 0 without the job_evaluation call.",
+    purpose="Yes/no: does the job accept candidates living in the candidate's country? Asked once per job and "
+    "country; the answer is reused when the job is re-scored against a new profile or growth level.",
     used_in="app.tasks.evaluate.evaluate",
 )
 

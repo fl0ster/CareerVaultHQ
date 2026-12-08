@@ -57,16 +57,10 @@ export const SETTINGS: NavGroup = {
   id: 'settings',
   label: 'Settings',
   icon: Settings,
-  // Each tab opens with its description as a one-line introduction (see SettingsHeader).
+  // A tab with a description opens with it as a one-line introduction (see SettingsHeader).
   items: [
-    // The form has its own heading and status line, so the tab needs no introduction.
     { id: 'candidate-profile', label: 'Personal details', icon: UserRound },
-    {
-      id: 'cv-settings',
-      label: 'CV Settings',
-      icon: FileText,
-      description: 'The consent clause and the rules that decide which roles a generated CV lists in full.',
-    },
+    { id: 'cv-settings', label: 'CV Settings', icon: FileText },
     {
       id: 'gmail',
       label: 'Gmail monitor',
@@ -74,18 +68,8 @@ export const SETTINGS: NavGroup = {
       icon: Mail,
       description: 'Watches a Gmail inbox for rejection e-mails and marks the matching applications as rejected.',
     },
-    {
-      id: 'cost',
-      label: 'Cost',
-      icon: Coins,
-      description: 'What the AI model calls have cost, broken down by period, source, model and kind.',
-    },
-    {
-      id: 'import-export',
-      label: 'Import & Export',
-      icon: ArrowDownUp,
-      description: 'Back up your data to a JSON file, or restore it from one.',
-    },
+    { id: 'cost', label: 'Cost', icon: Coins },
+    { id: 'import-export', label: 'Import & Export', icon: ArrowDownUp },
   ],
 }
 

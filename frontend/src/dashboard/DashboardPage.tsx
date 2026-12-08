@@ -1,8 +1,6 @@
-import type { ComponentType } from 'react'
+import { type ComponentType, Fragment } from 'react'
 import './dashboard.css'
 import type { DashboardStats } from './api.ts'
-import type { Setup } from '../shell/useSetup.ts'
-import Onboarding from './Onboarding.tsx'
 import { useDashboardStats } from './useDashboardStats.ts'
 import SankeyWidget from './widgets/SankeyWidget.tsx'
 import StatTilesWidget from './widgets/StatTilesWidget.tsx'
@@ -19,16 +17,11 @@ const WIDGETS: { id: string; Component: ComponentType<{ stats: DashboardStats }>
   { id: 'upcoming', Component: ({ stats }) => <UpcomingInterviewsWidget rounds={stats.upcoming} /> },
 ]
 
-type Props = {
-  /** First-run checklist (see `useSetup`): shown instead of the widgets until it is complete. */
-  setup: Setup | null | undefined
-}
-
-/** The home page: widgets summarising the job search, or the setup checklist on a fresh install. */
-export default function DashboardPage({ setup }: Props) {
+/** The home page: widgets summarising the job search. (A new account is set up in the
+ * onboarding wizard before it ever gets here.) */
+export default function DashboardPage() {
   const { stats, error } = useDashboardStats()
-  if (setup && !setup.complete) return <Onboarding setup={setup} />
-  if (!stats || setup === undefined) {
+  if (!stats) {
     return error ? (
       <p className="dashboard-error" role="alert">
         Could not load the dashboard: {error}
@@ -43,10 +36,12 @@ export default function DashboardPage({ setup }: Props) {
   }
   return (
     <div className="dashboard">
-      {/* Loads its own data and shows only while a position is held. */}
-      <WorkJournalWidget />
       {WIDGETS.map(({ id, Component }) => (
-        <Component key={id} stats={stats} />
+        <Fragment key={id}>
+          <Component stats={stats} />
+          {/* Under the headline tiles; loads its own data and shows only while a position is held. */}
+          {id === 'stats' && <WorkJournalWidget />}
+        </Fragment>
       ))}
     </div>
   )

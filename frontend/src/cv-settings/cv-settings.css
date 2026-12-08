@@ -1,18 +1,344 @@
-/* CV settings: the timeline rules, two per row on wide screens */
-.cs-rules {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px 12px;
+/* CV settings: one card per group of rules, sliders for every value. */
+.cs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.cs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 8px);
+  background: var(--surface);
+}
+
+.cs-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--text-h);
+  }
+}
+
+.cs-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--neutral-bg);
+  color: var(--neutral-fg);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+
+  &.custom {
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+  }
+}
+
+.cs-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.cs-value {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .cs-hint {
-  font-size: 12px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--text);
-  opacity: 0.85;
+
+  b {
+    color: var(--text-h);
+    font-weight: 600;
+  }
+}
+
+.cs-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--text);
+  opacity: 0.8;
+}
+
+/* --- Slider ---------------------------------------------------------------
+ * Native range inputs stacked over a drawn rail. The rail is inset by the
+ * thumb radius so a value's percentage lines up with the thumb's centre. */
+.cs-slider {
+  --thumb: 20px;
+  position: relative;
+  height: 32px;
+  margin-top: 4px;
+}
+
+.cs-rail {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.cs-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+}
+
+.cs-fill-start {
+  left: 0;
+  width: var(--hi);
+  background: var(--accent);
+}
+
+.cs-fill-span {
+  left: var(--lo);
+  right: calc(100% - var(--hi));
+  background: var(--accent);
+}
+
+.cs-zone-low {
+  left: 0;
+  width: var(--lo);
+  background: var(--data-coral-solid);
+}
+
+.cs-zone-mid {
+  left: var(--lo);
+  right: calc(100% - var(--hi));
+  background: var(--neutral-solid);
+}
+
+.cs-zone-high {
+  left: var(--hi);
+  right: 0;
+  background: var(--data-teal-solid);
+}
+
+.cs-default-mark {
+  position: absolute;
+  top: 10px;
+  width: 0;
+  height: 0;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-bottom: 6px solid var(--text);
+  opacity: 0.55;
+}
+
+.cs-slider input[type='range'] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+
+  &:focus {
+    outline: none;
+  }
+  &::-webkit-slider-runnable-track {
+    height: 100%;
+    background: transparent;
+  }
+  &::-moz-range-track {
+    background: transparent;
+  }
+
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((32px - var(--thumb)) / 2);
+    border: 3px solid var(--accent);
+    border-radius: 50%;
+    background: var(--surface);
+    cursor: grab;
+    transition: transform 0.12s ease;
+  }
+  &::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 3px solid var(--accent);
+    border-radius: 50%;
+    background: var(--surface);
+    cursor: grab;
+  }
+  &:hover::-webkit-slider-thumb,
+  &:active::-webkit-slider-thumb {
+    transform: scale(1.12);
+  }
+  &:active::-webkit-slider-thumb {
+    cursor: grabbing;
+  }
+  &:focus-visible::-webkit-slider-thumb {
+    box-shadow: var(--focus-ring);
+  }
+  &:focus-visible::-moz-range-thumb {
+    box-shadow: var(--focus-ring);
+  }
+}
+
+/* Two handles on one rail: only the thumbs take the pointer. */
+.cs-dual input[type='range'] {
+  pointer-events: none;
+
+  &::-webkit-slider-thumb {
+    pointer-events: auto;
+  }
+  &::-moz-range-thumb {
+    pointer-events: auto;
+  }
+}
+
+/* Relevance zones legend */
+.cs-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  b {
+    color: var(--text-h);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.cs-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+
+  &.low {
+    background: var(--data-coral-solid);
+  }
+  &.mid {
+    background: var(--neutral-solid);
+  }
+  &.high {
+    background: var(--data-teal-solid);
+  }
+}
+
+/* Consent clause */
+.cs-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-h);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+}
+
+/* Save bar: sticks to the bottom of the view while there is something to save. */
+.cs-actions {
+  flex-wrap: wrap;
+  padding: 10px 0;
+
+  &.dirty {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 10px 14px;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--r-md, 8px);
+    background: var(--surface);
+  }
+}
+
+.cs-unsaved {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--sun-fg);
 }
 
 @media (max-width: 600px) {
-  .cs-rules {
-    grid-template-columns: 1fr;
+  .cs-card {
+    padding: 14px;
+  }
+  /* Keep the floating save bar to one or two rows instead of a stacked column. */
+  .cs-actions.dirty {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 10px;
+
+    > button {
+      flex: 1 1 0;
+      padding-inline: 8px;
+      white-space: nowrap;
+    }
+  }
+  .cs-unsaved {
+    order: -1;
+    flex-basis: 100%;
+    margin-left: 0;
+    font-size: 12px;
   }
 }
