@@ -81,7 +81,8 @@ The bird is the app's **status character**. Its mood always means something.
 | Page empty state | 64px | 84px |
 | Weekend work log (dashboard) | 84px canvas, the `weekend` scene | 84px |
 
-- It always stands on a stage disc, 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
+- It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
+- Horizontally, the disc's centre is the centre of the head and body, not of all the bird's pixels. The long, thin tail would otherwise pull the bird left. The rig's `FRAME` in `build_rig.py` bakes this in, so never nudge the canvas with CSS.
 - The animated bird's minimum size is **40px**. Below that, use the mark.
 - Use the page empty state only for genuinely empty collections. Never use it for a missing field or as decoration.
 
@@ -103,24 +104,37 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 
 ![Allowed and forbidden backgrounds](mascot/sheets/backgrounds.png)
 
-**Allowed:**
-- The **full bird** stands only on the feather stage family:
-  - `--stage`: idle, working, loading;
-  - `--stage-warn`: queued;
-  - `--stage-danger`: error.
-  
-  In Sunset, `--stage` is a brighter periwinkle, which is what keeps the black bird readable on the dark ink-violet UI.
-- The **head mark** stands on `--sun` (pills, tile, home-screen icon), on `--accent` in the browser favicon, or on a small `--stage` disc (inline empty state).
+The full bird stands on a **golden-hour sky**: a vertical gradient that's blue down to the bird's feet, with a warm horizon band under them. It's the only gradient in the design system. The worker's state changes the weather, not the bird:
+
+| Token | State | Sky, top to horizon |
+|---|---|---|
+| `--stage` | idle, working, loading (and every non-worker bird) | `#b3c2ff` → `#d9e0ff` (62%) → `#ffe6c7` (80%) → `#ffd3a8` |
+| `--stage-warn` | queued | `#ffd885` → `#ffe9b8` (62%) → `#ffd6a6` (80%) → `#ffbf8a` |
+| `--stage-danger` | error | `#f6b3c2` → `#ffdbe2` (62%) → `#ffd3c2` (80%) → `#ffb39e` |
+
+All three are `linear-gradient(180deg, …)` values in `index.css`, used as `background: var(--stage)`.
+
+**Rules:**
+- **The stage is always light.** Black is half the bird, so every colour in a stage is a light tone the black head and blue wing stand out from. The white belly keeps its black and blue edges, so it still reads at 40px.
+- **The stage is the same in both themes.** Like the bird's art, it doesn't follow Sunrise or Sunset. On the ink-violet Sunset UI it reads as a lit window, which is what keeps the bird visible. Never add a dark-theme override.
+- **The horizon sits at the feet.** The warm band starts at 62% of the disc's height, just under the bird when it's pushed below centre (section 3). Don't change the stops for one component.
+- **The weather follows the worker's mood**, switched by the `mood-queued` and `mood-error` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`.
+
+**The head mark** stands on `--sun` (pills, tile, home-screen icon), on `--accent` in the browser favicon, or on a small `--stage` disc (inline empty state).
 
 **Forbidden:**
-- The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage. Black on ink violet disappears.
+- Any dark stage: ink, black, near-black, or a dark tint of a status colour. The black bird disappears on it.
+- A stage that changes with the theme.
+- The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage.
 - `--accent-fill` or any feather-blue fill. It fights the wing and breaks the Two Lights rule.
-- Black or near-black grounds.
-- Gradients, photos, patterns or illustrations behind the bird.
+- A flat pastel disc. It's too close to the belly and the UI, so the bird floats on nothing.
+- Any other gradient (diagonal, radial or multi-hue), and photos, patterns, textures or illustrations. Patterns turn into noise at 40px.
 - The full bird on sun. Sun belongs to the head and means "new".
 - More than one magpie inside one component.
 
 **Clear space:** keep at least 1/8 of the bird's size free on every side of the stage disc. Nothing may overlap the bird except the worker job count badge on the pill.
+
+The options weighed before the sky was chosen are kept in `mascot/explore/backgrounds/` (`round1.png`, `round2.png`).
 
 ## 5. Moods and motion
 
@@ -152,7 +166,7 @@ Rules:
 
 **Do:**
 - Use `<Magpie>` for every appearance, at the sizes in section 3.
-- Put the full bird on a stage disc, and switch the disc's colour with the worker mood.
+- Put the full bird on a sky stage disc, and switch the sky's weather with the worker mood.
 - Face the bird toward what it watches. By a counter that means facing left, on the counter's right.
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
