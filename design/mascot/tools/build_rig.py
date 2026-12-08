@@ -52,8 +52,10 @@ S = parts["_meta"]["out_scale"]  # source px -> skeleton units
 ORIGIN = (440.0, 798.0)  # source px of the skeleton root: on the ground, between the feet
 
 # The fixed frame every animation fits in (source px). The player fits this box
-# into the canvas, so the bird never rescales between moods.
-FRAME = (90.0, 100.0, 910.0, 820.0)
+# into the canvas, so the bird never rescales between moods. Its centre (x 442) is
+# the centre of the head and body, not of all the bird's pixels (x 500): the long thin
+# tail would otherwise pull the bird left of its stage disc's centre.
+FRAME = (32.0, 100.0, 852.0, 820.0)
 
 HOLE = (292.0, 772.0)  # source px of the worm hole's centre
 GRIP = (206.0, 281.0)  # source px, between the beak halves: where the worm is held
@@ -63,7 +65,7 @@ WORM_SEGS = 4
 # FACE_AT and scaled by FACE_ZOOM. FACE_AT sits above the frame's centre because the
 # bird is pushed below its stage disc's centre.
 FACE = (335.0, 292.0)
-FACE_AT = (510.0, 420.0)
+FACE_AT = (452.0, 420.0)
 FACE_ZOOM = 1.75
 # Source px of the sparkles: above the beak, above the crown, behind the head, under the chin.
 # Close enough to the face that they stay inside the stage disc when zoomed.
@@ -76,7 +78,7 @@ SPARKS = [(210.0, 180.0), (440.0, 160.0), (500.0, 300.0), (212.0, 402.0)]
 SUNBED_AT = (500.0, 700.0)
 WEEKEND_SCALE = 0.8
 WEEKEND_CENTER = (500.0, 670.0)
-WEEKEND_AT = (560.0, 480.0)
+WEEKEND_AT = (502.0, 480.0)
 
 
 def P(sx: float, sy: float) -> tuple[float, float]:

@@ -48,9 +48,9 @@ colors:
   tip-bg: "#110f26"
   tip-fg: "#cfc8ea"
   tip-action: "#f8c64a"
-  stage: "#e6e9fc"
-  stage-warn: "#fdf0c9"
-  stage-danger: "#fbe1e6"
+  stage: "linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 62%, #ffe6c7 80%, #ffd3a8 100%)"
+  stage-warn: "linear-gradient(180deg, #ffd885 0%, #ffe9b8 62%, #ffd6a6 80%, #ffbf8a 100%)"
+  stage-danger: "linear-gradient(180deg, #f6b3c2 0%, #ffdbe2 62%, #ffd3c2 80%, #ffb39e 100%)"
   sunset-canvas: "#191731"
   sunset-surface: "#221f41"
   sunset-surface-2: "#2a2750"
@@ -63,7 +63,6 @@ colors:
   sunset-accent-fill: "#4669ec"
   sunset-sun: "#f8c64a"
   sunset-sun-hover: "#ffd56e"
-  sunset-stage: "#b4c1ff"
 typography:
   display:
     fontFamily: "Bricolage Grotesque Variable, Plus Jakarta Sans Variable, system-ui, sans-serif"
@@ -244,7 +243,7 @@ Pica is a flat, saturated field of colour, lit like the sky at either end of the
 
 It is an operate-mode app shell, dense and calm. The world is carried by type, palette, density and one signature move, not by decoration. Headings and big numbers are set in heavy Bricolage Grotesque, so the page reads as confident and a little playful. Every control is a pill and every container is a generously curved rectangle. Depth comes only from tone steps: canvas, sidebar, surface and surface-2 sit at different lightnesses and do the work a shadow would do elsewhere. Hairlines appear only where tone alone cannot separate two things.
 
-The magpie is the brand: a minimal, flat, black-white-and-blue bird with a pointed beak and a long tail. It appears as a head on a blue square in the browser favicon and on a full-bleed sun square in the home-screen icon, it peeks out of the sun-yellow new-jobs counter and the sun stat tile wherever something shiny has arrived, and it stands on a pale feather stage as the animated worker-status character and in empty states. The full rules are in [`design/mascot-brand-guide.md`](design/mascot-brand-guide.md). There are no forest, landscape or scenery motifs. The golden-hour idea lives entirely in the palette.
+The magpie is the brand: a minimal, flat, black-white-and-blue bird with a pointed beak and a long tail. It appears as a head on a blue square in the browser favicon and on a full-bleed sun square in the home-screen icon, it peeks out of the sun-yellow new-jobs counter and the sun stat tile wherever something shiny has arrived, and it stands on a golden-hour sky stage as the animated worker-status character and in empty states. The full rules are in [`design/mascot-brand-guide.md`](design/mascot-brand-guide.md). There are no forest, landscape or scenery motifs. Outside the mascot's sky stage, the golden-hour idea lives entirely in the palette.
 
 **Key Characteristics:**
 - Flat by rule: every shadow token is `none`; depth is tone.
@@ -266,7 +265,7 @@ Three roles and no more. Feather blue marks selection and where you are; the dar
 - **Feather Cobalt** (`accent`; Sunset `sunset-accent`, a light periwinkle): where you are and where you can go. Links, focus rings and outlines, caret and checkbox accent, the active settings tab text and its underline, the current-page outline of the profile card, and the text of default (non-primary) buttons.
 - **Feather Fill** (`accent-fill` with `on-accent-fill`; Sunset `sunset-accent-fill`): solid fills for "you are here" inside the page: the active segmented-control tab and the worker job count. (The side menu marks the current page with the bookmark instead, in `canvas`.) In Sunset the fill (#4669ec) is darker than the text accent so white text on it stays legible.
 - **Feather Mist** (`accent-bg`, `accent-border`): the resting tint of default buttons and plain counters, the profile avatar disc (with `accent` initials), and the hover border of controls.
-- **Feather Stage** (`stage`; Sunset `sunset-stage`, a brighter periwinkle): the pale feather disc the mascot stands on, for the worker character and empty states. It shifts to `stage-warn` (pale sun) when the worker is queued and `stage-danger` when it errors.
+- **Golden-Hour Sky** (`stage`): the disc the mascot stands on, for the worker character, empty states, dialogs and the setup wizard. It's a vertical sky gradient, blue down to the bird's feet with a warm horizon under them, and the system's one gradient. The weather follows the worker: `stage-warn` (an amber sky) when queued and `stage-danger` (a rose dusk) on error. It's always light and identical in both themes, so the black bird reads on the ink-violet Sunset UI too.
 
 ### Neutral
 - **Dawn Lilac** (`canvas`): the page ground and the top bar.
@@ -416,7 +415,7 @@ Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening wi
 
 ### Don't:
 - **Don't** add drop shadows or set the shadow tokens to anything but `none`.
-- **Don't** use glossy or decorative gradients; flat colour only.
+- **Don't** use glossy or decorative gradients; flat colour only. The mascot's sky stage is the one exception.
 - **Don't** colour the current page or active tab yellow, or a primary action blue.
 - **Don't** put white text on sun.
 - **Don't** put more than one sun pill in a page header or toolbar.

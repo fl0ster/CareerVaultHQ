@@ -38,6 +38,8 @@ const page: CSSProperties = {
   color: 'var(--text)',
   font: '13px var(--sans, system-ui)',
 }
+/** The worker's sky per mood, as in the app: queued and error change the weather. */
+const STAGE: Record<string, string | undefined> = { queued: 'var(--stage-warn)', error: 'var(--stage-danger)' }
 const label: CSSProperties = { fontWeight: 700, color: 'var(--text-h)', fontSize: 12 }
 const disc = (size: number, bg = 'var(--stage)'): CSSProperties => ({
   display: 'grid',
@@ -86,7 +88,7 @@ function Strips() {
             <span style={{ ...label, width: 76 }}>{name}</span>
             {times.map((t) => (
               <div key={t} style={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
-                <span style={disc(size)}>
+                <span style={disc(size, STAGE[name])}>
                   <Still rig={rig} anim={name} at={t} size={size} />
                 </span>
                 <span style={{ fontSize: 10 }}>{t.toFixed(2)}s</span>
@@ -152,7 +154,7 @@ function Usage() {
         </span>
         <EmptyState variant="inline">Inline empty state: head on a 28px stage.</EmptyState>
       </Level>
-      <Level n={2} title="Signature (full bird, animated, on the feather stage)">
+      <Level n={2} title="Signature (full bird, animated, on the sky stage)">
         <span className="worker-avatar">
           <Magpie size={40} />
         </span>
@@ -196,12 +198,14 @@ function Backgrounds() {
         <Swatch ok bg="var(--stage)" name="stage" />
         <Swatch ok bg="var(--stage-warn)" name="stage-warn" />
         <Swatch ok bg="var(--stage-danger)" name="stage-danger" />
-        <Swatch ok bg="#b4c1ff" name="stage (Sunset)" />
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        <Swatch ok={false} bg="var(--accent-fill)" name="accent fill" />
+        <Swatch ok={false} bg="#4a2c47" name="dark stage" />
         <Swatch ok={false} bg="#16161a" name="ink / black" />
-        <Swatch ok={false} bg="linear-gradient(135deg,#f6b829,#ec8598,#3a4fc8)" name="gradient" />
+        <Swatch ok={false} bg="var(--accent-fill)" name="accent fill" />
+        <Swatch ok={false} bg="#e6e9fc" name="flat pastel" />
+        <Swatch ok={false} bg="linear-gradient(135deg,#f6b829,#ec8598,#3a4fc8)" name="other gradient" />
+        <Swatch ok={false} bg="radial-gradient(circle,#b7c5ff 28%,transparent 31%) 0 0/8px 8px,#d5ddff" name="pattern" />
         <Swatch ok={false} bg="var(--sun)" name="sun (body)" />
         <Swatch ok={false} bg="#221f41" name="no stage" round={false} />
       </div>
