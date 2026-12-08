@@ -491,6 +491,63 @@ def test_no_location_check_without_a_country(task_engine, requests_seen):
         assert session.scalars(select(models.JobEvaluation)).one().location_probability is None
 
 
+def _location_requests(requests_seen):
+    return [r for r in requests_seen if b"accepts_location" in r.read()]
+
+
+def test_location_answer_is_reused_for_a_new_profile(task_engine, requests_seen):
+    _seed(task_engine, jobs=1)
+    _set_country(task_engine, "Poland")
+    task_engine.set_handler(_by_question(0.95, 0.8))
+    evaluate_task.evaluate_pending_jobs()
+    with session_factory(task_engine)() as session:
+        newer = models.CandidateProfile(content="Senior Unity and Unreal developer")
+        session.add(newer)
+        session.commit()
+        newer_id = newer.id
+
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert result["candidate_profile_id"] == newer_id
+    assert len(requests_seen) == 3  # location once, skill fit twice
+    assert len(_location_requests(requests_seen)) == 1
+    with session_factory(task_engine)() as session:
+        row = session.scalars(
+            select(models.JobEvaluation).where(models.JobEvaluation.candidate_profile_id == newer_id)
+        ).one()
+        assert row.location_probability == 0.95
+
+
+def test_location_answer_is_reused_across_growth_levels_but_not_countries(task_engine, requests_seen):
+    _seed(task_engine, jobs=1)
+    with session_factory(task_engine)() as session:
+        session.add(models.CandidateDetails(country="Poland", growth_reach=2))
+        session.commit()
+    task_engine.set_handler(_by_question(0.95, 0.8))
+    evaluate_task.evaluate_pending_jobs()
+
+    with session_factory(task_engine)() as session:
+        session.add(models.CandidateDetails(country="Poland", growth_reach=4))
+        session.commit()
+    assert evaluate_task.rescore_recent_jobs()["evaluated"] == 1
+    assert len(_location_requests(requests_seen)) == 1
+
+    def any_country(request):
+        body = json.loads(request.content)
+        if "accepts_location" in body["questions"]:
+            return httpx.Response(200, json={**_decision(0), "answers": {"accepts_location": {"type": "noul", "noul": 0.1}}})
+        return httpx.Response(200, json=_decision(0.8))
+
+    task_engine.set_handler(any_country)
+    with session_factory(task_engine)() as session:
+        session.add(models.CandidateDetails(country="Brazil", growth_reach=4))
+        session.commit()
+    assert evaluate_task.rescore_recent_jobs()["evaluated"] == 1
+    assert len(_location_requests(requests_seen)) == 2
+    with session_factory(task_engine)() as session:
+        assert session.scalars(select(models.JobEvaluation)).one().location_probability == 0.1
+
+
 def _set_preferences(engine, *, growth_reach=2, work_modes=("remote", "hybrid", "office")):
     with session_factory(engine)() as session:
         session.add(models.CandidateDetails(growth_reach=growth_reach, work_modes=list(work_modes)))
