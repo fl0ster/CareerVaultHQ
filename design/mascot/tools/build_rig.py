@@ -72,35 +72,16 @@ FACE_ZOOM = 1.75
 SPARKS = [(210.0, 180.0), (440.0, 160.0), (500.0, 300.0), (212.0, 402.0)]
 
 # `weekend`: a beach day. The bird stands where it always does, in a Hawaiian shirt
-# (cut by cut_parts.py), with a coconut drink on the ground in front of its beak and a
-# palm tree at the right edge of the stage, cropped by the disc. Source px.
+# (cut by cut_parts.py), with a coconut drink on the ground in front of its beak. Source px.
 DRINK_AT = (252.0, 798.0)  # the coconut's bottom, on the ground
 COCONUT_R = 70
-# The sip pose: body and head rotation, and crouch in skeleton units. The straw's top
-# is where the beak's grip lands in this pose, so the beak closes on the straw.
-SIP_POSE = (24.0, 66.0, -14.0)
-PALM_BASE = (800.0, 900.0)  # the trunk's foot, below the disc: the whole tree sways from here
-PALM_CROWN = (745.0, 238.0)
-TRUNK = (150, 102, 64)
-TRUNK_DARK = (112, 74, 46)
-SHELL = (110, 72, 46)  # coconuts, on the tree and in front of the bird
+STRAW_TOP = (-22.0, -190.0)  # the straw's top, from DRINK_AT, leaning toward the beak
+SHELL = (110, 72, 46)
 SHELL_DARK = (78, 50, 32)
-FROND = (58, 160, 96)
-FROND_DARK = (34, 118, 74)
 FLESH = (255, 253, 249)  # magpie white
 DRINK = (255, 214, 170)
 STRAW_STRIPE = (236, 92, 74)  # the shirt's coral
 UMBRELLA = (246, 184, 41)  # --sun
-# Fronds: angle (degrees, y down, 0 points right), length, droop, and whether it hangs
-# behind the coconuts.
-FRONDS = [
-    (-64.0, 200.0, 0.3, True),
-    (208.0, 220.0, 0.5, True),
-    (162.0, 250.0, 0.55, False),
-    (236.0, 200.0, 0.4, False),
-    (-22.0, 230.0, 0.5, False),
-    (28.0, 210.0, 0.6, False),
-]
 
 # `error`: the bird is stunned. DIZZY stars circle the crown on a flat ellipse
 # (centre and radii in source px), drawn in front of the head and carried by it.
@@ -161,11 +142,8 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "moon": ("root", ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)),
     # Dizzy stars: each is keyed around the orbit, which sits on the crown.
     **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
-    # The beach: a coconut drink in front of the beak, a palm tree swaying from its foot.
+    # The weekend's coconut drink, in front of the beak.
     "drink": ("root", DRINK_AT),
-    "palm": ("root", PALM_BASE),
-    "crown": ("palm", PALM_CROWN),
-    **{f"frond{i + 1}": ("crown", PALM_CROWN) for i in range(len(FRONDS))},
     # Celebration sparkles: a ring around the face, which is what `celebrate` zooms in on.
     **{f"spark{i + 1}": ("root", at) for i, at in enumerate(SPARKS)},
 }
@@ -176,11 +154,6 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("sun", "sun", None, ["sun"]),
     ("moon", "moon", None, ["moon"]),
     ("shadow", "shadow", "shadow", ["shadow"]),
-    # The palm, behind the bird: trunk, back fronds, coconuts, front fronds.
-    ("palm", "palm", None, ["palm"]),
-    *[(f"frond{i + 1}",) * 2 + (None, [f"frond{i + 1}"]) for i, f in enumerate(FRONDS) if f[3]],
-    ("coconuts", "crown", None, ["coconuts"]),
-    *[(f"frond{i + 1}",) * 2 + (None, [f"frond{i + 1}"]) for i, f in enumerate(FRONDS) if not f[3]],
     ("tail", "tail", "tail", ["tail"]),
     ("leg-back", "leg-back", "leg-back", ["leg-back"]),
     ("leg-front", "leg-front", "leg-front", ["leg-front"]),
@@ -401,80 +374,13 @@ class Sketch:
         }
 
 
-def make_palm() -> None:
-    """The weekend palm: a curved, ringed trunk from below the disc to the crown, a
-    cluster of coconuts and six notched fronds that each sway from the crown."""
-    bx, by = PALM_BASE
-    cx, cy = PALM_CROWN
-    # The trunk, drawn relative to its foot: a gentle S, leaning out to the right.
-    spine = ((0.0, 0.0), (40.0, -250.0), (-30.0, -480.0), (cx - bx, cy - by))
-    sk = Sketch((-120.0, cy - by - 40, 110.0, 20.0))
-    n = 14
-    for i in range(n):
-        (ax, ay), (qx, qy) = cubic(spine, i / n), cubic(spine, (i + 1) / n)
-        w0, w1 = 33 - 11 * i / n, 33 - 11 * (i + 1) / n
-        ux, uy = qx - ax, qy - ay
-        ln = math.hypot(ux, uy)
-        nx, ny = -uy / ln, ux / ln
-        # Each segment flares at its top, so the trunk reads as stacked rings.
-        top = (qx + ux * 0.12, qy + uy * 0.12)
-        sk.poly(
-            [(ax + nx * w0, ay + ny * w0), (top[0] + nx * (w1 + 6), top[1] + ny * (w1 + 6)),
-             (top[0] - nx * (w1 + 6), top[1] - ny * (w1 + 6)), (ax - nx * w0, ay - ny * w0)],
-            TRUNK if i % 2 else TRUNK_DARK,
-        )
-    sk.save("palm")
-
-    for i, (ang, length, droop, back) in enumerate(FRONDS):
-        a = math.radians(ang)
-        ca, sa = math.cos(a), math.sin(a)
-        pts_top, pts_bot = [], []
-        steps = 40
-        for j in range(steps + 1):
-            u = j / steps
-            # Along the frond, curving down (screen y) toward its tip.
-            x, y = ca * length * u, sa * length * u + droop * length * u * u
-            dx = ca * length
-            dy = sa * length + 2 * droop * length * u
-            ln = math.hypot(dx, dy)
-            nx, ny = -dy / ln, dx / ln
-            w = 34 * math.sin(math.pi * min(1.0, u * 1.08)) ** 0.7 if u > 0 else 0.0
-            # Leaflets: a sawtooth on both edges, so the frond reads as a palm leaf.
-            if 0.15 < u < 0.97:
-                w *= 0.55 + 0.45 * ((j % 4) / 3)
-            pts_top.append((x + nx * w, y + ny * w))
-            pts_bot.append((x - nx * w * 0.8, y - ny * w * 0.8))
-        pts = pts_top + pts_bot[::-1]
-        xs, ys = [q[0] for q in pts], [q[1] for q in pts]
-        sk = Sketch((min(xs) - 4, min(ys) - 4, max(xs) + 4, max(ys) + 4))
-        sk.poly(pts, FROND_DARK if back else FROND)
-        sk.save(f"frond{i + 1}")
-
-    sk = Sketch((-60.0, -40.0, 60.0, 80.0))
-    for x, y in ((-24.0, 18.0), (24.0, 22.0), (0.0, 44.0)):
-        sk.ellipse(x, y, 26, 26, SHELL)
-        sk.ellipse(x - 8, y - 8, 7, 7, SHELL_DARK)
-    sk.save("coconuts")
-
-
-def straw_top() -> Point:
-    """Source px, relative to the drink's bone, where the beak's grip lands in SIP_POSE."""
-    body, head, crouch = SIP_POSE
-    bones = {
-        "body": {"rotate": keys1([(0, body)]), "translate": keys2([(0, 0, crouch)])},
-        "head": {"rotate": keys1([(0, head)])},
-    }
-    x, y = world_point(bones, 0, "head", GRIP)
-    return (x / S + ORIGIN[0] - DRINK_AT[0], ORIGIN[1] - y / S - DRINK_AT[1])
-
-
 def make_drink() -> None:
     """A coconut drink: a brown shell, its top sliced off to show the white flesh and the
-    drink, a striped straw up to where the beak sips, and a little sun umbrella."""
+    drink, a striped straw and a little sun umbrella."""
     r = COCONUT_R
     cut = 0.42 * r  # the slice, above the shell's centre
-    tx, ty = straw_top()
-    sk = Sketch((min(tx, -180.0) - 10, ty - 20, r + 10, 6.0))
+    tx, ty = STRAW_TOP
+    sk = Sketch((-190.0, -240.0, r + 10, 6.0))
     sy0 = -r  # the shell's centre, the bone sits on the ground under it
     # The umbrella, leaning out to the left behind the straw.
     stick_top = (-112.0, -178.0)
@@ -490,7 +396,7 @@ def make_drink() -> None:
     sk.poly(canopy, UMBRELLA)
     for j in (5, 15):  # two white panels
         sk.poly([(ux, uy), canopy[j - 2], canopy[j], canopy[j + 2]], FLESH)
-    # The straw: from inside the opening up to the beak, with coral stripes.
+    # The straw: from inside the opening, leaning toward the beak, with coral stripes.
     base = (8.0, sy0 - cut)
     sk.line(base, (tx, ty), 13, FLESH)
     for j in range(1, 8):
@@ -1263,189 +1169,21 @@ def anim_celebrate() -> dict:
     }
 
 
-WEEKEND_STILL = 3.6  # a frame of `weekend` after the sip, eyes happy and beak open (reduced-motion still)
-
-
 def anim_weekend() -> dict:
-    """A beach day, in a Hawaiian shirt under a palm tree. The bird bops to a beat
-    (sway, nod, foot tap), eyes its coconut drink, leans down and sips through the
-    straw, then straightens up with happy eyes and an open-beak "ahh"."""
-    d = 5.0
-    sip_body, sip_head, sip_crouch = SIP_POSE
-    lean, sip_end, ahh = 2.0, 2.9, 3.3  # reaches the straw, lets go, says ahh
-    happy, unhappy = lean + 0.06, 4.46  # the eye swaps while shut
+    """A beach day, in a Hawaiian shirt with a coconut drink: the bird just sways
+    slowly on its feet, its body and head a beat behind, like a contented wobble."""
+    d = 4.0
+    n = 40
 
-    def taps(beats: list[float]) -> list[tuple]:
-        """The front foot taps on each beat."""
-        out: list[tuple] = [(0, 0)]
-        for b in beats:
-            out += [(b - 0.1, 0, "out"), (b, -8), (b + 0.12, 0)]
-        return out + [(d, 0)]
-
-    def sway(amp: float, period: float, phase: float) -> dict:
-        n = 40
+    def wave(amp: float, lag: float = 0.0) -> dict:
+        """One slow sine sway a loop, `lag` seconds behind the bird's."""
         ts = [d * i / n for i in range(n + 1)]
-        wave = [amp * math.sin(2 * math.pi * (t / period + phase)) for t in ts]
-        return {"rotate": keys1([(round(t, 4), round(v, 2), "linear") for t, v in zip(ts, wave)])}
+        vals = [amp * math.sin(2 * math.pi * (t - lag) / d) for t in ts]
+        return {"rotate": keys1([(round(t, 4), round(v, 2), "linear") for t, v in zip(ts, vals)])}
 
-    bones: dict = {
-        # Bop: sway side to side on the hips, two beats a sway.
-        "body": {
-            "rotate": keys1(
-                [
-                    (0, -2),
-                    (0.4, 2),
-                    (0.8, -2),
-                    (1.2, 2),
-                    (1.6, 0, "out"),
-                    (lean, sip_body),
-                    (sip_end, sip_body),
-                    (ahh, -5),
-                    (4.4, -3),
-                    (d, -2),
-                ]
-            ),
-            "translate": keys2(
-                [
-                    (0, 0, 0),
-                    (1.6, 0, 0, "out"),
-                    (lean, 0, sip_crouch),
-                    (sip_end, 0, sip_crouch),
-                    (ahh, 0, 2),
-                    (3.7, 0, 0),
-                    (d, 0, 0),
-                ]
-            ),
-            # Two gulps through the straw, then a happy puff of the chest.
-            "scale": keys2(
-                [
-                    (0, 1, 1),
-                    (lean, 1, 1),
-                    (2.2, 0.99, 1.015),
-                    (2.4, 1, 1),
-                    (2.6, 0.99, 1.015),
-                    (2.8, 1, 1),
-                    (ahh, 1, 1, "out"),
-                    (3.45, 1.04, 0.97),
-                    (3.9, 1, 1),
-                    (d, 1, 1),
-                ]
-            ),
-        },
-        # A nod on every beat, then down to the straw and back with the head tipped up.
-        "head": {
-            "rotate": keys1(
-                [
-                    *[(0.4 * i / 2, 7 if i % 2 else 0) for i in range(8)],
-                    (1.6, 0, "out"),
-                    (lean, sip_head),
-                    (sip_end, sip_head),
-                    (ahh, -14),
-                    (4.4, -10),
-                    (d, 0),
-                ]
-            )
-        },
-        # Opens on the way down, closes on the straw; opens wide for the "ahh".
-        "jaw": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (1.6, 0),
-                    (1.82, 12),
-                    (lean, 0),
-                    (3.1, 0, "out"),
-                    (3.35, 16),
-                    (4.0, 16),
-                    (4.3, 0),
-                    (d, 0),
-                ]
-            )
-        },
-        "eye": {
-            "scale": keys2(
-                [
-                    (0, 1, 1),
-                    (0.9, 1, 1, "in"),
-                    (0.96, 1, 0.1, "out"),
-                    (1.06, 1, 1),
-                    (lean, 1, 1, "in"),
-                    (happy, 1, 0.1, "out"),
-                    (happy + 0.1, 1.5, 1.5),
-                    (unhappy - 0.06, 1.5, 1.5, "in"),
-                    (unhappy, 1, 0.1, "out"),
-                    (unhappy + 0.1, 1, 1),
-                    (d, 1, 1),
-                ]
-            )
-        },
-        # Eyes the drink just before going for it.
-        "pupil": {
-            "translate": keys2(
-                [
-                    (0, 0, 0),
-                    (1.25, 0, 0, "out"),
-                    (1.4, -2.5, -2.5),
-                    (happy, -2.5, -2.5, "stepped"),
-                    (happy + 0.01, 0, 0),
-                    (d, 0, 0),
-                ]
-            )
-        },
-        "leg-front": {"rotate": keys1(taps([0.2, 0.6, 1.0, 1.4, 3.8, 4.2]))},
-        "tail": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (0.3, 0, "out"),
-                    (0.4, 8),
-                    (0.55, -2),
-                    (0.7, 0),
-                    (1.1, 0, "out"),
-                    (1.2, 8),
-                    (1.35, -2),
-                    (1.5, 0),
-                    (ahh, 0, "out"),
-                    (3.45, 10),
-                    (3.65, -3),
-                    (3.85, 0),
-                    (d, 0),
-                ]
-            )
-        },
-        "wing": {"rotate": keys1([(0, 0), (ahh, 0, "out"), (3.45, 5), (3.9, 0), (d, 0)])},
-        # The palm sways from its foot, each frond a little out of step in the breeze.
-        "palm": sway(1.2, d, 0),
-        **{f"frond{i + 1}": sway(4.0, d / 2, 0.17 * i) for i in range(len(FRONDS))},
-    }
     return {
-        "slots": {
-            **show(
-                {
-                    "shirt": "shirt",
-                    "sleeve": "sleeve",
-                    "drink": "drink",
-                    "palm": "palm",
-                    "coconuts": "coconuts",
-                    **{f"frond{i + 1}": f"frond{i + 1}" for i in range(len(FRONDS))},
-                }
-            ),
-            "eye": {
-                "attachment": [
-                    {"time": 0, "name": "eye"},
-                    {"time": happy, "name": "eye-happy"},
-                    {"time": unhappy, "name": "eye"},
-                ]
-            },
-            "pupil": {
-                "attachment": [
-                    {"time": 0, "name": "pupil"},
-                    {"time": happy, "name": None},
-                    {"time": unhappy, "name": "pupil"},
-                ]
-            },
-        },
-        "bones": bones,
+        "slots": show({"shirt": "shirt", "sleeve": "sleeve", "drink": "drink"}),
+        "bones": {"bird": wave(2), "body": wave(1, lag=0.3), "head": wave(3, lag=0.6)},
     }
 
 
@@ -1511,7 +1249,6 @@ def main() -> None:
     make_dirt()
     make_star()
     make_sky()
-    make_palm()
     make_drink()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
