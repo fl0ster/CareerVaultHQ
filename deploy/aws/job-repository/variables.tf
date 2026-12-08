@@ -35,6 +35,17 @@ variable "openrouter_api_key" {
   sensitive   = true
 }
 
+variable "budget_email" {
+  description = "Where the budget alerts go (80% of the monthly limit spent, or 100% forecast)."
+  type        = string
+}
+
+variable "budget_limit_usd" {
+  description = "Monthly Lightsail budget in USD, about twice the expected cost of the nano plan."
+  type        = string
+  default     = "10"
+}
+
 variable "ssh_cidrs" {
   description = "Addresses allowed to SSH in (key only). The Lightsail console's browser SSH always works."
   type        = list(string)

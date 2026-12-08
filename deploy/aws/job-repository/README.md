@@ -5,7 +5,7 @@ instance (`nano_3_0`, about $5/month)** with a free static IP. Caddy in front of
 gets a Let's Encrypt certificate on its own. The data is SQLite on the instance disk.
 
 It skips several things on purpose: there are **no backups, no monitoring and no load
-balancer**. If the instance is lost, the postings are lost too. The scraper scrapes them
+balancer**. The one safeguard is an AWS Budget that emails you about the Lightsail bill. If the instance is lost, the postings are lost too. The scraper scrapes them
 again and the apps re-read the feed, so you lose only the enrichments and the history.
 
 The scraper does not run here. Run it wherever you like, for example on the Raspberry Pi, and
@@ -14,7 +14,7 @@ point it at this repository (step 4).
 ## 1. Prerequisites
 
 - Terraform ≥ 1.5 and AWS credentials (`aws configure`, or `AWS_PROFILE`) allowed to manage
-  Lightsail.
+  Lightsail and Budgets.
 - The image `ghcr.io/fl0ster/careervaulthq-job-repository` must be **public**: on GitHub go to
   Packages, then careervaulthq-job-repository, then Package settings, then Change visibility.
   CI publishes it from `main`.
@@ -25,7 +25,8 @@ point it at this repository (step 4).
 ```sh
 cd deploy/aws/job-repository
 terraform init
-terraform apply -var 'openrouter_api_key=sk-or-...'   # optional: enables enrichment
+terraform apply -var 'budget_email=you@example.com' \
+  -var 'openrouter_api_key=sk-or-...'   # optional: enables enrichment
 # With your own domain: add -var 'domain=jobs.example.com', then point its A record at
 # the static_ip output (Caddy retries the certificate until DNS resolves).
 ```
@@ -81,6 +82,10 @@ instance's key pair. Everything lives in `/opt/job-repository` (`compose.yml`, `
   to the scraper. `terraform output` keeps showing the original values.
 - **Cost:** the instance, about $5/month (check `aws lightsail get-bundles`), with 1 TB of
   transfer included. The static IP is free while attached.
+- **Budget alarm:** AWS Budgets emails `budget_email` when this month's Lightsail spend passes
+  80% of `budget_limit_usd` (default $10), or when the forecast for the month passes 100%. The
+  budget counts only Lightsail, so other spend on the account does not trigger it. Budgets
+  without actions are free.
 - **Tear down:** `terraform destroy`. This deletes the instance and its data.
 
 The tokens and the OpenRouter key are in the local Terraform state (`terraform.tfstate`) and
