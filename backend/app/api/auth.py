@@ -63,6 +63,14 @@ class AuthState(BaseModel):
     """Self-hosted and no account yet: the first visitor creates it."""
     signup: bool
     """Anyone can create an account (the managed service)."""
+    onboarded: bool = False
+    """The signed-in user finished the first-run setup wizard; ``False`` when signed out."""
+
+
+def _signed_in(user: User, settings: Settings) -> AuthState:
+    return AuthState(
+        username=user.username, setup=False, signup=settings.multitenant, onboarded=user.onboarded_at is not None
+    )
 
 
 @router.get("/state", response_model=AuthState)
@@ -73,8 +81,10 @@ def state(
 ) -> AuthState:
     token = request.cookies.get(COOKIE)
     user = auth.user_for_token(session, token) if token else None
+    if user is not None:
+        return _signed_in(user, settings)
     return AuthState(
-        username=user.username if user else None,
+        username=None,
         setup=not settings.multitenant and not auth.has_users(session),
         signup=settings.multitenant,
     )
@@ -96,7 +106,7 @@ def register(
     except auth.UsernameTaken as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "that username is taken") from exc
     _sign_in(session, user, request, response, settings)
-    return AuthState(username=user.username, setup=False, signup=settings.multitenant)
+    return _signed_in(user, settings)
 
 
 @router.post("/login", response_model=AuthState)
@@ -111,7 +121,17 @@ def login(
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong username or password")
     _sign_in(session, user, request, response, settings)
-    return AuthState(username=user.username, setup=False, signup=settings.multitenant)
+    return _signed_in(user, settings)
+
+
+@router.post("/onboarded", response_model=AuthState)
+def onboarded(
+    user: Annotated[User, Depends(require_user)],
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AuthState:
+    """The user finished the first-run setup wizard: from now on the app opens on the dashboard."""
+    return _signed_in(auth.mark_onboarded(session, user.id), settings)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

@@ -116,6 +116,18 @@ def user_for_token(session: Session, token: str) -> User | None:
     return row.user if expires_at > utcnow() else None
 
 
+def mark_onboarded(session: Session, user_id: int) -> User:
+    """Record that the user finished the first-run setup wizard (committed). The first time
+    counts: finishing again keeps the original timestamp."""
+    user = session.get(User, user_id)
+    if user is None:
+        raise LookupError(f"no user with id {user_id}")
+    if user.onboarded_at is None:
+        user.onboarded_at = utcnow()
+        session.commit()
+    return user
+
+
 def end_session(session: Session, token: str) -> None:
     session.execute(delete(UserSession).where(UserSession.token_hash == _token_hash(token)))
     session.commit()

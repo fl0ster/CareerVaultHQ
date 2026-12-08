@@ -23,7 +23,7 @@ Success looks like this: the user gets a focused CV in place of a generic one, a
 - Self-hosted with Docker Compose on a Raspberry Pi 2 (armv7). The SPA is served by FastAPI and opened in a browser on the local network.
 - Background work runs on a single RQ worker: scrapes, parsing, relevance evaluation, the CV pipeline, LaTeX compiles and Gmail checks. Many actions are therefore asynchronous, and the UI reports queue and worker state. The magpie in `WorkerMascot` does this.
 - LLM work goes through OpenRouter and costs real money. Every call is logged and shown on the Cost settings page.
-- Main areas: Dashboard (with first-run onboarding), Jobs inbox, Applications, Interviews, Offers, My profile (work history, journal, current employment) and Settings (personal details, scrape sources, Gmail monitor, cost, import/export).
+- Main areas: a first-run setup wizard (password, CV, personal details, work history), Dashboard, Jobs inbox, Applications, Interviews, Offers, My profile (work history, journal, current employment) and Settings (personal details, scrape sources, Gmail monitor, cost, import/export).
 - Light, dark and system themes are supported.
 
 ## Capabilities and Constraints
