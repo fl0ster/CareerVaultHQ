@@ -119,3 +119,16 @@ All four prompts share this text, with only the **New detail** sentence changing
 - **`career.png`**: "the magpie stands on top of a neat low stack of three sheets of paper lying flat and slightly offset like steps, and looks down at them, checking them: each sheet is a white (#fffdf9) flat slab seen from the side with gently rounded corners and a thin dark blue (#12338e) edge stripe, the stack about as tall as the bird's legs, in the same flat geometric style."
 
 A first try with `openai/gpt-image-2.6-sunburst` ignored the chroma-green background and added a glow, so it wasn't used.
+
+## Golden-hour (marketing) reference set (`realistic/`)
+
+These were generated on 2026-12-08 to test the prompt kit in `mascot-realistic-brand-guide.md` §8, and are committed unedited. Every prompt is the kit's four parts verbatim: the reference line, the master style block, one scene and the avoid list. Reference image 1 is `source/magpie-master.png` and reference image 2 is `realistic/realistic-hero-flight-16x9.webp`, both passed as raw GitHub URLs.
+
+| File | Model | Aspect / size | References | Scene |
+|---|---|---|---|---|
+| `realistic-hero-flight-16x9.webp` | google/gemini-3-pro-image | 16:9, 2K | image 1 only (the reference line without its image-2 sentence) | Hero, flight with a job |
+| `realistic-perched-cv-4x3.webp` | google/gemini-3-pro-image | 4:3, 2K | images 1 and 2 | Perched with a CV (before "its eye and beak point at the sheet" was added) |
+| `realistic-night-key-4x3.webp` | google/gemini-3-pro-image | 4:3, 2K | images 1 and 2 | The key, night variant |
+| `realistic-spot-portrait-1x1.webp` | openai/gpt-image-2 | 1:1, 1024 | images 1 and 2 | Spot portrait |
+
+A first hero, made before the master block had its value-structure sentence, its "dense ranks of tall pines" and its "never grey or lilac" belly note, came out pastel and light, with a grey belly. It wasn't committed. The guide's model notes record the fix.
