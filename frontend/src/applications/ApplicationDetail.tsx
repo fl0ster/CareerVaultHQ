@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { Check, ExternalLink, Flag, GripVertical, Pencil, Trash2, Undo2 } from 'lucide-react'
+import { Check, Flag, GripVertical, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { describeError, overrideCount } from '../cv/api.ts'
 import '../cv/cv.css'
 import '../interviews/interviews.css'
@@ -921,8 +921,7 @@ function NotesPane({
 
 /** Body of the application view: the CV, salary & work mode, the interview round count and the
  * job's technologies in a narrow column on the left; beside it the status history (a vertical stepper),
- * how the latest CV was generated (CV Settings), notes about the position or the job description, switched by tabs, plus a
- * Link that opens the offer. */
+ * how the latest CV was generated (CV Settings), notes about the position or the job description, switched by tabs. */
 export default function ApplicationDetail({
   application,
   statuses,
@@ -1085,9 +1084,6 @@ export default function ApplicationDetail({
           >
             Description
           </button>
-          <a href={application.job.link} target="_blank" rel="noreferrer" title={`Open the job offer: ${application.job.link}`}>
-            Link <ExternalLink size={13} aria-hidden="true" />
-          </a>
         </div>
         {/* Mounted once opened and kept while other tabs show (say, the description while
             writing the summary), so a text being edited survives. */}
