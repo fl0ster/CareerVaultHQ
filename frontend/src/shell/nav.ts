@@ -89,7 +89,7 @@ export const NAV_SECTIONS: NavSection[] = [
     nodes: [
       {
         id: 'employment',
-        label: 'Employment',
+        label: 'Journal',
         icon: BadgeCheck,
       },
       { id: 'work-history', label: 'My Career', icon: BriefcaseBusiness },
