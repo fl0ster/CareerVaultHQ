@@ -592,8 +592,12 @@ a.stat-tile:focus-visible {
   }
 }
 
-/* Narrow: the text box gets its own line; the day toggle and a wide Log it share the next. */
+/* Narrow: the week dots get a centred line of their own; the text box gets its own line; the day toggle and a wide Log it share the next. */
 @media (max-width: 640px) {
+  .quick-log-when {
+    flex-basis: 100%;
+    justify-content: center;
+  }
   .quick-log-entry {
     flex-wrap: wrap;
 
