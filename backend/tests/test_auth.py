@@ -27,7 +27,7 @@ def test_the_api_needs_a_sign_in(browser):
     assert browser.get("/api/work-history").status_code == 401
     assert browser.get("/api/nav/counts").status_code == 401
     assert browser.get("/api/health").status_code == 200
-    assert browser.get("/api/auth/state").json() == {"username": None, "setup": True, "signup": False}
+    assert browser.get("/api/auth/state").json() == {"username": None, "setup": True, "signup": False, "onboarded": False}
 
 
 def test_the_first_visit_creates_the_only_account(browser, db_session):
@@ -38,12 +38,17 @@ def test_the_first_visit_creates_the_only_account(browser, db_session):
     assert "Secure" not in cookie  # the Pi is plain http on the LAN
 
     assert browser.get("/api/work-history").status_code == 200
-    assert browser.get("/api/auth/state").json() == {"username": "admin", "setup": False, "signup": False}
+    assert browser.get("/api/auth/state").json() == {
+        "username": "admin",
+        "setup": False,
+        "signup": False,
+        "onboarded": False,
+    }
     assert db_session.scalar(select(User.tenant_id)) == "default"  # the existing data
 
     stranger = TestClient(app)
     assert stranger.post("/api/auth/register", json={**ADMIN, "username": "eve"}).status_code == 403
-    assert stranger.get("/api/auth/state").json() == {"username": None, "setup": False, "signup": False}
+    assert stranger.get("/api/auth/state").json() == {"username": None, "setup": False, "signup": False, "onboarded": False}
     assert stranger.get("/api/work-history").status_code == 401
 
 
@@ -94,7 +99,7 @@ def test_password_hashes_are_salted_scrypt():
 
 def test_managed_sign_ups_get_a_tenant_each(managed, db_session):
     alice = sign_up("alice")
-    assert alice.get("/api/auth/state").json() == {"username": "alice", "setup": False, "signup": True}
+    assert alice.get("/api/auth/state").json() == {"username": "alice", "setup": False, "signup": True, "onboarded": False}
     assert (
         "Secure"
         in alice.post("/api/auth/login", json={"username": "alice", "password": "correct horse"}).headers["set-cookie"]
@@ -105,3 +110,33 @@ def test_managed_sign_ups_get_a_tenant_each(managed, db_session):
 
     tenants = list(db_session.scalars(select(User.tenant_id)))
     assert len(set(tenants)) == 2 and "default" not in tenants
+
+
+def test_finishing_the_setup_wizard_is_remembered(browser):
+    assert browser.post("/api/auth/onboarded").status_code == 401  # signed out
+    assert browser.post("/api/auth/register", json=ADMIN).json()["onboarded"] is False
+
+    res = browser.post("/api/auth/onboarded")
+    assert res.status_code == 200, res.text
+    assert res.json()["onboarded"] is True
+    assert browser.get("/api/auth/state").json()["onboarded"] is True
+
+    browser.post("/api/auth/logout")
+    assert browser.get("/api/auth/state").json()["onboarded"] is False  # signed out says nothing
+    assert browser.post("/api/auth/login", json=ADMIN).json()["onboarded"] is True
+
+
+def test_finishing_again_keeps_the_first_time(browser, db_session):
+    browser.post("/api/auth/register", json=ADMIN)
+    browser.post("/api/auth/onboarded")
+    first = db_session.scalar(select(User.onboarded_at))
+    browser.post("/api/auth/onboarded")
+    db_session.expire_all()
+    assert db_session.scalar(select(User.onboarded_at)) == first
+
+
+def test_each_managed_user_finishes_the_wizard_on_their_own(managed):
+    alice, bob = sign_up("alice"), sign_up("bob")
+    alice.post("/api/auth/onboarded")
+    assert alice.get("/api/auth/state").json()["onboarded"] is True
+    assert bob.get("/api/auth/state").json()["onboarded"] is False

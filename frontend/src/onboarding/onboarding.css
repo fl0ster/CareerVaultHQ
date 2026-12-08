@@ -1,0 +1,405 @@
+/*
+ * The setup wizard (OnboardingWizard): the sign-in screen's two columns (auth.css), with the
+ * step's magpie scene on the stage disc, a segmented sun progress bar and the step's card.
+ * Flat by rule: depth only from tone steps, no shadows.
+ */
+
+/* ---------------- Brand panel: the step's scene ---------------- */
+
+/* The scenes are stacked on the disc; the step on screen fades in. */
+.wizard-stage {
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity var(--t-slow) var(--ease-out);
+
+    &.on {
+      opacity: 1;
+    }
+  }
+}
+
+.wizard .auth-brand-copy {
+  animation: auth-rise var(--t-slow) var(--ease-out) both;
+
+  p {
+    display: none;
+    margin: 16px 0 0;
+    font-size: 16px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+}
+
+/* ---------------- The column: progress above the card ---------------- */
+
+.wizard-column {
+  width: min(100%, 480px);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.wizard .auth-card {
+  width: 100%;
+}
+
+.wizard-progress {
+  display: grid;
+  gap: 10px;
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    gap: 7px;
+  }
+}
+
+.wizard-progress-count {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.wizard-progress-bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--sun);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+}
+
+.wizard-progress li.done .wizard-progress-bar::after {
+  transform: scaleX(1);
+}
+
+/* The step just reached fills in; the first is there from the start. */
+.wizard-progress li.fresh .wizard-progress-bar::after {
+  animation: wizard-fill 640ms var(--ease-out) both;
+}
+
+.wizard-progress-label {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.wizard-progress li[aria-current='step'] .wizard-progress-label {
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+@keyframes wizard-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------------- Shared step parts ---------------- */
+
+.wizard-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+
+  > button {
+    flex: none;
+    width: auto;
+    padding: 11px 20px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  > button:last-child {
+    margin-left: auto;
+  }
+
+  > .auth-link {
+    padding: 2px 4px;
+    font-size: 14px;
+  }
+}
+
+.wizard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.wizard-label {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.wizard-required {
+  color: var(--text);
+}
+
+/* A value read from the CV: feather mist, so the eye checks it */
+.wizard-from-cv {
+  margin-left: auto;
+  padding: 1px 8px;
+  font-size: 11.5px;
+  font-weight: 650;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.wizard-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--text);
+}
+
+/* ---------------- CV: the drop zone ---------------- */
+
+.wizard-drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 36px 20px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) ease,
+    background-color var(--t-fast) ease;
+
+  strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15.5px;
+    color: var(--text-h);
+  }
+
+  svg {
+    color: var(--accent);
+  }
+
+  &:hover,
+  &.over {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  &.done {
+    border-style: solid;
+    border-color: var(--accent-border);
+  }
+
+  &.busy {
+    cursor: progress;
+    border-style: solid;
+    border-color: var(--accent-border);
+    background: var(--surface);
+  }
+}
+
+.wizard-drop-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 3px;
+}
+
+.wizard-warnings {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 14px;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-radius: var(--r-sm);
+
+  li {
+    display: flex;
+    gap: 8px;
+  }
+
+  svg {
+    flex: none;
+    margin-top: 3px;
+  }
+}
+
+/* ---------------- Work history ---------------- */
+
+.wizard-history {
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 8px 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+  }
+}
+
+.wizard-history-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.wizard-history-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text);
+
+  strong {
+    overflow: hidden;
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--text-h);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.wizard-history-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+
+  &:hover:not(:disabled) {
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border-color: transparent;
+  }
+}
+
+.wizard-add {
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+
+  legend {
+    padding: 0 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-h);
+  }
+
+  input:disabled {
+    opacity: 0.5;
+  }
+}
+
+.wizard .auth-card label.wizard-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 550;
+}
+
+.wizard-add-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.wizard-add-open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------------- Sizes ---------------- */
+
+@media (max-width: 480px) {
+  .wizard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wizard-progress-label {
+    font-size: 11.5px;
+  }
+}
+
+@media (min-width: 860px) {
+  .wizard .auth-brand-copy p {
+    display: block;
+  }
+
+  /* Steps differ in height: top-aligned, the progress bar stays put between them */
+  .wizard .auth-panel {
+    place-items: start center;
+    padding-top: clamp(48px, 12vh, 140px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard .auth-brand-copy {
+    animation: none;
+  }
+}

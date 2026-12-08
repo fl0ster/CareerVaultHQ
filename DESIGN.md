@@ -259,7 +259,7 @@ The magpie is the brand: a minimal, flat, black-white-and-blue bird with a point
 Three roles and no more. Feather blue marks selection and where you are; the dark ink violet carries the grounds; sun yellow highlights what to press and what is new. Everything else is a soft tinted status pair or a data tone, never chrome.
 
 ### Primary
-- **Marigold Sun** (`sun`; Sunset `sunset-sun`): the one thing to press and the one thing that is new. Form submit buttons and `.primary` pills, the add-job button, the new-jobs counter in the sidebar, the "Jobs to review" stat tile when there is something to review, the brand disc behind the magpie, the setup progress bar fill, and text selection. Text on it is always **Sun Ink** (`on-sun`), never white. Hover deepens to `sun-hover` in Sunrise and brightens in Sunset.
+- **Marigold Sun** (`sun`; Sunset `sunset-sun`): the one thing to press and the one thing that is new. Form submit buttons and `.primary` pills, the add-job button, the new-jobs counter in the sidebar, the "Jobs to review" stat tile when there is something to review, the brand disc behind the magpie, the setup wizard's progress segments, and text selection. Text on it is always **Sun Ink** (`on-sun`), never white. Hover deepens to `sun-hover` in Sunrise and brightens in Sunset.
 - **Pale Sun** (`sun-bg`) with **Amber Ink** (`sun-fg`): the tinted, non-pressable form of sun, for soft highlights that are not actions.
 
 ### Secondary
@@ -386,6 +386,9 @@ Rounded, confident, and colour-coded by job.
 
 ### Profile Card
 A 24px-radius `surface` card in the sidebar that links to the dashboard. It holds a 52px feather-mist avatar (initials in the display face) and the name in Bricolage. On the dashboard the card is the current page and becomes the same bookmark as a nav entry: `canvas` fill, flush right into the page with the same square top-right edge and concave corner below, and its left side keeps the 24px card radius so it still reads as its own block. The avatar gets a feather ring.
+
+### Setup Wizard
+A new account is set up in a full-screen wizard before the app opens, on the sign-in screen's two columns: the ink brand panel (`tip-bg`, with faint rings centred on the stage disc) on the left, the step on `canvas` on the right. Its four steps are Account (choosing the password), CV, Details and Career, and each has its own still magpie scene on the `stage` disc: holding a key, carrying a CV, beside a name badge, on a stack of papers. The scenes crossfade from step to step, with the step's heading and one line beneath them. Above the step's card, a row of four 6px pill segments fills in sun up to the current step, so the first segment is already filled when the wizard opens, and the step just reached fills from the left. The steps are top-aligned so the bar stays put while the cards change height. Skipping is a quiet text link; the step's one action is the sun pill, bottom right. Values read from the CV carry a small feather-mist "from your CV" pill beside the label.
 
 ### Stat Band (signature)
 One segmented band of headline numbers: tiles on `surface` with 46px display numerals and 13.5px labels, 3px canvas seams, 24px outer radius. The "Jobs to review" tile turns sun with sun-ink text when there are new jobs, and the magpie head (30px) watches from its top-right corner, peeking in with a spring and tilting on hover.

@@ -6,6 +6,8 @@ export type AuthState = {
   setup: boolean
   /** Anyone can create an account (the managed service). */
   signup: boolean
+  /** The signed-in user finished the setup wizard; until then the app opens on it. */
+  onboarded: boolean
 }
 
 async function post(path: string, body?: unknown): Promise<Response> {
@@ -34,6 +36,12 @@ export const authApi = {
   /** Sign in, or (register) create the account and sign it in. */
   signIn: async (register: boolean, username: string, password: string): Promise<AuthState> => {
     const res = await post(register ? 'register' : 'login', { username, password })
+    if (!res.ok) throw await failure(res)
+    return (await res.json()) as AuthState
+  },
+  /** The setup wizard is done: from now on the app opens on the dashboard. */
+  finishOnboarding: async (): Promise<AuthState> => {
+    const res = await post('onboarded')
     if (!res.ok) throw await failure(res)
     return (await res.json()) as AuthState
   },

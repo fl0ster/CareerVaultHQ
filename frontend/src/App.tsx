@@ -29,7 +29,6 @@ import {
   routeFromHash,
 } from './shell/nav.ts'
 import { useNavCounts } from './shell/useNavCounts.ts'
-import { useSetup } from './shell/useSetup.ts'
 import { useStoredState } from './shell/useStoredState.ts'
 import { useTheme } from './shell/useTheme.ts'
 
@@ -52,10 +51,8 @@ function App() {
   const onEmploymentCrumbs = useCallback((c: Crumb[]) => setCrumbs((all) => ({ ...all, employment: c })), [])
   const detailHeading = route.detail !== null ? crumbs[page]?.at(-1)?.heading : undefined
   // Menu badges. Only the page on screen is mounted, so the shell keeps these fresh itself.
-  const { counts, failed: countsFailed } = useNavCounts(page)
+  const counts = useNavCounts(page)
   const jobsInbox = counts?.jobs_inbox ?? 0
-  // First-run checklist: the dashboard shows it and the menu its progress until it is done.
-  const setup = useSetup(counts, countsFailed)
   // Applications / Interviews / Offers only appear in the menu while they have applications.
   const hiddenPages: PageId[] = [
     ...(counts?.applications ? [] : (['applications'] as const)),
@@ -129,7 +126,7 @@ function App() {
   const renderPage = (id: PageId): ReactNode => {
     switch (id) {
       case 'dashboard':
-        return <DashboardPage setup={setup} />
+        return <DashboardPage />
       case 'interviews':
         return (
           <InterviewsPage
@@ -202,7 +199,6 @@ function App() {
   }
   const item = findPage(page).item
   const onSettings = isSettingsPage(page)
-  const onboarding = page === 'dashboard' && !!setup && !setup.complete
 
   return (
     <div className={`shell${rail === 'collapsed' ? ' rail' : ''}`}>
@@ -225,7 +221,6 @@ function App() {
           },
         }}
         hiddenPages={hiddenPages}
-        setup={setup && !setup.complete ? setup : null}
         collapsed={rail === 'collapsed'}
         onToggleCollapsed={() => setRail(rail === 'collapsed' ? 'expanded' : 'collapsed')}
         mobileOpen={menuOpen}
@@ -257,9 +252,8 @@ function App() {
             <section key={page} aria-labelledby={`page-${page}`}>
               <div className="view">
                 {/* An open detail (application, job) has its own title, so the page heading steps aside,
-                    unless the detail names a heading to show in its place (a career entry's role);
-                    so does the dashboard while it shows the setup checklist. */}
-                <header className={(route.detail !== null && !detailHeading) || onboarding ? 'sr-only' : 'page-header'}>
+                    unless the detail names a heading to show in its place (a career entry's role). */}
+                <header className={route.detail !== null && !detailHeading ? 'sr-only' : 'page-header'}>
                   <h1 id={`page-${page}`} className={detailHeading ? 'page-title-detail' : undefined} title={detailHeading}>
                     {detailHeading ?? item.title ?? item.label}
                   </h1>

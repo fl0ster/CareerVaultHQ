@@ -15,12 +15,10 @@ const POLL_INTERVAL = 15_000
  * when the window comes back into view, when `refreshKey` changes (pass the current page), and
  * otherwise every few seconds while the tab is visible.
  *
- * `counts` is null until a request succeeds; `failed` tells whether the latest request failed,
- * so callers can stop waiting for counts that may not come.
+ * Null until a request succeeds; a failed request keeps the last counts.
  */
-export function useNavCounts(refreshKey: unknown): { counts: NavCounts | null; failed: boolean } {
+export function useNavCounts(refreshKey: unknown): NavCounts | null {
   const [counts, setCounts] = useState<NavCounts | null>(null)
-  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let timer: number | undefined
@@ -36,7 +34,6 @@ export function useNavCounts(refreshKey: unknown): { counts: NavCounts | null; f
       navApi
         .counts(current.signal)
         .then((next) => {
-          setFailed(false)
           // Keep the same object while nothing changed, so dependants do not re-run.
           setCounts((prev) =>
             prev &&
@@ -54,7 +51,6 @@ export function useNavCounts(refreshKey: unknown): { counts: NavCounts | null; f
         })
         .catch(() => {
           // Keep the last counts; the next refresh tries again.
-          if (!current.signal.aborted) setFailed(true)
         })
     }
     const onVisible = () => {
@@ -73,5 +69,5 @@ export function useNavCounts(refreshKey: unknown): { counts: NavCounts | null; f
     }
   }, [refreshKey])
 
-  return { counts, failed }
+  return counts
 }

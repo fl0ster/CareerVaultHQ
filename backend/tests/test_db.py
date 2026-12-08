@@ -11,7 +11,7 @@ from sqlalchemy import inspect, select
 
 import app.models  # noqa: F401 - register the models on Base.metadata
 from app.db import Base, alembic_config, init_db, make_engine, session_factory
-from app.models import FeedState, JobParseResult
+from app.models import FeedState, JobParseResult, User
 from app.services.cv_settings import get_cv_settings
 
 
@@ -249,3 +249,25 @@ def test_existing_data_becomes_the_default_tenants(tmp_path):
         assert parsed.company.notes == "mine"
         assert session.scalar(select(FeedState.tenant_id)) == "default"
         assert get_cv_settings(session).consent_text == "I agree"
+
+
+def test_existing_accounts_skip_the_setup_wizard(tmp_path):
+    """Accounts from before the wizard have been using the app: they are marked onboarded."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'pi.db'}")
+    with engine.connect() as conn:
+        config = alembic_config()
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0007")
+        conn.commit()
+    with engine.begin() as conn:
+        conn.exec_driver_sql("INSERT INTO tenants (id, created_at) VALUES ('default', '2026-12-01')")
+        conn.exec_driver_sql(
+            "INSERT INTO users (username, password_hash, tenant_id, created_at)"
+            " VALUES ('admin', 'x', 'default', '2026-12-01 10:00:00')"
+        )
+
+    init_db(engine)
+
+    assert_matches_models(engine)
+    with session_factory(engine)() as session:
+        assert session.scalar(select(User.onboarded_at)) is not None

@@ -1,10 +1,16 @@
 import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 import { Eye, EyeOff, LockKeyhole, Sparkles, Workflow } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
+import OnboardingWizard from '../onboarding/OnboardingWizard.tsx'
+import WizardFrame from '../onboarding/WizardFrame.tsx'
 import { type AuthState, authApi } from './api.ts'
 import './auth.css'
 
-/** Shows the app to a signed-in user, and the sign-in (or first-visit setup) screen otherwise. */
+/**
+ * Shows the app to a signed-in user, the sign-in screen otherwise. A new account goes through
+ * the setup wizard first: creating the account is its first step, the rest (CV, details,
+ * work history) follow until the user finishes it.
+ */
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null)
   const [failed, setFailed] = useState(false)
@@ -23,8 +29,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (state === null) return null
-  if (state.username !== null) return children
-  return <SignIn state={state} onSignedIn={setState} />
+  if (state.username === null) return <SignIn state={state} onSignedIn={setState} />
+  if (!state.onboarded) return <OnboardingWizard onDone={() => setState({ ...state, onboarded: true })} />
+  return children
 }
 
 /** Matches the desktop breakpoint in auth.css: the bird gets bigger there. */
@@ -65,6 +72,69 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
       ? 'Set up your account to start organising your search.'
       : 'Sign in to pick up where you left off.'
 
+  const form = (
+    <form className="auth-card" onSubmit={submit}>
+      <header>
+        <h1>{title}</h1>
+        <p className="auth-note">{lede}</p>
+      </header>
+      <label>
+        Username
+        <input
+          autoComplete="username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          maxLength={64}
+          required
+          autoFocus
+        />
+      </label>
+      <label>
+        Password
+        <span className="auth-password">
+          <input
+            type={showPassword ? 'text' : 'password'}
+            autoComplete={register ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={register ? 8 : undefined}
+            maxLength={256}
+            required
+          />
+          <button
+            type="button"
+            className="auth-reveal"
+            onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+          >
+            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </span>
+        {register && <span className="auth-hint">At least 8 characters.</span>}
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="auth-submit" disabled={busy}>
+        {busy ? 'One moment…' : register ? 'Create account' : 'Sign in'}
+      </button>
+      {state.signup && (
+        <p className="auth-switch">
+          {register ? 'Already have an account?' : 'New to Pica?'}{' '}
+          <button type="button" className="auth-link" onClick={() => setRegister(!register)}>
+            {register ? 'Sign in' : 'Create an account'}
+          </button>
+        </p>
+      )}
+    </form>
+  )
+
+  // Creating the account is the setup wizard's first step.
+  if (register) return <WizardFrame step="account">{form}</WizardFrame>
+
   return (
     <main className="auth">
       <aside className="auth-brand">
@@ -89,65 +159,7 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
         </div>
       </aside>
 
-      <section className="auth-panel">
-        <form className="auth-card" onSubmit={submit}>
-          <header>
-            <h1>{title}</h1>
-            <p className="auth-note">{lede}</p>
-          </header>
-          <label>
-            Username
-            <input
-              autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              maxLength={64}
-              required
-              autoFocus
-            />
-          </label>
-          <label>
-            Password
-            <span className="auth-password">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={register ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                minLength={register ? 8 : undefined}
-                maxLength={256}
-                required
-              />
-              <button
-                type="button"
-                className="auth-reveal"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </span>
-            {register && <span className="auth-hint">At least 8 characters.</span>}
-          </label>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <button type="submit" className="auth-submit" disabled={busy}>
-            {busy ? 'One moment…' : register ? 'Create account' : 'Sign in'}
-          </button>
-          {state.signup && (
-            <p className="auth-switch">
-              {register ? 'Already have an account?' : 'New to Pica?'}{' '}
-              <button type="button" className="auth-link" onClick={() => setRegister(!register)}>
-                {register ? 'Sign in' : 'Create an account'}
-              </button>
-            </p>
-          )}
-        </form>
-      </section>
+      <section className="auth-panel">{form}</section>
     </main>
   )
 }
