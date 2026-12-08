@@ -86,7 +86,7 @@ DIZZY = 3
 DIZZY_C = (414.0, 162.0)
 DIZZY_R = (136.0, 24.0)
 DIZZY_STAR = 88  # a star's size across, source px
-DIZZY_COLOR = SUN
+DIZZY_COLOR = (255, 253, 249)  # magpie white: reads on the warm error sky and the black head
 
 
 def P(sx: float, sy: float) -> tuple[float, float]:
@@ -748,7 +748,7 @@ ERROR_STILL = 1.2  # a frame of `error` leaning back, stars over the crown (redu
 
 def anim_error() -> dict:
     """Stunned: X for an eye and the beak hanging open, the bird sways on its feet
-    like a punch-drunk boxer, each part a beat behind the one below it, while sun
+    like a punch-drunk boxer, each part a beat behind the one below it, while white
     stars circle its crown. Big shapes and slow motion, so it reads at 40px."""
     d = 2 * ERROR_WOBBLE
     n = 48  # samples per loop for the sampled waves

@@ -26,9 +26,9 @@ The magpie is an original character. Never prompt for, copy or reference another
 | Role | Hex | Where |
 |---|---|---|
 | Magpie black | `#16161a` | head, back, chest, beak, legs |
-| Magpie white | `#fffdf9` | belly, shoulder flash, eye |
+| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars (props) |
 | Magpie blue | `#12338e` | wing and tail |
-| Sun (props only) | `#f6b829` | celebration sparkles, dizzy stars |
+| Sun (props only) | `#f6b829` | celebration sparkles |
 
 The art is raster and its colours are fixed. It does **not** follow the theme, so never tint, recolour, invert or filter it. Theme contrast comes from what the bird stands on (section 4).
 
@@ -144,7 +144,7 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 | `idle` | queue empty | 4.0s loop | slow breath, a glance up, a tail flick | `stage` |
 | `working` | a job is running | 2.2s loop | pulls a worm out of a dirt mound: bends down and bites, yanks back so the worm stretches taut, gives a little, yanks again harder, then dips for a new grip | `stage` |
 | `queued` | jobs are waiting | 2.6s loop | sits back watching two floating envelopes | `stage-warn` |
-| `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three sun stars circle its crown, bigger as they pass in front | `stage-danger` |
+| `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
 | `loading` | first status not yet in | 2.4s loop | looks one way, then the other | `stage` |
 | `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
 | `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 5.0s loop | the whole scene mirrored to face right: lounges back on a striped sunbed, eyes shut in a contented smile, slow deep breath, a lazy tail sway now and then. No blink | `stage` |
@@ -198,7 +198,7 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
 - **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
   - It also draws the `working` props procedurally: the shadow, a worm segment, the dirt mound (and its front lip, drawn in front of the worm so it comes out of the hole) and a clod.
   - The `celebrate` zoom is the `root` bone's scale and translate, which act as the camera, written by `zoom_keys()`. `FACE`, `FACE_AT` and `FACE_ZOOM` set which point is zoomed on, where it lands and how far. `SPARKS` places the sparkles around the face so they stay inside the disc when zoomed.
-  - It also draws the `error` dizzy star, a soft five-pointed star in sun. `DIZZY_C` and `DIZZY_R` set the orbit around the crown. It sits above and behind the eye, so a star never covers the X. `ERROR_WOBBLE` sets the sway's period.
+  - It also draws the `error` dizzy star, a soft five-pointed star in magpie white (`DIZZY_COLOR`), so it reads on the warm `stage-danger` sky and stays apart from the sun celebration sparkles. `DIZZY_C` and `DIZZY_R` set the orbit around the crown. It sits above and behind the eye, so a star never covers the X. `ERROR_WOBBLE` sets the sway's period.
   - The worm is four overlapping segments. Their keys are computed from the bird's own timelines (forward kinematics on the beak, sampled at 30fps), so the worm never leaves the beak: it bows and wriggles when slack and pulls straight, stretching thinner, when taut. Change the bird's `working` keys and the worm follows on the next build.
 - **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
   - `?view=strips`: frame-by-frame filmstrips (celebrate shows its key beats, not even steps);
