@@ -80,6 +80,14 @@ WEEKEND_SCALE = 0.8
 WEEKEND_CENTER = (500.0, 670.0)
 WEEKEND_AT = (502.0, 480.0)
 
+# `error`: the bird is stunned. DIZZY stars circle the crown on a flat ellipse
+# (centre and radii in source px), drawn in front of the head and carried by it.
+DIZZY = 3
+DIZZY_C = (414.0, 162.0)
+DIZZY_R = (136.0, 24.0)
+DIZZY_STAR = 88  # a star's size across, source px
+DIZZY_COLOR = (255, 253, 249)  # magpie white: reads on the warm error sky and the black head
+
 
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
@@ -114,7 +122,8 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "crumb2": ("root", HOLE),
     "env1": ("root", (700, 215)),
     "env2": ("root", (820, 330)),
-    "drop": ("head", (490, 222)),
+    # Dizzy stars: each is keyed around the orbit, which sits on the crown.
+    **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
     "sunbed": ("root", SUNBED_AT),
     # Celebration sparkles: a ring around the face, which is what `celebrate` zooms in on.
     **{f"spark{i + 1}": ("root", at) for i, at in enumerate(SPARKS)},
@@ -138,18 +147,18 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("crumb1", "crumb1", None, ["crumb"]),
     ("crumb2", "crumb2", None, ["crumb"]),
     ("head", "head", "head", ["head"]),
-    ("eye", "eye", "eye", ["eye", "eye-happy"]),
+    ("eye", "eye", "eye", ["eye", "eye-happy", "eye-x"]),
     ("pupil", "pupil", "pupil", ["pupil"]),
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
-    ("drop", "drop", None, ["drop"]),
+    *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
     *[(f"spark{i + 1}", f"spark{i + 1}", None, ["sparkle"]) for i in range(len(SPARKS))],
 ]
 
 # Props are centred on their bone; their setup rotation (degrees) gives them a
 # hand-placed tilt.
-PROP_ROTATION = {"paper": 6.0, "envelope": -8.0, "drop": 0.0, "sparkle": 0.0}
+PROP_ROTATION = {"paper": 6.0, "envelope": -8.0, "sparkle": 0.0}
 
 
 def make_shadow() -> None:
@@ -246,6 +255,29 @@ def make_dirt() -> None:
     crumb = Image.new("L", (c, c), 0)
     ImageDraw.Draw(crumb).ellipse((0, 0, c - 1, c - 1), fill=255)
     _save_prop("crumb", _flat(crumb, DIRT), ss)
+
+
+def make_star() -> None:
+    """A dizzy star: a plump five-pointed star with softened points, flat like the art."""
+    ss = 4
+    k = S * ss
+    size = round(DIZZY_STAR * k)
+    c = size / 2
+    outer, inner = c * 0.92, c * 0.48
+    cy = c * 1.06  # a five-pointed star's middle sits below its box's centre
+    pts = []
+    for i in range(10):
+        r = outer if i % 2 == 0 else inner
+        a = math.radians(-90 + 36 * i)
+        pts.append((c + r * math.cos(a), cy + r * math.sin(a)))
+    mask = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(mask)
+    d.polygon(pts, fill=255)
+    tip = c * 0.13
+    for x, y in pts[::2]:
+        x, y = c + (x - c) * 0.88, cy + (y - cy) * 0.88
+        d.ellipse((x - tip, y - tip, x + tip, y + tip), fill=255)
+    _save_prop("star", _flat(mask, DIZZY_COLOR), ss)
 
 
 # --------------------------------------------------------------------------- atlas
@@ -710,37 +742,65 @@ def anim_queued() -> dict:
     }
 
 
+ERROR_WOBBLE = 1.6  # one sway, left and back, of the stunned bird (s)
+ERROR_STILL = 1.2  # a frame of `error` leaning back, stars over the crown (reduced-motion still)
+
+
 def anim_error() -> dict:
-    """Ruffled and worried: a shiver, squinted eye, drooping head, a sweat drop."""
-    d = 3.2
-    shiver = [(0, 0), (0.08, -2.5), (0.16, 2.5), (0.24, -2), (0.32, 2), (0.4, 0), (d, 0)]
+    """Stunned: X for an eye and the beak hanging open, the bird sways on its feet
+    like a punch-drunk boxer, each part a beat behind the one below it, while white
+    stars circle its crown. Big shapes and slow motion, so it reads at 40px."""
+    d = 2 * ERROR_WOBBLE
+    n = 48  # samples per loop for the sampled waves
+
+    def wave(amp: float, lag: float = 0.0, base: float = 0.0) -> list[dict]:
+        """A sine sway of ERROR_WOBBLE period, `lag` seconds behind the bird's."""
+        frames = []
+        for i in range(n + 1):
+            t = d * i / n
+            v = base + amp * math.sin(2 * math.pi * (t - lag) / ERROR_WOBBLE)
+            frames.append((round(t, 4), round(v, 2), "linear"))
+        return keys1(frames)
+
+    bones: dict = {
+        # Sways on its feet (the bird bone is on the ground between them).
+        "bird": {"rotate": wave(7)},
+        # The body and head follow late, so the bird bends like a noodle.
+        "body": {"rotate": wave(3, lag=0.18)},
+        "head": {"rotate": wave(9, lag=0.36, base=7)},  # drooping, lolling
+        # Wing and tail hang loose together, so the seam between them stays shut.
+        "tail": {"rotate": wave(-1.5, lag=0.3, base=-4)},
+        "wing": {"rotate": keys1([(0, -4), (d, -4)])},
+        "jaw": {"rotate": keys1([(0, 12), (d, 12)])},  # beak hanging open
+        # The X throbs a little at each end of the sway.
+        "eye": {
+            "scale": keys2([(i * d / 8, *((1.12, 1.12) if i % 2 else (1, 1))) for i in range(9)])
+        },
+    }
+    # The stars go round the crown twice a loop, evenly spaced, bigger when they
+    # pass in front of the head and smaller behind it, turning as they go.
+    rx, ry = DIZZY_R[0] * S, DIZZY_R[1] * S
+    for j in range(DIZZY):
+        move, size, turn = [], [], []
+        for i in range(n + 1):
+            t = round(d * i / n, 4)
+            a = 2 * math.pi * (2 * t / d + j / DIZZY)
+            front = (1 + math.sin(a)) / 2  # 1 nearest the viewer, under the orbit's centre
+            move.append((t, round(rx * math.cos(a), 2), round(-ry * math.sin(a), 2), "linear"))
+            k = round(0.72 + 0.28 * front, 3)
+            size.append((t, k, k, "linear"))
+            turn.append((t, round(-720 * t / d + 360 * j / DIZZY, 2), "linear"))
+        bones[f"dizzy{j + 1}"] = {
+            "translate": keys2(move),
+            "scale": keys2(size),
+            "rotate": keys1(turn),
+        }
     return {
         "slots": {
-            "drop": {
-                "attachment": [{"time": 0, "name": "drop"}],
-                "rgba": [
-                    {"time": 0, "color": "ffffff00"},
-                    {"time": 0.5, "color": "ffffffff"},
-                    {"time": 2.2, "color": "ffffffff"},
-                    {"time": 2.8, "color": "ffffff00"},
-                    {"time": d, "color": "ffffff00"},
-                ],
-            }
+            **show({"eye": "eye-x", **{f"dizzy{j + 1}": "star" for j in range(DIZZY)}}),
+            "pupil": {"attachment": [{"time": 0, "name": None}]},
         },
-        "bones": {
-            "body": {
-                "rotate": keys1(shiver),
-                "scale": keys2([(0, 1.03, 1.0), (d, 1.03, 1.0)]),
-            },
-            "head": {"rotate": keys1([(0, 4), (1.6, 6), (d, 4)])},
-            "eye": {"scale": keys2([(0, 1, 0.6), (d, 1, 0.6)])},
-            "pupil": {"translate": keys2([(0, 0, -2), (d, 0, -2)])},
-            "wing": {"rotate": keys1([(0, -4), (d, -4)])},
-            "tail": {"rotate": keys1([(0, -4), (d, -4)])},
-            "drop": {
-                "translate": keys2([(0, 0, 4), (0.5, 0, 0), (2.8, 0, -22, "in"), (d, 0, -22)])
-            },
-        },
+        "bones": bones,
     }
 
 
@@ -990,6 +1050,7 @@ def main() -> None:
     make_shadow()
     make_worm()
     make_dirt()
+    make_star()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)

@@ -65,6 +65,7 @@ SEAM = ((585.0, 616.0), (775.0, 629.0))  # wing above, tail below
 TAIL_EXTEND = 90.0  # tail is swept this far back under the body
 LEG_EXTEND = 26.0  # leg tops are swept up under the belly
 EYE_HAPPY = {"r": 15.0, "w": 6.0}  # procedural happy-eye arc
+EYE_X = {"r": 22.0, "w": 15.0}  # procedural stunned eye: X half-size and stroke
 
 
 def load_labels() -> tuple[np.ndarray, int, int]:
@@ -285,6 +286,20 @@ def cut_magpie(parts: dict) -> None:
         py = cy + rr * np.sin(np.radians(ang))
         d.ellipse((px - sw / 2, py - sw / 2, px + sw / 2, py + sw / 2), fill=1)
     render([(np.asarray(img, bool), WHITE)], "eye-happy", parts)
+
+    # Stunned eye: a bold white X with round ends, a little wider than the eye, so
+    # it still reads as an X at the 40px worker pill.
+    img = Image.new("L", (shape[1], shape[0]), 0)
+    d = ImageDraw.Draw(img)
+    r, sw = EYE_X["r"] * SS, EYE_X["w"] * SS
+    cx, cy = ecx * SS, ecy * SS
+    h = sw / 2
+    for sx in (-1, 1):
+        d.line((cx - sx * r, cy - r, cx + sx * r, cy + r), fill=1, width=int(sw))
+        for py in (-r, r):
+            px = sx * py
+            d.ellipse((cx + px - h, cy + py - h, cx + px + h, cy + py + h), fill=1)
+    render([(np.asarray(img, bool), WHITE)], "eye-x", parts)
 
     # Head mark: the round head disc plus the beak, for the brand mark and favicon.
     above = head_disc | beak
