@@ -128,14 +128,6 @@ export default function CvSettingsPage() {
 
   return (
     <form className="cs-page" onSubmit={submit}>
-      <div className="cs-intro">
-        <h2>Experience timeline</h2>
-        <p className="cp-status">
-          How generated CVs choose which roles get a full entry. The <span className="cs-default-mark inline" />{' '}
-          marks on each slider show the default.
-        </p>
-      </div>
-
       <Card
         title="Roles listed in full"
         value={lo === hi ? roles(hi) : `${lo} – ${roles(hi)}`}
