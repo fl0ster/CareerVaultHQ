@@ -1,0 +1,59 @@
+#!/bin/bash
+# First boot of the Lightsail instance (Terraform template: $${...} is a literal $${...}).
+set -euo pipefail
+
+# 1 GB of swap: 512 MB of RAM is enough to run, but tight while images are pulled.
+fallocate -l 1G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+curl -fsSL https://get.docker.com | sh
+
+mkdir -p /opt/job-repository/sources
+cd /opt/job-repository
+
+cat > .env <<'ENV'
+DOMAIN=${domain}
+JOB_REPOSITORY_IMAGE=${image}
+JOB_REPOSITORY_TOKEN=${read_token}
+JOB_REPOSITORY_INGEST_TOKEN=${ingest_token}
+OPENROUTER_API_KEY=${openrouter_api_key}
+ENV
+chmod 600 .env
+
+cat > compose.yml <<'COMPOSE'
+services:
+  job-repository:
+    image: $${JOB_REPOSITORY_IMAGE}
+    restart: unless-stopped
+    environment:
+      JOB_REPOSITORY_TOKEN: $${JOB_REPOSITORY_TOKEN}
+      JOB_REPOSITORY_INGEST_TOKEN: $${JOB_REPOSITORY_INGEST_TOKEN}
+      OPENROUTER_API_KEY: $${OPENROUTER_API_KEY}
+    volumes:
+      - data:/data
+      - ./sources:/sources:ro   # drop-in source modules (their parse hooks)
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+
+  # HTTPS with an automatic Let's Encrypt certificate for $DOMAIN.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from $${DOMAIN} --to job-repository:8100
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  data:
+  caddy:
+COMPOSE
+
+docker compose up -d

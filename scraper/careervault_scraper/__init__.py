@@ -1,9 +1,9 @@
-"""CareerVaultHQ scraper: scrapes job boards, parses and deduplicates the postings,
-resolves their companies and serves them as a cursor-paged feed over HTTP (``/v1``).
+"""CareerVaultHQ scraper: scrapes job boards on a schedule and pushes the raw job pages to
+the job repository (``/v1/ingest``, with its ingest token), which parses and serves them.
 
-Runs as one process (FastAPI + an asyncio scheduler, SQLite storage), bundled next to the
-app on a Raspberry Pi or deployed as a managed service. It never imports the app; both
-share only ``careervault_jobparse``.
+Runs as one process (FastAPI for its config page + an asyncio scheduler, SQLite for its
+sources and runs). It never imports the app; it shares the source modules
+(``careervault_jobsources``) with the repository.
 """
 
 __version__ = "0.1.0"

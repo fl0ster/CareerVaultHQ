@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from careervault_jobsources.sources import discover_sources
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from careervault_scraper.sources import discover_sources
 from careervault_scraper.store import Source
 
 
