@@ -88,6 +88,16 @@ DIZZY_R = (136.0, 24.0)
 DIZZY_STAR = 88  # a star's size across, source px
 DIZZY_COLOR = (255, 253, 249)  # magpie white: reads on the warm error sky and the black head
 
+# `waiting`: the bird cocks its head up and rolls its eye at a loading spinner hanging
+# in the sky behind its crown (the only open sky inside the stage disc), the same ¾
+# ring as the app's own spinner. Centre and radius in source px; it stays put on the
+# root while the head bobs under it.
+SPINNER_AT = (610.0, 200.0)
+SPINNER_R = 66.0  # to the middle of the stroke
+SPINNER_W = 30.0  # stroke width
+SPINNER_COLOR = (18, 51, 142)  # magpie blue
+SPINNER_TRACK = (255, 253, 249, 150)  # magpie white, half-clear: the ring's empty quarter
+
 
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
@@ -120,8 +130,7 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     **{f"worm{i + 1}": ("root", HOLE) for i in range(WORM_SEGS)},
     "crumb1": ("root", HOLE),
     "crumb2": ("root", HOLE),
-    "env1": ("root", (700, 215)),
-    "env2": ("root", (820, 330)),
+    "spinner": ("root", SPINNER_AT),
     # Dizzy stars: each is keyed around the orbit, which sits on the crown.
     **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
     "sunbed": ("root", SUNBED_AT),
@@ -133,8 +142,6 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
 SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("shadow", "shadow", "shadow", ["shadow"]),
     ("sunbed", "sunbed", None, ["sunbed"]),
-    ("env1", "env1", None, ["envelope"]),
-    ("env2", "env2", None, ["envelope"]),
     ("tail", "tail", "tail", ["tail"]),
     ("leg-back", "leg-back", "leg-back", ["leg-back"]),
     ("leg-front", "leg-front", "leg-front", ["leg-front"]),
@@ -152,13 +159,14 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
+    ("spinner", "spinner", None, ["spinner"]),
     *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
     *[(f"spark{i + 1}", f"spark{i + 1}", None, ["sparkle"]) for i in range(len(SPARKS))],
 ]
 
 # Props are centred on their bone; their setup rotation (degrees) gives them a
 # hand-placed tilt.
-PROP_ROTATION = {"paper": 6.0, "envelope": -8.0, "sparkle": 0.0}
+PROP_ROTATION = {"paper": 6.0, "sparkle": 0.0}
 
 
 def make_shadow() -> None:
@@ -278,6 +286,30 @@ def make_star() -> None:
         x, y = c + (x - c) * 0.88, cy + (y - cy) * 0.88
         d.ellipse((x - tip, y - tip, x + tip, y + tip), fill=255)
     _save_prop("star", _flat(mask, DIZZY_COLOR), ss)
+
+
+def make_spinner() -> None:
+    """The waiting spinner: a magpie-blue ¾ ring with round ends over a half-clear
+    white track, the app's own spinner shape, flat like the art."""
+    ss = 4
+    k = S * ss
+    r, w = SPINNER_R * k, SPINNER_W * k
+    size = math.ceil(2 * r + w) + 2
+    c = size / 2
+    box = (c - r - w / 2, c - r - w / 2, c + r + w / 2, c + r + w / 2)
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    track = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(track).ellipse(box, outline=255, width=round(w))
+    im.alpha_composite(_flat(track.point(lambda v: v * SPINNER_TRACK[3] // 255), SPINNER_TRACK[:3]))
+    arc = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(arc)
+    start, end = -90, 180  # clockwise from 12 o'clock to 9 o'clock: the gap trails the head
+    d.arc(box, start, end, fill=255, width=round(w))
+    for a in (start, end):
+        x, y = c + r * math.cos(math.radians(a)), c + r * math.sin(math.radians(a))
+        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
+    im.alpha_composite(_flat(arc, SPINNER_COLOR))
+    _save_prop("spinner", im, ss)
 
 
 # --------------------------------------------------------------------------- atlas
@@ -720,23 +752,59 @@ def anim_working() -> dict:
     }
 
 
-def anim_queued() -> dict:
-    """Sits back and watches the letters waiting to go."""
-    d = 2.6
+WAITING_TURN = 0.8  # one turn of the spinner (s), as fast as the app's own
+
+
+def anim_waiting() -> dict:
+    """Waiting on the worker: a loading spinner turns behind its crown and the bird
+    cocks its head up at it, curious, with a springy bob each time and the odd
+    impatient toe tap."""
+    d = 3 * WAITING_TURN
     return {
-        "slots": show({"env1": "envelope", "env2": "envelope"}),
+        "slots": show({"spinner": "spinner"}),
         "bones": {
-            "body": {"rotate": keys1([(0, -3), (1.3, -4), (d, -3)])},
-            "head": {"rotate": keys1([(0, -6), (1.3, -4), (d, -6)])},
-            "pupil": {"translate": keys2([(0, 2.5, 2.5), (d, 2.5, 2.5)])},
-            "tail": {"rotate": keys1([(0, 0), (1.3, 3), (d, 0)])},
-            "env1": {
-                "translate": keys2([(0, 0, 0), (1.3, 0, 7), (d, 0, 0)]),
-                "rotate": keys1([(0, -5), (1.3, 4), (d, -5)]),
+            # Clockwise, three turns a loop; linear, so the loop wraps unseen.
+            "spinner": {"rotate": keys1([(0, 0, "linear"), (d, -1080)])},
+            # Head up at the spinner, cocking further with a spring twice a loop.
+            "head": {
+                "rotate": keys1(
+                    [
+                        (0, -10),
+                        (0.3, -10, "spring"),
+                        (0.55, -19),
+                        (1.0, -19),
+                        (1.3, -10),
+                        (1.5, -10, "spring"),
+                        (1.75, -16),
+                        (2.1, -16),
+                        (d, -10),
+                    ]
+                )
             },
-            "env2": {
-                "translate": keys2([(0, 0, 6), (1.3, 0, 0), (d, 0, 6)]),
-                "rotate": keys1([(0, 5), (1.3, -4), (d, 5)]),
+            "pupil": {"translate": keys2([(0, 2.2, 2.2), (d, 2.2, 2.2)])},  # up and back, at it
+            # A leaning-in sway with each cock of the head.
+            "body": {
+                "rotate": keys1([(0, -1), (0.55, -3), (1.3, -1), (1.75, -2.5), (d, -1)]),
+                "scale": keys2([(0, 1, 1), (1.2, 0.99, 1.02), (d, 1, 1)]),
+            },
+            "tail": {
+                "rotate": keys1(
+                    [(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (d, 0)]
+                )
+            },
+            # Tap, tap: the front foot swings forward twice.
+            "leg-front": {
+                "rotate": keys1(
+                    [
+                        (0, 0),
+                        (1.5, 0, "out"),
+                        (1.6, -9),
+                        (1.7, 0, "out"),
+                        (1.8, -9),
+                        (1.9, 0),
+                        (d, 0),
+                    ]
+                )
             },
         },
     }
@@ -801,32 +869,6 @@ def anim_error() -> dict:
             "pupil": {"attachment": [{"time": 0, "name": None}]},
         },
         "bones": bones,
-    }
-
-
-def anim_loading() -> dict:
-    """Checking on the worker: looks one way, then the other."""
-    d = 2.4
-    return {
-        "bones": {
-            "head": {"rotate": keys1([(0, -6), (0.5, -6), (0.8, 5), (1.4, 5), (1.7, -6), (d, -6)])},
-            "pupil": {
-                "translate": keys2(
-                    [
-                        (0, 2, 1),
-                        (0.5, 2, 1),
-                        (0.8, -2.5, -1),
-                        (1.4, -2.5, -1),
-                        (1.7, 2, 1),
-                        (d, 2, 1),
-                    ]
-                )
-            },
-            "bird": {
-                "translate": keys2([(0, 0, 0), (0.6, 0, 3), (1.2, 0, 0), (1.8, 0, 3), (d, 0, 0)])
-            },
-            "tail": {"rotate": keys1([(0, 2), (1.2, -2), (d, 2)])},
-        }
     }
 
 
@@ -992,9 +1034,8 @@ def anim_weekend() -> dict:
 ANIMATIONS = {
     "idle": anim_idle,
     "working": anim_working,
-    "queued": anim_queued,
+    "waiting": anim_waiting,
     "error": anim_error,
-    "loading": anim_loading,
     "celebrate": anim_celebrate,
     "weekend": anim_weekend,
     "blink": anim_blink,
@@ -1051,6 +1092,7 @@ def main() -> None:
     make_worm()
     make_dirt()
     make_star()
+    make_spinner()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)

@@ -48,7 +48,7 @@ function JobRow({ job, running, now }: { job: QueueJob; running?: boolean; now: 
 
 /**
  * Background worker status, told by the magpie: it works while a job runs, eyes the
- * letters while jobs wait, hops once all queued jobs are finished and frets when the worker is unreachable.
+ * spinner while jobs wait (or the first status loads), hops once all queued jobs are finished and frets when the worker is unreachable.
  * Click it for the current and pending jobs.
  */
 export default function WorkerMascot() {
@@ -112,7 +112,7 @@ export default function WorkerMascot() {
     title = "Can't reach the worker"
     sub = 'Retrying in a few seconds'
   } else if (!status) {
-    mood = 'loading'
+    mood = 'waiting'
     title = 'Checking on the worker'
     sub = 'One moment'
   } else if (current) {
@@ -120,7 +120,7 @@ export default function WorkerMascot() {
     title = `Working on ${kindLabel(current)}`
     sub = pendingCount > 0 ? `${plural(pendingCount, 'job')} waiting after this` : current.description
   } else if (pendingCount > 0) {
-    mood = 'queued'
+    mood = 'waiting'
     title = `${plural(pendingCount, 'job')} waiting`
     sub = 'Starting shortly'
   } else {
