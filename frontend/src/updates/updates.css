@@ -103,6 +103,10 @@ button.update-ribbon {
   &:hover {
     background: var(--sun-hover);
   }
+  /* Keep the diagonal: the global button press scale would replace the rotation. */
+  &:active:not(:disabled) {
+    transform: rotate(45deg);
+  }
   &:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
