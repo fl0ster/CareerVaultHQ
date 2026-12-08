@@ -88,15 +88,19 @@ DIZZY_R = (136.0, 24.0)
 DIZZY_STAR = 88  # a star's size across, source px
 DIZZY_COLOR = (255, 253, 249)  # magpie white: reads on the warm error sky and the black head
 
-# `waiting`: the bird cocks its head up and rolls its eye at a loading spinner hanging
-# in the sky behind its crown (the only open sky inside the stage disc), the same ¾
-# ring as the app's own spinner. Centre and radius in source px; it stays put on the
-# root while the head bobs under it.
-SPINNER_AT = (610.0, 200.0)
-SPINNER_R = 66.0  # to the middle of the stroke
-SPINNER_W = 30.0  # stroke width
-SPINNER_COLOR = (18, 51, 142)  # magpie blue
-SPINNER_TRACK = (255, 253, 249, 150)  # magpie white, half-clear: the ring's empty quarter
+# `waiting`: time passes while the bird waits. A sun and then a moon cross the sky
+# behind it, each rising off the horizon behind its back, arcing over its head and
+# sinking in front of its beak; the bird's eye follows them. In source px: where a
+# body rises and sets, and the top of its arc. The arc stays inside the canvas, which
+# is smaller than the 84px panel disc, so a body never shows the canvas's straight edge.
+# A flat, gentle arc: the bodies drift across rather than leap over the bird.
+SKY_RISE = (790.0, 450.0)
+SKY_SET = (100.0, 450.0)
+SKY_TOP_Y = 118.0
+SUN_R = 58  # the sun's disc, source px
+SUN_RAY = (78, 98)  # its rays run from this radius to this one
+MOON_R = 58
+SKY_COLOR = (255, 253, 249)  # magpie white, sun and moon alike
 
 
 def P(sx: float, sy: float) -> tuple[float, float]:
@@ -130,7 +134,9 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     **{f"worm{i + 1}": ("root", HOLE) for i in range(WORM_SEGS)},
     "crumb1": ("root", HOLE),
     "crumb2": ("root", HOLE),
-    "spinner": ("root", SPINNER_AT),
+    # Sun and moon: keyed along the sky arc, relative to its top.
+    "sun": ("root", ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)),
+    "moon": ("root", ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)),
     # Dizzy stars: each is keyed around the orbit, which sits on the crown.
     **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
     "sunbed": ("root", SUNBED_AT),
@@ -140,6 +146,9 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
 
 # Draw order, back to front: slot -> (bone, setup attachment or None, attachments).
 SLOTS: list[tuple[str, str, str | None, list[str]]] = [
+    # The waiting sky, behind the whole bird.
+    ("sun", "sun", None, ["sun"]),
+    ("moon", "moon", None, ["moon"]),
     ("shadow", "shadow", "shadow", ["shadow"]),
     ("sunbed", "sunbed", None, ["sunbed"]),
     ("tail", "tail", "tail", ["tail"]),
@@ -159,7 +168,6 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
-    ("spinner", "spinner", None, ["spinner"]),
     *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
     *[(f"spark{i + 1}", f"spark{i + 1}", None, ["sparkle"]) for i in range(len(SPARKS))],
 ]
@@ -288,28 +296,36 @@ def make_star() -> None:
     _save_prop("star", _flat(mask, DIZZY_COLOR), ss)
 
 
-def make_spinner() -> None:
-    """The waiting spinner: a magpie-blue ¾ ring with round ends over a half-clear
-    white track, the app's own spinner shape, flat like the art."""
+def make_sky() -> None:
+    """The waiting sky's sun (a disc with eight round-ended rays) and moon (a
+    crescent), flat like the art."""
     ss = 4
     k = S * ss
-    r, w = SPINNER_R * k, SPINNER_W * k
-    size = math.ceil(2 * r + w) + 2
+    size = round(2 * SUN_RAY[1] * k) + 4
     c = size / 2
-    box = (c - r - w / 2, c - r - w / 2, c + r + w / 2, c + r + w / 2)
-    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    track = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(track).ellipse(box, outline=255, width=round(w))
-    im.alpha_composite(_flat(track.point(lambda v: v * SPINNER_TRACK[3] // 255), SPINNER_TRACK[:3]))
-    arc = Image.new("L", (size, size), 0)
-    d = ImageDraw.Draw(arc)
-    start, end = -90, 180  # clockwise from 12 o'clock to 9 o'clock: the gap trails the head
-    d.arc(box, start, end, fill=255, width=round(w))
-    for a in (start, end):
-        x, y = c + r * math.cos(math.radians(a)), c + r * math.sin(math.radians(a))
-        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
-    im.alpha_composite(_flat(arc, SPINNER_COLOR))
-    _save_prop("spinner", im, ss)
+    mask = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(mask)
+    r = SUN_R * k
+    d.ellipse((c - r, c - r, c + r, c + r), fill=255)
+    w = 18 * k
+    for i in range(8):
+        a = math.radians(22.5 + 45 * i)
+        (x0, y0), (x1, y1) = ((c + q * k * math.cos(a), c + q * k * math.sin(a)) for q in SUN_RAY)
+        d.line((x0, y0, x1, y1), fill=255, width=round(w))
+        for x, y in ((x0, y0), (x1, y1)):
+            d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
+    _save_prop("sun", _flat(mask, SKY_COLOR), ss)
+
+    size = round(2 * MOON_R * k) + 4
+    c = size / 2
+    r = MOON_R * k
+    mask = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(mask)
+    d.ellipse((c - r, c - r, c + r, c + r), fill=255)
+    # Bite out the right side: a crescent lit on its left, toward where it is heading.
+    bx, by = c + 0.62 * r, c - 0.34 * r
+    d.ellipse((bx - r * 0.78, by - r * 0.78, bx + r * 0.78, by + r * 0.78), fill=0)
+    _save_prop("moon", _flat(mask, SKY_COLOR), ss)
 
 
 # --------------------------------------------------------------------------- atlas
@@ -752,58 +768,119 @@ def anim_working() -> dict:
     }
 
 
-WAITING_TURN = 0.8  # one turn of the spinner (s), as fast as the app's own
+WAITING_CROSS = 2.4  # how long the sun, then the moon, takes to cross the sky (s)
+WAITING_STILL = 0.8  # a frame of `waiting` with the sun up behind the head (reduced-motion still)
 
 
 def anim_waiting() -> dict:
-    """Waiting on the worker: a loading spinner turns behind its crown and the bird
-    cocks its head up at it, curious, with a springy bob each time and the odd
-    impatient toe tap."""
-    d = 3 * WAITING_TURN
+    """Waiting on the worker: time passes. A sun crosses the sky behind the bird, then a
+    moon, each rising behind its back and setting in front of its beak. The bird cocks
+    its head up at the sky with a springy bob, follows the sun and moon with its eye and
+    taps a foot impatiently, once a crossing."""
+    d = 2 * WAITING_CROSS
+    n = round(WAITING_CROSS * 30)  # samples per crossing
+    top = ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)
+
+    def on_arc(u: float) -> tuple[float, float]:
+        """Source px at u (0 rising, 1 set) along the arc: linear across, parabolic up."""
+        x = SKY_RISE[0] + (SKY_SET[0] - SKY_RISE[0]) * u
+        y = SKY_TOP_Y + (SKY_RISE[1] - SKY_TOP_Y) * (2 * u - 1) ** 2
+        return x, y
+
+    def crossing(t0: float) -> tuple[dict, dict]:
+        """Bone and slot timelines for one body crossing from t0 to t0 + WAITING_CROSS."""
+        move, size, alpha = [], [], []
+        for i in range(n + 1):
+            u = i / n
+            t = round(t0 + WAITING_CROSS * u, 4)
+            x, y = on_arc(u)
+            move.append((t, round((x - top[0]) * S, 2), round((top[1] - y) * S, 2), "linear"))
+            # Grows as it climbs and shrinks as it sinks; fades in and out at the horizon.
+            k = round(0.7 + 0.3 * math.sin(math.pi * u), 3)
+            size.append((t, k, k, "linear"))
+            alpha.append((t, min(1.0, u / 0.15, (1 - u) / 0.15)))
+        # Out of sight for the other half of the loop.
+        hold = [(0, *move[0][1:3], "stepped")] if t0 else []
+        tail = [(d, *move[-1][1:3])] if t0 + WAITING_CROSS < d else []
+        bone = {
+            "translate": keys2(hold + move + tail),
+            "scale": keys2([(0, 0.7, 0.7)] * bool(t0) + size + [(d, 0.7, 0.7)] * bool(tail)),
+        }
+        keyed = ([(0, 0.0)] if t0 else []) + alpha + ([(d, 0.0)] if tail else [])
+        slot = {"rgba": [{"time": t, "color": f"ffffff{round(a * 255):02x}"} for t, a in keyed]}
+        return bone, slot
+
+    sun_bone, sun_slot = crossing(0)
+    moon_bone, moon_slot = crossing(WAITING_CROSS)
+
+    # The eye follows whichever body is up: back and low as it rises, up as it peaks,
+    # forward as it sets, then a glance back for the next one.
+    look = []
+    for half in range(2):
+        for i in range(n + 1):
+            u = i / n
+            t = round(half * WAITING_CROSS + WAITING_CROSS * u, 4)
+            if half and not i:
+                continue
+            look.append((t, round(2.4 - 4.8 * u, 2), round(1.0 + 1.6 * (1 - (2 * u - 1) ** 2), 2), "linear"))
+
+    def twice(frames: list[tuple]) -> list[tuple]:
+        """One crossing's keys, played for the sun and again for the moon."""
+        return frames[:-1] + [(t + WAITING_CROSS, *rest) for t, *rest in frames]
+
     return {
-        "slots": show({"spinner": "spinner"}),
+        "slots": {
+            "sun": {"attachment": [{"time": 0, "name": "sun"}], **sun_slot},
+            "moon": {"attachment": [{"time": 0, "name": "moon"}], **moon_slot},
+        },
         "bones": {
-            # Clockwise, three turns a loop; linear, so the loop wraps unseen.
-            "spinner": {"rotate": keys1([(0, 0, "linear"), (d, -1080)])},
-            # Head up at the spinner, cocking further with a spring twice a loop.
+            "sun": sun_bone,
+            "moon": moon_bone,
+            # Head up at the sky, cocking further with a spring twice a crossing.
             "head": {
                 "rotate": keys1(
-                    [
-                        (0, -10),
-                        (0.3, -10, "spring"),
-                        (0.55, -19),
-                        (1.0, -19),
-                        (1.3, -10),
-                        (1.5, -10, "spring"),
-                        (1.75, -16),
-                        (2.1, -16),
-                        (d, -10),
-                    ]
+                    twice(
+                        [
+                            (0, -10),
+                            (0.3, -10, "spring"),
+                            (0.55, -19),
+                            (1.0, -19),
+                            (1.3, -10),
+                            (1.5, -10, "spring"),
+                            (1.75, -16),
+                            (2.1, -16),
+                            (WAITING_CROSS, -10),
+                        ]
+                    )
                 )
             },
-            "pupil": {"translate": keys2([(0, 2.2, 2.2), (d, 2.2, 2.2)])},  # up and back, at it
+            "pupil": {"translate": keys2(look)},
             # A leaning-in sway with each cock of the head.
             "body": {
-                "rotate": keys1([(0, -1), (0.55, -3), (1.3, -1), (1.75, -2.5), (d, -1)]),
-                "scale": keys2([(0, 1, 1), (1.2, 0.99, 1.02), (d, 1, 1)]),
+                "rotate": keys1(
+                    twice([(0, -1), (0.55, -3), (1.3, -1), (1.75, -2.5), (WAITING_CROSS, -1)])
+                ),
+                "scale": keys2(twice([(0, 1, 1), (1.2, 0.99, 1.02), (WAITING_CROSS, 1, 1)])),
             },
             "tail": {
                 "rotate": keys1(
-                    [(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (d, 0)]
+                    twice([(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (WAITING_CROSS, 0)])
                 )
             },
             # Tap, tap: the front foot swings forward twice.
             "leg-front": {
                 "rotate": keys1(
-                    [
-                        (0, 0),
-                        (1.5, 0, "out"),
-                        (1.6, -9),
-                        (1.7, 0, "out"),
-                        (1.8, -9),
-                        (1.9, 0),
-                        (d, 0),
-                    ]
+                    twice(
+                        [
+                            (0, 0),
+                            (1.5, 0, "out"),
+                            (1.6, -9),
+                            (1.7, 0, "out"),
+                            (1.8, -9),
+                            (1.9, 0),
+                            (WAITING_CROSS, 0),
+                        ]
+                    )
                 )
             },
         },
@@ -1092,7 +1169,7 @@ def main() -> None:
     make_worm()
     make_dirt()
     make_star()
-    make_spinner()
+    make_sky()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)

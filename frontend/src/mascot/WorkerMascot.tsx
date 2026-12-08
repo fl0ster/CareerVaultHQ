@@ -48,7 +48,7 @@ function JobRow({ job, running, now }: { job: QueueJob; running?: boolean; now: 
 
 /**
  * Background worker status, told by the magpie: it works while a job runs, eyes the
- * spinner while jobs wait (or the first status loads), hops once all queued jobs are finished and frets when the worker is unreachable.
+ * sun and moon passing while jobs wait (or the first status loads), hops once all queued jobs are finished and frets when the worker is unreachable.
  * Click it for the current and pending jobs.
  */
 export default function WorkerMascot() {

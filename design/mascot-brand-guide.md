@@ -26,8 +26,8 @@ The magpie is an original character. Never prompt for, copy or reference another
 | Role | Hex | Where |
 |---|---|---|
 | Magpie black | `#16161a` | head, back, chest, beak, legs |
-| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars (props) |
-| Magpie blue | `#12338e` | wing and tail; the waiting spinner (prop) |
+| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars, waiting sun and moon (props) |
+| Magpie blue | `#12338e` | wing and tail |
 | Sun (props only) | `#f6b829` | celebration sparkles |
 
 The art is raster and its colours are fixed. It does **not** follow the theme, so never tint, recolour, invert or filter it. Theme contrast comes from what the bird stands on (section 4).
@@ -143,7 +143,7 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 |---|---|---|---|---|
 | `idle` | queue empty | 4.0s loop | slow breath, a glance up, a tail flick | `stage` |
 | `working` | a job is running | 2.2s loop | pulls a worm out of a dirt mound: bends down and bites, yanks back so the worm stretches taut, gives a little, yanks again harder, then dips for a new grip | `stage` |
-| `waiting` | jobs are waiting, or the first status isn't in yet | 2.4s loop | a loading spinner (a magpie-blue ¾ ring, the app's own spinner shape) turns in the sky behind its crown, three turns a loop. The bird tilts its head up and rolls its eye back at it, cocks its head further with a springy bob twice a loop, flicks its tail and taps a foot impatiently | `stage-warn` |
+| `waiting` | jobs are waiting, or the first status isn't in yet | 4.8s loop | time passes: a white sun crosses the sky behind the bird, then a white crescent moon. Each rises behind its back on a gentle arc, passes over its head and sets in front of its beak, fading in and out at the ends. The bird cocks its head up with a springy bob and follows each one with its eye, glancing back as the next rises. It flicks its tail and taps a foot impatiently once a crossing. The sky's colour never changes | `stage-warn` |
 | `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
 | `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
 | `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 5.0s loop | the whole scene mirrored to face right: lounges back on a striped sunbed, eyes shut in a contented smile, slow deep breath, a lazy tail sway now and then. No blink | `stage` |
@@ -170,7 +170,7 @@ Rules:
 
 **Don't:**
 - Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Mirror it only inside the rig (a mood's root scale), never with CSS.
-- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, spinner, sparkles, dizzy stars, sunbed).
+- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, sparkles, dizzy stars, sunbed).
 - Zoom or scale the bird's canvas with CSS. The celebration zoom lives in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
@@ -197,7 +197,7 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
 - **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
   - It also draws the `working` props procedurally: the shadow, a worm segment, the dirt mound (and its front lip, drawn in front of the worm so it comes out of the hole) and a clod.
   - The `celebrate` zoom is the `root` bone's scale and translate, which act as the camera, written by `zoom_keys()`. `FACE`, `FACE_AT` and `FACE_ZOOM` set which point is zoomed on, where it lands and how far. `SPARKS` places the sparkles around the face so they stay inside the disc when zoomed.
-  - It also draws the `waiting` spinner, a magpie-blue ¾ ring over a half-clear white track. `SPINNER_AT`, `SPINNER_R` and `SPINNER_W` place and size it. It hangs behind the crown because that's the only open sky inside the stage disc; directly above the head it would be cropped.
+  - It also draws the `waiting` sun (a disc with eight rays) and crescent moon, both in magpie white (`SKY_COLOR`) and drawn behind the whole bird. `SKY_RISE`, `SKY_SET` and `SKY_TOP_Y` set their arc, which is sampled at 30fps, and `WAITING_CROSS` sets how long one crossing takes. The arc stays inside the canvas, because the 72px panel canvas is smaller than its 84px disc and would show a straight cut at its edge. The pupil is keyed from the same arc, so the eye follows whichever body is up.
   - It also draws the `error` dizzy star, a soft five-pointed star in magpie white (`DIZZY_COLOR`), so it reads on the warm `stage-danger` sky and stays apart from the sun celebration sparkles. `DIZZY_C` and `DIZZY_R` set the orbit around the crown. It sits above and behind the eye, so a star never covers the X. `ERROR_WOBBLE` sets the sway's period.
   - The worm is four overlapping segments. Their keys are computed from the bird's own timelines (forward kinematics on the beak, sampled at 30fps), so the worm never leaves the beak: it bows and wriggles when slack and pulls straight, stretching thinner, when taut. Change the bird's `working` keys and the worm follows on the next build.
 - **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
