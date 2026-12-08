@@ -30,7 +30,7 @@ import math
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 REPO = Path(__file__).resolve().parents[3]
 PARTS = REPO / "design" / "mascot" / "parts"
@@ -92,14 +92,18 @@ CONFETTI_Y = (10.0, 960.0)  # source y it falls from and to
 CONFETTI_FALL = 1.4  # seconds to fall that far
 CONFETTI_SIZE = (30, 52)
 # A burst of sun rays turning slowly behind the bird for the whole party: RAYS wedges
-# fanned round BURST_AT (behind the shoulders), long enough to reach past the canvas
-# corners. Each is RAY_SPREAD degrees wide, so light and sky alternate evenly.
+# fanned round BURST_AT, each RAY_SPREAD degrees wide, so light and sky alternate evenly.
+# The canvas is smaller than every stage disc it sits on, so a ray that reached the
+# canvas's edge would show its straight cut: the hub is the canvas's centre (the frame
+# is fitted by its width, so the canvas runs 820px square from y 50) and each ray fades
+# out from RAY_FADE of its length to nothing at RAY_LEN, inside the canvas's circle.
 RAYS = 12
-BURST_AT = (430.0, 400.0)
-RAY_LEN = 660
+BURST_AT = ((FRAME[0] + FRAME[2]) / 2, (FRAME[1] + FRAME[3]) / 2)
+RAY_LEN = 400  # under half the canvas's 820px side
+RAY_FADE = 0.5
 RAY_SPREAD = 15.0
 RAY_COLOR = WHITE
-RAY_ALPHA = 0.55
+RAY_ALPHA = 0.75
 
 # `weekend`: a beach day. The bird stands where it always does, in a Hawaiian shirt
 # (cut by cut_parts.py), with a coconut drink on the ground in front of its beak. Source px.
@@ -513,10 +517,21 @@ def make_party() -> None:
             sk.ellipse(-BLOW_SEG, 0, r * 0.6, r * 0.6, SUN)
         sk.save(name)
 
-    # One ray: a wedge from the hub out along +x, its point on the bone.
+    # One ray: a wedge from the hub out along +x, its point on the bone, fading out
+    # smoothly toward its far end.
     half = RAY_LEN * math.tan(math.radians(RAY_SPREAD / 2))
     sk = Sketch((0.0, -half, float(RAY_LEN), half))
     sk.poly([(0, 0), (RAY_LEN, -half), (RAY_LEN, half)], RAY_COLOR)
+    w = sk.im.width
+
+    def fade(x: int) -> int:
+        u = min(1.0, max(0.0, (x / (w - 1) - RAY_FADE) / (1 - RAY_FADE)))
+        return round(255 * (1 - u * u * (3 - 2 * u)))  # smoothstep down to 0
+
+    ramp = Image.new("L", (w, 1))
+    ramp.putdata([fade(x) for x in range(w)])
+    ramp = ramp.resize(sk.im.size, Image.Resampling.NEAREST)
+    sk.im.putalpha(ImageChops.multiply(sk.im.getchannel("A"), ramp))
     sk.save("ray")
 
     cw, ch = CONFETTI_SIZE
@@ -1374,16 +1389,16 @@ def anim_celebrate() -> dict:
         }
     assert max(t0 for _, t0, _ in CONFETTI) + CONFETTI_FALL <= d, "confetti must be gone by the end"
 
-    # The rays burst out from behind the bird as the party starts, turn slowly the whole
-    # time and draw back in before it ends, so the stage is bare again for the next mood.
+    # The rays open out from behind the bird as they fade in, turn slowly the whole time,
+    # then draw in a little as they fade out, so the stage is bare again for the next mood.
     bones["burst"] = {
         "rotate": keys1([(0, 0, "linear"), (d, -40)]),
-        "scale": keys2([(0, 0, 0, "out"), (0.4, 1, 1), (2.55, 1, 1, "in"), (2.9, 0, 0), (d, 0, 0)]),
+        "scale": keys2([(0, 0.4, 0.4, "out"), (0.5, 1, 1), (2.45, 1, 1), (2.95, 0.7, 0.7), (d, 0.7, 0.7)]),
     }
     for i in range(RAYS):
         bones[f"ray{i + 1}"] = {"rotate": keys1([(0, 360 * i / RAYS)])}
     a = f"{round(RAY_ALPHA * 255):02x}"
-    ray_alpha = [(0, "00"), (0.25, a), (2.6, a), (2.9, "00")]
+    ray_alpha = [(0, "00"), (0.45, a), (2.45, a), (2.95, "00")]
     rays = {
         f"ray{i + 1}": {
             "attachment": [{"time": 0, "name": "ray"}],
