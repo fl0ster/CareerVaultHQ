@@ -10,7 +10,6 @@ Inputs (``design/mascot/source/``):
   * ``magpie-master.png``: the approved concept (D1). Flat art in four colours:
     lilac background, black, white and dark blue.
   * ``props-sheet.png``: four props on chroma green.
-  * ``sunbed.png``: the weekend sunbed, alone on chroma green.
 
 Outputs (``design/mascot/parts/``):
   * one transparent PNG per part, rendered at ``OUT_SCALE`` of the source;
@@ -40,8 +39,6 @@ from scipy.spatial import ConvexHull
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "source" / "magpie-master.png"
 PROPS = ROOT / "source" / "props-sheet.png"
-SUNBED = ROOT / "source" / "sunbed.png"
-SUNBED_LENGTH = 1150  # longest side, in source pixels of the master
 OUT = ROOT / "parts"
 
 SS = 2  # analysis supersampling of the 1024px master
@@ -66,6 +63,28 @@ TAIL_EXTEND = 90.0  # tail is swept this far back under the body
 LEG_EXTEND = 26.0  # leg tops are swept up under the belly
 EYE_HAPPY = {"r": 15.0, "w": 6.0}  # procedural happy-eye arc
 EYE_X = {"r": 22.0, "w": 15.0}  # procedural stunned eye: X half-size and stroke
+
+# The `weekend` Hawaiian shirt, cut from the bird's own body and wing so it fits
+# exactly: a torso from the neckline down to a hem above the belly's bottom, open at
+# the chest in a V, and a short sleeve over the wing's shoulder. Source px.
+SHIRT = (236, 92, 74)  # coral
+SHIRT_DARK = (196, 64, 54)  # collar, hems
+FLOWER = (255, 253, 249)  # magpie white hibiscus
+FLOWER_HEART = (246, 184, 41)  # --sun
+LEAF = (46, 150, 104)
+NECK = ((262.0, 404.0), (600.0, 318.0))  # the neckline, front to back
+SHIRT_HEM = 628.0
+SHIRT_V = ((276.0, 398.0), (352.0, 398.0), (300.0, 486.0))  # the open collar
+WING_AXIS = ((410.0, 372.0), (0.826, 0.562))  # shoulder and the wing's direction
+SLEEVE_LEN = 168.0  # how far down the wing the sleeve reaches
+# Hibiscus flowers (centre, radius) and leaves (centre, length, angle in degrees).
+SHIRT_FLOWERS = [
+    (320.0, 455.0, 40.0),
+    (392.0, 585.0, 44.0),
+    (520.0, 612.0, 36.0),
+    (470.0, 420.0, 40.0),
+]
+SHIRT_LEAVES = [(352.0, 520.0, 66.0, -35.0), (300.0, 600.0, 60.0, 30.0), (560.0, 470.0, 64.0, 20.0)]
 
 
 def load_labels() -> tuple[np.ndarray, int, int]:
@@ -272,6 +291,8 @@ def cut_magpie(parts: dict) -> None:
         tx_ = lx[ly < top + 6 * SS].mean() / SS
         parts[name]["hip"] = (float(tx_), float(top / SS))
 
+    cut_shirt(parts, shape, sx, sy, body_black | body_white, shoulder | wing_blue)
+
     # Happy eye: a white arc (an upturned U) in the eye's place.
     ex, ey = parts["eye"]["x"], parts["eye"]["y"]
     ecx, ecy = ex + parts["eye"]["w"] / OUT_SCALE / 2, ey + parts["eye"]["h"] / OUT_SCALE / 2
@@ -293,12 +314,12 @@ def cut_magpie(parts: dict) -> None:
     d = ImageDraw.Draw(img)
     r, sw = EYE_X["r"] * SS, EYE_X["w"] * SS
     cx, cy = ecx * SS, ecy * SS
-    h = sw / 2
-    for sx in (-1, 1):
-        d.line((cx - sx * r, cy - r, cx + sx * r, cy + r), fill=1, width=int(sw))
+    hw = sw / 2
+    for side in (-1, 1):
+        d.line((cx - side * r, cy - r, cx + side * r, cy + r), fill=1, width=int(sw))
         for py in (-r, r):
-            px = sx * py
-            d.ellipse((cx + px - h, cy + py - h, cx + px + h, cy + py + h), fill=1)
+            px = side * py
+            d.ellipse((cx + px - hw, cy + py - hw, cx + px + hw, cy + py + hw), fill=1)
     render([(np.asarray(img, bool), WHITE)], "eye-x", parts)
 
     # Head mark: the round head disc plus the beak, for the brand mark and favicon.
@@ -323,6 +344,72 @@ def cut_magpie(parts: dict) -> None:
         "head_radius": HEAD_R,
         "eye_center": (ecx, ecy),
     }
+
+
+def cut_shirt(
+    parts: dict,
+    shape: tuple[int, int],
+    sx: np.ndarray,
+    sy: np.ndarray,
+    body: np.ndarray,
+    wing: np.ndarray,
+) -> None:
+    """The `weekend` Hawaiian shirt: coral with white hibiscus and green leaves, a torso
+    part over the body and a sleeve part over the wing. Big motifs, so it reads at 84px."""
+    (nx0, ny0), (nx1, ny1) = NECK
+    below_neck = sy > ny0 + (sx - nx0) * (ny1 - ny0) / (nx1 - nx0)
+    img = Image.new("L", (shape[1], shape[0]), 0)
+    ImageDraw.Draw(img).polygon([(x * SS, y * SS) for x, y in SHIRT_V], fill=1)
+    v_neck = np.asarray(img, bool)
+    torso = body & below_neck & (sy < SHIRT_HEM) & ~v_neck
+    # The collar: a band along the V and the neckline. The hem: a band along the bottom.
+    collar = torso & ndi.binary_dilation(v_neck | ~below_neck, iterations=10 * SS)
+    hem = torso & (sy > SHIRT_HEM - 10)
+
+    (ax, ay), (ux, uy) = WING_AXIS
+    along = (sx - ax) * ux + (sy - ay) * uy
+    sleeve = wing & (along < SLEEVE_LEN)
+    cuff = sleeve & (along > SLEEVE_LEN - 14)
+
+    img = Image.new("L", (shape[1], shape[0]), 0)
+    heart = Image.new("L", (shape[1], shape[0]), 0)
+    leaf = Image.new("L", (shape[1], shape[0]), 0)
+    d, dh, dl = ImageDraw.Draw(img), ImageDraw.Draw(heart), ImageDraw.Draw(leaf)
+    for cx, cy, r in SHIRT_FLOWERS:
+        # Five round petals around a sun heart.
+        for i in range(5):
+            a = np.radians(-90 + 72 * i + cx)  # each flower turned a little differently
+            px, py = cx + 0.52 * r * np.cos(a), cy + 0.52 * r * np.sin(a)
+            pr = 0.5 * r
+            d.ellipse(((px - pr) * SS, (py - pr) * SS, (px + pr) * SS, (py + pr) * SS), fill=1)
+        hr = 0.24 * r
+        dh.ellipse(((cx - hr) * SS, (cy - hr) * SS, (cx + hr) * SS, (cy + hr) * SS), fill=1)
+    for cx, cy, length, ang in SHIRT_LEAVES:
+        # A pointed leaf: two arcs meeting at the tips.
+        a = np.radians(ang)
+        ca, sa = np.cos(a), np.sin(a)
+        pts = []
+        for i in range(25):
+            u = i / 24
+            w = 0.22 * length * np.sin(np.pi * u)
+            for_side = (u - 0.5) * length
+            pts.append((for_side, w))
+        pts += [(x, -w) for x, w in reversed(pts)]
+        dl.polygon([((cx + x * ca - y * sa) * SS, (cy + x * sa + y * ca) * SS) for x, y in pts], fill=1)
+    flower, heart, leaf = (np.asarray(m, bool) for m in (img, heart, leaf))
+
+    for name, m, trim in (("shirt", torso, collar | hem), ("sleeve", sleeve, cuff)):
+        render(
+            [
+                (trim & m, SHIRT_DARK),
+                (heart & m, FLOWER_HEART),
+                (flower & m, FLOWER),
+                (leaf & m, LEAF),
+                (m, SHIRT),
+            ],
+            name,
+            parts,
+        )
 
 
 def key_green(path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -372,15 +459,6 @@ def cut_props(parts: dict) -> None:
         save_prop(fg, alpha, m, name, targets[name], parts)
 
 
-def cut_sunbed(parts: dict) -> None:
-    """The weekend sunbed: one prop on its own chroma-green sheet. The art has its backrest
-    on the left; it is flipped so the backrest sits behind the left-facing setup bird's
-    back, and the `weekend` animation then mirrors bird and bed together to face right."""
-    fg, alpha = key_green(SUNBED)
-    fg, alpha = fg[:, ::-1], alpha[:, ::-1]
-    save_prop(fg, alpha, alpha > 0.5, "sunbed", SUNBED_LENGTH, parts)
-
-
 def check_sheets(parts: dict) -> None:
     """Reassemble the parts in setup pose and lay them out exploded."""
     meta = parts["_meta"]
@@ -414,7 +492,6 @@ def main() -> None:
     parts: dict = {}
     cut_magpie(parts)
     cut_props(parts)
-    cut_sunbed(parts)
     (OUT / "parts.json").write_text(json.dumps(parts, indent=2, default=float) + "\n")
     check_sheets(parts)
     print(f"wrote {len([n for n in parts if not n.startswith('_')])} parts to {OUT}")

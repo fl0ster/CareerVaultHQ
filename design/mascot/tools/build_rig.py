@@ -71,14 +71,17 @@ FACE_ZOOM = 1.75
 # Close enough to the face that they stay inside the stage disc when zoomed.
 SPARKS = [(210.0, 180.0), (440.0, 160.0), (500.0, 300.0), (212.0, 402.0)]
 
-# `weekend`: the bird lounges on a sunbed. Source px of the bed's centre in the setup
-# pose, with its backrest on the right, behind the bird's back. The animation mirrors
-# the root so the bird faces right and shrinks the scene by WEEKEND_SCALE, carrying
-# WEEKEND_CENTER (the middle of bird plus bed) to WEEKEND_AT, so it fits the stage disc.
-SUNBED_AT = (500.0, 700.0)
-WEEKEND_SCALE = 0.8
-WEEKEND_CENTER = (500.0, 670.0)
-WEEKEND_AT = (502.0, 480.0)
+# `weekend`: a beach day. The bird stands where it always does, in a Hawaiian shirt
+# (cut by cut_parts.py), with a coconut drink on the ground in front of its beak. Source px.
+DRINK_AT = (252.0, 798.0)  # the coconut's bottom, on the ground
+COCONUT_R = 70
+STRAW_TOP = (-22.0, -190.0)  # the straw's top, from DRINK_AT, leaning toward the beak
+SHELL = (110, 72, 46)
+SHELL_DARK = (78, 50, 32)
+FLESH = (255, 253, 249)  # magpie white
+DRINK = (255, 214, 170)
+STRAW_STRIPE = (236, 92, 74)  # the shirt's coral
+UMBRELLA = (246, 184, 41)  # --sun
 
 # `error`: the bird is stunned. DIZZY stars circle the crown on a flat ellipse
 # (centre and radii in source px), drawn in front of the head and carried by it.
@@ -139,7 +142,8 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "moon": ("root", ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)),
     # Dizzy stars: each is keyed around the orbit, which sits on the crown.
     **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
-    "sunbed": ("root", SUNBED_AT),
+    # The weekend's coconut drink, in front of the beak.
+    "drink": ("root", DRINK_AT),
     # Celebration sparkles: a ring around the face, which is what `celebrate` zooms in on.
     **{f"spark{i + 1}": ("root", at) for i, at in enumerate(SPARKS)},
 }
@@ -150,11 +154,12 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("sun", "sun", None, ["sun"]),
     ("moon", "moon", None, ["moon"]),
     ("shadow", "shadow", "shadow", ["shadow"]),
-    ("sunbed", "sunbed", None, ["sunbed"]),
     ("tail", "tail", "tail", ["tail"]),
     ("leg-back", "leg-back", "leg-back", ["leg-back"]),
     ("leg-front", "leg-front", "leg-front", ["leg-front"]),
     ("body", "body", "body", ["body"]),
+    ("shirt", "body", None, ["shirt"]),
+    ("drink", "drink", None, ["drink"]),
     # The worm runs from inside the hole to under the beak: the hole is drawn behind
     # it and the mound's front lip in front, so it comes out of the ground.
     ("dirt", "dirt", None, ["dirt"]),
@@ -168,6 +173,7 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
+    ("sleeve", "wing", None, ["sleeve"]),
     *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
     *[(f"spark{i + 1}", f"spark{i + 1}", None, ["sparkle"]) for i in range(len(SPARKS))],
 ]
@@ -200,7 +206,7 @@ HOLE_DY = 22  # hole centre below the mound's top
 CRUMB = 18
 
 
-def _flat(mask: Image.Image, color: tuple[int, int, int]) -> Image.Image:
+def _flat(mask: Image.Image, color: Color) -> Image.Image:
     rgba = Image.new("RGBA", mask.size, (*color, 0))
     rgba.putalpha(mask)
     return rgba
@@ -326,6 +332,95 @@ def make_sky() -> None:
     bx, by = c + 0.62 * r, c - 0.34 * r
     d.ellipse((bx - r * 0.78, by - r * 0.78, bx + r * 0.78, by + r * 0.78), fill=0)
     _save_prop("moon", _flat(mask, SKY_COLOR), ss)
+
+
+class Sketch:
+    """A flat prop drawn in source px around its bone (y down), shapes painted in order.
+    Saved with its image centre's offset from the bone, so it can hang off any point."""
+
+    def __init__(self, box: tuple[float, float, float, float], ss: int = 4) -> None:
+        self.x0, self.y0, x1, y1 = box
+        self.box, self.ss, self.k = box, ss, S * ss
+        size = (round((x1 - self.x0) * self.k), round((y1 - self.y0) * self.k))
+        self.im = Image.new("RGBA", size, (0, 0, 0, 0))
+        self.d = ImageDraw.Draw(self.im)
+
+    def p(self, x: float, y: float) -> tuple[float, float]:
+        return ((x - self.x0) * self.k, (y - self.y0) * self.k)
+
+    def poly(self, pts: list[Point], color: Color) -> None:
+        self.d.polygon([self.p(*q) for q in pts], fill=(*color, 255))
+
+    def ellipse(self, cx: float, cy: float, rx: float, ry: float, color: Color) -> None:
+        self.d.ellipse((*self.p(cx - rx, cy - ry), *self.p(cx + rx, cy + ry)), fill=(*color, 255))
+
+    def line(self, a: Point, b: Point, width: float, color: Color) -> None:
+        """A straight stroke with round ends."""
+        self.d.line((*self.p(*a), *self.p(*b)), fill=(*color, 255), width=round(width * self.k))
+        for q in (a, b):
+            self.ellipse(*q, width / 2, width / 2, color)
+
+    def save(self, name: str) -> None:
+        x0, y0, x1, y1 = self.box
+        # Resize premultiplied, so the edges between flat colours and nothing stay clean.
+        im = self.im.convert("RGBa")
+        size = (round(im.width / self.ss), round(im.height / self.ss))
+        im = im.resize(size, Image.Resampling.BOX)
+        im = im.convert("RGBA")
+        im.save(PARTS / f"{name}.png", optimize=True)
+        parts[name] = {
+            "x": 0.0, "y": 0.0, "w": im.width, "h": im.height, "prop": True,
+            "offset": ((x0 + x1) / 2, (y0 + y1) / 2),
+        }
+
+
+def make_drink() -> None:
+    """A coconut drink: a brown shell, its top sliced off to show the white flesh and the
+    drink, a striped straw and a little sun umbrella."""
+    r = COCONUT_R
+    cut = 0.42 * r  # the slice, above the shell's centre
+    tx, ty = STRAW_TOP
+    sk = Sketch((-190.0, -240.0, r + 10, 6.0))
+    sy0 = -r  # the shell's centre, the bone sits on the ground under it
+    # The umbrella, leaning out to the left behind the straw.
+    stick_top = (-112.0, -178.0)
+    sk.line((-10.0, sy0 - cut + 4), stick_top, 6, FLESH)
+    ux, uy = stick_top[0] + 10, stick_top[1] - 4
+    tilt = math.radians(-24)
+    canopy = []
+    for j in range(21):
+        a = math.pi * j / 20
+        x, y = -52 * math.cos(a), -26 * math.sin(a)
+        ct, st = math.cos(tilt), math.sin(tilt)
+        canopy.append((ux + x * ct - y * st, uy + x * st + y * ct))
+    sk.poly(canopy, UMBRELLA)
+    for j in (5, 15):  # two white panels
+        sk.poly([(ux, uy), canopy[j - 2], canopy[j], canopy[j + 2]], FLESH)
+    # The straw: from inside the opening, leaning toward the beak, with coral stripes.
+    base = (8.0, sy0 - cut)
+    sk.line(base, (tx, ty), 13, FLESH)
+    for j in range(1, 8):
+        u = j / 8
+        q = (base[0] + (tx - base[0]) * u, base[1] + (ty - base[1]) * u)
+        ln = math.hypot(tx - base[0], ty - base[1])
+        ex, ey = (tx - base[0]) / ln * 7, (ty - base[1]) / ln * 7
+        if j % 2:
+            sk.line((q[0] - ex, q[1] - ey), (q[0] + ex, q[1] + ey), 13, STRAW_STRIPE)
+    # The shell: a circle with its top sliced off, in front of the straw's foot.
+    half = math.sqrt(r * r - cut * cut)
+    shell = []
+    for j in range(41):
+        a = math.asin(-cut / r) + (math.pi + 2 * math.asin(cut / r)) * j / 40
+        shell.append((r * math.cos(a), sy0 + r * math.sin(a)))
+    sk.poly(shell, SHELL)
+    for x, y in ((-26.0, -30.0), (14.0, -20.0), (30.0, -46.0)):
+        sk.ellipse(x, y, 4, 4, SHELL_DARK)
+    sk.ellipse(0, sy0 - cut, half, 12, FLESH)
+    sk.ellipse(2, sy0 - cut + 1, half - 10, 7, DRINK)
+    # The straw again, just above the drink, so it dips into it rather than ending behind the rim.
+    foot = (8.0, sy0 - cut + 2)
+    sk.line(foot, (foot[0] + (tx - foot[0]) * 0.12, foot[1] + (ty - foot[1]) * 0.12), 13, FLESH)
+    sk.save("drink")
 
 
 # --------------------------------------------------------------------------- atlas
@@ -523,6 +618,7 @@ def world_point(bones: dict, t: float, bone: str, src: tuple[float, float]) -> t
 
 
 Point = tuple[float, float]
+Color = tuple[int, int, int]
 
 
 def cubic(pts: tuple[Point, Point, Point, Point], u: float) -> Point:
@@ -1074,37 +1170,20 @@ def anim_celebrate() -> dict:
 
 
 def anim_weekend() -> dict:
-    """Off duty: lounges on a sunbed facing right, eyes shut in a contented smile,
-    breathing slow and deep, the tail now and then swaying."""
-    d = 5.0
-    k = WEEKEND_SCALE
-    (cx, cy), (ax, ay) = P(*WEEKEND_CENTER), P(*WEEKEND_AT)
-    move = (round(ax + k * cx, 2), round(ay - k * cy, 2))  # mirrored: x -> -k x + tx
+    """A beach day, in a Hawaiian shirt with a coconut drink: the bird just sways
+    slowly on its feet, its body and head a beat behind, like a contented wobble."""
+    d = 4.0
+    n = 40
+
+    def wave(amp: float, lag: float = 0.0) -> dict:
+        """One slow sine sway a loop, `lag` seconds behind the bird's."""
+        ts = [d * i / n for i in range(n + 1)]
+        vals = [amp * math.sin(2 * math.pi * (t - lag) / d) for t in ts]
+        return {"rotate": keys1([(round(t, 4), round(v, 2), "linear") for t, v in zip(ts, vals)])}
+
     return {
-        "slots": {
-            **show({"sunbed": "sunbed", "eye": "eye-happy"}),
-            "pupil": {"attachment": [{"time": 0, "name": None}]},
-        },
-        "bones": {
-            # Mirror the whole scene so the bird faces right, then recentre it.
-            "root": {
-                "scale": keys2([(0, -k, k), (d, -k, k)]),
-                "translate": keys2([(0, *move), (d, *move)]),
-            },
-            # Leant back against the backrest, sitting on the seat.
-            "bird": {
-                "rotate": keys1([(0, -70), (d, -70)]),
-                "translate": keys2([(0, -52, 46), (d, -52, 46)]),
-            },
-            "body": {"scale": keys2([(0, 1, 1), (2.5, 0.985, 1.035), (d, 1, 1)])},
-            "head": {"rotate": keys1([(0, -18), (2.5, -15), (d, -18)])},
-            # Legs stretched out along the seat, toward its foot end.
-            "leg-front": {"rotate": keys1([(0, 13), (d, 13)])},
-            "leg-back": {"rotate": keys1([(0, 21), (d, 21)])},
-            "wing": {"rotate": keys1([(0, 4), (d, 4)])},
-            "tail": {"rotate": keys1([(0, -100), (3.4, -100, "out"), (3.8, -94), (4.3, -100), (d, -100)])},
-            "shadow": {"scale": keys2([(0, 1.9, 1), (d, 1.9, 1)])},
-        },
+        "slots": show({"shirt": "shirt", "sleeve": "sleeve", "drink": "drink"}),
+        "bones": {"bird": wave(2), "body": wave(1, lag=0.3), "head": wave(3, lag=0.6)},
     }
 
 
@@ -1170,6 +1249,7 @@ def main() -> None:
     make_dirt()
     make_star()
     make_sky()
+    make_drink()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)

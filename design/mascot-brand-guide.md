@@ -11,7 +11,7 @@ A magpie collects things worth keeping and spots anything shiny. Pica does the s
 - **Minimal.** It is about six flat shapes (head and body, belly, shoulder flash, wing, tail and stick legs) plus one eye. There are no outlines, gradients, textures or feather detail.
 - **Bird-like, not chibi.** It has real magpie proportions: a round head, a pointed beak that breaks the head's outline, a long straight tail and thin legs.
 - **Friendly.** The eye is white with a black pupil, and the bird looks slightly upward or at the thing it is working on.
-- **Facing either way.** It stands facing left by default, which points it toward the content and the counter it watches. A mood may mirror the whole scene to face right, as `weekend` does.
+- **Facing left.** It always stands facing left, in the same spot on its stage, which points it toward the content and the counter it watches. Moods change what it does and what's around it, never where it stands.
 
 The design came from four rounds of image generation, logged in `mascot/prompts.md`:
 1. A kawaii style brief built from transit-card-mascot traits: a chubby body, dot eyes and flat colour.
@@ -26,9 +26,11 @@ The magpie is an original character. Never prompt for, copy or reference another
 | Role | Hex | Where |
 |---|---|---|
 | Magpie black | `#16161a` | head, back, chest, beak, legs |
-| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars, waiting sun and moon (props) |
+| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars, waiting sun and moon, shirt hibiscus (props) |
 | Magpie blue | `#12338e` | wing and tail |
-| Sun (props only) | `#f6b829` | celebration sparkles |
+| Sun (props only) | `#f6b829` | celebration sparkles, hibiscus hearts, the drink's umbrella |
+
+The `weekend` beach props add their own fixed tones: a coral shirt (`#ec5c4a`, trim `#c44036`) with green leaves (`#2e9668`), and warm browns for the coconut. They appear in that scene only.
 
 The art is raster and its colours are fixed. It does **not** follow the theme, so never tint, recolour, invert or filter it. Theme contrast comes from what the bird stands on (section 4).
 
@@ -78,7 +80,7 @@ The bird is the app's **status character**. Its mood always means something.
 | Worker pill (top bar) | 40px | 42px |
 | Worker panel header | 72px | 84px |
 | Page empty state | 64px | 84px |
-| Weekend work log (dashboard) | 84px canvas, the `weekend` scene | 84px |
+| Weekend work log (dashboard) | 84px, the `weekend` scene | 84px |
 
 - It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
 - Horizontally, the disc's centre is the centre of the head and body, not of all the bird's pixels. The long, thin tail would otherwise pull the bird left. The rig's `FRAME` in `build_rig.py` bakes this in, so never nudge the canvas with CSS.
@@ -146,8 +148,8 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 | `waiting` | jobs are waiting, or the first status isn't in yet | 4.8s loop | time passes: a white sun crosses the sky behind the bird, then a white crescent moon. Each rises behind its back on a gentle arc, passes over its head and sets in front of its beak, fading in and out at the ends. The bird cocks its head up with a springy bob and follows each one with its eye, glancing back as the next rises. It flicks its tail and taps a foot impatiently once a crossing. The sky's colour never changes | `stage-warn` |
 | `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
 | `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
-| `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 5.0s loop | the whole scene mirrored to face right: lounges back on a striped sunbed, eyes shut in a contented smile, slow deep breath, a lazy tail sway now and then. No blink | `stage` |
-| `blink` | overlay on idle, working and waiting | every 4.6s | the eye squashes shut for 0.2s | |
+| `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 4.0s loop | a beach day. In its usual spot and facing left, the bird wears a coral Hawaiian shirt with white hibiscus, and a coconut drink with a striped straw and a sun umbrella stands in front of its beak. It just wobbles slowly on its feet, the body and head a beat behind. The props carry the meaning, so the motion stays calm | `stage` |
+| `blink` | overlay on idle, working, waiting and weekend | every 4.6s | the eye squashes shut for 0.2s | |
 
 Rules:
 - **One mood at a time.** A mood change crossfades over 0.25s. Never cut between moods.
@@ -169,8 +171,8 @@ Rules:
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Mirror it only inside the rig (a mood's root scale), never with CSS.
-- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, sparkles, dizzy stars, sunbed).
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Never mirror it.
+- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, sparkles, dizzy stars, and the weekend's shirt and coconut drink). The shirt is worn in `weekend` only.
 - Zoom or scale the bird's canvas with CSS. The celebration zoom lives in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
@@ -181,7 +183,7 @@ Rules:
 The pipeline is deterministic: the same inputs give the same files.
 
 ```
-prompts.md ──(image model)──▶ source/magpie-master.png, source/props-sheet.png, source/sunbed.png
+prompts.md ──(image model)──▶ source/magpie-master.png, source/props-sheet.png
              uv run design/mascot/tools/cut_parts.py  ──▶ design/mascot/parts/*.png + parts.json
              uv run design/mascot/tools/build_rig.py  ──▶ frontend/src/mascot/rig/* , public favicons,
                                                          design/mascot/spine/ (Spine Editor bundle)
@@ -191,6 +193,7 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
   - body, head disc, beak (split for the open beak), eye, pupil, wing, tail and both legs;
   - hidden fills under the wing and tail extensions, so moving parts never show holes;
   - the happy-eye arc and the stunned X eye, drawn procedurally (`EYE_HAPPY`, `EYE_X`);
+  - the `weekend` Hawaiian shirt, cut from the bird's own body and wing masks so it fits exactly: a `shirt` torso open at the chest in a V, with a hem above the belly's bottom, and a `sleeve` over the wing's shoulder. `NECK`, `SHIRT_V`, `SHIRT_HEM` and `SLEEVE_LEN` shape it, and `SHIRT_FLOWERS` and `SHIRT_LEAVES` place its print;
   - the props, keyed from chroma green.
 
   It writes `_check-assembled.png` and `_check-exploded.png` for a visual check.
@@ -199,6 +202,7 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
   - The `celebrate` zoom is the `root` bone's scale and translate, which act as the camera, written by `zoom_keys()`. `FACE`, `FACE_AT` and `FACE_ZOOM` set which point is zoomed on, where it lands and how far. `SPARKS` places the sparkles around the face so they stay inside the disc when zoomed.
   - It also draws the `waiting` sun (a disc with eight rays) and crescent moon, both in magpie white (`SKY_COLOR`) and drawn behind the whole bird. `SKY_RISE`, `SKY_SET` and `SKY_TOP_Y` set their arc, which is sampled at 30fps, and `WAITING_CROSS` sets how long one crossing takes. The arc stays inside the canvas, because the 72px panel canvas is smaller than its 84px disc and would show a straight cut at its edge. The pupil is keyed from the same arc, so the eye follows whichever body is up.
   - It also draws the `error` dizzy star, a soft five-pointed star in magpie white (`DIZZY_COLOR`), so it reads on the warm `stage-danger` sky and stays apart from the sun celebration sparkles. `DIZZY_C` and `DIZZY_R` set the orbit around the crown. It sits above and behind the eye, so a star never covers the X. `ERROR_WOBBLE` sets the sway's period.
+  - It also draws the `weekend` coconut `drink` (shell, flesh, a striped straw and a sun umbrella) at `DRINK_AT`, its straw leaning toward the beak up to `STRAW_TOP`.
   - The worm is four overlapping segments. Their keys are computed from the bird's own timelines (forward kinematics on the beak, sampled at 30fps), so the worm never leaves the beak: it bows and wriggles when slack and pulls straight, stretching thinner, when taut. Change the bird's `working` keys and the worm follows on the next build.
 - **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
   - `?view=strips`: frame-by-frame filmstrips (celebrate shows its key beats, not even steps);

@@ -7,7 +7,7 @@ import { MARK_RATIO } from './rig/mark.ts'
 import { loadRig, SpinePlayer, type Rig } from './spine/player.ts'
 import './mascot.css'
 
-/** Worker moods, plus `weekend` (lounging on a sunbed, facing right) for the dashboard's work log. */
+/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the dashboard's work log. */
 export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend'
 
 type Props = {
@@ -28,7 +28,7 @@ const BLINKS: Record<Mood, boolean> = {
   working: true,
   waiting: true,
   error: false,
-  weekend: false, // eyes already shut in a contented smile
+  weekend: true,
 }
 
 /** The frame shown for each mood when motion is reduced. */
