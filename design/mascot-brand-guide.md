@@ -28,8 +28,7 @@ The magpie is an original character. Never prompt for, copy or reference another
 | Magpie black | `#16161a` | head, back, chest, beak, legs |
 | Magpie white | `#fffdf9` | belly, shoulder flash, eye |
 | Magpie blue | `#12338e` | wing and tail |
-| Sun (props only) | `#f6b829` | celebration sparkles |
-| Feather periwinkle (props only) | `#8fa8ff` | sweat drop |
+| Sun (props only) | `#f6b829` | celebration sparkles, dizzy stars |
 
 The art is raster and its colours are fixed. It does **not** follow the theme, so never tint, recolour, invert or filter it. Theme contrast comes from what the bird stands on (section 4).
 
@@ -145,7 +144,7 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 | `idle` | queue empty | 4.0s loop | slow breath, a glance up, a tail flick | `stage` |
 | `working` | a job is running | 2.2s loop | pulls a worm out of a dirt mound: bends down and bites, yanks back so the worm stretches taut, gives a little, yanks again harder, then dips for a new grip | `stage` |
 | `queued` | jobs are waiting | 2.6s loop | sits back watching two floating envelopes | `stage-warn` |
-| `error` | the worker can't be reached | 3.2s loop | shiver, squinted eye, drooping head, sweat drop | `stage-danger` |
+| `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three sun stars circle its crown, bigger as they pass in front | `stage-danger` |
 | `loading` | first status not yet in | 2.4s loop | looks one way, then the other | `stage` |
 | `celebrate` | queue drained / first accepted offer | 2.4s once | zooms in until the face fills the stage disc, blinks twice as four sun sparkles pop and twinkle around the head, opens into big happy eyes and an open-beak smile, blinks back and zooms out to the whole bird | as the mood |
 | `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 5.0s loop | the whole scene mirrored to face right: lounges back on a striped sunbed, eyes shut in a contented smile, slow deep breath, a lazy tail sway now and then. No blink | `stage` |
@@ -156,7 +155,7 @@ Rules:
 - **Celebrate only on a real completion.** The worker celebrates after the queue has stayed empty for 2s following real work. The support dialog celebrates once for an accepted offer. Never loop it, and never trigger it on page load or a click.
 - **At most two animated birds on screen.** In practice that is the worker pill plus one page-level bird. All birds share one `requestAnimationFrame` loop, and birds that are scrolled away or in a hidden tab don't tick.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
-  - every bird renders one still frame of its mood (for error, the frame with the drop showing);
+  - every bird renders one still frame of its mood (for error, the bird leaning back with the stars spread over its crown);
   - `celebrate` is skipped and reports done straight away;
   - CSS peeks on the mark collapse to 1ms through the global rule in `index.css`.
 - Motion is always character motion: breathing, tugging, looking. The bird never moves around the layout or leaves its stage.
@@ -172,7 +171,7 @@ Rules:
 
 **Don't:**
 - Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Mirror it only inside the rig (a mood's root scale), never with CSS.
-- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, envelopes, drop, sparkles, sunbed).
+- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, envelopes, sparkles, dizzy stars, sunbed).
 - Zoom or scale the bird's canvas with CSS. The celebration zoom lives in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
@@ -192,13 +191,14 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
 - **`cut_parts.py`** classifies the flat master art by colour and cuts the rig parts:
   - body, head disc, beak (split for the open beak), eye, pupil, wing, tail and both legs;
   - hidden fills under the wing and tail extensions, so moving parts never show holes;
-  - the happy-eye arc, drawn procedurally;
+  - the happy-eye arc and the stunned X eye, drawn procedurally (`EYE_HAPPY`, `EYE_X`);
   - the props, keyed from chroma green.
 
   It writes `_check-assembled.png` and `_check-exploded.png` for a visual check.
 - **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
   - It also draws the `working` props procedurally: the shadow, a worm segment, the dirt mound (and its front lip, drawn in front of the worm so it comes out of the hole) and a clod.
   - The `celebrate` zoom is the `root` bone's scale and translate, which act as the camera, written by `zoom_keys()`. `FACE`, `FACE_AT` and `FACE_ZOOM` set which point is zoomed on, where it lands and how far. `SPARKS` places the sparkles around the face so they stay inside the disc when zoomed.
+  - It also draws the `error` dizzy star, a soft five-pointed star in sun. `DIZZY_C` and `DIZZY_R` set the orbit around the crown. It sits above and behind the eye, so a star never covers the X. `ERROR_WOBBLE` sets the sway's period.
   - The worm is four overlapping segments. Their keys are computed from the bird's own timelines (forward kinematics on the beak, sampled at 30fps), so the worm never leaves the beak: it bows and wriggles when slack and pulls straight, stretching thinner, when taut. Change the bird's `working` keys and the worm follows on the next build.
 - **Preview:** run `npm run dev` in `frontend/` and open `/mascot-preview.html`. The views are:
   - `?view=strips`: frame-by-frame filmstrips (celebrate shows its key beats, not even steps);
