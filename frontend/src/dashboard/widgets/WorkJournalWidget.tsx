@@ -136,31 +136,31 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
           <span className="quick-log-employer">{role.employer}</span>
           <span className="quick-log-role">{role.role}</span>
         </h3>
-      </header>
 
-      <div className="quick-log-when">
-        <WeekStrip start={role.date_start} logged={logged} selected={day} />
-        {canBackdate && (
-          <div className="quick-log-day" role="group" aria-label="Day to log">
-            {[
-              [now, 'Today'],
-              [yesterday, 'Yesterday'],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={day === value}
-                onClick={() => {
-                  setDay(value)
-                  setAdding(false)
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+        <div className="quick-log-when">
+          <WeekStrip start={role.date_start} logged={logged} selected={day} />
+          {canBackdate && (
+            <div className="quick-log-day" role="group" aria-label="Day to log">
+              {[
+                [now, 'Today'],
+                [yesterday, 'Yesterday'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={day === value}
+                  onClick={() => {
+                    setDay(value)
+                    setAdding(false)
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
 
       {done ? (
         <p className="quick-log-done">
