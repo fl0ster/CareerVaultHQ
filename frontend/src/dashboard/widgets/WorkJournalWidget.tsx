@@ -128,6 +128,27 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
     }
   }
 
+  const dayToggle = canBackdate && (
+          <div className="quick-log-day" role="group" aria-label="Day to log">
+            {[
+              [now, 'Today'],
+              [yesterday, 'Yesterday'],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={day === value}
+                onClick={() => {
+                  setDay(value)
+                  setAdding(false)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+  )
+
   return (
     <li className="quick-log-row">
       <header className="quick-log-head">
@@ -139,26 +160,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
 
         <div className="quick-log-when">
           <WeekStrip start={role.date_start} logged={logged} selected={day} />
-          {canBackdate && (
-            <div className="quick-log-day" role="group" aria-label="Day to log">
-              {[
-                [now, 'Today'],
-                [yesterday, 'Yesterday'],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={day === value}
-                  onClick={() => {
-                    setDay(value)
-                    setAdding(false)
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+          {done && dayToggle}
         </div>
       </header>
 
@@ -195,6 +197,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
             <label htmlFor={inputId} className="sr-only">
               Work log for {role.role} at {role.employer}, {dayWord}
             </label>
+            {dayToggle}
             <input
               id={inputId}
               type="text"
