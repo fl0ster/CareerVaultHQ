@@ -26,7 +26,7 @@ The magpie is an original character. Never prompt for, copy or reference another
 | Role | Hex | Where |
 |---|---|---|
 | Magpie black | `#16161a` | head, back, chest, beak, legs |
-| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars, waiting sun and moon, shirt hibiscus, party hat trim and dots, blowout stripes and mouthpiece (props) |
+| Magpie white | `#fffdf9` | belly, shoulder flash, eye; dizzy stars, waiting sun and moon, shirt hibiscus, celebration rays, party hat trim and dots, blowout stripes and mouthpiece (props) |
 | Magpie blue | `#12338e` | wing and tail; blue confetti (props) |
 | Sun (props only) | `#f6b829` | party hat, blowout tip, sun confetti, hibiscus hearts, the drink's umbrella |
 | Coral (props only) | `#ec5c4a` | the weekend shirt; the party hat's pom-pom, the blowout's tube, coral confetti |
@@ -49,7 +49,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the PNGs directly (the setup wizard's still scenes are the one exception, see Level 3):
 - `<Magpie mood="idle" size={64} />` gives the full animated bird.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
-- `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
+- `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels
 
@@ -130,7 +130,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage.
 - `--accent-fill` or any feather-blue fill. It fights the wing and breaks the Two Lights rule.
 - A flat pastel disc. It's too close to the belly and the UI, so the bird floats on nothing.
-- Any other gradient (diagonal, radial or multi-hue), and photos, patterns, textures or illustrations. Patterns turn into noise at 40px.
+- Any other gradient (diagonal, radial or multi-hue), and photos, patterns, textures or illustrations. Patterns turn into noise at 40px. The one exception is the `celebrate` ray burst (section 5): a rig prop that exists only during that animation, never a stage of its own.
 - The full bird on sun. Sun belongs to the head and means "new".
 - More than one magpie inside one component.
 
@@ -148,21 +148,21 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 | `working` | a job is running | 2.2s loop | pulls a worm out of a dirt mound: bends down and bites, yanks back so the worm stretches taut, gives a little, yanks again harder, then dips for a new grip | `stage` |
 | `waiting` | jobs are waiting, or the first status isn't in yet | 4.8s loop | time passes: a white sun crosses the sky behind the bird, then a white crescent moon. Each rises behind its back on a gentle arc, passes over its head and sets in front of its beak, fading in and out at the ends. The bird cocks its head up with a springy bob and follows each one with its eye, glancing back as the next rises. It flicks its tail and taps a foot impatiently once a crossing. The sky's colour never changes | `stage-warn` |
 | `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
-| `celebrate` | queue drained / first accepted offer | 3.0s once | a party, in its usual spot and facing left. A sun party hat with a coral pom-pom drops out of the sky; the bird looks up, the hat lands on its crown with a squash and a wobble, and it blinks into happy eyes. A rolled-up coral party blowout pops into its beak. It puffs up and toots: the blowout unrolls with a flutter while sun, coral and blue confetti falls in front of it. The blowout rolls back up, gives one little toot more, then hat and blowout pop away, it blinks back and ends in its idle pose, so the mood it returns to picks up without a jump | as the mood |
+| `celebrate` | queue drained / first accepted offer | 3.0s once | a party, in its usual spot and facing left. A burst of soft white sun rays grows out from behind the bird and turns slowly behind it for the whole party, then draws back in at the end. A sun party hat with a coral pom-pom drops out of the sky; the bird looks up, the hat lands on its crown with a squash and a wobble, and it blinks into happy eyes. A rolled-up coral party blowout pops into its beak. It puffs up and toots: the blowout unrolls with a flutter while sun, coral and blue confetti falls in front of it. The blowout rolls back up, gives one little toot more, then hat and blowout pop away, it blinks back and ends in its idle pose, so the mood it returns to picks up without a jump | as the mood |
 | `weekend` | dashboard work log, collapsed on Saturdays and Sundays | 4.0s loop | a beach day. In its usual spot and facing left, the bird wears a coral Hawaiian shirt with white hibiscus, and a coconut drink with a striped straw and a sun umbrella stands in front of its beak. It just wobbles slowly on its feet, the body and head a beat behind. The props carry the meaning, so the motion stays calm | `stage` |
 | `blink` | overlay on idle, working, waiting and weekend | every 4.6s | the eye squashes shut for 0.2s | |
 
 Rules:
 - **One mood at a time.** A mood change crossfades over 0.25s. Never cut between moods.
-- **Celebrate only on a real completion.** It's the only mood with a party hat and confetti, so they always mean "done". The worker celebrates after the queue has stayed empty for 2s following real work. The support dialog celebrates once for an accepted offer. Never loop it, and never trigger it on page load or a click.
+- **Celebrate only on a real completion.** It's the only mood with a ray burst, a party hat and confetti, so they always mean "done". The worker celebrates after the queue has stayed empty for 2s following real work. The support dialog celebrates once for an accepted offer. Never loop it, and never trigger it on page load or a click.
 - **At most two animated birds on screen.** In practice that is the worker pill plus one page-level bird. All birds share one `requestAnimationFrame` loop, and birds that are scrolled away or in a hidden tab don't tick.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
   - every bird renders one still frame of its mood (for error, the bird leaning back with the stars spread over its crown);
   - `celebrate` is skipped and reports done straight away;
   - CSS peeks on the mark collapse to 1ms through the global rule in `index.css`.
 - Motion is always character motion: breathing, tugging, looking. The bird never moves around the layout or leaves its stage.
-- **No camera moves.** Every animation, `celebrate` included, keeps the bird at the same size and in the same spot on its stage. At the 40px pill the props carry a celebration: the sun hat on the black head, the coral blowout and the falling confetti read where a small hop or a zoom on the face did not.
-- **Props come and go inside the animation.** The party hat, blowout and confetti exist only during `celebrate`: the hat falls in from above the canvas, the confetti falls out past its bottom, and the hat and blowout pop away before the end.
+- **No camera moves.** Every animation, `celebrate` included, keeps the bird at the same size and in the same spot on its stage. At the 40px pill the props carry a celebration: the turning rays, the sun hat on the black head, the coral blowout and the falling confetti read where a small hop or a zoom on the face did not.
+- **Props come and go inside the animation.** The rays, party hat, blowout and confetti exist only during `celebrate`: the rays grow in and draw back, the hat falls in from above the canvas, the confetti falls out past its bottom, and the hat and blowout pop away before the end. The stage is bare again when the next mood starts.
 
 ## 6. Do's and don'ts
 
@@ -174,7 +174,7 @@ Rules:
 
 **Don't:**
 - Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird. Never mirror it.
-- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, and the celebration's party hat, blowout and confetti). The shirt is worn in `weekend` only, the party hat in `celebrate` only.
+- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, and the celebration's rays, party hat, blowout and confetti). The shirt is worn in `weekend` only, the party hat in `celebrate` only.
 - Zoom or scale the bird's canvas, with CSS or in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
@@ -202,6 +202,7 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
 - **`build_rig.py`** is the source of truth for the bones, draw order and every animation. They are plain Python, with easing curves matching the app's `--ease-out` and `--ease-spring`. It packs the atlas and writes the Spine 4.2 JSON.
   - It also draws the `working` props procedurally: the shadow, a worm segment, the dirt mound (and its front lip, drawn in front of the worm so it comes out of the hole) and a clod.
   - It also draws the `celebrate` props (`make_party()`):
+    - the ray burst, `RAYS` white wedges each `RAY_SPREAD` degrees wide and `RAY_LEN` long, one bone each, fanned round a `burst` hub at `BURST_AT` behind the shoulders. They are drawn behind the whole bird at `RAY_ALPHA`, so the sky shows through and the white belly keeps its edge. The hub turns and scales them in and out;
     - the party hat, a sun cone with a white trim and dots and a coral pom-pom, on a `hat` bone seated on the crown at `HAT_AT` and tilted back by `HAT_TILT`. It falls from `HAT_DROP` above its seat;
     - the party blowout, a white mouthpiece on a `blow` bone held between the beak halves at `MOUTH`, and a coral paper tube of `BLOW_SEGS` chained bones. `BLOW_CURL` bends each joint to roll it into a spiral, and the animation unrolls it base first and rolls it back tip first;
     - the confetti, sun, coral and blue strips listed in `CONFETTI` (where each falls and when). They fall from `CONFETTI_Y[0]` to `CONFETTI_Y[1]` in `CONFETTI_FALL`, swaying, spinning and flipping, and are drawn in front of the bird. The build asserts that the last piece is gone before the animation ends.

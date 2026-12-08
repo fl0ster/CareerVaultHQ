@@ -91,6 +91,15 @@ CONFETTI_NAME = {SUN: "confetti-sun", CORAL: "confetti-coral", FEATHER: "confett
 CONFETTI_Y = (10.0, 960.0)  # source y it falls from and to
 CONFETTI_FALL = 1.4  # seconds to fall that far
 CONFETTI_SIZE = (30, 52)
+# A burst of sun rays turning slowly behind the bird for the whole party: RAYS wedges
+# fanned round BURST_AT (behind the shoulders), long enough to reach past the canvas
+# corners. Each is RAY_SPREAD degrees wide, so light and sky alternate evenly.
+RAYS = 12
+BURST_AT = (430.0, 400.0)
+RAY_LEN = 660
+RAY_SPREAD = 15.0
+RAY_COLOR = WHITE
+RAY_ALPHA = 0.55
 
 # `weekend`: a beach day. The bird stands where it always does, in a Hawaiian shirt
 # (cut by cut_parts.py), with a coconut drink on the ground in front of its beak. Source px.
@@ -167,6 +176,9 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "drink": ("root", DRINK_AT),
     # The party hat, seated on the crown, and the blowout: a mouthpiece held in the beak
     # and a chain of paper-tube segments that roll up and unroll.
+    # The celebration's ray burst: a hub that turns, and one bone per ray fanned round it.
+    "burst": ("root", BURST_AT),
+    **{f"ray{i + 1}": ("burst", BURST_AT) for i in range(RAYS)},
     "hat": ("head", HAT_AT),
     "blow": ("head", MOUTH),
     **{
@@ -185,6 +197,8 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     # The waiting sky, behind the whole bird.
     ("sun", "sun", None, ["sun"]),
     ("moon", "moon", None, ["moon"]),
+    # The celebration's rays, behind the whole bird too.
+    *[(f"ray{i + 1}", f"ray{i + 1}", None, ["ray"]) for i in range(RAYS)],
     ("shadow", "shadow", "shadow", ["shadow"]),
     ("tail", "tail", "tail", ["tail"]),
     ("leg-back", "leg-back", "leg-back", ["leg-back"]),
@@ -498,6 +512,12 @@ def make_party() -> None:
             # A small sun end: the tip of the tube unrolled, the heart of the coil rolled up.
             sk.ellipse(-BLOW_SEG, 0, r * 0.6, r * 0.6, SUN)
         sk.save(name)
+
+    # One ray: a wedge from the hub out along +x, its point on the bone.
+    half = RAY_LEN * math.tan(math.radians(RAY_SPREAD / 2))
+    sk = Sketch((0.0, -half, float(RAY_LEN), half))
+    sk.poly([(0, 0), (RAY_LEN, -half), (RAY_LEN, half)], RAY_COLOR)
+    sk.save("ray")
 
     cw, ch = CONFETTI_SIZE
     for color, name in CONFETTI_NAME.items():
@@ -1354,8 +1374,27 @@ def anim_celebrate() -> dict:
         }
     assert max(t0 for _, t0, _ in CONFETTI) + CONFETTI_FALL <= d, "confetti must be gone by the end"
 
+    # The rays burst out from behind the bird as the party starts, turn slowly the whole
+    # time and draw back in before it ends, so the stage is bare again for the next mood.
+    bones["burst"] = {
+        "rotate": keys1([(0, 0, "linear"), (d, -40)]),
+        "scale": keys2([(0, 0, 0, "out"), (0.4, 1, 1), (2.55, 1, 1, "in"), (2.9, 0, 0), (d, 0, 0)]),
+    }
+    for i in range(RAYS):
+        bones[f"ray{i + 1}"] = {"rotate": keys1([(0, 360 * i / RAYS)])}
+    a = f"{round(RAY_ALPHA * 255):02x}"
+    ray_alpha = [(0, "00"), (0.25, a), (2.6, a), (2.9, "00")]
+    rays = {
+        f"ray{i + 1}": {
+            "attachment": [{"time": 0, "name": "ray"}],
+            "rgba": [{"time": t, "color": f"ffffff{v}"} for t, v in ray_alpha],
+        }
+        for i in range(RAYS)
+    }
+
     return {
         "slots": {
+            **rays,
             "eye": {
                 "attachment": [
                     {"time": 0, "name": "eye"},
