@@ -24,7 +24,7 @@ function composeNote(picked: string[], extra: string): string {
 /**
  * Quick daily check-in for the work journal of each position held now: the LLM's suggested
  * pills (drafted from the latest notes) toggle into the note, a one-line field adds the rest.
- * The full journal lives on the Employment tab. Renders nothing without a current position.
+ * The full journal lives on the Journal tab. Renders nothing without a current position.
  * On weekends it starts collapsed to a resting magpie; a click opens the log as usual.
  */
 export default function WorkJournalWidget() {
@@ -160,7 +160,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
 
         <div className="quick-log-when">
           <WeekStrip start={role.date_start} logged={logged} selected={day} />
-          {done && dayToggle}
+          {done && day !== now && dayToggle}
         </div>
       </header>
 
@@ -221,7 +221,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
 }
 
 /** The last seven days, ending today: which have a log, and the day being logged. */
-function WeekStrip({ start, logged, selected }: { start: string; logged: Set<string>; selected: string }) {
+export function WeekStrip({ start, logged, selected }: { start: string; logged: Set<string>; selected: string }) {
   const end = today()
   const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6))
   return (
