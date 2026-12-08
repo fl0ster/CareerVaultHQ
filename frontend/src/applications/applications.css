@@ -99,8 +99,7 @@
   margin-bottom: 14px;
   border-bottom: 1px solid var(--border);
 
-  button,
-  a {
+  button {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -116,7 +115,6 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    text-decoration: none;
     cursor: pointer;
 
     &:hover,
@@ -127,10 +125,6 @@
   button[aria-selected='true'] {
     color: var(--accent);
     border-bottom-color: var(--accent);
-  }
-  /* The offer link is not a tab: pushed to the far right. */
-  a {
-    margin-left: auto;
   }
 }
 
