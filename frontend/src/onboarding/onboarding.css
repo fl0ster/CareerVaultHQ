@@ -9,14 +9,15 @@
 /* The panel is only the scene: no padding, the ink colour shows while the layers decode. */
 .wizard .auth-brand {
   padding: 0;
-  height: clamp(200px, 34vh, 300px);
+  /* Tall enough on a phone to show the whole magpie and what it is doing */
+  height: clamp(240px, 42vh, 380px);
 }
 
 /* Hidden until every layer has decoded, then fades in whole: no layer ever pops in alone. */
 .parallax {
   --px: 0;
   --py: 0;
-  --fit: 50% 58%;
+  --fit: 50% 67%;
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -42,7 +43,7 @@
   position: absolute;
   inset: 0;
   scale: 1.08;
-  translate: calc(var(--px) * var(--depth) * -14px) calc(var(--py) * var(--depth) * -10px);
+  translate: calc(var(--px) * var(--depth) * -12px) calc(var(--py) * var(--depth) * -9px);
   will-change: translate;
 }
 
@@ -409,6 +410,12 @@ div.parallax-layer img {
 }
 
 @media (min-width: 860px) {
+  /* The panel takes the art's own 9:16 shape at full height, so the scene shows whole
+     instead of cropped to a wider column; the form gets the rest. */
+  .wizard {
+    grid-template-columns: clamp(320px, calc(100dvh * 9 / 16), 42vw) 1fr;
+  }
+
   /* The scene holds the viewport while a long step scrolls beside it */
   .wizard .auth-brand {
     position: sticky;
@@ -420,6 +427,11 @@ div.parallax-layer img {
 
   .parallax {
     --fit: 50% 60%;
+  }
+
+  /* Just enough overscale to hide the edges as the layers drift */
+  .parallax-layer {
+    scale: 1.05;
   }
 
   /* Steps differ in height: top-aligned, the progress bar stays put between them */
