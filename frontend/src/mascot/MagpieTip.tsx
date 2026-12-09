@@ -1,28 +1,43 @@
 import markImage from './rig/magpie-mark.png'
 import { MARK_RATIO } from './rig/mark.ts'
 
-// The head mark sits bottom left; a lit sun bulb with an "i" glows over its crown.
-const VIEW_W = 40
-const VIEW_H = 32
-const HEAD_H = 19
+// A square scene sized to the round empty-state stage: the head mark sits low (its chin
+// falls off the stage) so a flat sun bulb fits straight above its crown.
+const VIEW = 28
+const C = VIEW / 2 + 1.5 // the scene leans right so the beak stays on the stage
+const HEAD_H = 18
+const HEAD_W = HEAD_H * MARK_RATIO
+const CROWN_X = 0.62 // the head disc's centre, as a share of the mark's width (the beak takes the rest)
 const INK = '#16161a' // the mark's own black
+const BULB = { cy: 6, r: 4.6 }
 
-/** Small static magpie for hints and "did you know" notes: the head mark with a lit "i" bulb. */
-export default function MagpieTip({ size = 20, className = '' }: { size?: number; className?: string }) {
+// Short glow rays fanning out around the bulb (degrees, 0 = right, clockwise).
+const RAYS = [-160, -125, -55, -20]
+  .map((deg) => {
+    const a = (deg * Math.PI) / 180
+    const p = (r: number) => `${(C + r * Math.cos(a)).toFixed(2)} ${(BULB.cy + r * Math.sin(a)).toFixed(2)}`
+    return `M${p(BULB.r + 1.4)} ${p(BULB.r + 3)}`
+  })
+  .join('')
+
+/** Small static magpie for hints and "did you know" notes: a lit bulb over the head. Fills a round stage. */
+export default function MagpieTip({ size = 28, className = '' }: { size?: number; className?: string }) {
   return (
     <svg
       className={`magpie magpie-tip ${className}`}
-      viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-      width={Math.round((size * VIEW_W) / VIEW_H)}
+      viewBox={`0 0 ${VIEW} ${VIEW}`}
+      width={size}
       height={size}
       aria-hidden="true"
     >
-      <image href={markImage} x={0} y={VIEW_H - HEAD_H} width={HEAD_H * MARK_RATIO} height={HEAD_H} />
-      <g stroke={INK} strokeWidth={2} strokeLinecap="round">
-        <circle cx={31} cy={9.6} r={7.2} fill="var(--sun)" />
-        <path d="M28.6 19.6H33.4M29.4 22.2H32.6" />
-        <path d="M31 5.9V6M31 9V13.2" strokeWidth={2.4} />
+      <image href={markImage} x={C - HEAD_W * CROWN_X} y={13} width={HEAD_W} height={HEAD_H} />
+      <path d={RAYS} stroke="var(--sun)" strokeWidth={1.3} strokeLinecap="round" />
+      <g fill="var(--sun)">
+        <circle cx={C} cy={BULB.cy} r={BULB.r} />
+        <path d={`M${C - 2.6} 9.4H${C + 2.6}L${C + 1.7} 10.8H${C - 1.7}Z`} />
       </g>
+      <circle cx={C - 1.6} cy={BULB.cy - 1.6} r={1.1} fill="#fff" />
+      <rect x={C - 1.8} y={10.5} width={3.6} height={2} rx={0.7} fill={INK} />
     </svg>
   )
 }

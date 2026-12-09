@@ -19,7 +19,7 @@ export default function EmptyState({ children, variant = 'page', className = '' 
     return (
       <p className={`empty-state inline ${variant} ${className}`}>
         <span className="empty-stage" aria-hidden="true">
-          {variant === 'tip' ? <MagpieTip size={20} /> : <Magpie head size={20} />}
+          {variant === 'tip' ? <MagpieTip /> : <Magpie head size={20} />}
         </span>
         <span>{children}</span>
       </p>
