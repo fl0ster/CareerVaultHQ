@@ -2,6 +2,7 @@ import json
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from careervault_job_repository import api, safe_fetch
@@ -38,6 +39,13 @@ def test_token_is_required_when_set(client, settings, monkeypatch):
     assert client.get("/v1/meta", headers={"Authorization": "Bearer nope"}).status_code == 401
     assert client.get("/v1/meta", headers={"Authorization": "Bearer s3cret"}).status_code == 200
     assert client.get("/healthz").status_code == 200
+
+
+def test_api_docs_are_hidden_when_a_token_is_set(client, settings):
+    assert client.get("/v1/docs").status_code == 200 and client.get("/v1/openapi.json").status_code == 200
+    with TestClient(api.create_app(settings.model_copy(update={"token": "s3cret"}))) as protected:
+        assert protected.get("/v1/docs").status_code == 404
+        assert protected.get("/v1/openapi.json").status_code == 404
 
 
 def test_postings_feed(client, scraped):

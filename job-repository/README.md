@@ -47,7 +47,7 @@ Mount `/data` for the database and `/sources` for drop-in sources.
 | `OPENROUTER_API_KEY` | *(empty)* | Enables enrichment (`JOB_REPOSITORY_OPENROUTER_API_KEY` also works) |
 | `OPENROUTER_CHAT_MODEL` / `OPENROUTER_DECISION_MODEL` | `openai/gpt-4o-mini` / `typesafe/jev-1.14` | |
 
-## API (`/v1`, contract snapshot in `openapi.json`, docs at `/v1/docs`)
+## API (`/v1`, contract snapshot in `openapi.json`, docs at `/v1/docs` while `JOB_REPOSITORY_TOKEN` is unset)
 
 Clients (`JOB_REPOSITORY_TOKEN`):
 

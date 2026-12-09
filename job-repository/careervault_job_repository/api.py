@@ -253,8 +253,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="CareerVaultHQ job repository",
         version=__version__,
         lifespan=lifespan,
-        docs_url="/v1/docs",
-        openapi_url="/v1/openapi.json",
+        # A token-protected (remote) repository does not show its API to anonymous callers.
+        docs_url=None if settings.token else "/v1/docs",
+        openapi_url=None if settings.token else "/v1/openapi.json",
     )
 
     @app.get("/healthz", include_in_schema=False)
