@@ -29,7 +29,7 @@ export default function WizardFrame({
         <ParallaxScene step={step === 'sign-in' ? SIGN_IN_SCENE : stepIndex(step)} />
         <p className="wizard-brand">
           <img src={logo} alt="" />
-          PICAjob.app
+          PICA
         </p>
       </aside>
 
