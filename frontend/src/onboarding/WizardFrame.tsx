@@ -32,14 +32,18 @@ export default function WizardFrame({ step, children }: { step: StepId; children
   )
 }
 
+/** Where the bar starts, in percent: opening the wizard already counts as progress. */
+const HEAD_START = 20
+
 /** Shown last: a new frame (creating the account swaps it) fills on from here, not from 0. */
 let shownPercent = 0
 
 /**
- * How far through setup, as one sun bar and a percentage: the steps before this one are done.
+ * How far through setup, as one sun bar and a percentage: a head start, then the steps before
+ * this one are done (20, 40, 60, 80%).
  */
 function WizardProgress({ step }: { step: StepId }) {
-  const target = Math.round((stepIndex(step) / STEPS.length) * 100)
+  const target = Math.round(HEAD_START + (stepIndex(step) / STEPS.length) * (100 - HEAD_START))
   const [percent, setPercent] = useState(shownPercent)
 
   useEffect(() => {
