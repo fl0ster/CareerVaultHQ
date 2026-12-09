@@ -1,54 +1,36 @@
-"""The ``/v1`` HTTP API: the feed (postings), the source list, run now,
-extract-from-URL and enrichment. Auth: ``Authorization: Bearer $SCRAPER_TOKEN`` when the
-token is set (always set it for a managed service); open otherwise (bundled mode)."""
+"""The scraper's own HTTP surface: its config page (``/``) and ``/v1/admin`` (sources on or
+off, intervals, run now, recent runs). Auth: ``Authorization: Bearer $SCRAPER_ADMIN_TOKEN``
+when set; open otherwise (bundled on a LAN). Clients read jobs from the job repository."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import secrets
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
-from careervault_jobparse.text.company import COMPANY_KEY_VERSION
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from careervault_scraper import __version__, enrich, extract, safe_fetch
+from careervault_scraper import __version__
 from careervault_scraper.catalog import sync_sources
-from careervault_scraper.companies import company_for
 from careervault_scraper.config import Settings, get_settings
 from careervault_scraper.db import init_db, session_factory
-from careervault_scraper.feed import postings_page, pruned_through
-from careervault_scraper.llm import LlmError, LlmNotConfigured, OpenRouterClient
 from careervault_scraper.scheduler import Scheduler
-from careervault_scraper.store import Company, Posting, Run, Source, aware
+from careervault_scraper.store import Run, Source, aware
 
 log = logging.getLogger(__name__)
 
 ADMIN_PAGE = Path(__file__).with_name("static") / "admin.html"
-
-# --- contract models ----------------------------------------------------------------------
-
-
-class Capabilities(BaseModel):
-    run_now: bool
-    extract: bool = True
-    enrich: bool
-
-
-class Meta(BaseModel):
-    version: str
-    retention_days: int
-    company_key_version: int
-    """Version of the company id function; clients sharing it agree on company ids."""
-    capabilities: Capabilities
+MIN_INTERVAL_SECONDS = 15 * 60
 
 
 class SourceOut(BaseModel):
@@ -67,97 +49,8 @@ class SourceOut(BaseModel):
     interval_seconds: int
     """Effective time between scrapes (the source's own, else the default)."""
     enabled: bool = True
-    """Scheduled scrapes on (config page); a disabled source's postings stay in the feed."""
     interval_override_seconds: int | None = None
     """The source's own interval (``None``: ``SCRAPER_INTERVAL_SECONDS`` applies)."""
-
-
-class CompanyRef(BaseModel):
-    id: str
-    """``careervault_jobparse.text.company.company_key`` of the name: the same in every
-    scraper and in the app (see ``Meta.company_key_version``)."""
-    name: str
-
-
-class Enrichment(BaseModel):
-    technologies: list[dict[str, str]]
-    """``[{"name": "React", "key": "react"}, ...]``, deduplicated by key."""
-    interview_steps: list[dict[str, Any]]
-    """``[{"number": 1, "title": "HR call", "duration_minutes": 30}, ...]``."""
-
-
-class PostingOut(BaseModel):
-    id: int
-    """Feed cursor: pass the last one seen as ``after``."""
-    source: str
-    link: str
-    title: str | None
-    company: CompanyRef | None
-    company_raw: str | None
-    description: str | None
-    salary: dict[str, Any] | None
-    work_mode: str | None
-    first_seen_at: datetime
-    last_seen_at: datetime
-    enrichment: Enrichment | None
-    html: str | None = None
-    """Only with ``include_html=1``."""
-
-
-class PostingPageOut(BaseModel):
-    items: list[PostingOut]
-    next_cursor: int
-    truncated: bool
-    """The cursor is older than postings already pruned (client away past retention)."""
-
-
-class ExtractIn(BaseModel):
-    url: str = Field(min_length=1, max_length=2048)
-
-
-class ExtractOut(BaseModel):
-    title: str
-    company: CompanyRef | None
-    company_raw: str
-    description: str
-    salary: dict[str, Any] | None
-    work_mode: str | None
-    source: str | None
-
-
-# --- dependencies -------------------------------------------------------------------------
-
-
-def get_session() -> Iterator[Session]:
-    with session_factory()() as session:
-        yield session
-
-
-def _check_bearer(expected: str, authorization: str | None) -> None:
-    if not expected:
-        return
-    scheme, _, token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not secrets.compare_digest(token.encode(), expected.encode()):
-        raise HTTPException(401, "invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
-
-
-def require_token(
-    settings: Annotated[Settings, Depends(get_settings)],
-    authorization: Annotated[str | None, Header()] = None,
-) -> None:
-    """Feed clients: ``SCRAPER_TOKEN`` (open when unset)."""
-    _check_bearer(settings.token, authorization)
-
-
-def require_admin(
-    settings: Annotated[Settings, Depends(get_settings)],
-    authorization: Annotated[str | None, Header()] = None,
-) -> None:
-    """The config page: ``SCRAPER_ADMIN_TOKEN``, else ``SCRAPER_TOKEN`` (open when both unset)."""
-    _check_bearer(settings.admin_token or settings.token, authorization)
-
-
-MIN_INTERVAL_SECONDS = 15 * 60
 
 
 class SourceUpdate(BaseModel):
@@ -183,23 +76,36 @@ class ConfigOut(BaseModel):
     """Effective settings (secrets only as "set or not")."""
 
     version: str
-    company_key_version: int
     db: str
+    repository_url: str
+    ingest_token_set: bool
     extra_sources_dir: str | None
     scheduler_enabled: bool
     tick_seconds: int
     interval_seconds: int
     jitter_ratio: float
-    retention_days: int
-    allow_run_now: bool
-    token_set: bool
     admin_token_set: bool
-    enrichment_enabled: bool
-    chat_model: str
-    decision_model: str
-    postings: int
-    companies: int
-    pruned_through: int
+
+
+def get_session() -> Iterator[Session]:
+    with session_factory()() as session:
+        yield session
+
+
+def require_admin(
+    settings: Annotated[Settings, Depends(get_settings)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """``SCRAPER_ADMIN_TOKEN`` (open when unset)."""
+    if not settings.admin_token:
+        return
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not secrets.compare_digest(token.encode(), settings.admin_token.encode()):
+        raise HTTPException(401, "invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 def _source_out(row: Source, settings: Settings) -> SourceOut:
@@ -221,39 +127,6 @@ def _source_out(row: Source, settings: Settings) -> SourceOut:
     )
 
 
-def get_llm(session: Annotated[Session, Depends(get_session)], settings: Annotated[Settings, Depends(get_settings)]):
-    return OpenRouterClient(session, settings)
-
-
-SessionDep = Annotated[Session, Depends(get_session)]
-SettingsDep = Annotated[Settings, Depends(get_settings)]
-
-
-def _company_out(company: Company | None) -> CompanyRef | None:
-    return CompanyRef(id=company.key, name=company.name) if company is not None else None
-
-
-def _posting_out(posting: Posting, include_html: bool) -> PostingOut:
-    return PostingOut(
-        id=posting.id,
-        source=posting.source_key,
-        link=posting.link,
-        title=posting.title,
-        company=_company_out(posting.company),
-        company_raw=posting.company_raw,
-        description=posting.description,
-        salary=posting.salary,
-        work_mode=posting.work_mode,
-        first_seen_at=aware(posting.first_seen_at),
-        last_seen_at=aware(posting.last_seen_at),
-        enrichment=Enrichment(**posting.enrichment) if posting.enrichment else None,
-        html=posting.html if include_html else None,
-    )
-
-
-# --- app ----------------------------------------------------------------------------------
-
-
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -271,44 +144,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 with suppress(asyncio.CancelledError):
                     await task
 
-    app = FastAPI(
-        title="CareerVaultHQ scraper",
-        version=__version__,
-        lifespan=lifespan,
-        docs_url="/v1/docs",
-        openapi_url="/v1/openapi.json",
-    )
+    app = FastAPI(title="CareerVaultHQ scraper", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
-
-    v1 = Depends(require_token)
-
-    @app.get("/v1/meta", response_model=Meta, dependencies=[v1])
-    def meta(settings: SettingsDep) -> Meta:
-        return Meta(
-            version=__version__,
-            retention_days=settings.retention_days,
-            company_key_version=COMPANY_KEY_VERSION,
-            capabilities=Capabilities(run_now=settings.allow_run_now, enrich=bool(settings.openrouter_api_key)),
-        )
-
-    @app.get("/v1/sources", response_model=list[SourceOut], dependencies=[v1])
-    def sources(session: SessionDep, settings: SettingsDep) -> list[SourceOut]:
-        return [_source_out(row, settings) for row in sync_sources(session)]
-
-    @app.post("/v1/sources/{key}/run", status_code=202, dependencies=[v1])
-    def run_now(key: str, request: Request, session: SessionDep, settings: SettingsDep) -> dict[str, str]:
-        if not settings.allow_run_now:
-            raise HTTPException(403, "run now is disabled on this service")
-        row = session.get(Source, key)
-        if row is None or row.module_error is not None:
-            raise HTTPException(404, f"source {key!r} is not available")
-        request.app.state.scheduler.request_run(key)
-        return {"status": "queued", "source": key}
-
-    # --- config page (operator) -----------------------------------------------------------
 
     admin = Depends(require_admin)
 
@@ -319,26 +159,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return HTMLResponse(ADMIN_PAGE.read_text(encoding="utf-8"))
 
     @app.get("/v1/admin/config", response_model=ConfigOut, dependencies=[admin])
-    def admin_config(session: SessionDep, settings: SettingsDep) -> ConfigOut:
+    def admin_config(settings: SettingsDep) -> ConfigOut:
         return ConfigOut(
             version=__version__,
-            company_key_version=COMPANY_KEY_VERSION,
             db=settings.db,
-            extra_sources_dir=str(settings.extra_sources_dir) if settings.extra_sources_dir else None,
+            repository_url=settings.repository_url,
+            ingest_token_set=bool(settings.effective_ingest_token()),
+            extra_sources_dir=os.environ.get("JOB_SOURCES_DIR", "/sources"),
             scheduler_enabled=settings.scheduler_enabled,
             tick_seconds=settings.tick_seconds,
             interval_seconds=settings.interval_seconds,
             jitter_ratio=settings.jitter_ratio,
-            retention_days=settings.retention_days,
-            allow_run_now=settings.allow_run_now,
-            token_set=bool(settings.token),
             admin_token_set=bool(settings.admin_token),
-            enrichment_enabled=bool(settings.openrouter_api_key),
-            chat_model=settings.openrouter_chat_model,
-            decision_model=settings.openrouter_decision_model,
-            postings=session.scalar(select(func.count()).select_from(Posting)) or 0,
-            companies=session.scalar(select(func.count()).select_from(Company)) or 0,
-            pruned_through=pruned_through(session),
         )
 
     @app.get("/v1/admin/sources", response_model=list[SourceOut], dependencies=[admin])
@@ -348,7 +180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.patch("/v1/admin/sources/{key}", response_model=SourceOut, dependencies=[admin])
     def admin_update_source(key: str, body: SourceUpdate, session: SessionDep, settings: SettingsDep) -> SourceOut:
         """Turn scheduled scrapes of a source on/off and set its interval (``null`` = default).
-        The scheduler re-plans the source from its last run."""
+        The scheduler re-plans the source from its last run (and reports it to the repository)."""
         row = session.get(Source, key)
         if row is None:
             raise HTTPException(404, f"unknown source {key!r}")
@@ -363,7 +195,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/admin/sources/{key}/run", status_code=202, dependencies=[admin])
     def admin_run(key: str, request: Request, session: SessionDep) -> dict[str, str]:
-        """Scrape now (even a disabled source, and even when clients may not)."""
+        """Scrape now (even a disabled source)."""
         row = session.get(Source, key)
         if row is None or row.module_error is not None:
             raise HTTPException(404, f"source {key!r} is not available")
@@ -388,59 +220,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             for r in runs
         ]
-
-    # --- feed -------------------------------------------------------------------------------
-
-    @app.get("/v1/postings", response_model=PostingPageOut, dependencies=[v1])
-    def postings(
-        session: SessionDep,
-        after: Annotated[int, Query(ge=0)] = 0,
-        limit: Annotated[int, Query(ge=1, le=500)] = 200,
-        source: Annotated[list[str] | None, Query()] = None,
-        include_html: bool = False,
-    ) -> PostingPageOut:
-        page = postings_page(session, after=after, limit=limit, sources=source)
-        return PostingPageOut(
-            items=[_posting_out(p, include_html) for p in page.items],
-            next_cursor=page.next_cursor,
-            truncated=page.truncated,
-        )
-
-    @app.post("/v1/postings/{posting_id}/enrich", response_model=Enrichment, dependencies=[v1])
-    def enrich_posting(
-        posting_id: int, session: SessionDep, llm: Annotated[OpenRouterClient, Depends(get_llm)]
-    ) -> Enrichment:
-        posting = session.get(Posting, posting_id)
-        if posting is None or posting.parse_error is not None:
-            raise HTTPException(404, "posting not found")
-        if posting.enrichment is None and not llm.configured:
-            raise HTTPException(503, "enrichment is not configured (OPENROUTER_API_KEY)")
-        try:
-            return Enrichment(**enrich.enrich_posting(session, posting, llm))
-        except LlmNotConfigured as exc:
-            raise HTTPException(503, str(exc)) from exc
-        except LlmError as exc:
-            raise HTTPException(502, str(exc)) from exc
-
-    @app.post("/v1/extract", response_model=ExtractOut, dependencies=[v1])
-    def extract_url(body: ExtractIn, session: SessionDep) -> ExtractOut:
-        try:
-            job = extract.extract_job(body.url, safe_fetch.fetch_public_html)
-        except safe_fetch.UnsafeURLError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        except Exception as exc:  # noqa: BLE001 - any fetch failure is the upstream's fault
-            raise HTTPException(502, f"could not fetch the page: {exc}") from exc
-        company = company_for(session, job.company)
-        session.commit()
-        return ExtractOut(
-            title=job.title,
-            company=_company_out(company),
-            company_raw=job.company,
-            description=job.description,
-            salary=job.salary,
-            work_mode=job.work_mode,
-            source=job.source,
-        )
 
     return app
 

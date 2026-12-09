@@ -14,19 +14,21 @@ cp .env.example .env
 
 User-independent parsing (salary, work mode, company-name normalisation, technology keys
 and the LLM extractions of technologies and interview steps) lives in the shared
-`packages/jobparse` (`careervault_jobparse`), which the scraper service will use as well. It
+`packages/jobparse` (`careervault_jobparse`), which the job repository uses as well. It
 has its own tests: `cd packages/jobparse && pytest`.
 
-## Job feed (scraper service)
+## Job feed (job repository)
 
-Scraping happens in a separate service, `scraper/` (see its README). The app never scrapes;
-it pulls parsed postings from the scraper's feed (`SCRAPER_URL`, default the bundled
-`http://scraper:8100`) every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source. To switch
-to a managed scraper, set `SCRAPER_URL` and `SCRAPER_TOKEN` (step by step: "Switching to a
-managed scraper" in the root README). On the next sync the app notices
-the new origin and resets its cursors. Company ids need nothing: every scraper derives
-them from the name with the same `company_key`. For local development, run
-the scraper next to the API: `cd scraper && python -m careervault_scraper`.
+Jobs come from a separate service, the job repository (`job-repository/`, see its README),
+which the scraper (`scraper/`) fills. The app never scrapes; it pulls parsed postings from
+the repository's feed (`JOB_REPOSITORY_URL`, default the bundled `http://job-repository:8100`)
+every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source. To use a remote repository, set
+`JOB_REPOSITORY_URL` and `JOB_REPOSITORY_TOKEN` (step by step: "Switching to a remote job
+repository" in the root README; the old `SCRAPER_URL` / `SCRAPER_TOKEN` names still work).
+On the next sync the app notices the new origin and resets its cursors. Company ids need
+nothing: they derive from the name with the same `company_key` everywhere. For local
+development, run the repository next to the API: `cd job-repository && python -m
+careervault_job_repository`.
 
 ## Development
 

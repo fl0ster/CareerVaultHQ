@@ -1,4 +1,4 @@
-"""The app's own copy of the scraper's ``/v1`` contract (``scraper/openapi.json``). Unknown
+"""The app's own copy of the job repository's ``/v1`` contract (``job-repository/openapi.json``). Unknown
 fields are ignored, so the scraper can add fields without breaking older apps."""
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ class _Model(BaseModel):
 
 
 class Capabilities(_Model):
-    run_now: bool = False
     extract: bool = False
     enrich: bool = False
 

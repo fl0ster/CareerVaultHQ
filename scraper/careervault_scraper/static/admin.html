@@ -58,7 +58,7 @@
 <body>
 <div id="login" hidden>
   <h1>Scraper config</h1>
-  <p class="muted">This service needs its admin token (<code>SCRAPER_ADMIN_TOKEN</code>, or <code>SCRAPER_TOKEN</code> when no admin token is set).</p>
+  <p class="muted">This service needs its admin token (<code>SCRAPER_ADMIN_TOKEN</code>).</p>
   <form id="login-form">
     <input id="token" type="password" placeholder="Admin token" autocomplete="current-password" required>
     <button type="submit">Open</button>
@@ -190,17 +190,14 @@ function runRow(r) {
 function configRows(c) {
   const yes = (v) => el('span', { class: `badge ${v ? 'yes' : 'no'}` }, v ? 'yes' : 'no')
   const rows = [
-    ['Version', `${c.version} (company key v${c.company_key_version})`],
+    ['Version', c.version],
     ['Database', el('code', {}, c.db)],
+    ['Job repository', el('code', {}, c.repository_url)],
+    ['Ingest token set', yes(c.ingest_token_set)],
     ['Extra sources folder', c.extra_sources_dir ? el('code', {}, c.extra_sources_dir) : '—'],
     ['Scheduler', c.scheduler_enabled ? `on, checks every ${c.tick_seconds} s` : 'off'],
     ['Default interval', `${hours(c.interval_seconds)} h, plus up to ${Math.round(c.jitter_ratio * 100)}% jitter`],
-    ['Retention', `${c.retention_days} days since a posting was last listed`],
-    ['Feed', `${c.postings} postings, ${c.companies} companies${c.pruned_through ? `, pruned through #${c.pruned_through}` : ''}`],
-    ['Clients may run now', yes(c.allow_run_now)],
-    ['Feed token set', yes(c.token_set)],
     ['Admin token set', yes(c.admin_token_set)],
-    ['Enrichment (OpenRouter)', c.enrichment_enabled ? `${c.chat_model} · ${c.decision_model}` : yes(false)],
   ]
   return rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])
 }

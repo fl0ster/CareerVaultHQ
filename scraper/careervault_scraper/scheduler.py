@@ -1,7 +1,8 @@
 """The scrape loop: runs inside the API process as an asyncio task (no Redis, no worker).
 
 Every ``tick_seconds`` it syncs the source rows, runs every source whose ``next_scrape_at``
-has come (one at a time, in a thread) and prunes old postings. A source without a plan is
+has come (one at a time, in a thread) and reports every source it planned or ran (all of
+them on the first pass) to the job repository. A source without a plan is
 planned one interval after its last run (at once if it never ran), plus a random delay of
 up to ``jitter_ratio`` of the interval so sources do not all fire together. "Run now"
 queues the source for the next pass (enabled or not) and wakes the loop. Disabled sources are
@@ -19,9 +20,9 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from careervault_scraper.catalog import runnable_sources, sync_sources
+from careervault_scraper import repository
+from careervault_scraper.catalog import list_sources, runnable_sources, sync_sources
 from careervault_scraper.config import Settings, get_settings
-from careervault_scraper.feed import prune
 from careervault_scraper.pipeline import run_source
 from careervault_scraper.store import Source, aware
 
@@ -43,6 +44,7 @@ class Scheduler:
         """Sources to run on the next pass regardless of their plan ("run now")."""
         self._forced_lock = threading.Lock()
         self._wake: asyncio.Event | None = None
+        self._reported_all = False
 
     def interval_for(self, row: Source) -> timedelta:
         """The source's own interval (config page), else ``SCRAPER_INTERVAL_SECONDS``."""
@@ -99,9 +101,13 @@ class Scheduler:
                     row.next_scrape_at = datetime.now(UTC) + interval + self._jitter(interval)
                     actions[row.key] = "ran"
                 session.commit()
-            pruned = prune(session, self.settings.retention_days)
-            if pruned:
-                log.info("Pruned %d postings older than %d days", pruned, self.settings.retention_days)
+                if actions[row.key] != "waiting":
+                    repository.get_client().try_report(row)
+            if not self._reported_all:
+                for row in list_sources(session):
+                    if row.key not in actions or actions[row.key] == "waiting":
+                        repository.get_client().try_report(row)
+                self._reported_all = True
         return actions
 
     def request_run(self, key: str) -> None:

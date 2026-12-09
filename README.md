@@ -8,20 +8,22 @@ cp .env.example .env          # set OPENROUTER_API_KEY; COMPOSE_PROFILES=scraper
 docker compose up -d          # app on :8000
 ```
 
-The stack: the app (API and UI), its RQ worker and scheduler, Redis, and the **job scraper**.
-The scraper (`scraper/`) scrapes the job boards and publishes the parsed postings as a feed.
-The app pulls that feed every 15 minutes and only does the work that depends on you:
-scoring, decisions, applications and CVs. Images are published by CI for `amd64`, `arm64`
-and `arm/v7` (Raspberry Pi 2):
+The stack: the app (API and UI), its RQ worker and scheduler, Redis, the **job repository**
+and the **scraper**. The scraper (`scraper/`) scrapes the job boards and pushes the raw pages
+to the job repository (`job-repository/`), with a secret only it holds. The repository parses
+and catalogues them and publishes them as a feed. The app pulls that feed every 15 minutes
+and only does the work that depends on you: scoring, decisions, applications and CVs. Images
+are published by CI for `amd64`, `arm64` and `arm/v7` (Raspberry Pi 2):
 
 - `ghcr.io/fl0ster/careervaulthq`
+- `ghcr.io/fl0ster/careervaulthq-job-repository`
 - `ghcr.io/fl0ster/careervaulthq-scraper`
 
 ### Compose profiles (`COMPOSE_PROFILES` in `.env`)
 
 | Profile | Services | Default |
 |---|---|---|
-| `scraper` | the bundled job scraper (own volume, `./sources` for drop-in sources) | on |
+| `scraper` | the bundled job repository and scraper (own volumes, `./sources` for drop-in sources) | on |
 | `tools` | `sqlite-web` (:8080) and `redis-commander` (:8081) for debugging | off, to save memory on the Pi |
 
 For one-off debugging, run `docker compose --profile tools up -d`, then `docker compose --profile tools down`.
@@ -45,48 +47,55 @@ docker compose exec careervaulthq python -m app.services.auth reset-password <us
 
 Drop a `<key>.py` source module into `./sources`. It shows up on the scraper's config page
 (`http://<pi>:8100/`), where sources are turned on or off, given their own interval and run on
-demand. The module contract is in
-`scraper/careervault_scraper/sources/__init__.py`. Its postings reach the Jobs page with the
-next sync.
+demand. The scraper uses its fetch hooks and the job repository its parse hooks, so both mount
+the folder. The module contract is in
+`packages/jobsources/careervault_jobsources/sources/__init__.py`. Its postings reach the Jobs
+page with the next sync.
 
-### Switching to a managed scraper
+### Switching to a remote job repository
 
-The app talks to the scraper only over HTTP (`/v1`), so the bundled scraper and a managed
-one are interchangeable:
+The app talks to the job repository only over HTTP (`/v1`), so the bundled one and a remote
+one are interchangeable. Running one on AWS for about $5/month: `deploy/aws/job-repository/README.md`.
 
-1. In `.env`, set the service and its token:
+1. In `.env`, set the repository and its read token:
    ```sh
-   SCRAPER_URL=https://scraper.example.com
-   SCRAPER_TOKEN=<token from the service>
+   JOB_REPOSITORY_URL=https://jobs.example.com
+   JOB_REPOSITORY_TOKEN=<read token of the repository>
    ```
+   (`SCRAPER_URL` and `SCRAPER_TOKEN`, from before the repository was split out, still work.)
 2. Remove `scraper` from `COMPOSE_PROFILES` (for example, leave it empty), then run
    `docker compose up -d --remove-orphans`.
 3. Press **Sync** on the Jobs page. A notice appears there only if something is wrong, for
-   example an unreachable scraper or a rejected token.
+   example an unreachable repository or a rejected token.
 
 On its next sync the app notices the new origin and reads the new feed from the start. Jobs it
 already has are skipped. Company IDs are derived from the name (`company_key`), so companies,
-tags and notes carry over unchanged. Only public job postings come from the managed service;
+tags and notes carry over unchanged. Only public job postings come from the repository;
 nothing about you is sent to it.
 
-To switch back, clear `SCRAPER_URL` and `SCRAPER_TOKEN`, add `scraper` to `COMPOSE_PROFILES`
-again, and run `docker compose up -d`.
+To switch back, clear `JOB_REPOSITORY_URL` and `JOB_REPOSITORY_TOKEN`, add `scraper` to
+`COMPOSE_PROFILES` again, and run `docker compose up -d`.
 
-### Running your own managed scraper
+### Running your own job repository
 
-The scraper image is the managed service. Run it anywhere with a token and give each app
-install the URL and token:
+Run the repository image anywhere with two secrets: a read token for the apps and an ingest
+token for the one scraper that fills it. Then run that scraper anywhere, pointed at it:
 
 ```sh
-docker run -d -p 8100:8100 -v scraper-data:/data \
-  -e SCRAPER_TOKEN=<long random secret> -e SCRAPER_ADMIN_TOKEN=<another secret> \
+docker run -d -p 8100:8100 -v job-repository-data:/data \
+  -e JOB_REPOSITORY_TOKEN=<read secret> -e JOB_REPOSITORY_INGEST_TOKEN=<ingest secret> \
   -e OPENROUTER_API_KEY=<key for enrichment> \
+  ghcr.io/fl0ster/careervaulthq-job-repository:main
+
+docker run -d -p 8101:8100 -v scraper-state:/data \
+  -e SCRAPER_REPOSITORY_URL=https://<repository> -e SCRAPER_INGEST_TOKEN=<ingest secret> \
+  -e SCRAPER_ADMIN_TOKEN=<secret for its config page> \
   ghcr.io/fl0ster/careervaulthq-scraper:main
 ```
 
-Always set `SCRAPER_TOKEN` when the service is reachable from outside, and put it behind
-HTTPS. Set a separate `SCRAPER_ADMIN_TOKEN` for its config page (`/`), because clients share
-`SCRAPER_TOKEN`. See `scraper/README.md` for all the settings.
+Put the repository behind HTTPS when it is reachable from outside. The Terraform in
+`deploy/aws/job-repository` does all of this on AWS, Caddy included. See
+`job-repository/README.md` and `scraper/README.md` for all the settings.
 
 ### Updating
 
@@ -161,6 +170,9 @@ docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
 ## Development
 
 - Backend: `backend/README.md`
+- Job repository: `job-repository/README.md`
 - Scraper: `scraper/README.md`
 - Shared parsing package: `packages/jobparse/README.md`
+- Shared source modules: `packages/jobsources/README.md`
+- AWS deployment of the job repository: `deploy/aws/job-repository/README.md`
 - Frontend: `frontend/` (`npm run dev`)

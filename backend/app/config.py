@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -134,11 +134,15 @@ class Settings(BaseSettings):
     # ... deleting unprotected jobs / parse results older than this many days.
     cleanup_max_age_days: int = 45
 
-    # --- Job feed (the scraper service, app.integrations.scraper / app.tasks.ingest) ---
-    # Base URL of the scraper's API: the bundled container by default, or a managed service.
-    scraper_url: str = "http://scraper:8100"
-    # Bearer token for the scraper (required by a managed service; empty for the bundled one).
-    scraper_token: str = ""
+    # --- Job feed (the job repository, app.integrations.scraper / app.tasks.ingest) ---
+    # Base URL of the job repository's API (JOB_REPOSITORY_URL; SCRAPER_URL from before the
+    # split still works): the bundled container by default, or a remote one (e.g. on AWS).
+    scraper_url: str = Field(
+        "http://job-repository:8100", validation_alias=AliasChoices("JOB_REPOSITORY_URL", "SCRAPER_URL")
+    )
+    # Its read token (JOB_REPOSITORY_TOKEN or SCRAPER_TOKEN): required by a remote repository,
+    # empty for the bundled one.
+    scraper_token: str = Field("", validation_alias=AliasChoices("JOB_REPOSITORY_TOKEN", "SCRAPER_TOKEN"))
     # Timeout of one scraper request (seconds).
     scraper_timeout: float = 30.0
     # How often the scheduler enqueues a feed sync (``ingest_postings``), in seconds.
