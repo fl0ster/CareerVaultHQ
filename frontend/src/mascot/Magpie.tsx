@@ -9,7 +9,7 @@ import './mascot.css'
 
 /**
  * Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the weekend work log and
- * page empty states, and `hungry` (pecking an empty plate) for when the LLM credits have run out.
+ * page empty states, and `hungry` (pecking the bare ground, tummy rumbling) for when the LLM credits have run out.
  */
 export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend' | 'hungry'
 
