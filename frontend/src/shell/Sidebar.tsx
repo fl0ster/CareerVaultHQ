@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ChevronDown, Coffee, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { ChevronDown, Coffee, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import Magpie from '../mascot/Magpie.tsx'
 import ProfileCard from './ProfileCard.tsx'
+import ThemeSwitch from './ThemeSwitch.tsx'
 import { openSupport, useSupport } from '../support/store.ts'
 import {
   DASHBOARD_PAGE,
@@ -46,12 +47,6 @@ type Props = {
 }
 
 type GroupId = NavGroup['id']
-
-const THEME_OPTIONS = [
-  { id: 'light', label: 'Light', icon: Sun },
-  { id: 'system', label: 'Match system', icon: Monitor },
-  { id: 'dark', label: 'Dark', icon: Moon },
-] as const
 
 function PageLink({
   item,
@@ -238,25 +233,7 @@ export default function Sidebar({
       </nav>
 
       <div className="sidebar-foot">
-        <div className="theme-switch" role="radiogroup" aria-label="Colour theme">
-          {THEME_OPTIONS.map((o) => {
-            const Icon = o.icon
-            return (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={theme === o.id}
-                className={theme === o.id ? 'active' : undefined}
-                title={o.label}
-                aria-label={o.label}
-                onClick={() => onThemeChange(o.id)}
-              >
-                <Icon size={15} strokeWidth={1.9} />
-              </button>
-            )
-          })}
-        </div>
+        <ThemeSwitch theme={theme} onChange={onThemeChange} />
         <button
           type="button"
           className="icon-button collapse-toggle"

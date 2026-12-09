@@ -4,33 +4,56 @@
  * Flat by rule: depth only from tone steps, no shadows.
  */
 
-/* ---------------- Brand panel: the step's scene ---------------- */
+/* ---------------- Brand panel: the parallax scene ---------------- */
 
-/* The scenes are stacked on the disc; the step on screen fades in. */
-.wizard-stage {
+/* The panel is only the scene: no padding, the ink colour shows while the layers decode. */
+.wizard .auth-brand {
+  padding: 0;
+  /* Tall enough on a phone to show the whole magpie and what it is doing */
+  height: clamp(240px, 42vh, 380px);
+}
+
+/* Hidden until every layer has decoded, then fades in whole: no layer ever pops in alone. */
+.parallax {
+  --px: 0;
+  --py: 0;
+  --fit: 50% 67%;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--t-slow) var(--ease-out);
+
+  &.ready {
+    opacity: 1;
+  }
+
   img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    opacity: 0;
-    transition: opacity var(--t-slow) var(--ease-out);
-
-    &.on {
-      opacity: 1;
-    }
+    object-fit: cover;
+    object-position: var(--fit);
   }
 }
 
-.wizard .auth-brand-copy {
-  animation: auth-rise var(--t-slow) var(--ease-out) both;
+/* Every layer is the same size, cropped the same way, so they stay registered; the overscale
+   keeps the edges out of sight as they drift, the nearer ones further. */
+.parallax-layer {
+  position: absolute;
+  inset: 0;
+  scale: 1.08;
+  translate: calc(var(--px) * var(--depth) * -12px) calc(var(--py) * var(--depth) * -9px);
+  will-change: translate;
+}
 
-  p {
-    display: none;
-    margin: 16px 0 0;
-    font-size: 16px;
-    line-height: 1.5;
-    text-wrap: pretty;
+/* The step's scenes are stacked; the one on screen fades in. */
+div.parallax-layer img {
+  opacity: 0;
+  transition: opacity var(--t-slow) var(--ease-out);
+
+  &.on {
+    opacity: 1;
   }
 }
 
@@ -50,71 +73,73 @@
 .wizard-progress {
   display: grid;
   gap: 10px;
+}
 
-  ol {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
+/* The form side is at least a screen tall: the switch sits in its bottom left corner, or after
+   the step when that runs longer. */
+.wizard .auth-panel {
+  grid-template-rows: 1fr auto;
+}
 
-  li {
-    display: grid;
-    gap: 7px;
-  }
+.wizard-theme {
+  justify-self: start;
+  align-self: end;
+  margin: 32px 0 -20px;
 }
 
 .wizard-progress-count {
   margin: 0;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 550;
   color: var(--text);
+
+  strong {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-h);
+  }
 }
 
 .wizard-progress-bar {
-  position: relative;
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--border);
 
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
+  span {
+    display: block;
+    height: 100%;
     border-radius: inherit;
     background: var(--sun);
-    transform: scaleX(0);
     transform-origin: left;
+    transition: scale 640ms var(--ease-out);
   }
 }
 
-.wizard-progress li.done .wizard-progress-bar::after {
-  transform: scaleX(1);
+/* ---------------- Finish: the magpie celebrates ---------------- */
+
+.wizard-done {
+  align-items: center;
+  text-align: center;
 }
 
-/* The step just reached fills in; the first is there from the start. */
-.wizard-progress li.fresh .wizard-progress-bar::after {
-  animation: wizard-fill 640ms var(--ease-out) both;
-}
+/* The sky disc, 1.15x the bird, the bird a little below centre so its feet crop (brand guide) */
+.wizard-done-stage {
+  display: grid;
+  place-items: center;
+  width: 184px;
+  height: 184px;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
 
-.wizard-progress-label {
-  font-size: 12.5px;
-  font-weight: 550;
-  color: var(--text);
-}
-
-.wizard-progress li[aria-current='step'] .wizard-progress-label {
-  font-weight: 700;
-  color: var(--text-h);
-}
-
-@keyframes wizard-fill {
-  from {
-    transform: scaleX(0);
+  .magpie {
+    margin-top: 10px;
   }
+}
+
+.wizard-done .auth-submit {
+  align-self: stretch;
 }
 
 /* ---------------- Shared step parts ---------------- */
@@ -380,15 +405,36 @@
   .wizard-grid {
     grid-template-columns: 1fr;
   }
-
-  .wizard-progress-label {
-    font-size: 11.5px;
-  }
 }
 
 @media (min-width: 860px) {
-  .wizard .auth-brand-copy p {
-    display: block;
+  /* The panel takes the art's own 9:16 shape at full height, so the scene shows whole
+     instead of cropped to a wider column; the form gets the rest. */
+  .wizard {
+    grid-template-columns: clamp(320px, calc(100dvh * 9 / 16), 42vw) 1fr;
+  }
+
+  /* The scene holds the viewport while a long step scrolls beside it */
+  .wizard .auth-brand {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .parallax {
+    --fit: 50% 60%;
+  }
+
+  /* Just enough overscale to hide the edges as the layers drift */
+  .parallax-layer {
+    scale: 1.05;
+  }
+
+  /* Tucked into the corner rather than the panel's padding */
+  .wizard-theme {
+    margin: 32px 0 -24px -24px;
   }
 
   /* Steps differ in height: top-aligned, the progress bar stays put between them */
@@ -399,7 +445,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wizard .auth-brand-copy {
-    animation: none;
+  .parallax-layer {
+    scale: none;
+    translate: none;
+  }
+
+  .wizard-progress-bar span {
+    transition: none;
   }
 }

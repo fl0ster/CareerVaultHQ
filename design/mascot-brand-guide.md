@@ -110,11 +110,11 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 |---|---|---|
 | Support dialog | 80px | 96px |
 | README / docs | 96 to 200px | about 1.15× |
-| Setup wizard step scenes (still) | 136px, 264px and 288px | the same size as the scene |
+| Setup wizard finish (celebrates once) | 160px | 184px |
 
 - It is crisp up to **200px** CSS on 2× screens, because the atlas is drawn at half the source resolution. For bigger art, raise `OUT_SCALE` in `cut_parts.py` and rebuild.
 - It may celebrate **once** on a real win, such as the first accepted offer. Otherwise it idles.
-- **Setup wizard scenes** are still images, not the rig: one per step, the bird with that step's prop (a sun key, a CV sheet, a name badge, a stack of papers). They're shown on the `stage` disc on the wizard's ink brand panel and crossfade between steps. Those props belong to these scenes only. To change one, generate it on chroma green from `source/magpie-master.png` (log the prompt in `mascot/prompts.md`), save it to `source/scenes/` and run `uv run design/mascot/tools/cut_scenes.py`, which keys it and re-fills every pixel with the exact palette.
+- **The setup wizard** shows a three-layer parallax illustration on its art panel (`frontend/src/onboarding/art/parallax`: sky, the step's scene, foreground foliage), not the rig. When setup is saved, its finish screen shows the rig on a 184px disc and celebrates once: finishing setup is a real win.
 
 ## 4. Backgrounds
 
