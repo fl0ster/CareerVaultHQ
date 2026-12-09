@@ -8,9 +8,10 @@ import { STEPS, type StepId, stepIndex } from './steps.ts'
 
 /**
  * The setup wizard's two columns, the sign-in screen's layout: the step's parallax scene on the
- * brand panel, the progress (with the theme switch) and the step's card beside it.
+ * brand panel, the progress and the step's card beside it, the theme switch in its bottom left.
  */
 export default function WizardFrame({ step, children }: { step: StepId; children: ReactNode }) {
+  const [theme, setTheme] = useTheme()
   return (
     <main className="auth wizard">
       <aside className="auth-brand">
@@ -22,6 +23,10 @@ export default function WizardFrame({ step, children }: { step: StepId; children
           <WizardProgress step={step} />
           {children}
         </div>
+        {/* Bottom left of the form side, clear of the art */}
+        <div className="wizard-theme">
+          <ThemeSwitch theme={theme} onChange={setTheme} />
+        </div>
       </section>
     </main>
   )
@@ -32,12 +37,10 @@ let shownPercent = 0
 
 /**
  * How far through setup, as one sun bar and a percentage: the steps before this one are done.
- * The theme switch sits on the same line, so it is in reach from the first step.
  */
 function WizardProgress({ step }: { step: StepId }) {
   const target = Math.round((stepIndex(step) / STEPS.length) * 100)
   const [percent, setPercent] = useState(shownPercent)
-  const [theme, setTheme] = useTheme()
 
   useEffect(() => {
     shownPercent = target
@@ -50,12 +53,9 @@ function WizardProgress({ step }: { step: StepId }) {
 
   return (
     <div className="wizard-progress">
-      <div className="wizard-progress-head">
-        <p className="wizard-progress-count">
-          <strong>{target}%</strong> complete
-        </p>
-        <ThemeSwitch theme={theme} onChange={setTheme} />
-      </div>
+      <p className="wizard-progress-count">
+        <strong>{target}%</strong> complete
+      </p>
       <div
         className="wizard-progress-bar"
         role="progressbar"

@@ -75,11 +75,16 @@ div.parallax-layer img {
   gap: 10px;
 }
 
-.wizard-progress-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+/* The form side is at least a screen tall: the switch sits in its bottom left corner, or after
+   the step when that runs longer. */
+.wizard .auth-panel {
+  grid-template-rows: 1fr auto;
+}
+
+.wizard-theme {
+  justify-self: start;
+  align-self: end;
+  margin: 32px 0 -20px;
 }
 
 .wizard-progress-count {
@@ -399,6 +404,11 @@ div.parallax-layer img {
   /* Just enough overscale to hide the edges as the layers drift */
   .parallax-layer {
     scale: 1.05;
+  }
+
+  /* Tucked into the corner rather than the panel's padding */
+  .wizard-theme {
+    margin: 32px 0 -24px -24px;
   }
 
   /* Steps differ in height: top-aligned, the progress bar stays put between them */
