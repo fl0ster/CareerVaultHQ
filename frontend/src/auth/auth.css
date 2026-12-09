@@ -1,6 +1,7 @@
 /*
  * The sign-in screen (AuthGate). Inputs, labels, buttons and .error are the shared ones (App.css).
- * Desktop: an ink brand panel beside the form. Mobile: the panel shrinks to a band above it.
+ * Desktop: the parallax brand panel (onboarding.css) beside the form. Mobile: the panel
+ * shrinks to a band above it.
  * Flat by rule: depth only from tone steps, no shadows.
  */
 .auth {
@@ -23,70 +24,7 @@
 .auth-brand {
   position: relative;
   overflow: hidden;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 20px 24px;
-  text-align: center;
-  color: var(--tip-fg);
   background: var(--tip-bg);
-}
-
-/* The bird on its disc, with golden-hour rings centred on it */
-.auth-brand-stage {
-  --ring-gap: 26px;
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 136px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--stage);
-
-  &::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    top: 50%;
-    left: 50%;
-    width: 900px;
-    aspect-ratio: 1;
-    translate: -50% -50%;
-    border-radius: 50%;
-    /* Rings start just outside the disc, so the first one never cuts through it */
-    background: repeating-radial-gradient(
-      circle,
-      transparent 0 calc(var(--ring-gap) - 1px),
-      rgba(207, 200, 234, 0.08) calc(var(--ring-gap) - 1px) var(--ring-gap)
-    );
-  }
-}
-
-.auth-brand-copy {
-  h2 {
-    margin: 0;
-    font-family: var(--heading);
-    font-size: 24px;
-    font-weight: 720;
-    line-height: 1.1;
-    letter-spacing: -0.03em;
-    color: var(--tip-strong);
-    text-wrap: balance;
-
-    em {
-      font-style: normal;
-      color: var(--tip-action);
-    }
-  }
-
-  ul {
-    display: none;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
 }
 
 /* ---------------- Form ---------------- */
@@ -239,48 +177,6 @@
     grid-template-columns: minmax(380px, 5fr) 6fr;
   }
 
-  .auth-brand {
-    justify-content: center;
-    gap: 56px;
-    padding: 48px;
-    text-align: left;
-  }
-
-  .auth-brand-stage {
-    --ring-gap: 44px;
-    width: 264px;
-  }
-
-  .auth-brand-copy {
-    max-width: 440px;
-
-    h2 {
-      font-size: 36px;
-    }
-
-    ul {
-      display: grid;
-      gap: 12px;
-      margin-top: 24px;
-    }
-
-    li {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 15px;
-
-      svg {
-        flex: none;
-        box-sizing: content-box;
-        padding: 7px;
-        border-radius: 50%;
-        color: var(--tip-strong);
-        background: rgba(207, 200, 234, 0.12);
-      }
-    }
-  }
-
   .auth-panel {
     place-items: center;
     padding: 48px;
@@ -288,19 +184,5 @@
 
   .auth-card h1 {
     font-size: 36px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .auth-brand {
-    padding: 64px 72px;
-  }
-
-  .auth-brand-stage {
-    width: 288px;
-  }
-
-  .auth-brand-copy h2 {
-    font-size: 42px;
   }
 }
