@@ -42,7 +42,7 @@ export default function SankeyWidget({ flow }: { flow: Flow }) {
   return (
     <Widget title="Where your job search goes" span="full" href="#/applications" linkLabel="Applications">
       {flow.links.length === 0 ? (
-        <EmptyState variant="inline">The flow appears once you have applied somewhere.</EmptyState>
+        <EmptyState variant="tip">The flow appears once you have applied somewhere.</EmptyState>
       ) : (
         <div className="sankey" ref={wrap} onPointerLeave={hide}>
           <svg

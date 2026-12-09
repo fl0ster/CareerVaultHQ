@@ -7,7 +7,7 @@ import { MARK_RATIO } from './rig/mark.ts'
 import { loadRig, SpinePlayer, type Rig } from './spine/player.ts'
 import './mascot.css'
 
-/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the dashboard's work log. */
+/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the weekend work log and page empty states. */
 export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend'
 
 type Props = {
@@ -19,6 +19,8 @@ type Props = {
   /** Play the one-shot celebration (turning rays, party hat, blowout toot, confetti; ends in the idle pose). Fires `onCelebrateEnd` when it ends; set it back to false to rearm. */
   celebrate?: boolean
   onCelebrateEnd?: () => void
+  /** One still frame of the mood, never ticking (as under reduced motion). For small birds that may repeat on a screen. */
+  still?: boolean
   className?: string
 }
 
@@ -70,10 +72,11 @@ function MagpieRig({
   size = 48,
   celebrate = false,
   onCelebrateEnd,
+  still = false,
   className = '',
 }: Omit<Props, 'head'>) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const reduced = useSyncExternalStore(subscribeReduced, getReduced, () => false)
+  const reduced = useSyncExternalStore(subscribeReduced, getReduced, () => false) || still
   const [rig, setRig] = useState<Rig | null>(null)
   const [player, setPlayer] = useState<SpinePlayer | null>(null)
   const onEnd = useRef(onCelebrateEnd)
