@@ -4,10 +4,14 @@ import scene0 from './art/parallax/bg_1_0.webp'
 import scene1 from './art/parallax/bg_1_1.webp'
 import scene2 from './art/parallax/bg_1_2.webp'
 import scene3 from './art/parallax/bg_1_3.webp'
+import sceneLogin from './art/parallax/bg_1_login.webp'
 import front from './art/parallax/bg_2.webp'
 
-/** The middle layer, one per wizard step (STEPS order). */
-const SCENES = [scene0, scene1, scene2, scene3]
+/** The middle layer, one per wizard step (STEPS order), then the sign-in screen's. */
+const SCENES = [scene0, scene1, scene2, scene3, sceneLogin]
+
+/** The sign-in screen's scene: last, after the wizard steps. */
+export const SIGN_IN_SCENE = SCENES.length - 1
 
 /**
  * Every layer, decoded once per page load. The scene only shows when all of them are ready, so

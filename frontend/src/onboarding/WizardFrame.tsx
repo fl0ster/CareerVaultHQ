@@ -1,21 +1,22 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import '../auth/auth.css'
 import './onboarding.css'
-import ParallaxScene from './ParallaxScene.tsx'
+import ParallaxScene, { SIGN_IN_SCENE } from './ParallaxScene.tsx'
 import ThemeSwitch from '../shell/ThemeSwitch.tsx'
 import { useTheme } from '../shell/useTheme.ts'
 import { STEPS, type StepId, stepIndex } from './steps.ts'
 
 /**
- * The setup wizard's two columns, the sign-in screen's layout: the step's parallax scene on the
+ * The setup wizard's two columns, also the sign-in screen's: the step's parallax scene on the
  * brand panel, the progress and the step's card beside it, the theme switch in its bottom left.
+ * Signing in has its own scene and no progress.
  */
 export default function WizardFrame({
   step,
   complete = false,
   children,
 }: {
-  step: StepId
+  step: StepId | 'sign-in'
   /** Setup is finished: the bar shows 100%. */
   complete?: boolean
   children: ReactNode
@@ -24,12 +25,12 @@ export default function WizardFrame({
   return (
     <main className="auth wizard">
       <aside className="auth-brand">
-        <ParallaxScene step={stepIndex(step)} />
+        <ParallaxScene step={step === 'sign-in' ? SIGN_IN_SCENE : stepIndex(step)} />
       </aside>
 
       <section className="auth-panel">
         <div className="wizard-column">
-          <WizardProgress step={step} complete={complete} />
+          {step !== 'sign-in' && <WizardProgress step={step} complete={complete} />}
           {children}
         </div>
         {/* Bottom left of the form side, clear of the art */}
