@@ -74,11 +74,11 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
     The source's own module parses it when this repository has it, else the generic parser.
     A page that cannot be parsed is stored with ``parse_error`` (so it is not pushed again)
     but never served. Commits."""
-    existing = session.scalar(select(Posting).where(Posting.link == link))
-    if existing is not None:
-        existing.last_seen_at = datetime.now(UTC)
+    existing_id = session.scalar(select(Posting.id).where(Posting.link == link))
+    if existing_id is not None:
+        session.execute(update(Posting).where(Posting.id == existing_id).values(last_seen_at=datetime.now(UTC)))
         session.commit()
-        return "known", existing.id
+        return "known", existing_id
     try:
         module = load_source(key)
     except Exception:  # noqa: BLE001 - unknown or broken here (e.g. a scraper-only drop-in)
@@ -87,8 +87,10 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
     ckey = company_key(page.company) if page.error is None else None
     title = normalize_title(page.title)
     if ckey is not None and title:
-        same_company = session.scalars(select(Posting).where(Posting.source_key == key, Posting.company_key == ckey))
-        if any(link_domain(p.link) == link_domain(link) and normalize_title(p.title) == title for p in same_company):
+        same_company = session.execute(
+            select(Posting.link, Posting.title).where(Posting.source_key == key, Posting.company_key == ckey)
+        )
+        if any(link_domain(other) == link_domain(link) and normalize_title(t) == title for other, t in same_company):
             log.info("Skipping duplicate offer %r: %s", (title, ckey), link)
             return "duplicate", None
     _source(session, key)
