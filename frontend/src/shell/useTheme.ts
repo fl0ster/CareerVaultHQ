@@ -7,17 +7,18 @@ export type Theme = (typeof THEMES)[number]
 /** Light, dark or follow the OS; applied as `data-theme` on <html>. */
 export function useTheme() {
   const [theme, setTheme] = useStoredState<Theme>('cv-theme', THEMES, 'system')
-  const first = useRef(true)
+  const applied = useRef(theme)
 
   useEffect(() => {
     const root = document.documentElement
-    // Cross-fade colours on a user-initiated switch, but not on the first paint.
+    // Cross-fade colours on a user-initiated switch, but not on mount (StrictMode runs this
+    // twice there; a second run that faded would also cut short every other transition).
     let timer: number | undefined
-    if (!first.current) {
+    if (applied.current !== theme) {
       root.classList.add('theme-switching')
       timer = window.setTimeout(() => root.classList.remove('theme-switching'), 320)
     }
-    first.current = false
+    applied.current = theme
     if (theme === 'system') root.removeAttribute('data-theme')
     else root.setAttribute('data-theme', theme)
     return () => {

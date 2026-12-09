@@ -55,7 +55,10 @@ export default function ParallaxScene({ step }: { step: number }) {
   // A new step (or a new frame on a later step) crossfades from the scene that was showing.
   useEffect(() => {
     lastScene = step
-    const frame = requestAnimationFrame(() => setScene(step))
+    // Two frames: the previous scene has to be drawn once for the fade to run from it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setScene(step))
+    })
     return () => cancelAnimationFrame(frame)
   }, [step])
 
