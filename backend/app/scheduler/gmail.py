@@ -21,6 +21,7 @@ from app.config import Settings, get_settings
 from app.db import session_factory
 from app.scheduler.common import aware, fetch_job, free_job_id, is_active
 from app.services.gmail_monitor import get_monitor_settings, is_configured
+from app.services.llm_access import llm_available
 from app.tasks.gmail import check_rejection_mails
 from app.tenancy import tenant_job_id
 
@@ -51,7 +52,8 @@ def enqueue_gmail_check(queue: Queue, settings: Settings, *, scheduled: bool) ->
 
 class GmailMonitorScheduler:
     """``tick(now)`` returns ``"disabled"`` (off or not configured), ``"waiting"``,
-    ``"active"`` (the previous check is still queued/running) or ``"enqueued"``."""
+    ``"active"`` (the previous check is still queued/running), ``"paused"`` (the LLM that reads
+    the mails is unavailable) or ``"enqueued"``."""
 
     def __init__(
         self,
@@ -74,6 +76,8 @@ class GmailMonitorScheduler:
                 return "waiting"
             if is_active(fetch_job(self.queue, tenant_job_id(GMAIL_JOB_ID))):
                 return "active"
+            if not llm_available(session, self.settings):
+                return "paused"
             enqueue_gmail_check(self.queue, self.settings, scheduled=True)
             interval = max(row.interval_seconds or 0, MIN_INTERVAL_SECONDS)
             row.next_run_at = now + timedelta(seconds=interval)

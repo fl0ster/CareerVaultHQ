@@ -49,6 +49,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.llm_calls import CALLS_BY_KEY, ChatCall, DecisionCall, LlmCall, resolve_model
 from app.models import OpenRouterUsage, utcnow
+from app.services.llm_access import llm_status
 
 Message = dict[str, Any]
 
@@ -61,8 +62,17 @@ class OpenRouterError(Exception):
         self.status_code = status_code
 
 
-class OpenRouterNotConfigured(OpenRouterError):
+class LlmUnavailable(OpenRouterError):
+    """No call can succeed now (``app.services.llm_access``): callers stop instead of
+    retrying, and leave the work for when the LLM is back."""
+
+
+class OpenRouterNotConfigured(LlmUnavailable):
     """``OPENROUTER_API_KEY`` is empty."""
+
+
+class AllowanceExhausted(LlmUnavailable):
+    """The user's monthly LLM allowance is used up."""
 
 
 @dataclass(slots=True)
@@ -324,8 +334,11 @@ class OpenRouterService:
         """POST ``body`` to ``url``, record its usage and return the parsed JSON response.
         A successful response must carry ``result_key`` of type ``result_type``; anything
         else is recorded as a failed call and raised as :class:`OpenRouterError`."""
-        if not self.settings.openrouter_api_key:
-            raise OpenRouterNotConfigured("OPENROUTER_API_KEY is not set")
+        access = llm_status(self.session, self.settings)
+        if access.reason == "no_key":
+            raise OpenRouterNotConfigured(access.message or "")
+        if access.reason == "allowance_exhausted":
+            raise AllowanceExhausted(access.message or "")
 
         def record(status: str, raw: object = None) -> Usage:
             usage = Usage.from_response(raw) if isinstance(raw, dict) else Usage()

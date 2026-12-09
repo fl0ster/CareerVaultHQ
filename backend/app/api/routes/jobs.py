@@ -64,7 +64,7 @@ from app.queue import get_queue
 from app.services.applications import clear_job_decision, set_job_decision
 from app.services.candidate_profile import current_profile_ids
 from app.services.evaluations import newest_evaluations
-from app.services.openrouter import OpenRouterError, OpenRouterNotConfigured, OpenRouterService, get_openrouter
+from app.services.openrouter import LlmUnavailable, OpenRouterError, OpenRouterService, get_openrouter
 from app.services.relevance import location_excluded, relevance
 from app.services.score_explanation import explain_evaluation
 from app.tasks.evaluate import recent_scored, rescore_parse_results, rescore_recent_jobs
@@ -666,7 +666,7 @@ def explain_job(
         raise HTTPException(status.HTTP_409_CONFLICT, "scored against an earlier work history; re-score it first")
     try:
         text = explain_evaluation(session, service, evaluation, settings.relevant_job_threshold)
-    except OpenRouterNotConfigured as exc:
+    except LlmUnavailable as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     except OpenRouterError as exc:
         log.warning("Explaining the score of job %d failed: %s", job_id, exc)

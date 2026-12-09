@@ -69,8 +69,8 @@ from app.db import session_factory
 from app.models import CandidateDetails, CandidateProfile, JobEvaluation, JobEvaluationFailure, JobParseResult
 from app.services.candidate_profile import current_profile
 from app.services.openrouter import (
+    LlmUnavailable,
     OpenRouterError,
-    OpenRouterNotConfigured,
     OpenRouterService,
 )
 
@@ -547,7 +547,7 @@ def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
                     outcome = "evaluated"
                 else:
                     outcome = _rescore_in_place(service, profile, evaluation, parsed, prefs)
-            except OpenRouterNotConfigured:
+            except LlmUnavailable:
                 raise
             except OpenRouterError as exc:
                 counts["failed"] += 1
@@ -595,7 +595,7 @@ def _evaluate(session: Session, profile: CandidateProfile, pending: list[JobPars
     for parsed in pending:
         try:
             evaluation = evaluate_one(service, profile, parsed, prefs)
-        except OpenRouterNotConfigured:
+        except LlmUnavailable:
             raise  # OPENROUTER_API_KEY missing: nothing will succeed, bail out
         except OpenRouterError as exc:
             failed += 1

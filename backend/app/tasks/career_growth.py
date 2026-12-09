@@ -35,6 +35,7 @@ from app.db import session_factory
 from app.models import Application
 from app.services.applications import OFFER_STATUS
 from app.services.candidate_profile import _work_history_payload, work_history_id
+from app.services.llm_access import llm_available
 from app.services.openrouter import OpenRouterError, OpenRouterService
 
 log = logging.getLogger(__name__)
@@ -215,12 +216,12 @@ def enqueue_career_growth(
     force: bool = False,
 ) -> bool:
     """Queue :func:`assess_career_growth` for ``application`` when it is in ``OFFER``, the work
-    history is not empty, OpenRouter is configured and no assessment is queued or already made
+    history is not empty, the LLM is available (``app.services.llm_access``) and no assessment is queued or already made
     against the current work history (``force`` re-queues a finished one anyway). When the queue
     is unreachable the assessment is marked ``failed`` instead of raising. Commits; returns
     whether a job was queued."""
     settings = settings or get_settings()
-    if not settings.openrouter_api_key or not is_offer(application):
+    if not is_offer(application) or not llm_available(session, settings):
         return False
     wh_id = work_history_id(_work_history_payload(session))
     if wh_id is None:
