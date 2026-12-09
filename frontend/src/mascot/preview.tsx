@@ -152,7 +152,6 @@ function Usage() {
           <span style={{ fontSize: 30 }}>10</span>
           <Magpie head size={30} />
         </span>
-        <EmptyState variant="inline">Inline empty state: head on a 28px stage.</EmptyState>
         <EmptyState variant="tip">Tip empty state: a sun bulb over the head, for lines that explain.</EmptyState>
       </Level>
       <Level n={2} title="Signature (full bird, animated, on the sky stage)">
@@ -163,6 +162,7 @@ function Usage() {
           <Magpie size={72} mood="working" />
         </span>
         <EmptyState>Page empty state: the weekend bird on an 84px stage.</EmptyState>
+        <EmptyState variant="inline">Inline empty state: a still weekend bust on a 28px stage.</EmptyState>
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">
         <span style={{ background: 'var(--surface)', borderRadius: 24, padding: 24, display: 'grid', justifyItems: 'center', gap: 8 }}>

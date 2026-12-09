@@ -324,8 +324,11 @@
     width: 28px;
     height: 28px;
 
+    /* A still weekend bird, larger than the stage and cropped to its head and shirt. */
+    place-items: start;
+
     .magpie {
-      margin: 3px 0 0 -1px;
+      margin: -2px 0 0 -7px;
     }
   }
 

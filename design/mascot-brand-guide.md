@@ -49,7 +49,8 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 
 In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the PNGs directly (the setup wizard's still scenes are the one exception, see Level 3):
 - `<Magpie mood="idle" size={64} />` gives the full animated bird.
-- `<EmptyState>` gives the page empty state (the `weekend` bird on its disc); `variant="inline"` and `variant="tip"` give the one-line versions with the head mark and the tip mark.
+- `<Magpie mood="weekend" still />` draws one still frame of a mood and never ticks.
+- `<EmptyState>` gives the page empty state (the animated `weekend` bird on its disc); `variant="inline"` gives the one-line version (the still `weekend` bust) and `variant="tip"` the one-line version with the tip mark.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
 - `<MagpieTip />` gives the tip mark, a square scene drawn to fill a 28px stage disc. In practice, use it through `<EmptyState variant="tip">`.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
@@ -70,11 +71,12 @@ The head means **"something is here for you"**. It is static and never animated 
 | Favicon / touch icon | 16, 32, 64, 180 | blue square / full-bleed sun (baked in) |
 | Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
 | "Jobs to review" stat tile | 30px | sun tile, top-right corner |
-| Inline empty state | 20px | 28px `stage` disc |
 | Inline tip (empty state that explains) | 28px tip mark, filling the disc | 28px `stage` disc |
 
-- Put it only beside a count of **new** things, or in a one-line empty state. It never decorates headings, buttons or menus.
-- **The tip mark** means **"good to know"**: a one-line empty state whose copy tells the user something, such as when it fills in or what to do next ("The flow appears once you have applied somewhere."). A plain "nothing here" line keeps the head mark.
+The plain one-line empty state isn't a mark any more: it shows the `weekend` bird, cropped (Level 2).
+
+- Put it only beside a count of **new** things, or (as the tip mark) in a one-line empty state that explains. It never decorates headings, buttons or menus.
+- **The tip mark** means **"good to know"**: a one-line empty state whose copy tells the user something, such as when it fills in or what to do next ("The flow appears once you have applied somewhere."). A plain "nothing here" line uses the inline weekend bust (Level 2).
   - A flat sun (`--sun`) bulb sits straight above the head's crown, with four short sun glow rays, a small white highlight and a magpie-black screw base. No outlines, gradients or "i", like the bird itself.
   - The head sits low and its chin falls off the bottom of the disc, which makes room for the bulb. The scene leans 1.5px right of the disc's centre so the beak stays on the stage. This crop is drawn into the mark; don't crop or nudge it further with CSS.
   - It only ever appears on the 28px `stage` disc. Never on sun, which means "new".
@@ -89,13 +91,15 @@ The bird is the app's **status character**. Its mood always means something.
 | Worker pill (top bar) | 40px | 42px |
 | Worker panel header | 72px | 84px |
 | Page empty state | 64px, the `weekend` scene | 84px |
+| Inline empty state (one line) | 48px **still** `weekend` frame, cropped to head and shirt | 28px |
 | Weekend work log (dashboard) | 84px, the `weekend` scene | 84px |
 
 - It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
 - Horizontally, the disc's centre is the centre of the head and body, not of all the bird's pixels. The long, thin tail would otherwise pull the bird left. The rig's `FRAME` in `build_rig.py` bakes this in, so never nudge the canvas with CSS.
 - The animated bird's minimum size is **40px**. Below that, use the mark.
+- **The inline weekend bust** is the one cropped bird: `<Magpie mood="weekend" still size={48} />` in the 28px disc, offset so the head, beak and the top of the shirt fill it and the sky shows above the crown. It's a still frame (the `still` prop: one frame, never ticking), so several can share a screen and they don't count toward the two animated birds. The crop lives in `.empty-state.inline` in `mascot.css`; don't crop the bird anywhere else.
 - Use the page empty state only for genuinely empty collections. Never use it for a missing field or as decoration.
-- **Empty states take the day off.** A page empty state always shows the `weekend` scene: nothing to do here, so the bird is at the beach. One-line empty states keep the head mark or the tip mark (Level 1), which have no weekend version.
+- **Empty states take the day off.** Every empty state shows the `weekend` bird: nothing to do here, so the bird is at the beach. A page empty state shows the whole animated scene; a one-line empty state shows the still bust. The one exception is the tip mark (Level 1), for one-line empty states whose copy explains something.
 
 ### Level 3: Illustration (large, still or celebrating)
 
@@ -131,7 +135,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - **The horizon sits at the feet.** The warm band starts at 62% of the disc's height, just under the bird when it's pushed below centre (section 3). Don't change the stops for one component.
 - **The weather follows the worker's mood**, switched by the `mood-waiting` and `mood-error` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`.
 
-**The head mark** stands on `--sun` (pills, tile, home-screen icon), on `--accent` in the browser favicon, or on a small `--stage` disc (inline empty state). **The tip mark** stands only on the small `--stage` disc.
+**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust.
 
 **Forbidden:**
 - Any dark stage: ink, black, near-black, or a dark tint of a status colour. The black bird disappears on it.
@@ -158,7 +162,7 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 | `waiting` | jobs are waiting, or the first status isn't in yet | 4.8s loop | time passes: a white sun crosses the sky behind the bird, then a white crescent moon. Each rises behind its back on a gentle arc, passes over its head and sets in front of its beak, fading in and out at the ends. The bird cocks its head up with a springy bob and follows each one with its eye, glancing back as the next rises. It flicks its tail and taps a foot impatiently once a crossing. The sky's colour never changes | `stage-warn` |
 | `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
 | `celebrate` | queue drained / first accepted offer | 3.0s once | a party, in its usual spot and facing left. A burst of soft white sun rays fades in behind the bird, opening out as it comes, and turns slowly for the whole party. The rays fade toward their tips, so they never show the canvas's edge, and fade out again at the end. A sun party hat with a coral pom-pom drops out of the sky; the bird looks up, the hat lands on its crown with a squash and a wobble, and it blinks into happy eyes. A rolled-up coral party blowout pops into its beak. It puffs up and toots: the blowout unrolls with a flutter while sun, coral and blue confetti falls in front of it. The blowout rolls back up, gives one little toot more, then hat and blowout pop away, it blinks back and ends in its idle pose, so the mood it returns to picks up without a jump | as the mood |
-| `weekend` | dashboard work log, collapsed on Saturdays and Sundays; every page empty state | 4.0s loop | a beach day. In its usual spot and facing left, the bird wears a coral Hawaiian shirt with white hibiscus, and a coconut drink with a striped straw and a sun umbrella stands in front of its beak. It just wobbles slowly on its feet, the body and head a beat behind. The props carry the meaning, so the motion stays calm | `stage` |
+| `weekend` | dashboard work log, collapsed on Saturdays and Sundays; every empty state (page: animated, one line: a still bust) | 4.0s loop | a beach day. In its usual spot and facing left, the bird wears a coral Hawaiian shirt with white hibiscus, and a coconut drink with a striped straw and a sun umbrella stands in front of its beak. It just wobbles slowly on its feet, the body and head a beat behind. The props carry the meaning, so the motion stays calm | `stage` |
 | `blink` | overlay on idle, working, waiting and weekend | every 4.6s | the eye squashes shut for 0.2s | |
 
 Rules:
@@ -182,7 +186,7 @@ Rules:
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in chin crop is the one exception). Never mirror it.
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in chin crop and the inline weekend bust are the exceptions). Never mirror it.
 - Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, the celebration's rays, party hat, blowout and confetti, and the tip mark's bulb). The shirt is worn in `weekend` only, the party hat in `celebrate` only.
 - Zoom or scale the bird's canvas, with CSS or in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
