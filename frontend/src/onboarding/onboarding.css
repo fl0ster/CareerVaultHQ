@@ -4,33 +4,55 @@
  * Flat by rule: depth only from tone steps, no shadows.
  */
 
-/* ---------------- Brand panel: the step's scene ---------------- */
+/* ---------------- Brand panel: the parallax scene ---------------- */
 
-/* The scenes are stacked on the disc; the step on screen fades in. */
-.wizard-stage {
+/* The panel is only the scene: no padding, the ink colour shows while the layers decode. */
+.wizard .auth-brand {
+  padding: 0;
+  height: clamp(200px, 34vh, 300px);
+}
+
+/* Hidden until every layer has decoded, then fades in whole: no layer ever pops in alone. */
+.parallax {
+  --px: 0;
+  --py: 0;
+  --fit: 50% 58%;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--t-slow) var(--ease-out);
+
+  &.ready {
+    opacity: 1;
+  }
+
   img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    opacity: 0;
-    transition: opacity var(--t-slow) var(--ease-out);
-
-    &.on {
-      opacity: 1;
-    }
+    object-fit: cover;
+    object-position: var(--fit);
   }
 }
 
-.wizard .auth-brand-copy {
-  animation: auth-rise var(--t-slow) var(--ease-out) both;
+/* Every layer is the same size, cropped the same way, so they stay registered; the overscale
+   keeps the edges out of sight as they drift, the nearer ones further. */
+.parallax-layer {
+  position: absolute;
+  inset: 0;
+  scale: 1.08;
+  translate: calc(var(--px) * var(--depth) * -14px) calc(var(--py) * var(--depth) * -10px);
+  will-change: translate;
+}
 
-  p {
-    display: none;
-    margin: 16px 0 0;
-    font-size: 16px;
-    line-height: 1.5;
-    text-wrap: pretty;
+/* The step's scenes are stacked; the one on screen fades in. */
+div.parallax-layer img {
+  opacity: 0;
+  transition: opacity var(--t-slow) var(--ease-out);
+
+  &.on {
+    opacity: 1;
   }
 }
 
@@ -387,8 +409,17 @@
 }
 
 @media (min-width: 860px) {
-  .wizard .auth-brand-copy p {
-    display: block;
+  /* The scene holds the viewport while a long step scrolls beside it */
+  .wizard .auth-brand {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .parallax {
+    --fit: 50% 60%;
   }
 
   /* Steps differ in height: top-aligned, the progress bar stays put between them */
@@ -399,7 +430,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wizard .auth-brand-copy {
-    animation: none;
+  .parallax-layer {
+    scale: none;
+    translate: none;
   }
 }

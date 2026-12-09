@@ -1,27 +1,18 @@
 import type { ReactNode } from 'react'
 import '../auth/auth.css'
 import './onboarding.css'
+import ParallaxScene from './ParallaxScene.tsx'
 import { STEPS, type StepId, stepIndex } from './steps.ts'
 
 /**
- * The setup wizard's two columns, the sign-in screen's layout: the step's magpie scene on the
- * ink brand panel, the progress bar and the step's card beside it.
+ * The setup wizard's two columns, the sign-in screen's layout: the step's parallax scene on the
+ * brand panel, the progress bar and the step's card beside it.
  */
 export default function WizardFrame({ step, children }: { step: StepId; children: ReactNode }) {
-  const current = STEPS[stepIndex(step)]
   return (
     <main className="auth wizard">
       <aside className="auth-brand">
-        {/* Every scene is in the page, so moving on crossfades without waiting for an image. */}
-        <div className="auth-brand-stage wizard-stage" aria-hidden="true">
-          {STEPS.map((s) => (
-            <img key={s.id} src={s.art} alt="" className={s.id === step ? 'on' : undefined} />
-          ))}
-        </div>
-        <div className="auth-brand-copy" key={step}>
-          <h2>{current.heading}</h2>
-          <p>{current.blurb}</p>
-        </div>
+        <ParallaxScene step={stepIndex(step)} />
       </aside>
 
       <section className="auth-panel">
