@@ -11,6 +11,7 @@ import {
 } from '../../work-history/api.ts'
 import { pageHref } from '../../shell/nav.ts'
 import Magpie from '../../mascot/Magpie.tsx'
+import { useLlmStatus } from '../../llm/store.ts'
 import Widget from '../Widget.tsx'
 
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6
@@ -29,6 +30,7 @@ function composeNote(picked: string[], extra: string): string {
  */
 export default function WorkJournalWidget() {
   const [current, setCurrent] = useState<WorkHistoryEntry[]>([])
+  const llmReady = useLlmStatus()?.available ?? false
   const [open, setOpen] = useState(() => !isWeekend(new Date()))
   /** Positions whose missing suggestions were already asked for (once per visit). */
   const asked = useRef(new Set<number>())
@@ -50,13 +52,14 @@ export default function WorkJournalWidget() {
 
   // Notes logged before suggestions existed: have the worker draft them (they show next visit).
   useEffect(() => {
+    if (!llmReady) return // unknown yet, or AI features off: ask once they are available
     for (const role of current) {
       if (role.journal_count > 0 && role.journal_suggestions.length === 0 && !asked.current.has(role.id)) {
         asked.current.add(role.id)
         journalApi.refresh(role.id).catch(() => {}) // no API key or queue: no pills, nothing to report
       }
     }
-  }, [current])
+  }, [current, llmReady])
 
   if (current.length === 0) return null
   if (!open) {
@@ -159,6 +162,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
         </h3>
 
         <div className="quick-log-when">
+          <WeekStrip start={role.date_start} logged={logged} selected={day} />
           {done && day !== now && dayToggle}
         </div>
       </header>

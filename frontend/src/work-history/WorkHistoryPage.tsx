@@ -14,6 +14,7 @@ import { openOnClick } from '../shell/openOnClick.ts'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
 import { candidateDetailsApi } from '../candidate-profile/api.ts'
 import { candidateDetailsStore } from '../candidate-profile/store.ts'
+import { useLlm } from '../llm/store.ts'
 import { isPdf, mergeDetails, parseCv } from './cvImport.ts'
 import { countLabel, entryTitle, KIND_ORDER, KINDS } from './kinds.ts'
 
@@ -183,6 +184,7 @@ type PageProps = {
 }
 
 export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCrumbsChange }: PageProps) {
+  const llm = useLlm()
   const [entries, setEntries] = useState<WorkHistoryEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [transfer, setTransfer] = useState<{ kind: 'ok' | 'error'; text: string; notes?: string[] } | null>(null)
@@ -337,6 +339,10 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
 
   /** Parses a CV PDF, imports its positions, education and certificates and fills the blank personal details fields. */
   const importCv = async (file: File) => {
+    if (!llm.available) {
+      setTransfer({ kind: 'error', text: `Reading a CV needs AI features. ${llm.message}. A work history JSON file still imports.` })
+      return
+    }
     setTransfer(null)
     setImporting('Reading your CV… this can take a minute')
     try {

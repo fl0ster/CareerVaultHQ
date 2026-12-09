@@ -5,6 +5,7 @@ import { loadCandidateDetails } from '../candidate-profile/store.ts'
 import type { WorkHistoryExport } from '../work-history/api.ts'
 import { type CvImportResult, mergeDetails } from '../work-history/cvImport.ts'
 import CvStep from './CvStep.tsx'
+import DoneStep from './DoneStep.tsx'
 import DetailsStep from './DetailsStep.tsx'
 import HistoryStep from './HistoryStep.tsx'
 import WizardFrame from './WizardFrame.tsx'
@@ -34,7 +35,7 @@ type Step = 'cv' | 'details' | 'career'
  * The rest of the setup wizard once the account exists (step 1, on the sign-in screen): drop a
  * CV, check the personal details, check the work history. Each step saves as it goes, so a
  * reload starts again at the CV step with what was saved. Finishing marks the account as set
- * up (`POST /api/auth/onboarded`) and `onDone` opens the app.
+ * up (`POST /api/auth/onboarded`); a finish screen celebrates, and `onDone` opens the app.
  */
 export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<Step>('cv')
@@ -44,6 +45,8 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [fromCv, setFromCv] = useState<ReadonlySet<string>>(new Set())
   const [history, setHistory] = useState<WorkHistoryExport[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  /** Everything is saved: the finish screen shows until the user opens the app. */
+  const [finished, setFinished] = useState(false)
 
   useEffect(() => {
     // Saved earlier (a reload mid-wizard, or a profile from before the wizard).
@@ -63,6 +66,15 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
       setCv(result)
     }
     setStep('details')
+  }
+
+  // The same frame as the steps, so the bar fills on from the last step to 100%.
+  if (finished) {
+    return (
+      <WizardFrame step="career" complete>
+        <DoneStep onOpen={onDone} />
+      </WizardFrame>
+    )
   }
 
   if (loadError) {
@@ -103,7 +115,7 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
           onChange={setHistory}
           fromCv={cv !== null}
           onBack={() => setStep('details')}
-          onDone={onDone}
+          onDone={() => setFinished(true)}
         />
       )}
     </WizardFrame>

@@ -1,6 +1,8 @@
-"""OpenRouter spend aggregates for the Cost page (``GET /api/openrouter/cost``), read from
-the hourly totals that ``app.services.openrouter`` keeps in ``openrouter_usage``. Routes and
-tasks call OpenRouter through ``OpenRouterService`` directly.
+"""The Cost page: OpenRouter spend aggregates (``GET /api/openrouter/cost``), read from the
+hourly totals that ``app.services.openrouter`` keeps in ``openrouter_usage``, and whether the
+LLM is available with the monthly allowance (``GET /api/openrouter/status``,
+``PUT /api/openrouter/allowance``; see ``app.services.llm_access``). Routes and tasks call
+OpenRouter through ``OpenRouterService`` directly.
 """
 
 from __future__ import annotations
@@ -9,13 +11,15 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
+from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import OpenRouterUsage
+from app.services import llm_access
 
 router = APIRouter()
 
@@ -191,3 +195,69 @@ def cost_report(
             statuses=_distinct(session, OpenRouterUsage.status),
         ),
     )
+
+
+class LlmStatusOut(BaseModel):
+    available: bool
+    """LLM features can be used; otherwise ``reason`` says why not."""
+    reason: llm_access.Reason | None
+    message: str | None
+    """Why the LLM is unavailable, for the user."""
+    allowance_enabled: bool
+    monthly_limit_usd: float | None
+    """Kept while the allowance is off."""
+    spent_usd: float
+    """Spend since the start of this calendar month (UTC)."""
+    resets_at: datetime
+    """When the month's spend starts again from zero."""
+    editable: bool
+    """The user may change the allowance (self-hosted); managed, an administrator sets it."""
+
+
+def _status_out(current: llm_access.LlmStatus) -> LlmStatusOut:
+    return LlmStatusOut(
+        available=current.available,
+        reason=current.reason,
+        message=current.message,
+        allowance_enabled=current.allowance_enabled,
+        monthly_limit_usd=current.limit_usd,
+        spent_usd=current.spent_usd,
+        resets_at=current.resets_at,
+        editable=current.editable,
+    )
+
+
+@router.get("/status", response_model=LlmStatusOut)
+def llm_status(
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> LlmStatusOut:
+    """Whether LLM features are available, and this month's spend against the allowance."""
+    return _status_out(llm_access.llm_status(session, settings))
+
+
+MAX_MONTHLY_LIMIT_USD = 100_000.0
+
+
+class AllowanceIn(BaseModel):
+    enabled: bool
+    monthly_limit_usd: float | None = Field(default=None, gt=0, le=MAX_MONTHLY_LIMIT_USD)
+    """``None`` keeps the stored amount; required to turn the allowance on the first time."""
+
+
+@router.put("/allowance", response_model=LlmStatusOut)
+def set_allowance(
+    payload: AllowanceIn,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> LlmStatusOut:
+    """Turn the monthly allowance on or off and set its amount. ``403`` when it is not the
+    user's to change (managed: an administrator sets it), ``422`` when turning it on without
+    an amount."""
+    try:
+        llm_access.set_allowance(session, settings, enabled=payload.enabled, limit_usd=payload.monthly_limit_usd)
+    except llm_access.AllowanceNotEditable as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "the allowance is set by the administrator") from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return _status_out(llm_access.llm_status(session, settings))

@@ -6,19 +6,24 @@ profile was generated and every job has to be re-scored. The two never clash: bo
 through the same idempotent task, which skips (job, profile) pairs that are already scored,
 and the catch-up is enqueued under a fixed RQ job id so a second copy is not queued while
 one is still queued or running. If the previous catch-up failed the next one is delayed
-with exponential backoff.
+with exponential backoff. While the LLM is unavailable (no API key, the monthly allowance
+used up) nothing is enqueued: the pending jobs wait for it.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from rq import Queue
 from rq.job import Job, JobStatus
+from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from app.db import session_factory
 from app.scheduler.common import EPOCH, fetch_job, free_job_id, is_active
+from app.services.llm_access import llm_available
 from app.tasks.evaluate import evaluate_pending_jobs
 from app.tenancy import tenant_job_id
 
@@ -33,12 +38,19 @@ EVALUATE_TIMEOUT = 3600
 class EvaluationScheduler:
     """Enqueues ``evaluate_pending_jobs`` every ``interval`` unless one is already active.
 
-    ``tick(now)`` returns ``"enqueued"``, ``"active"`` or ``"waiting"``.
+    ``tick(now)`` returns ``"enqueued"``, ``"active"``, ``"waiting"`` or ``"paused"`` (the
+    LLM is unavailable).
     """
 
-    def __init__(self, queue: Queue, settings: Settings | None = None) -> None:
+    def __init__(
+        self,
+        queue: Queue,
+        settings: Settings | None = None,
+        sessions: Callable[[], Session] | None = None,
+    ) -> None:
         self.queue = queue
         self.settings = settings or get_settings()
+        self.sessions = sessions or session_factory()
         self.interval = timedelta(seconds=self.settings.evaluate_interval_seconds)
         self.max_backoff = timedelta(seconds=self.settings.evaluate_max_backoff_seconds)
         self.next_run_at: datetime = EPOCH
@@ -53,6 +65,9 @@ class EvaluationScheduler:
         if is_active(previous):
             log.info("Catch-up evaluation %s is still %s", previous.id, previous.get_status())
             return "active"
+        with self.sessions() as session:
+            if not llm_available(session, self.settings):
+                return "paused"
 
         delay = self._delay_after(previous)
         free_job_id(previous)

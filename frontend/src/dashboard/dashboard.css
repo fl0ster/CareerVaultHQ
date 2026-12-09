@@ -449,7 +449,7 @@ a.stat-tile:focus-visible {
   color: var(--text);
 }
 
-/* The Today / Yesterday switch sits on the title's line when it fits. */
+/* The week dots sit right beside the Today / Yesterday switch, on the title's line when it fits. */
 .quick-log-when {
   display: flex;
   flex-wrap: wrap;
@@ -592,7 +592,7 @@ a.stat-tile:focus-visible {
   }
 }
 
-/* Narrow: the day switch gets a centred line of its own; the text box gets its own line; the day toggle and a wide Log it share the next. */
+/* Narrow: the week dots get a centred line of their own; the text box gets its own line; the day toggle and a wide Log it share the next. */
 @media (max-width: 640px) {
   .quick-log-when {
     flex-basis: 100%;

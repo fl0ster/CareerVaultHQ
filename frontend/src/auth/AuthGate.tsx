@@ -1,6 +1,5 @@
-import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
-import { Eye, EyeOff, LockKeyhole, Sparkles, Workflow } from 'lucide-react'
-import Magpie from '../mascot/Magpie.tsx'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import OnboardingWizard from '../onboarding/OnboardingWizard.tsx'
 import WizardFrame from '../onboarding/WizardFrame.tsx'
 import { type AuthState, authApi } from './api.ts'
@@ -34,15 +33,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   return children
 }
 
-/** Matches the desktop breakpoint in auth.css: the bird gets bigger there. */
-const wideQuery = '(min-width: 860px)'
-function subscribeWide(cb: () => void) {
-  const mq = window.matchMedia(wideQuery)
-  mq.addEventListener('change', cb)
-  return () => mq.removeEventListener('change', cb)
-}
-const isWide = () => window.matchMedia(wideQuery).matches
-
 function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthState) => void }) {
   // Self-hosted with no account yet, only creating it makes sense; managed, either.
   const [register, setRegister] = useState(state.setup)
@@ -51,7 +41,6 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const wide = useSyncExternalStore(subscribeWide, isWide)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -132,34 +121,6 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
     </form>
   )
 
-  // Creating the account is the setup wizard's first step.
-  if (register) return <WizardFrame step="account">{form}</WizardFrame>
-
-  return (
-    <main className="auth">
-      <aside className="auth-brand">
-        <div className="auth-brand-stage" aria-hidden="true">
-          <Magpie size={wide ? 184 : 96} />
-        </div>
-        <div className="auth-brand-copy">
-          <h2>
-            Your job search organised. <em>Fully yours.</em>
-          </h2>
-          <ul>
-            <li>
-              <Workflow size={16} aria-hidden="true" /> Every application, interview and offer in one place
-            </li>
-            <li>
-              <Sparkles size={16} aria-hidden="true" /> Jobs matched and CVs tailored to you
-            </li>
-            <li>
-              <LockKeyhole size={16} aria-hidden="true" /> Your data stays on your own install
-            </li>
-          </ul>
-        </div>
-      </aside>
-
-      <section className="auth-panel">{form}</section>
-    </main>
-  )
+  // Creating the account is the setup wizard's first step; signing in shares its frame.
+  return <WizardFrame step={register ? 'account' : 'sign-in'}>{form}</WizardFrame>
 }

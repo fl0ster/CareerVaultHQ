@@ -11,7 +11,6 @@ import { useDetailScroll } from '../shell/useDetailScroll.ts'
 import './work-history.css'
 import {
   daysAgo,
-  today,
   isCurrentPosition,
   journalApi,
   type JournalNote,
@@ -22,7 +21,6 @@ import {
 import JournalComposer from './JournalComposer.tsx'
 import JournalView from './JournalView.tsx'
 import '../dashboard/dashboard.css'
-import { WeekStrip } from '../dashboard/widgets/WorkJournalWidget.tsx'
 import EmptyState from '../mascot/EmptyState.tsx'
 
 
@@ -105,7 +103,6 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
                     )}
                   </div>
                 </div>
-                <WeekStrip start={e.date_start} logged={new Set(e.journal_recent_days)} selected={today()} />
                 <CardOpenButton label={`Open the journal of ${e.role}`} onOpen={() => onOpen(e.id)} />
               </header>
               <div className="iv-card-body">

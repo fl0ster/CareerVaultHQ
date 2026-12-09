@@ -8,6 +8,7 @@ from rq import Queue
 from rq.job import Job, JobStatus
 
 from app.config import Settings
+from app.db import session_factory
 from app.scheduler import scheduler
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -19,14 +20,15 @@ def queue():
 
 
 @pytest.fixture
-def sched(queue):
+def sched(queue, engine):
     settings = Settings(
         cors_origins=[],
         evaluate_interval_seconds=600,
         evaluate_max_backoff_seconds=3000,
         evaluate_batch_size=7,
+        openrouter_api_key="test-key",
     )
-    return scheduler.EvaluationScheduler(queue, settings)
+    return scheduler.EvaluationScheduler(queue, settings, sessions=session_factory(engine))
 
 
 def _set_status(queue, status):
@@ -132,3 +134,10 @@ def test_feed_sync_enqueued_at_once_then_every_interval(feed_sched, queue):
 def test_scheduler_module_imports_on_its_own():
     """``python -m app.scheduler.scheduler`` loads it first, before anything else."""
     subprocess.run([sys.executable, "-c", "import app.scheduler.scheduler"], check=True)
+
+
+def test_tick_pauses_while_the_llm_is_unavailable(queue, engine):
+    """No API key (or the allowance used up): nothing is enqueued, and nothing backs off."""
+    paused = scheduler.EvaluationScheduler(queue, Settings(cors_origins=[]), sessions=session_factory(engine))
+    assert paused.tick(T0) == "paused"
+    assert queue.jobs == []

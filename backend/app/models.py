@@ -61,6 +61,11 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     onboarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     """When the first-run setup wizard was finished; until then the app opens on the wizard."""
+    llm_allowance_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    """Cap this user's OpenRouter spend per calendar month (UTC) at ``llm_allowance_usd``
+    (``app.services.llm_access``). Off by default."""
+    llm_allowance_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    """The monthly cap in USD; kept while the cap is off, so turning it back on restores it."""
 
 
 class UserSession(Base):

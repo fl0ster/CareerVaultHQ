@@ -253,8 +253,12 @@ def test_the_worker_reports_a_missing_api_key(client, monkeypatch):
     client.post(f"{BASE}/{role['id']}/journal", json={"body": "Note"})
     unkeyed = Settings(openrouter_api_key="", cors_origins=[])
     monkeypatch.setattr(journal_task, "OpenRouterService", lambda session: OpenRouterService(session, unkeyed))
-    assert journal_task.refresh_work_journal(role["id"])["warnings"] == [journal_task.NOT_CONFIGURED]
-    assert client.get(f"{BASE}/{role['id']}/journal").json()["warnings"] == [journal_task.NOT_CONFIGURED]
+    assert journal_task.refresh_work_journal(role["id"])["warnings"] == [
+        journal_task.UNAVAILABLE.format("OPENROUTER_API_KEY is not set")
+    ]
+    assert client.get(f"{BASE}/{role['id']}/journal").json()["warnings"] == [
+        journal_task.UNAVAILABLE.format("OPENROUTER_API_KEY is not set")
+    ]
 
 
 def test_overdue_positions_in_the_list_and_the_menu(client):

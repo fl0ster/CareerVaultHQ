@@ -538,34 +538,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   margin-top: 12px;
 }
 
-.theme-switch {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--hover-tint);
-
-  button {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--text);
-
-    &:hover:not(:disabled) {
-      color: var(--text-h);
-    }
-    &.active {
-      background: var(--surface);
-      color: var(--text-h);
-    }
-  }
-}
-
 /* Collapsed to an icon rail */
 .shell.rail .sidebar {
   .profile-text,

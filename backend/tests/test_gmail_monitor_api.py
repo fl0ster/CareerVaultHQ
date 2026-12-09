@@ -188,7 +188,7 @@ def test_mails_listing_includes_interview_check(client, db_session):
 @pytest.fixture
 def scheduler(engine):
     queue = Queue("jobs", connection=FakeStrictRedis())
-    sched = GmailMonitorScheduler(queue, Settings(cors_origins=[]), sessions=session_factory(engine))
+    sched = GmailMonitorScheduler(queue, Settings(cors_origins=[], openrouter_api_key="k"), sessions=session_factory(engine))
     return sched, queue
 
 
