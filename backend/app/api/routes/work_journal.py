@@ -26,6 +26,7 @@ from app.db import get_session
 from app.models import WorkHistoryEntry, WorkJournalEntry
 from app.queue import get_queue
 from app.services import work_journal
+from app.services.llm_access import llm_available, require_llm
 from app.tasks.work_history.journal import enqueue_journal_refresh, is_refreshing
 
 log = logging.getLogger(__name__)
@@ -194,12 +195,11 @@ def refresh_journal(
     """Queue the regeneration of the stale monthly summaries, description and quick-log
     suggestions on the worker (one job per position: asking again while it is queued or
     running is a no-op) and return the journal with ``refreshing`` set. Nothing is queued when
-    nothing is stale. 503 when OpenRouter is not configured or the queue is unreachable."""
+    nothing is stale. 503 when the LLM is unavailable (no key, allowance used up) or the queue is unreachable."""
     role = _role_or_404(session, role_id)
     if not _needs_refresh(role):
         return _journal(role, is_refreshing(queue, role.id))
-    if not settings.openrouter_api_key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
+    require_llm(session, settings)
     try:
         enqueue_journal_refresh(queue, role.id, settings)
     except Exception as exc:
@@ -217,7 +217,7 @@ def _needs_refresh(role: WorkHistoryEntry) -> bool:
 
 def _queue_refresh(session: Session, role_id: int, queue: Queue, settings: Settings) -> None:
     """Queue the journal's regeneration after a note changed; never fails the request."""
-    if not settings.openrouter_api_key:
+    if not llm_available(session, settings):
         return
     role = session.get(WorkHistoryEntry, role_id)
     if role is None or not _needs_refresh(role):

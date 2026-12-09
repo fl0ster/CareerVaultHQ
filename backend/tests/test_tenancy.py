@@ -131,6 +131,7 @@ def test_scheduler_ticks_every_registered_tenant(engine, monkeypatch):
     assert scheduler.list_tenants() == ["default"]  # self-hosted
 
     monkeypatch.setenv("MULTITENANT", "true")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")  # else the evaluations are paused
     get_settings.cache_clear()
     with session_factory(engine)() as session:
         session.add_all([Tenant(id="a"), Tenant(id="b")])

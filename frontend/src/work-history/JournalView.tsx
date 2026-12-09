@@ -11,6 +11,7 @@ import {
   type WorkHistoryEntry,
 } from './api.ts'
 import JournalComposer from './JournalComposer.tsx'
+import { shortReason, useLlmStatus } from '../llm/store.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 
 /** How often the view checks on a refresh running on the worker, in ms. */
@@ -190,9 +191,16 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
   // The worker is regenerating the summaries: the view polls until it is done.
   const refreshing = journal?.refreshing ?? false
 
-  // Reads the journal as stored and, when something is out of date, asks the worker to
-  // regenerate it (lazily: on opening and after a change, never from the polling below, so a
-  // refresh that leaves things stale is not retried in a loop).
+  // Whether the LLM can summarise: unknown (null) until its status loads. Notes are logged
+  // and edited either way; the summaries wait until AI features are available again.
+  const llmStatus = useLlmStatus()
+  const llmReady = llmStatus?.available ?? null
+  const paused = llmStatus && !llmStatus.available ? shortReason(llmStatus) : null
+
+  // Reads the journal as stored and, when something is out of date and the LLM is available,
+  // asks the worker to regenerate it (lazily: on opening, after a change and once the LLM is
+  // back, never from the polling below, so a refresh that leaves things stale is not retried
+  // in a loop).
   const load = useCallback(
     () =>
       journalApi
@@ -200,10 +208,10 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
         .then(async (current) => {
           setJournal(current)
           setError(null)
-          if (current.stale && !current.refreshing) setJournal(await journalApi.refresh(roleId))
+          if (llmReady && current.stale && !current.refreshing) setJournal(await journalApi.refresh(roleId))
         })
         .catch((err: Error) => setError(err.message)),
-    [roleId],
+    [roleId, llmReady],
   )
 
   useEffect(() => {
@@ -252,6 +260,7 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
         <JournalComposer role={role} onSaved={() => void load()} />
 
         {error && <p className="error">{error}</p>}
+        {paused && journal?.stale && <p className="journal-hint muted">Summaries wait for new notes: {paused}.</p>}
         {refreshing && (
           <p className="journal-progress" role="status">
             <span className="spinner" aria-hidden="true" /> Summarising your notes…

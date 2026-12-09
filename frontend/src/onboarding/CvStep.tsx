@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText, TriangleAlert } from 'lucide-react'
+import { useLlm } from '../llm/store.ts'
 import { type CvImportResult, isPdf, parseCv } from '../work-history/cvImport.ts'
 
 type Props = {
@@ -13,6 +14,7 @@ type Reading = { file: string; cancelled: boolean }
 
 /** Step 2: drop a CV (PDF) to fill in the next steps, or skip it and type them in. */
 export default function CvStep({ result: initial, onNext }: Props) {
+  const llm = useLlm()
   const [result, setResult] = useState<CvImportResult | null>(initial)
   const [reading, setReading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -33,6 +35,7 @@ export default function CvStep({ result: initial, onNext }: Props) {
       setError('That is not a PDF. Export your CV as a PDF and drop it again.')
       return
     }
+    if (!llm.available) return // the notice below says why
     const current: Reading = { file: file.name, cancelled: false }
     run.current = current
     setReading(file.name)
@@ -132,9 +135,9 @@ export default function CvStep({ result: initial, onNext }: Props) {
         />
       </div>
 
-      {error && (
+      {(error || !llm.available) && (
         <p className="error" role="alert">
-          {error} You can skip this step and type your details in.
+          {error ?? `Reading a CV needs AI features. ${llm.message}.`} You can skip this step and type your details in.
         </p>
       )}
       {result && result.warnings.length > 0 && !reading && (

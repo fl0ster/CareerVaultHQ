@@ -129,6 +129,7 @@ from app.services.candidate_profile import (
     work_history_payload,
 )
 from app.services.evaluations import newest_evaluations
+from app.services.llm_access import require_llm
 from app.services.relevance import location_excluded, relevance
 from app.services.technologies import match_technologies
 from app.tasks.career_growth import DONE as CAREER_DONE
@@ -876,14 +877,13 @@ def reassess_career_growth(
     ``career_growth`` ``queued``; asking again while one is queued changes nothing.
 
     ``409`` when the application is not in ``OFFER`` or the work history is empty, ``503``
-    without an OpenRouter key."""
+    while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
     if not is_offer(application):
         raise HTTPException(status.HTTP_409_CONFLICT, "only an offer can be assessed")
     if not started_positions(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
-    if not settings.openrouter_api_key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
+    require_llm(session, settings)
     enqueue_career_growth(session, queue, application, settings, force=True)
     return _reload_out(session, application_id, request, queue)
 
@@ -907,14 +907,13 @@ def tailor_cv_role(
     the next CV prints the result. ``202`` with the role's ``cv_overrides.tailored`` entry
     ``queued``: poll the application until it is ``done`` (or ``failed``).
 
-    ``404`` for an unknown position, ``503`` without an OpenRouter key; asking again while
+    ``404`` for an unknown position, ``503`` while the LLM is unavailable; asking again while
     one is queued changes nothing."""
     application = _get_or_404(session, application_id)
     position = session.get(WorkHistoryEntry, payload.work_history_id)
     if position is None or position.kind != WorkHistoryEntry.KIND_JOB:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown position {payload.work_history_id}")
-    if not settings.openrouter_api_key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "OPENROUTER_API_KEY is not set")
+    require_llm(session, settings)
     if tailoring_status(application, payload.work_history_id, payload.placement) != TAILOR_QUEUED:
         enqueue_tailoring(session, queue, settings, application, payload.work_history_id, payload.placement)
     return _reload_out(session, application_id, request, queue)

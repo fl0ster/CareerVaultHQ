@@ -208,7 +208,7 @@ label {
 }
 
 /* Page sections that hold forms, settings and charts get the same card surface */
-.content :is(.cp-form, .wh-form, .gmail-section, .cost-tile, .chart) {
+.content :is(.cp-form, .wh-form, .gmail-section, .cost-tile, .chart, .cost-allowance) {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);

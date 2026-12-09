@@ -46,7 +46,7 @@ from app.db import session_factory
 from app.models import Company, Job, JobParseResult, PendingJobParseRun
 from app.queue import get_queue
 from app.services.companies import company_for
-from app.services.openrouter import OpenRouterLlm, OpenRouterNotConfigured, OpenRouterService
+from app.services.openrouter import LlmUnavailable, OpenRouterLlm, OpenRouterService
 from app.tasks.evaluate import evaluate_parse_results
 from app.tasks.parse import manual
 
@@ -87,8 +87,8 @@ def store_technologies(session: Session, result: JobParseResult) -> list[dict[st
     ``result.technologies`` (not committed). Failures are logged and leave ``None``."""
     try:
         technologies = extract_technologies(OpenRouterService(session), result.description)
-    except OpenRouterNotConfigured:
-        log.info("OpenRouter not configured; technologies of job %d not extracted", result.job_id)
+    except LlmUnavailable:
+        log.info("LLM unavailable; technologies of job %d not extracted", result.job_id)
         result.technologies = None
         return None
     except Exception:
@@ -105,8 +105,8 @@ def store_interview_steps(session: Session, result: JobParseResult) -> list[Inte
     logged and leaves ``None``: the parse itself must not fail because of it."""
     try:
         steps = extract_interview_steps(OpenRouterService(session), result.description).steps
-    except OpenRouterNotConfigured:
-        log.info("OpenRouter not configured; interview steps of job %d not extracted", result.job_id)
+    except LlmUnavailable:
+        log.info("LLM unavailable; interview steps of job %d not extracted", result.job_id)
         result.interview_steps = None
         return None
     except Exception:

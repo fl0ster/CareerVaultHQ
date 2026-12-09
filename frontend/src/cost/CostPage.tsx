@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './cost.css'
 import { getCostReport, type CostQuery, type CostReport, type Granularity } from './api.ts'
+import AllowanceCard from './AllowanceCard.tsx'
 import { BreakdownChart, TimeChart } from './charts.tsx'
 import { formatBucket, formatCompact, formatCount, formatUsd } from './format.ts'
 
@@ -205,6 +206,8 @@ export default function CostPage() {
           </div>
         </div>
       )}
+
+      <AllowanceCard />
     </>
   )
 }
