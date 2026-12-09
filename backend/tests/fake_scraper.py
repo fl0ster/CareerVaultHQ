@@ -29,7 +29,7 @@ NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 
 @dataclass
 class FakeScraper:
-    capabilities: Capabilities = field(default_factory=lambda: Capabilities(run_now=True, extract=True, enrich=True))
+    capabilities: Capabilities = field(default_factory=lambda: Capabilities(extract=True, enrich=True))
     feed_sources: list[FeedSource] = field(default_factory=list)
     posting_list: list[Posting] = field(default_factory=list)
     enrichments: dict[int, Enrichment] = field(default_factory=dict)

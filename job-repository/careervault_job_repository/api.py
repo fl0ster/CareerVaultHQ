@@ -34,8 +34,6 @@ log = logging.getLogger(__name__)
 
 
 class Capabilities(BaseModel):
-    run_now: bool = False
-    """Always ``false``: scrapes are the scraper's business (its own config page)."""
     extract: bool = True
     enrich: bool
 

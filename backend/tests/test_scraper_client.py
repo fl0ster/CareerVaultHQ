@@ -52,9 +52,9 @@ def test_no_token_sends_no_auth_header():
 
     def handler(request):
         seen.append(request)
-        return httpx.Response(200, json={"version": "1", "retention_days": 30, "capabilities": {"run_now": True}})
+        return httpx.Response(200, json={"version": "1", "retention_days": 30, "capabilities": {"enrich": True}})
 
-    assert _client(handler).meta().capabilities.run_now is True
+    assert _client(handler).meta().capabilities.enrich is True
     assert "Authorization" not in seen[0].headers
 
 

@@ -53,7 +53,7 @@ Clients (`JOB_REPOSITORY_TOKEN`):
 
 | | |
 |---|---|
-| `GET /v1/meta` | Version, `retention_days`, `company_key_version`, `capabilities {run_now: false, extract, enrich}` |
+| `GET /v1/meta` | Version, `retention_days`, `company_key_version`, `capabilities {extract, enrich}` |
 | `GET /v1/sources` | Every source as the scraper last reported it: health, last run, next planned scrape |
 | `GET /v1/postings?after=&limit=&source=&include_html=` | The feed (see below) |
 | `POST /v1/postings/{id}/enrich` | Technologies and interview steps (LLM). Computed once, then served in the feed. Answers 503 with no API key. |

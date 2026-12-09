@@ -14,7 +14,6 @@ class _Model(BaseModel):
 
 
 class Capabilities(_Model):
-    run_now: bool = False
     extract: bool = False
     enrich: bool = False
 

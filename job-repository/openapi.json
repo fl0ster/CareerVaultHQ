@@ -11,11 +11,6 @@
             "default": true,
             "title": "Extract",
             "type": "boolean"
-          },
-          "run_now": {
-            "default": false,
-            "title": "Run Now",
-            "type": "boolean"
           }
         },
         "required": [

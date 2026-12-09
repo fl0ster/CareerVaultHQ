@@ -23,7 +23,7 @@ def scraped(session, sources_dir):
 
 def test_meta_and_sources(client):
     meta = client.get("/v1/meta").json()
-    assert meta["capabilities"] == {"run_now": False, "extract": True, "enrich": False}
+    assert meta["capabilities"] == {"extract": True, "enrich": False}
     assert meta["retention_days"] == 30 and meta["company_key_version"] == 1
     status = {"name": "Fake board", "last_run_at": "2026-11-30T12:00:00Z", "interval_seconds": 3600}
     assert client.put("/v1/ingest/sources/fake", json=status, headers=INGEST).status_code == 200
