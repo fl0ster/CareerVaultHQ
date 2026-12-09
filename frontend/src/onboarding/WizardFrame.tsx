@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
+import { FolderKanban, HardDrive, Sparkles } from 'lucide-react'
 import '../auth/auth.css'
 import './onboarding.css'
 import logo from '../assets/brand/logo.png'
@@ -38,12 +39,37 @@ export default function WizardFrame({
           {step !== 'sign-in' && <WizardProgress step={step} complete={complete} />}
           {children}
         </div>
-        {/* Bottom left of the form side, clear of the art */}
-        <div className="wizard-theme">
+        {/* The form side's bottom row: the theme switch left, clear of the art; on the sign-in
+            screen, what the portal is for on the right */}
+        <div className="wizard-foot">
           <ThemeSwitch theme={theme} onChange={setTheme} />
+          {step === 'sign-in' && <PortalPitch />}
         </div>
       </section>
     </main>
+  )
+}
+
+/** What the portal does, for someone at the sign-in screen: desktop only, a phone has no room. */
+function PortalPitch() {
+  return (
+    <aside className="wizard-pitch" aria-label="About PICA">
+      <p className="wizard-pitch-title">Your job search organised. Fully yours.</p>
+      <ul>
+        <li>
+          <FolderKanban aria-hidden="true" />
+          Every application, interview and offer in one place
+        </li>
+        <li>
+          <Sparkles aria-hidden="true" />
+          Jobs matched and CVs tailored to you
+        </li>
+        <li>
+          <HardDrive aria-hidden="true" />
+          Your data stays on your own install
+        </li>
+      </ul>
+    </aside>
   )
 }
 

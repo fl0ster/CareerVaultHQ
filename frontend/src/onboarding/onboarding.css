@@ -105,10 +105,58 @@ div.parallax-layer img {
   grid-template-rows: 1fr auto;
 }
 
-.wizard-theme {
-  justify-self: start;
+/* The bottom row: the switch on the left, the sign-in screen's pitch on the right, bottoms level */
+.wizard-foot {
+  justify-self: stretch;
   align-self: end;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 32px;
   margin: 32px 0 -20px;
+}
+
+/* No room for it on a phone, nor beside a stacked layout */
+.wizard-pitch {
+  display: none;
+  /* Sized to its longest line, so its right edge is the text's and the inset matches the switch */
+  width: max-content;
+  max-width: 420px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+
+  ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    align-items: start;
+    gap: 12px;
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+    color: var(--accent);
+    /* Level with the first line's capitals */
+    translate: 0 1px;
+  }
+}
+
+.wizard-pitch-title {
+  margin: 0 0 14px;
+  color: var(--text-h);
+  font-family: var(--heading);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .wizard-progress-count {
@@ -456,9 +504,13 @@ div.parallax-layer img {
     scale: 1.05;
   }
 
-  /* Tucked into the corner rather than the panel's padding */
-  .wizard-theme {
-    margin: 32px 0 -24px -24px;
+  /* Tucked into the corners rather than the panel's padding, the same inset each side */
+  .wizard-foot {
+    margin: 32px -24px -24px;
+  }
+
+  .wizard-pitch {
+    display: block;
   }
 
   /* Steps differ in height: top-aligned, the progress bar stays put between them */
