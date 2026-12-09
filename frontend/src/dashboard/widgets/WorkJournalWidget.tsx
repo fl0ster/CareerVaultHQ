@@ -159,6 +159,7 @@ function QuickLogRow({ role }: { role: WorkHistoryEntry }) {
         </h3>
 
         <div className="quick-log-when">
+          <WeekStrip start={role.date_start} logged={logged} selected={day} />
           {done && day !== now && dayToggle}
         </div>
       </header>
