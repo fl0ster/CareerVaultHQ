@@ -116,6 +116,32 @@ div.parallax-layer img {
   }
 }
 
+/* ---------------- Finish: the magpie celebrates ---------------- */
+
+.wizard-done {
+  align-items: center;
+  text-align: center;
+}
+
+/* The sky disc, 1.15x the bird, the bird a little below centre so its feet crop (brand guide) */
+.wizard-done-stage {
+  display: grid;
+  place-items: center;
+  width: 184px;
+  height: 184px;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
+
+  .magpie {
+    margin-top: 10px;
+  }
+}
+
+.wizard-done .auth-submit {
+  align-self: stretch;
+}
+
 /* ---------------- Shared step parts ---------------- */
 
 .wizard-actions {

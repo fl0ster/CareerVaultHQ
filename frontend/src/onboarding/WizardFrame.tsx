@@ -10,7 +10,16 @@ import { STEPS, type StepId, stepIndex } from './steps.ts'
  * The setup wizard's two columns, the sign-in screen's layout: the step's parallax scene on the
  * brand panel, the progress and the step's card beside it, the theme switch in its bottom left.
  */
-export default function WizardFrame({ step, children }: { step: StepId; children: ReactNode }) {
+export default function WizardFrame({
+  step,
+  complete = false,
+  children,
+}: {
+  step: StepId
+  /** Setup is finished: the bar shows 100%. */
+  complete?: boolean
+  children: ReactNode
+}) {
   const [theme, setTheme] = useTheme()
   return (
     <main className="auth wizard">
@@ -20,7 +29,7 @@ export default function WizardFrame({ step, children }: { step: StepId; children
 
       <section className="auth-panel">
         <div className="wizard-column">
-          <WizardProgress step={step} />
+          <WizardProgress step={step} complete={complete} />
           {children}
         </div>
         {/* Bottom left of the form side, clear of the art */}
@@ -40,10 +49,12 @@ let shownPercent = 0
 
 /**
  * How far through setup, as one sun bar and a percentage: a head start, then the steps before
- * this one are done (20, 40, 60, 80%).
+ * this one are done (20, 40, 60, 80%), and 100% on the finish screen.
  */
-function WizardProgress({ step }: { step: StepId }) {
-  const target = Math.round(HEAD_START + (stepIndex(step) / STEPS.length) * (100 - HEAD_START))
+function WizardProgress({ step, complete }: { step: StepId; complete: boolean }) {
+  const target = complete
+    ? 100
+    : Math.round(HEAD_START + (stepIndex(step) / STEPS.length) * (100 - HEAD_START))
   const [percent, setPercent] = useState(shownPercent)
 
   useEffect(() => {
