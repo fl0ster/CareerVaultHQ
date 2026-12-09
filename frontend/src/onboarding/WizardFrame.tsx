@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import '../auth/auth.css'
 import './onboarding.css'
+import logo from '../assets/brand/logo.png'
 import ParallaxScene, { SIGN_IN_SCENE } from './ParallaxScene.tsx'
 import ThemeSwitch from '../shell/ThemeSwitch.tsx'
 import { useTheme } from '../shell/useTheme.ts'
@@ -26,6 +27,10 @@ export default function WizardFrame({
     <main className="auth wizard">
       <aside className="auth-brand">
         <ParallaxScene step={step === 'sign-in' ? SIGN_IN_SCENE : stepIndex(step)} />
+        <p className="wizard-brand">
+          <img src={logo} alt="" />
+          PICAjob.app
+        </p>
       </aside>
 
       <section className="auth-panel">

@@ -47,6 +47,28 @@
   will-change: translate;
 }
 
+/* The portal's mark, top left over the scene, white on every theme */
+.wizard-brand {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #fff;
+  font-family: var(--heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+
+  img {
+    width: 44px;
+    height: auto;
+  }
+}
+
 /* The step's scenes are stacked; the one on screen fades in. */
 div.parallax-layer img {
   opacity: 0;
