@@ -50,8 +50,8 @@
 /* The portal's mark, top left over the scene, white on every theme */
 .wizard-brand {
   position: absolute;
-  top: 20px;
-  left: 20px;
+  top: 32px;
+  left: 32px;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -69,57 +69,6 @@
     height: 52px;
     width: auto;
   }
-}
-
-/* The sign-in screen's pitch, over the art's bottom right in white like the mark. A dark fade
-   up from the panel's foot keeps it legible over the foliage. No room on a phone. */
-.wizard-pitch {
-  display: none;
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1;
-  padding: 96px 24px 24px;
-  background: linear-gradient(to top, rgb(17 15 38 / 0.85) 0%, rgb(17 15 38 / 0.6) 55%, transparent);
-  color: rgb(255 255 255 / 0.86);
-  font-size: 14px;
-  line-height: 1.4;
-  /* One column sized to the longest line, against the right edge: title and list share a left edge */
-  grid-template-columns: minmax(0, max-content);
-  justify-content: end;
-
-  ul {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: grid;
-    grid-template-columns: 18px 1fr;
-    align-items: start;
-    gap: 12px;
-  }
-
-  svg {
-    width: 18px;
-    height: 18px;
-    color: var(--sun);
-    /* Level with the first line's capitals */
-    translate: 0 1px;
-  }
-}
-
-.wizard-pitch-title {
-  margin: 0 0 14px;
-  color: #fff;
-  font-family: var(--heading);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.25;
 }
 
 /* The step's scenes are stacked; the one on screen fades in. */
@@ -510,10 +459,6 @@ div.parallax-layer img {
   /* Tucked into the corner rather than the panel's padding */
   .wizard-theme {
     margin: 32px 0 -24px -24px;
-  }
-
-  .wizard-pitch {
-    display: grid;
   }
 
   /* Steps differ in height: top-aligned, the progress bar stays put between them */
