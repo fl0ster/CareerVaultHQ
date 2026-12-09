@@ -32,6 +32,7 @@ export default function WizardFrame({
           <img src={logo} alt="" />
           PICA
         </p>
+        {step === 'sign-in' && <PortalPitch />}
       </aside>
 
       <section className="auth-panel">
@@ -39,18 +40,19 @@ export default function WizardFrame({
           {step !== 'sign-in' && <WizardProgress step={step} complete={complete} />}
           {children}
         </div>
-        {/* The form side's bottom row: the theme switch left, clear of the art; on the sign-in
-            screen, what the portal is for on the right */}
-        <div className="wizard-foot">
+        {/* Bottom left of the form side, clear of the art */}
+        <div className="wizard-theme">
           <ThemeSwitch theme={theme} onChange={setTheme} />
-          {step === 'sign-in' && <PortalPitch />}
         </div>
       </section>
     </main>
   )
 }
 
-/** What the portal does, for someone at the sign-in screen: desktop only, a phone has no room. */
+/**
+ * What the portal does, for someone at the sign-in screen: over the art's bottom right corner,
+ * desktop only, as a phone's short art strip has no room.
+ */
 function PortalPitch() {
   return (
     <aside className="wizard-pitch" aria-label="About PICA">
