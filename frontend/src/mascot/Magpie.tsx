@@ -7,7 +7,7 @@ import { MARK_RATIO } from './rig/mark.ts'
 import { loadRig, SpinePlayer, type Rig } from './spine/player.ts'
 import './mascot.css'
 
-/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the dashboard's work log. */
+/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the weekend work log and page empty states. */
 export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend'
 
 type Props = {

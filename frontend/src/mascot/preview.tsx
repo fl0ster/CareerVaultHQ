@@ -161,7 +161,7 @@ function Usage() {
         <span className="worker-stage">
           <Magpie size={72} mood="working" />
         </span>
-        <EmptyState>Page empty state: the idling bird on an 84px stage.</EmptyState>
+        <EmptyState>Page empty state: the weekend bird on an 84px stage.</EmptyState>
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">
         <span style={{ background: 'var(--surface)', borderRadius: 24, padding: 24, display: 'grid', justifyItems: 'center', gap: 8 }}>

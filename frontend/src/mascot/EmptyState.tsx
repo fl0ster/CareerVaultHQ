@@ -4,7 +4,7 @@ import Magpie from './Magpie.tsx'
 type Props = {
   children: ReactNode
   /**
-   * `page`: an empty list or page, with the whole magpie idling on its stage disc.
+   * `page`: an empty list or page, with the whole magpie on its stage disc, off on a beach day (the `weekend` mood).
    * `inline`: a small empty widget, chart or list end, with the magpie's head in front of the line.
    */
   variant?: 'page' | 'inline'
@@ -26,7 +26,7 @@ export default function EmptyState({ children, variant = 'page', className = '' 
   return (
     <div className={`empty-state ${className}`}>
       <span className="empty-stage" aria-hidden="true">
-        <Magpie mood="idle" size={64} />
+        <Magpie mood="weekend" size={64} />
       </span>
       <p>{children}</p>
     </div>
