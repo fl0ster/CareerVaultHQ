@@ -25,7 +25,7 @@ const params = new URLSearchParams(location.search)
 const view = params.get('view') ?? 'strips'
 document.documentElement.dataset.theme = params.get('theme') ?? 'light'
 
-const MOODS: Mood[] = ['idle', 'working', 'waiting', 'error', 'weekend']
+const MOODS: Mood[] = ['idle', 'working', 'waiting', 'error', 'weekend', 'hungry']
 /** Celebrate's beats, not even steps: hat falls and lands, blowout pops in, inhale, the big toot and confetti, rolled up, the little toot, pop away, idle. */
 const CELEBRATE_AT = [0, 0.3, 0.5, 0.7, 0.85, 1.05, 1.25, 1.5, 1.95, 2.1, 2.5, 2.7, 3]
 const page: CSSProperties = {
@@ -39,7 +39,11 @@ const page: CSSProperties = {
   font: '13px var(--sans, system-ui)',
 }
 /** The worker's sky per mood, as in the app: waiting and error change the weather. */
-const STAGE: Record<string, string | undefined> = { waiting: 'var(--stage-warn)', error: 'var(--stage-danger)' }
+const STAGE: Record<string, string | undefined> = {
+  waiting: 'var(--stage-warn)',
+  error: 'var(--stage-danger)',
+  hungry: 'var(--stage-danger)',
+}
 const label: CSSProperties = { fontWeight: 700, color: 'var(--text-h)', fontSize: 12 }
 const disc = (size: number, bg = 'var(--stage)'): CSSProperties => ({
   display: 'grid',
@@ -72,7 +76,7 @@ function Strips() {
   if (!rig) return null
   const size = Number(params.get('size') ?? 96)
   const frames = Number(params.get('frames') ?? 8)
-  const names = ['idle', 'blink', 'working', 'waiting', 'error', 'celebrate', 'weekend']
+  const names = ['idle', 'blink', 'working', 'waiting', 'error', 'celebrate', 'weekend', 'hungry']
   return (
     <>
       {names.map((name) => {

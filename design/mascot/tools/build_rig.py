@@ -28,6 +28,7 @@ import hashlib
 import json
 import math
 import shutil
+from itertools import pairwise
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
@@ -140,6 +141,27 @@ MOON_R = 58
 SKY_COLOR = (255, 253, 249)  # magpie white, sun and moon alike
 
 
+# `hungry`: out of food. An empty plate stands on a little round table in front of its
+# beak; the bird pecks at it (nothing there), looks up with its beak hanging open while
+# its tummy rumbles, then sighs at the plate and pecks again. The ground is out of the
+# beak's reach without folding the bird in half, so the table lifts the plate to it.
+# Source px. PLATE is the plate face's centre, where the beak tip lands in HUNGRY_PECK.
+HUNGRY_PECK = (22.0, 64.0, -15.0)  # body and head rotation, body crouch: the beak on the plate
+HUNGRY_HOVER = (19.0, 56.0, -10.0)  # the same, the beak lifted between pecks
+PLATE = (214.0, 578.0)
+PLATE_R = (96.0, 30.0)  # the plate face's half-width and half-depth, seen from above
+PLATE_LIP = 10  # the plate's thickness under its face
+TABLE_TOP = (104.0, 30.0, 14.0)  # the table top's half-width, half-depth and thickness
+TABLE_FOOT = (48.0, 10.0)
+INK = (22, 22, 26)  # magpie black: the table and the rumble marks
+# The rumble: RUMBLE short arcs round the belly's front, concentric about RUMBLE_C (on
+# the body), drawn over the white belly so they read in black at 40px.
+RUMBLE_C = (452.0, 578.0)
+RUMBLE_RADII = (108.0, 136.0)
+RUMBLE_SPAN = (148.0, 212.0)  # degrees, y down: 180 points straight at the beak's side
+RUMBLE_W = 14
+
+
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
     return (round((sx - ORIGIN[0]) * S, 2), round((ORIGIN[1] - sy) * S, 2))
@@ -178,6 +200,11 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
     # The weekend's coconut drink, in front of the beak.
     "drink": ("root", DRINK_AT),
+    # The hungry bird's table, on the ground under the plate, and the plate on its top,
+    # so the plate can rattle on its own. The rumble marks ride the body.
+    "table": ("root", (PLATE[0], ORIGIN[1])),
+    "plate": ("table", PLATE),
+    "rumble": ("body", RUMBLE_C),
     # The party hat, seated on the crown, and the blowout: a mouthpiece held in the beak
     # and a chain of paper-tube segments that roll up and unroll.
     # The celebration's ray burst: a hub that turns, and one bone per ray fanned round it.
@@ -210,6 +237,9 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("body", "body", "body", ["body"]),
     ("shirt", "body", None, ["shirt"]),
     ("drink", "drink", None, ["drink"]),
+    # Behind the head, so the beak lands on the plate rather than under it.
+    ("table", "table", None, ["table"]),
+    ("plate", "plate", None, ["plate"]),
     # The worm runs from inside the hole to under the beak: the hole is drawn behind
     # it and the mound's front lip in front, so it comes out of the ground.
     ("dirt", "dirt", None, ["dirt"]),
@@ -231,6 +261,7 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
     ("sleeve", "wing", None, ["sleeve"]),
+    ("rumble", "rumble", None, ["rumble"]),
     *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
     # Confetti falls in front of everything.
     *[
@@ -482,6 +513,42 @@ def make_drink() -> None:
     foot = (8.0, sy0 - cut + 2)
     sk.line(foot, (foot[0] + (tx - foot[0]) * 0.12, foot[1] + (ty - foot[1]) * 0.12), 13, FLESH)
     sk.save("drink")
+
+
+def make_hungry() -> None:
+    """The hungry props: a little round ink table, an empty white plate with a blue rim
+    line and edge on its top, and the tummy's rumble marks, flat like the art."""
+    tw, td, tt = TABLE_TOP
+    top = PLATE[1] + PLATE_LIP + td * 0.5 - ORIGIN[1]  # the top's centre, from the ground
+    fw, fd = TABLE_FOOT
+    sk = Sketch((-tw - 2, top - td - 2, tw + 2, fd + 2))
+    sk.ellipse(0, 0, fw, fd, INK)
+    sk.line((0, 0), (0, top + tt), 16, INK)
+    sk.ellipse(0, top + tt, tw, td, INK)
+    sk.poly([(-tw, top), (tw, top), (tw, top + tt), (-tw, top + tt)], INK)
+    sk.ellipse(0, top, tw, td, INK)
+    sk.save("table")
+
+    rx, ry = PLATE_R
+    sk = Sketch((-rx - 2, -ry - 2, rx + 2, ry + PLATE_LIP + 2))
+    sk.ellipse(0, PLATE_LIP, rx * 0.94, ry * 0.94, FEATHER)  # its blue edge, under the face
+    sk.ellipse(0, 0, rx, ry, WHITE)
+    sk.ellipse(0, 0.5, rx * 0.72, ry * 0.72, FEATHER)  # the rim line
+    sk.ellipse(0, 1.5, rx * 0.64, ry * 0.64, WHITE)  # the empty well, a touch lower
+    sk.save("plate")
+
+    a0, a1 = (math.radians(a) for a in RUMBLE_SPAN)
+    r0, r1 = RUMBLE_RADII[0], RUMBLE_RADII[-1]
+    half = r1 * max(abs(math.sin(a0)), abs(math.sin(a1))) + RUMBLE_W
+    sk = Sketch((-r1 - RUMBLE_W, -half, r0 * max(math.cos(a0), math.cos(a1)) + RUMBLE_W, half))
+    for r in RUMBLE_RADII:
+        pts = [
+            (r * math.cos(a0 + (a1 - a0) * j / 16), r * math.sin(a0 + (a1 - a0) * j / 16))
+            for j in range(17)
+        ]
+        for p, q in pairwise(pts):
+            sk.line(p, q, RUMBLE_W, INK)
+    sk.save("rumble")
 
 
 def make_party() -> None:
@@ -1455,6 +1522,81 @@ def anim_weekend() -> dict:
     }
 
 
+HUNGRY_HITS = (0.2, 0.56, 0.92)  # the beak lands on the empty plate
+HUNGRY_STILL = 1.95  # a frame of `hungry` looking up, tummy rumbling (reduced-motion still)
+
+
+def anim_hungry() -> dict:
+    """Out of food: the bird pecks an empty plate three times (it rattles, nothing comes
+    up), straightens and looks up with its beak hanging open while its tummy rumbles,
+    sighs down at the plate and bends to peck again."""
+    d = 3.6
+    up = (-2.0, -8.0, 0.0)  # upright, looking up: body, head, crouch
+    sigh = (6.0, 22.0, -3.0)  # drooping toward the plate
+
+    def pose(i: int) -> list[tuple]:
+        """One pose channel (0 body, 1 head, 2 crouch) over the loop: a quick drop onto
+        the plate, a softer lift off it."""
+        f: list[tuple] = [(0, HUNGRY_HOVER[i])]
+        for t in HUNGRY_HITS:
+            f += [(t - 0.14, HUNGRY_HOVER[i], "in"), (t, HUNGRY_PECK[i], "out")]
+            f += [(t + 0.18, HUNGRY_HOVER[i])]
+        f += [(1.5, up[i]), (2.45, up[i]), (2.95, sigh[i]), (3.1, sigh[i]), (d, HUNGRY_HOVER[i])]
+        return f
+
+    body, head, crouch = pose(0), pose(1), pose(2)
+    jaw = [(0, 12)]
+    for t in HUNGRY_HITS:
+        jaw += [(t - 0.06, 12, "in"), (t, 0), (t + 0.04, 0), (t + 0.16, 12)]
+    jaw += [(1.2, 12), (1.5, 15), (2.45, 15), (2.95, 3), (3.1, 3), (d, 12)]
+    down = (-2.5, -2.5)
+    look_up = (-1.5, 2.0)
+    pupil = [
+        (0, *down), (1.15, *down), (1.45, *look_up), (2.5, *look_up), (2.85, *down), (d, *down)
+    ]
+
+    # The plate rattles on each peck: a tilt one way, back the other, and a tiny hop.
+    tilt, hop = [(0, 0)], [(0, 0, 0)]
+    for t in HUNGRY_HITS:
+        tilt += [(t, 0), (t + 0.05, -4, "out"), (t + 0.12, 2.5), (t + 0.2, 0)]
+        hop += [(t, 0, 0, "out"), (t + 0.05, 0, 2.5, "in"), (t + 0.12, 0, 0)]
+    tilt += [(d, 0)]
+    hop += [(d, 0, 0)]
+
+    # The tummy rumbles while it looks up: the bird shivers, and the marks pop out
+    # round the belly, jitter and pop away.
+    r0, r1 = 1.6, 2.3
+    shiver, jitter = [(0, 1, 1), (r0, 1, 1)], [(0, 0), (r0, 0)]
+    for k in range(1, round((r1 - r0) / 0.07)):
+        t = round(r0 + 0.07 * k, 4)
+        shiver.append((t, *((1.03, 0.975) if k % 2 else (0.985, 1.01)), "linear"))
+        jitter.append((t, 4 if k % 2 else -4, "linear"))
+    shiver += [(r1 + 0.08, 1, 1), (d, 1, 1)]
+    jitter += [(r1, 0), (d, 0)]
+    marks = [
+        (0, 0, 0), (r0, 0, 0, "spring"), (r0 + 0.2, 1, 1), (r1 - 0.15, 1, 1, "in"), (r1, 0, 0),
+        (d, 0, 0),
+    ]
+
+    return {
+        "slots": show({"table": "table", "plate": "plate", "rumble": "rumble"}),
+        "bones": {
+            "body": {
+                "rotate": keys1(body),
+                "translate": keys2([(f[0], 0, f[1], *f[2:]) for f in crouch]),
+                "scale": keys2(shiver),
+            },
+            "head": {"rotate": keys1(head)},
+            "jaw": {"rotate": keys1(jaw)},
+            "pupil": {"translate": keys2(pupil)},
+            # The tail rides up with the bend: drop it a little so it stays in the canvas.
+            "tail": {"rotate": keys1([(0, -5), (1.2, -5), (1.5, 0), (2.95, 0), (d, -5)])},
+            "plate": {"rotate": keys1(tilt), "translate": keys2(hop)},
+            "rumble": {"scale": keys2(marks), "rotate": keys1(jitter)},
+        },
+    }
+
+
 ANIMATIONS = {
     "idle": anim_idle,
     "working": anim_working,
@@ -1462,6 +1604,7 @@ ANIMATIONS = {
     "error": anim_error,
     "celebrate": anim_celebrate,
     "weekend": anim_weekend,
+    "hungry": anim_hungry,
     "blink": anim_blink,
 }
 
@@ -1518,6 +1661,7 @@ def main() -> None:
     make_star()
     make_sky()
     make_drink()
+    make_hungry()
     make_party()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)

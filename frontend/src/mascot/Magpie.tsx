@@ -7,8 +7,11 @@ import { MARK_RATIO } from './rig/mark.ts'
 import { loadRig, SpinePlayer, type Rig } from './spine/player.ts'
 import './mascot.css'
 
-/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the weekend work log and page empty states. */
-export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend'
+/**
+ * Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the weekend work log and
+ * page empty states, and `hungry` (pecking an empty plate) for when the LLM credits have run out.
+ */
+export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend' | 'hungry'
 
 type Props = {
   mood?: Mood
@@ -31,10 +34,11 @@ const BLINKS: Record<Mood, boolean> = {
   waiting: true,
   error: false,
   weekend: true,
+  hungry: true,
 }
 
 /** The frame shown for each mood when motion is reduced. */
-const STILL_AT: Record<Mood, number> = { idle: 0, working: 0.8, waiting: 0.8, error: 1.2, weekend: 0 }
+const STILL_AT: Record<Mood, number> = { idle: 0, working: 0.8, waiting: 0.8, error: 1.2, weekend: 0, hungry: 1.95 }
 
 const reducedQuery = '(prefers-reduced-motion: reduce)'
 function subscribeReduced(cb: () => void) {
