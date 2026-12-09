@@ -6,6 +6,7 @@ import { describeError } from '../cv/api.ts'
 import { useCompanyFilteredOut } from '../companies/tags.ts'
 import { GROWTH_REACH_LABELS } from '../candidate-profile/api.ts'
 import { WORK_MODES, type WorkMode } from '../applications/api.ts'
+import { useLlm } from '../llm/store.ts'
 import { MODE_ICONS } from './workModeIcons.ts'
 
 /** How often a re-scored job is checked, in ms. */
@@ -166,6 +167,7 @@ export default function RelevanceMeter({
   workMode = null,
   locationExcluded = false,
 }: Props) {
+  const llm = useLlm()
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [explanation, setExplanation] = useState<Explanation | null>(null)
@@ -234,7 +236,9 @@ export default function RelevanceMeter({
   /** The plain `title` / `aria-label`: the score plus the settings it was made with. */
   const withBasis = (text: string) => (basis && !excluded ? `${text}. ${basis}` : text)
 
-  const rescoreMode = outdated && jobId !== undefined && onRescored !== undefined
+  // Without the LLM an outdated score cannot be redone (a plain meter), and a score can only
+  // show the explanation it already has.
+  const rescoreMode = outdated && jobId !== undefined && onRescored !== undefined && llm.available
   const explainMode = !outdated && jobId !== undefined
   const explained = !explainMode
     ? null
@@ -314,7 +318,7 @@ export default function RelevanceMeter({
   }
 
   const explain = async () => {
-    if (running || explained) return
+    if (running || explained || !llm.available) return
     const controller = new AbortController()
     controllerRef.current = controller
     setRunning(true)
@@ -395,8 +399,10 @@ export default function RelevanceMeter({
             <span className="relevance-tip-error">Could not explain the score: {error}</span>
             <span className="relevance-tip-action">Click to try again</span>
           </>
-        ) : (
+        ) : llm.available ? (
           <span className="relevance-tip-action">Click to see why</span>
+        ) : (
+          <span className="relevance-tip-error">{llm.message}</span>
         )}
       </>
     )

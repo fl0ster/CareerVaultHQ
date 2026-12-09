@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { RefreshCw, Sparkles, TrendingUp } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
+import { useLlm } from '../llm/store.ts'
 import { type Application, applicationsApi } from '../applications/api.ts'
 
 type Props = {
@@ -19,6 +20,7 @@ const SEGMENTS = 10
  */
 export default function CareerGrowth({ application, leads, onChange }: Props) {
   const growth = application.career_growth
+  const llm = useLlm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -39,7 +41,13 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
   const stale = hasResult && (growth.outdated || queued)
 
   const action = (label: string) => (
-    <button type="button" className="offer-growth-action" onClick={() => void reassess()} disabled={busy}>
+    <button
+      type="button"
+      className="offer-growth-action"
+      onClick={() => void reassess()}
+      disabled={busy || !llm.available}
+      title={llm.message ?? undefined}
+    >
       <RefreshCw size={13} aria-hidden="true" className={busy ? 'spin' : undefined} />
       {busy ? 'Queuing…' : label}
     </button>

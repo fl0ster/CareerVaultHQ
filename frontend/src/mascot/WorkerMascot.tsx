@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import Magpie, { type Mood } from './Magpie.tsx'
 import { useQueueStatus } from '../queue/useQueueStatus.ts'
 import type { QueueJob } from '../queue/api.ts'
+import { useLlmStatus } from '../llm/store.ts'
+import { pageHref } from '../shell/nav.ts'
 
 const KIND_LABELS: Record<string, string> = {
   scrape: 'Scrape',
@@ -46,13 +48,20 @@ function JobRow({ job, running, now }: { job: QueueJob; running?: boolean; now: 
   )
 }
 
+function resetDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+}
+
 /**
  * Background worker status, told by the magpie: it works while a job runs, eyes the
  * sun and moon passing while jobs wait (or the first status loads), hops once all queued jobs are finished and frets when the worker is unreachable.
- * Click it for the current and pending jobs.
+ * It goes hungry once this month's LLM allowance is used up: AI features are paused until it resets or is raised.
+ * Click it for the current and pending jobs, and for why AI features are off.
  */
 export default function WorkerMascot() {
   const { status, error, fetchedAt } = useQueueStatus()
+  const llm = useLlmStatus()
+  const hungry = llm?.reason === 'allowance_exhausted'
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
 
@@ -111,6 +120,10 @@ export default function WorkerMascot() {
     mood = 'error'
     title = "Can't reach the worker"
     sub = 'Retrying in a few seconds'
+  } else if (hungry) {
+    mood = 'hungry'
+    title = 'Out of LLM allowance'
+    sub = `AI features paused until ${resetDate(llm.resets_at)}`
   } else if (!status) {
     mood = 'waiting'
     title = 'Checking on the worker'
@@ -175,6 +188,19 @@ export default function WorkerMascot() {
           </div>
           <div className="worker-panel-body">
             {error && <p className="error">{error}</p>}
+            {llm && !llm.available && (
+              <div className="worker-llm">
+                <p>
+                  {hungry
+                    ? "This month's LLM allowance is used up, so AI features (CV generation, job scoring, journal summaries) are paused."
+                    : 'No OpenRouter API key is configured, so AI features (CV generation, job scoring, journal summaries) are off.'}{' '}
+                  Your journal, work history and application statuses work as usual.
+                </p>
+                <a href={pageHref('cost')} onClick={() => setOpen(false)}>
+                  {hungry && llm.editable ? 'Raise the allowance in Settings → Cost' : 'Open Settings → Cost'}
+                </a>
+              </div>
+            )}
 
             <h3>Running now</h3>
             {current ? (

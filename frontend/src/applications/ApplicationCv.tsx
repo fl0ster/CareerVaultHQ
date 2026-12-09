@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FileDown, FilePlus, FileX, RefreshCw } from 'lucide-react'
 import { type GeneratedCv, cvApi, describeError, isInProgress, overrideCount, sameOverrides } from '../cv/api.ts'
+import { useLlm } from '../llm/store.ts'
 import { type Application, applicationsApi } from './api.ts'
 
 type Props = {
@@ -16,6 +17,7 @@ const formatCreated = (cv: GeneratedCv) =>
  * (in sun yellow while edits from CV Settings wait for it), removes those edits, and lists the
  * earlier finished CVs of the job for download. */
 export default function ApplicationCv({ application, onChange }: Props) {
+  const llm = useLlm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** Earlier finished CVs of the job, newest first (`undefined` while loading). */
@@ -81,7 +83,11 @@ export default function ApplicationCv({ application, onChange }: Props) {
         type="button"
         className={`app-cv-main${failed ? ' failed' : ''}`}
         onClick={generate}
-        title={failed ? `CV generation failed${cv?.error ? `: ${cv.error}` : ''}. Click to try again.` : 'Generate a CV for this job'}
+        disabled={!llm.available}
+        title={
+          llm.message ??
+          (failed ? `CV generation failed${cv?.error ? `: ${cv.error}` : ''}. Click to try again.` : 'Generate a CV for this job')
+        }
       >
         {failed ? <FileX size={16} aria-hidden="true" /> : <FilePlus size={16} aria-hidden="true" />}
         <span className="app-cv-text">{failed ? 'Retry CV' : 'Generate CV'}</span>
@@ -98,12 +104,14 @@ export default function ApplicationCv({ application, onChange }: Props) {
             type="button"
             className={`app-cv-info${stale ? ' stale' : ''}`}
             onClick={generate}
+            disabled={!llm.available}
             title={
-              edits > 0
+              llm.message ??
+              (edits > 0
                 ? stale
                   ? 'Your CV edits are not in this CV yet: apply them to the last generated CV'
                   : 'Apply your edits to the last generated CV again (remove the edits to generate from scratch)'
-                : 'Generate a new CV'
+                : 'Generate a new CV')
             }
             aria-label={edits > 0 ? 'Apply your CV edits' : 'Generate a new CV'}
           >

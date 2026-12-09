@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './cost.css'
 import { getCostReport, type CostQuery, type CostReport, type Granularity } from './api.ts'
+import AllowanceCard from './AllowanceCard.tsx'
 import { BreakdownChart, TimeChart } from './charts.tsx'
 import { formatBucket, formatCompact, formatCount, formatUsd } from './format.ts'
 
@@ -93,6 +94,7 @@ export default function CostPage() {
 
   return (
     <>
+      <AllowanceCard />
       <div className="cost-filters" role="group" aria-label="Filters">
         <div className="cost-ranges" role="radiogroup" aria-label="Period">
           {RANGES.map((r) => (

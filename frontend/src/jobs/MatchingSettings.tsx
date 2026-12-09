@@ -15,6 +15,7 @@ import { useStore } from '../shell/store.ts'
 import { jobsApi } from './api.ts'
 import { COUNTRIES, findCountry, flagOf } from './countries.ts'
 import { MODE_ICONS } from './workModeIcons.ts'
+import { useLlm } from '../llm/store.ts'
 
 /** Delay before a slider change is saved, so dragging it sends one request. */
 const SAVE_DELAY_MS = 400
@@ -81,6 +82,7 @@ export default function MatchingSettings({
 }) {
   const details = useStore(candidateDetailsStore)
   const saved = current(details)
+  const llm = useLlm()
   const [draft, setDraft] = useState<Matching | null>(null)
   const shown = draft ?? saved
   const [open, setOpen] = useState(false)
@@ -309,7 +311,13 @@ export default function MatchingSettings({
             </p>
 
             {(pending || rescoreJob) && (
-              <button type="button" className="match-rescore" onClick={() => void rescore()} disabled={!!rescoreJob || !!draft}>
+              <button
+                type="button"
+                className="match-rescore"
+                onClick={() => void rescore()}
+                disabled={!!rescoreJob || !!draft || !llm.available}
+                title={llm.message ?? undefined}
+              >
                 <RefreshCw size={16} aria-hidden="true" className={rescoreJob ? 'match-spin' : undefined} />
                 {rescoreJob ? 'Re-scoring…' : 'Re-score last 50 jobs'}
               </button>

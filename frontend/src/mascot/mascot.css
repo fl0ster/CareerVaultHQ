@@ -209,6 +209,23 @@
   }
 }
 
+/* Why AI features are off (allowance used up, no API key), with the way to Settings → Cost. */
+.worker-llm {
+  margin: 10px 0 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--danger-bg);
+  color: var(--text-h);
+  font-size: 13px;
+
+  p {
+    margin: 0 0 6px;
+  }
+  a {
+    font-weight: 650;
+  }
+}
+
 .queue-list {
   list-style: none;
   margin: 0;

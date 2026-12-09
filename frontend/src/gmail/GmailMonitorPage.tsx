@@ -16,6 +16,7 @@ import { notifyApplicationsChanged } from '../applications/api.ts'
 import { createStore, useStore } from '../shell/store.ts'
 import './gmail.css'
 import EmptyState from '../mascot/EmptyState.tsx'
+import { useLlm } from '../llm/store.ts'
 
 function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : '—'
@@ -364,6 +365,7 @@ function MonitoredAddress({ email, onOpenDetails }: { email: string; onOpenDetai
 }
 
 export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () => void }) {
+  const llm = useLlm()
   const [settings, setSettings] = useState<MonitorSettings | null>(null)
   const [mails, setMails] = useState<ProcessedMail[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -562,7 +564,12 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
       <section className="gmail-section">
         <h2>Runs</h2>
         <div className="gmail-toolbar">
-          <button type="button" disabled={!settings.configured || running} onClick={() => void runNow()}>
+          <button
+            type="button"
+            disabled={!settings.configured || running || !llm.available}
+            title={llm.message ?? undefined}
+            onClick={() => void runNow()}
+          >
             {running ? 'Checking…' : 'Run now'}
           </button>
           <button type="button" className="secondary" onClick={() => setRefresh((n) => n + 1)}>

@@ -1,4 +1,99 @@
 /* Cost page: OpenRouter spend charts */
+
+/* Monthly allowance: this month's spend against the cap, and the cap itself */
+.cost-allowance {
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  &.exhausted {
+    border-color: var(--danger-solid);
+    background: var(--danger-bg);
+  }
+}
+
+.cost-allowance-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+}
+
+.cost-allowance-spend {
+  margin: 10px 0 8px;
+  color: var(--text);
+}
+
+.cost-allowance-meter {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width var(--t-med) var(--ease-out);
+  }
+  .exhausted & span {
+    background: var(--danger-solid);
+  }
+}
+
+.cost-allowance-note {
+  margin: 10px 0 0;
+  color: var(--danger-fg);
+  font-size: 13px;
+}
+
+.cost-allowance-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-top: 14px;
+}
+
+.cost-allowance-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.cost-allowance-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+
+  input {
+    width: 140px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.cost-allowance-actions {
+  display: flex;
+  gap: 8px;
+}
 .cost-filters {
   display: flex;
   flex-wrap: wrap;
