@@ -1,40 +1,74 @@
 /* Cost page: OpenRouter spend charts */
 
-/* Monthly allowance: this month's spend against the cap, and the cap itself */
+/* Monthly allowance, at the bottom of the page: a panel like the charts above it, this
+   month's spend on the left and the cap's settings on the right. */
 .cost-allowance {
-  margin-top: 24px;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  margin-top: 20px;
+  padding: 14px 16px 16px;
 
   &.exhausted {
     border-color: var(--danger-solid);
-    background: var(--danger-bg);
   }
 }
 
 .cost-allowance-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
 
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-h);
   }
 }
 
-.cost-allowance-spend {
-  margin: 10px 0 8px;
+.cost-allowance-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
   color: var(--text);
+  background: var(--surface-2);
+
+  &.on {
+    color: var(--accent);
+    background: var(--accent-bg);
+  }
+  &.used {
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+  }
+}
+
+.cost-allowance-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 32px;
+}
+
+.cost-allowance-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cost-allowance-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
 }
 
 .cost-allowance-meter {
   height: 8px;
+  margin-top: 4px;
   border-radius: 999px;
-  background: var(--border);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
 
   span {
@@ -49,25 +83,28 @@
   }
 }
 
-.cost-allowance-note {
-  margin: 10px 0 0;
-  color: var(--danger-fg);
-  font-size: 13px;
+.cost-allowance-meta {
+  margin: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .cost-allowance-form {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 20px;
-  margin-top: 14px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-left: 32px;
+  border-left: 1px solid var(--border);
 }
 
 .cost-allowance-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  width: fit-content;
+  font-size: 14px;
+  color: var(--text-h);
   cursor: pointer;
 
   input {
@@ -76,16 +113,28 @@
   }
 }
 
+.cost-allowance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
 .cost-allowance-amount {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
+}
+
+.cost-allowance-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
   color: var(--text);
 
   input {
-    width: 140px;
+    width: 110px;
     font-variant-numeric: tabular-nums;
   }
 }
@@ -93,7 +142,36 @@
 .cost-allowance-actions {
   display: flex;
   gap: 8px;
+  padding-bottom: 3px;
 }
+
+.cost-allowance-help {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cost-allowance-note {
+  margin: 14px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .cost-allowance-body {
+    grid-template-columns: 1fr;
+  }
+  .cost-allowance-form {
+    padding: 16px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Filters */
 .cost-filters {
   display: flex;
   flex-wrap: wrap;

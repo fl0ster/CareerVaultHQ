@@ -94,7 +94,6 @@ export default function CostPage() {
 
   return (
     <>
-      <AllowanceCard />
       <div className="cost-filters" role="group" aria-label="Filters">
         <div className="cost-ranges" role="radiogroup" aria-label="Period">
           {RANGES.map((r) => (
@@ -207,6 +206,8 @@ export default function CostPage() {
           </div>
         </div>
       )}
+
+      <AllowanceCard />
     </>
   )
 }
