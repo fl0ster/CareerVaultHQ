@@ -34,6 +34,40 @@
   }
 }
 
+/* ---------------- Account step: the layered forest ---------------- */
+
+/* The scene fills the panel edge to edge: a band above the form on phones, the whole column on
+   desktop. Layers overhang by their drift so moving never shows an edge. */
+.wizard-parallax {
+  height: clamp(200px, 34vh, 320px);
+  padding: 0;
+}
+
+.parallax {
+  --mx: 0;
+  --my: 0;
+  position: absolute;
+  inset: 0;
+
+  img {
+    position: absolute;
+    inset: -32px;
+    width: calc(100% + 64px);
+    height: calc(100% + 64px);
+    object-fit: cover;
+    /* The magpie sits just below the middle of the art */
+    object-position: 50% 53%;
+    opacity: 0;
+    translate: calc(var(--mx) * var(--depth) * -1px) calc(var(--my) * var(--depth) * -1px);
+    transition: opacity 900ms var(--ease-out);
+    will-change: translate;
+
+    &.on {
+      opacity: 1;
+    }
+  }
+}
+
 /* ---------------- The column: progress above the card ---------------- */
 
 .wizard-column {
@@ -387,6 +421,10 @@
 }
 
 @media (min-width: 860px) {
+  .wizard-parallax {
+    height: auto;
+  }
+
   .wizard .auth-brand-copy p {
     display: block;
   }
@@ -401,5 +439,9 @@
 @media (prefers-reduced-motion: reduce) {
   .wizard .auth-brand-copy {
     animation: none;
+  }
+
+  .parallax img {
+    transition-duration: var(--t-slow);
   }
 }
