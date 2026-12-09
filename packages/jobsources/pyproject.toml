@@ -1,0 +1,35 @@
+[project]
+name = "careervault-jobsources"
+version = "0.1.0"
+description = "CareerVaultHQ job-board source modules: fetched by the scraper, parsed by the job repository"
+requires-python = ">=3.12"
+# Pure Python or with armv7 wheels (Raspberry Pi 2).
+dependencies = [
+    "httpx>=0.27",
+    "beautifulsoup4>=4.12",
+    # ../jobparse (installed first; see the Dockerfiles and CI)
+    "careervault-jobparse",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[tool.uv.sources]
+careervault-jobparse = { path = "../jobparse", editable = true }
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["careervault_jobsources*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

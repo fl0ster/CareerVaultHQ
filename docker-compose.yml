@@ -1,8 +1,9 @@
 # Run on the Raspberry Pi:  cp .env.example .env  (once), then  docker compose up -d
 #
 # Profiles (COMPOSE_PROFILES in .env, comma separated):
-#   scraper - the bundled job scraper (on by default in .env.example). Leave it out when the
-#             app uses a managed scraper (SCRAPER_URL + SCRAPER_TOKEN), see README.md.
+#   scraper - the bundled job repository and the scraper that fills it (on by default in
+#             .env.example). Leave it out when the app reads a remote job repository
+#             (JOB_REPOSITORY_URL + JOB_REPOSITORY_TOKEN), see README.md.
 #   tools   - sqlite-web (:8080) and redis-commander (:8081) for debugging; off by default
 #             to save memory on the Pi. One-off: docker compose --profile tools up -d
 services:
@@ -34,10 +35,11 @@ services:
       #   docker compose exec careervaulthq cp llm_models.example.toml /data/llm_models.toml
       # edit it on the volume, then: docker compose restart careervaulthq worker
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
-      # Job feed: the bundled scraper (profile "scraper"), or a managed service: set
-      # SCRAPER_URL and SCRAPER_TOKEN in .env and drop "scraper" from COMPOSE_PROFILES.
-      SCRAPER_URL: ${SCRAPER_URL:-http://scraper:8100}
-      SCRAPER_TOKEN: ${SCRAPER_TOKEN:-}
+      # Where jobs come from: the bundled job repository (profile "scraper"), or a remote one
+      # (e.g. on AWS): set JOB_REPOSITORY_URL and JOB_REPOSITORY_TOKEN in .env and drop
+      # "scraper" from COMPOSE_PROFILES. SCRAPER_URL / SCRAPER_TOKEN from older .env files work too.
+      JOB_REPOSITORY_URL: ${JOB_REPOSITORY_URL:-${SCRAPER_URL:-http://job-repository:8100}}
+      JOB_REPOSITORY_TOKEN: ${JOB_REPOSITORY_TOKEN:-${SCRAPER_TOKEN:-}}
     volumes:
       - careervaulthq-data:/data
     depends_on:
@@ -63,10 +65,11 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
       # Same model overrides as the API (see above).
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
-      # Job feed: the bundled scraper (profile "scraper"), or a managed service: set
-      # SCRAPER_URL and SCRAPER_TOKEN in .env and drop "scraper" from COMPOSE_PROFILES.
-      SCRAPER_URL: ${SCRAPER_URL:-http://scraper:8100}
-      SCRAPER_TOKEN: ${SCRAPER_TOKEN:-}
+      # Where jobs come from: the bundled job repository (profile "scraper"), or a remote one
+      # (e.g. on AWS): set JOB_REPOSITORY_URL and JOB_REPOSITORY_TOKEN in .env and drop
+      # "scraper" from COMPOSE_PROFILES. SCRAPER_URL / SCRAPER_TOKEN from older .env files work too.
+      JOB_REPOSITORY_URL: ${JOB_REPOSITORY_URL:-${SCRAPER_URL:-http://job-repository:8100}}
+      JOB_REPOSITORY_TOKEN: ${JOB_REPOSITORY_TOKEN:-${SCRAPER_TOKEN:-}}
     volumes:
       - careervaulthq-data:/data
     depends_on:
@@ -96,10 +99,34 @@ services:
     networks:
       - careervaulthq-net
 
-  # Job scraper (scraper/): scrapes the job boards and serves the parsed postings as a
-  # feed the app pulls. Own SQLite on its own volume; drop extra source modules into
-  # ./sources (picked up without a rebuild). Published by .github/workflows/ci.yml; a
-  # local build: docker compose build scraper. Only runs with the "scraper" profile.
+  # Job repository (job-repository/): stores and parses the job pages the scraper pushes and
+  # serves them as the feed the app pulls (not published: only the app reads it). It keeps
+  # the scraper-data volume and database of the scraper from before the split, so postings
+  # and the app's cursors carry over. Only runs with the "scraper" profile.
+  job-repository:
+    profiles: [scraper]
+    image: ${JOB_REPOSITORY_IMAGE:-ghcr.io/fl0ster/careervaulthq-job-repository:main}
+    container_name: careervaulthq-job-repository
+    restart: unless-stopped
+    environment:
+      JOB_REPOSITORY_DB: sqlite:////data/scraper.db
+      # Enrichment (technologies, interview steps) of shortlisted jobs runs here.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      # Empty: a token is generated into /data/ingest-token, which the scraper below reads.
+      JOB_REPOSITORY_INGEST_TOKEN: ${JOB_REPOSITORY_INGEST_TOKEN:-}
+    volumes:
+      - scraper-data:/data
+      # Drop-in sources: the repository parses their pages (the scraper fetches them).
+      - ./sources:/sources:ro
+    mem_limit: 160m
+    networks:
+      - careervaulthq-net
+
+  # Job scraper (scraper/): scrapes the job boards and pushes the raw pages to the job
+  # repository with its ingest token. Own SQLite (sources, runs) on its own volume; drop
+  # extra source modules into ./sources (picked up without a rebuild). Published by
+  # .github/workflows/ci.yml; a local build: docker compose build scraper. Only runs with
+  # the "scraper" profile.
   scraper:
     profiles: [scraper]
     image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/careervaulthq-scraper:main}
@@ -109,14 +136,18 @@ services:
     ports:
       - "8100:8100"
     environment:
-      SCRAPER_DB: sqlite:////data/scraper.db
-      # Enrichment (technologies, interview steps) of shortlisted jobs runs here.
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      SCRAPER_REPOSITORY_URL: http://job-repository:8100
+      SCRAPER_INGEST_TOKEN: ${JOB_REPOSITORY_INGEST_TOKEN:-}
+      SCRAPER_INGEST_TOKEN_FILE: /repository/ingest-token
       # Optional: protect the config page (open to the whole LAN when empty).
       SCRAPER_ADMIN_TOKEN: ${SCRAPER_ADMIN_TOKEN:-}
     volumes:
-      - scraper-data:/data
+      - scraper-state:/data
+      # The repository's volume, read-only, for its generated ingest token.
+      - scraper-data:/repository:ro
       - ./sources:/sources:ro
+    depends_on:
+      - job-repository
     mem_limit: 160m
     networks:
       - careervaulthq-net
@@ -170,7 +201,9 @@ services:
 volumes:
   careervaulthq-data:
   redis-data:
+  # The job repository's (named after the scraper that held it before the split).
   scraper-data:
+  scraper-state:
 
 networks:
   careervaulthq-net:

@@ -11,30 +11,24 @@ NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 
 
 def test_page_is_served_without_token(client, settings, monkeypatch):
-    monkeypatch.setattr(settings, "token", "feed")
+    monkeypatch.setattr(settings, "admin_token", "admin")
     for path in ("/", "/admin"):
         res = client.get(path)
         assert res.status_code == 200 and "CareerVaultHQ scraper" in res.text
 
 
-def test_admin_token_separate_from_feed_token(client, settings, monkeypatch):
-    monkeypatch.setattr(settings, "token", "feed")
+def test_admin_token_is_required_when_set(client, settings, monkeypatch):
     monkeypatch.setattr(settings, "admin_token", "admin")
     assert client.get("/v1/admin/config").status_code == 401
-    assert client.get("/v1/admin/config", headers={"Authorization": "Bearer feed"}).status_code == 401
+    assert client.get("/v1/admin/config", headers={"Authorization": "Bearer nope"}).status_code == 401
     assert client.get("/v1/admin/config", headers={"Authorization": "Bearer admin"}).status_code == 200
-    # Without an admin token the feed token opens the page.
-    monkeypatch.setattr(settings, "admin_token", "")
-    assert client.get("/v1/admin/config", headers={"Authorization": "Bearer feed"}).status_code == 200
 
 
-def test_config_reports_settings_without_secrets(client, settings, monkeypatch):
-    monkeypatch.setattr(settings, "token", "feed")
-    monkeypatch.setattr(settings, "openrouter_api_key", "sk-secret")
-    body = client.get("/v1/admin/config", headers={"Authorization": "Bearer feed"}).json()
-    assert body["token_set"] is True and body["admin_token_set"] is False and body["enrichment_enabled"] is True
-    assert body["retention_days"] == 30 and body["postings"] == 0 and body["company_key_version"] == 1
-    assert "sk-secret" not in str(body) and "feed" not in str(body.values())
+def test_config_reports_settings_without_secrets(client, settings):
+    body = client.get("/v1/admin/config").json()
+    assert body["ingest_token_set"] is True and body["admin_token_set"] is False
+    assert body["repository_url"] == "http://repository.test"
+    assert "ingest-secret" not in str(body)
 
 
 def test_patch_source_enabled_and_interval(client, sources_dir, session):
@@ -49,21 +43,15 @@ def test_patch_source_enabled_and_interval(client, sources_dir, session):
     session.expire_all()
     assert session.get(Source, "fake").next_scrape_at is None  # re-planned on the next tick
 
-    # The feed's source list shows the same state.
-    (fake,) = [s for s in client.get("/v1/sources").json() if s["key"] == "fake"]
-    assert fake["enabled"] is False
-
     reset = client.patch("/v1/admin/sources/fake", json={"interval_seconds": None}).json()
     assert reset["interval_override_seconds"] is None and reset["enabled"] is False
     assert client.patch("/v1/admin/sources/fake", json={"interval_seconds": 60}).status_code == 422
     assert client.patch("/v1/admin/sources/nope", json={"enabled": True}).status_code == 404
 
 
-def test_admin_run_works_when_clients_may_not(client, sources_dir, settings, monkeypatch):
+def test_admin_run(client, sources_dir):
     write_source(sources_dir, "fake")
     client.get("/v1/admin/sources")
-    monkeypatch.setattr(settings, "allow_run_now", False)
-    assert client.post("/v1/sources/fake/run").status_code == 403
     assert client.post("/v1/admin/sources/fake/run").status_code == 202
     assert client.post("/v1/admin/sources/nope/run").status_code == 404
 

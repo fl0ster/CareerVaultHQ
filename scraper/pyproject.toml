@@ -1,7 +1,7 @@
 [project]
 name = "careervault-scraper"
 version = "0.1.0"
-description = "CareerVaultHQ job scraper: scrapes job boards and serves parsed postings as a feed"
+description = "CareerVaultHQ job scraper: scrapes job boards and pushes the raw pages to the job repository"
 requires-python = ">=3.12"
 # Everything here has armv7 wheels or is pure Python (Raspberry Pi 2).
 dependencies = [
@@ -11,9 +11,8 @@ dependencies = [
     "pydantic-settings>=2.0",
     "sqlalchemy>=2.0",
     "httpx>=0.27",
-    "beautifulsoup4>=4.12",
-    # User-independent parsing shared with the app (../packages/jobparse; pure Python)
-    "careervault-jobparse",
+    # The source modules shared with the job repository (../packages/jobsources)
+    "careervault-jobsources",
 ]
 
 [project.optional-dependencies]
@@ -21,6 +20,7 @@ dev = ["pytest>=8.0", "ruff>=0.5"]
 
 [tool.uv.sources]
 careervault-jobparse = { path = "../packages/jobparse", editable = true }
+careervault-jobsources = { path = "../packages/jobsources", editable = true }
 
 [build-system]
 requires = ["setuptools>=68"]

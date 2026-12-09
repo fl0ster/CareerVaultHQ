@@ -55,7 +55,7 @@ class FeedStatus(BaseModel):
     """Nothing to report: the scraper answers, the last sync succeeded, nothing was missed."""
     scraper_url: str
     managed: bool
-    """A ``SCRAPER_TOKEN`` is configured (a managed service); else the bundled scraper."""
+    """A job repository token is configured (a remote repository); else the bundled one."""
     reachable: bool
     error: str | None = None
     """Why the scraper could not be reached just now."""
