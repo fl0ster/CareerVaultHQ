@@ -139,6 +139,27 @@ SUN_RAY = (78, 98)  # its rays run from this radius to this one
 MOON_R = 58
 SKY_COLOR = (255, 253, 249)  # magpie white, sun and moon alike
 
+# `hungry`: out of credits, so out of food. The bird sits down to a dinner that isn't
+# coming: a napkin bib tucked under its chin and a fork in its beak. Everything sits on
+# the chest and in front of the head, inside the 40px pill's disc (the ground is cropped
+# there). Source px, y down.
+INK = (22, 22, 26)  # magpie black
+BIB_AT = (327.0, 318.0)  # the bib's bone: tucked in at the throat, where it swings from
+# The bib's outline, clockwise from the throat's front: a napkin tucked in along the
+# throat, hanging point down over the black chest and the wing's front, its point short
+# of the white belly so a black band keeps the two apart.
+BIB_TOP = [(280.0, 316.0), (335.0, 326.0), (396.0, 344.0)]
+BIB_BOTTOM = [(420.0, 388.0), (322.0, 478.0), (256.0, 360.0)]  # back corner, point, front corner
+BIB_HEM = 9  # the blue hem down its sides
+FORK_TILT = -22.0  # degrees the fork points up from the beak's line
+FORK_HANDLE = (22, 92)  # the handle runs from this far inside the beak to this far out
+FORK_W = 16
+FORK_HEAD = (106, 58)  # where the tines start and how wide the head is there
+FORK_TINES = 3
+FORK_TINE = (42, 14)  # a tine's length and width
+PLEAD_R = 21  # the pleading pupil's radius; the eye's white is 28
+PLEAD_LIGHTS = [(-8.0, -8.0, 7.0), (7.0, 7.0, 3.2)]  # catchlights: offset and radius
+
 
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
@@ -178,6 +199,9 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     **{f"dizzy{i + 1}": ("head", DIZZY_C) for i in range(DIZZY)},
     # The weekend's coconut drink, in front of the beak.
     "drink": ("root", DRINK_AT),
+    # Hungry's napkin bib, swinging from the throat, and the fork held in the beak.
+    "bib": ("body", BIB_AT),
+    "fork": ("head", MOUTH),
     # The party hat, seated on the crown, and the blowout: a mouthpiece held in the beak
     # and a chain of paper-tube segments that roll up and unroll.
     # The celebration's ray burst: a hub that turns, and one bone per ray fanned round it.
@@ -219,7 +243,7 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ("crumb2", "crumb2", None, ["crumb"]),
     ("head", "head", "head", ["head"]),
     ("eye", "eye", "eye", ["eye", "eye-happy", "eye-x"]),
-    ("pupil", "pupil", "pupil", ["pupil"]),
+    ("pupil", "pupil", "pupil", ["pupil", "pupil-plead"]),
     ("hat", "hat", None, ["hat"]),
     # The blowout is drawn under the beak, which closes over its mouthpiece.
     ("blow", "blow", None, ["blow-mouth"]),
@@ -227,10 +251,15 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
         (f"blow{i + 1}", f"blow{i + 1}", None, ["blow-tip" if i == BLOW_SEGS - 1 else "blow-seg"])
         for i in range(BLOW_SEGS)
     ],
+    # So is the fork: the beak closes over its handle.
+    ("fork", "fork", None, ["fork"]),
     ("beak-lower", "jaw", "beak-lower", ["beak-lower"]),
     ("beak-upper", "head", "beak-upper", ["beak-upper"]),
     ("wing", "wing", "wing", ["wing"]),
     ("sleeve", "wing", None, ["sleeve"]),
+    # The bib hangs over the chest and the wing's front: in front of the head disc,
+    # which reaches far down the chest, and of the wing.
+    ("bib", "bib", None, ["bib"]),
     *[(f"dizzy{i + 1}", f"dizzy{i + 1}", None, ["star"]) for i in range(DIZZY)],
     # Confetti falls in front of everything.
     *[
@@ -539,6 +568,69 @@ def make_party() -> None:
         sk = Sketch((-cw / 2, -ch / 2, cw / 2, ch / 2))
         sk.poly([(-cw / 2, -ch / 2), (cw / 2, -ch / 2), (cw / 2, ch / 2), (-cw / 2, ch / 2)], color)
         sk.save(name)
+
+
+def make_hungry() -> None:
+    """The hungry props: a white napkin bib with a blue hem, a blue fork, and the big
+    glossy pupil of a pleading look, flat like the art."""
+    # The bib, around its bone at the throat: the tucked-in top edge, then down to the
+    # back corner, the point and the front corner.
+    ox, oy = BIB_AT
+    top = [(x - ox, y - oy) for x, y in BIB_TOP]
+    bottom = [(x - ox, y - oy) for x, y in BIB_BOTTOM]
+    outline = top + bottom
+    xs, ys = [x for x, _ in outline], [y for _, y in outline]
+    sk = Sketch((min(xs) - 4, min(ys) - 4, max(xs) + 4, max(ys) + 4))
+    shape = Image.new("L", sk.im.size, 0)
+    ImageDraw.Draw(shape).polygon([sk.p(*q) for q in outline], fill=255)
+    # The hem: a thick stroke down the sides to the point, kept inside the shape.
+    hem = Image.new("L", sk.im.size, 0)
+    ImageDraw.Draw(hem).line(
+        [sk.p(*q) for q in (top[-1], *bottom, top[0])],
+        fill=255,
+        width=round(2 * BIB_HEM * sk.k),
+        joint="curve",
+    )
+    sk.im.alpha_composite(_flat(shape, WHITE))
+    sk.im.alpha_composite(_flat(ImageChops.multiply(hem, shape), FEATHER))
+    sk.save("bib")
+
+    # The fork runs along its bone's -x axis, away from the beak, its handle's end
+    # inside the beak. Magpie blue, so it reads on the pale sky; three bold tines, so
+    # they still read apart at 72px.
+    inside, out = FORK_HANDLE
+    head_x, head_w = FORK_HEAD
+    tine_len, tine_w = FORK_TINE
+    tip = head_x + tine_len
+    sk = Sketch((-tip - tine_w, -head_w / 2 - 4, inside + FORK_W, head_w / 2 + 4))
+    sk.line((inside, 0), (-out, 0), FORK_W, FEATHER)
+    sk.poly(
+        [
+            (-out + 6, -FORK_W / 2),
+            (-head_x, -head_w / 2),
+            (-head_x - tine_w / 2, -head_w / 2),
+            (-head_x - tine_w / 2, head_w / 2),
+            (-head_x, head_w / 2),
+            (-out + 6, FORK_W / 2),
+        ],
+        FEATHER,
+    )
+    for j in range(FORK_TINES):
+        y = (head_w - tine_w) * (j / (FORK_TINES - 1) - 0.5)
+        sk.line((-head_x, y), (-tip + tine_w / 2, y), tine_w, FEATHER)
+    sk.save("fork")
+
+    # The pleading pupil fills most of the eye's white, centred on it, with two
+    # catchlights: a big round puppy eye.
+    ex, ey = parts["_meta"]["eye_center"]
+    px, py = BONES["pupil"][1]
+    cx, cy = ex - px, ey - py
+    r = PLEAD_R
+    sk = Sketch((cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2))
+    sk.ellipse(cx, cy, r, r, INK)
+    for dx, dy, lr in PLEAD_LIGHTS:
+        sk.ellipse(cx + dx, cy + dy, lr, lr, WHITE)
+    sk.save("pupil-plead")
 
 
 # --------------------------------------------------------------------------- atlas
@@ -1163,6 +1255,163 @@ def anim_error() -> dict:
     }
 
 
+HUNGRY_NODS = (0.12, 0.44, 0.76)  # the fork-drumming nods
+HUNGRY_RUMBLE = (1.3, 2.1)  # the tummy rumbles
+HUNGRY_PLEAD = 2.18  # the eyes shut and open big and pleading
+HUNGRY_SIGH = 3.45  # a big sigh; the eyes blink back to normal on the way down
+HUNGRY_STILL = 2.8  # a frame of `hungry` pleading (reduced-motion still)
+
+
+def anim_hungry() -> dict:
+    """Out of credits, so out of food. In a napkin bib with a fork in its beak, the bird
+    drums its fork impatiently, its tummy rumbles and it looks down at it, then it looks
+    up with big glossy pleading eyes, holds the look with a hopeful head tilt, and sighs.
+    No stars, no X and no sway, so it never reads as `error` on the same sky."""
+    d = 4.4
+    ft = FORK_TILT
+    r0, r1 = HUNGRY_RUMBLE
+    plead, sigh = HUNGRY_PLEAD, HUNGRY_SIGH
+    unplead = sigh + 0.23  # the eye swaps back while shut, early in the sigh
+    big = 1.18  # the pleading eye's size
+
+    def rumble(fn) -> list[tuple]:
+        """Samples of fn(dt, envelope) at 30fps across the rumble, which swells and fades."""
+        n = round((r1 - r0) * 30)
+        out = []
+        for i in range(1, n):
+            u = i / n
+            out.append((round(r0 + (r1 - r0) * u, 4), *fn((r1 - r0) * u, math.sin(math.pi * u)), "linear"))
+        return out
+
+    def wave(hz: float, amp: float, phase: float = 0.0):
+        """A shake of `amp` at `hz`, scaled by the rumble's envelope."""
+        return lambda dt, env: (round(amp * env * math.sin(2 * math.pi * hz * dt + phase), 4),)
+
+    # Drums the fork: three quick nods, the fork whipping down a beat behind each one.
+    head = [(0, 0)]
+    fork = [(0, ft)]
+    bib = [(0, 0)]
+    for t in HUNGRY_NODS:
+        head += [(t, 0, "in"), (t + 0.09, 7, "out"), (t + 0.26, 0)]
+        fork += [(t + 0.03, ft, "in"), (t + 0.12, ft + 9, "out"), (t + 0.3, ft)]
+        bib += [(t + 0.06, 0), (t + 0.16, 4), (t + 0.3, -1.5), (t + 0.32, 0)]
+    head += [
+        # The tummy rumbles: it looks down at it.
+        (r0, 0, "out"),
+        (r0 + 0.2, 11),
+        (r1 - 0.05, 11, "spring"),
+        # Then straight up at you, eyes big, with a hopeful tilt.
+        (plead + 0.17, -12),
+        (plead + 0.57, -16),
+        (plead + 0.97, -12),
+        (sigh, -12),
+        # The sigh: head drops, then back to drumming.
+        (sigh + 0.4, 4),
+        (d, 0),
+    ]
+    fork += [
+        (r0, ft),
+        *[(t, ft + v, e) for t, v, e in rumble(wave(7, 3))],
+        (r1, ft),
+        (plead + 0.17, ft - 6),  # held up hopefully
+        (sigh, ft - 6),
+        (sigh + 0.4, ft + 16),  # and drooping
+        (d, ft),
+    ]
+    bib += [
+        (r0, 0),
+        *rumble(wave(6, 3.5, 1.0)),
+        (r1, 0),
+        (plead + 0.17, -3, "out"),
+        (plead + 0.5, 1),
+        (plead + 0.8, 0),
+        (sigh + 0.17, -2),
+        (sigh + 0.5, 3),
+        (sigh + 0.85, 0),
+        (d, 0),
+    ]
+    # The rumble shakes the body (the feet stay put) and squashes it in and out; the sigh
+    # puffs it up and lets it go.
+    body_scale = [
+        (0, 1, 1),
+        (r0, 1, 1),
+        *[(t, 1 + v, 1 - v, e) for t, v, e in rumble(wave(6, 0.025))],
+        (r1, 1, 1),
+        (sigh, 1, 1),
+        (sigh + 0.17, 1.02, 1.035),
+        (sigh + 0.5, 1.03, 0.955),
+        (sigh + 0.85, 1, 1),
+        (d, 1, 1),
+    ]
+    shake = [(t, v, 0, e) for t, v, e in rumble(wave(8, 1.2, 0.6))]
+    body_shake = [(0, 0, 0), (r0, 0, 0), *shake, (r1, 0, 0), (d, 0, 0)]
+    body_lean = [(0, 0), (r1, 0), (plead + 0.17, -2), (sigh, -2), (sigh + 0.4, 2), (d, 0)]
+    droop = [(0, 0), (sigh + 0.17, 0), (sigh + 0.5, -3), (sigh + 0.9, 0), (d, 0)]
+
+    return {
+        "slots": {
+            **show({"bib": "bib", "fork": "fork"}),
+            "pupil": {
+                "attachment": [
+                    {"time": 0, "name": "pupil"},
+                    {"time": plead, "name": "pupil-plead"},
+                    {"time": unplead, "name": "pupil"},
+                ]
+            },
+        },
+        "bones": {
+            "head": {"rotate": keys1(head)},
+            # Looks forward at the fork, down at the tummy, then straight out of the
+            # middle of the eye (the pleading pupil is centred on it).
+            "pupil": {
+                "translate": keys2(
+                    [
+                        (0, -2, 1.5),
+                        (r0, -2, 1.5),
+                        (r0 + 0.2, 1, -3),
+                        (plead - 0.01, 1, -3, "stepped"),
+                        (plead, 0, 1),
+                        (unplead - 0.01, 0, 1, "stepped"),
+                        (unplead, -1, 0),
+                        (sigh + 0.85, -2, 1.5),
+                        (d, -2, 1.5),
+                    ]
+                )
+            },
+            # Two blinks swap the eyes, so they open big and pleading and close back.
+            "eye": {
+                "scale": keys2(
+                    [
+                        (0, 1, 1),
+                        (plead - 0.06, 1, 1, "in"),
+                        (plead, 1, 0.1, "out"),
+                        (plead + 0.14, big, big),
+                        (unplead - 0.06, big, big, "in"),
+                        (unplead, 1, 0.1, "out"),
+                        (unplead + 0.14, 1, 1),
+                        (d, 1, 1),
+                    ]
+                )
+            },
+            "jaw": {"rotate": keys1([(0, 4), (d, 4)])},  # parted round the fork's handle
+            "fork": {"rotate": keys1(fork)},
+            "bib": {"rotate": keys1(bib)},
+            "body": {
+                "rotate": keys1(body_lean),
+                "translate": keys2(body_shake),
+                "scale": keys2(body_scale),
+            },
+            # Startled by the rumble; wing and tail droop together with the sigh.
+            "tail": {
+                "rotate": keys1(
+                    [(0, 0), (r0, 0, "out"), (r0 + 0.12, 8), (r0 + 0.3, -2), (r0 + 0.5, 0), *droop[1:]]
+                )
+            },
+            "wing": {"rotate": keys1(droop)},
+        },
+    }
+
+
 CELEBRATE_LAND = 0.45  # the hat lands on the crown
 CELEBRATE_BLOW = 1.0  # the big toot: the blowout unrolls and the confetti starts
 
@@ -1460,6 +1709,7 @@ ANIMATIONS = {
     "working": anim_working,
     "waiting": anim_waiting,
     "error": anim_error,
+    "hungry": anim_hungry,
     "celebrate": anim_celebrate,
     "weekend": anim_weekend,
     "blink": anim_blink,
@@ -1519,6 +1769,7 @@ def main() -> None:
     make_sky()
     make_drink()
     make_party()
+    make_hungry()
     names = sorted({a for _, _, _, atts in SLOTS for a in atts})
     page, rects = pack_atlas(names)
     page.save(RIG / "magpie.png", optimize=True)
