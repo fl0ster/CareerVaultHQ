@@ -17,7 +17,7 @@ export default function UpcomingInterviewsWidget({ rounds }: { rounds: UpcomingR
   return (
     <Widget title="Upcoming interviews" href={pageHref('interviews')}>
       {rounds.length === 0 ? (
-        <EmptyState variant="inline">Nothing scheduled. Planned rounds with a date show up here.</EmptyState>
+        <EmptyState variant="tip">Nothing scheduled. Planned rounds with a date show up here.</EmptyState>
       ) : (
         <ul className="upcoming">
           {rounds.map((r) => {

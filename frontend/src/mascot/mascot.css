@@ -328,6 +328,16 @@
       margin: 3px 0 0 -1px;
     }
   }
+
+  /* The bulb needs room over the head: a wider pill instead of the disc. */
+  &.tip .empty-stage {
+    width: 34px;
+    border-radius: 14px;
+
+    .magpie {
+      margin: 2px 0 0 1px;
+    }
+  }
 }
 
 @media (max-width: 600px) {

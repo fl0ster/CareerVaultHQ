@@ -153,6 +153,7 @@ function Usage() {
           <Magpie head size={30} />
         </span>
         <EmptyState variant="inline">Inline empty state: head on a 28px stage.</EmptyState>
+        <EmptyState variant="tip">Tip empty state: the head with a lit bulb, for lines that explain.</EmptyState>
       </Level>
       <Level n={2} title="Signature (full bird, animated, on the sky stage)">
         <span className="worker-avatar">
