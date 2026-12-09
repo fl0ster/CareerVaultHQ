@@ -7,8 +7,11 @@ import { MARK_RATIO } from './rig/mark.ts'
 import { loadRig, SpinePlayer, type Rig } from './spine/player.ts'
 import './mascot.css'
 
-/** Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the dashboard's work log. */
-export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend'
+/**
+ * Worker moods, plus `weekend` (a beach day: Hawaiian shirt, coconut drink) for the weekend work log and
+ * page empty states, and `hungry` (pecking the bare ground, tummy rumbling) for when the LLM credits have run out.
+ */
+export type Mood = 'idle' | 'working' | 'waiting' | 'error' | 'weekend' | 'hungry'
 
 type Props = {
   mood?: Mood
@@ -19,6 +22,8 @@ type Props = {
   /** Play the one-shot celebration (turning rays, party hat, blowout toot, confetti; ends in the idle pose). Fires `onCelebrateEnd` when it ends; set it back to false to rearm. */
   celebrate?: boolean
   onCelebrateEnd?: () => void
+  /** One still frame of the mood, never ticking (as under reduced motion). For small birds that may repeat on a screen. */
+  still?: boolean
   className?: string
 }
 
@@ -29,10 +34,11 @@ const BLINKS: Record<Mood, boolean> = {
   waiting: true,
   error: false,
   weekend: true,
+  hungry: true,
 }
 
 /** The frame shown for each mood when motion is reduced. */
-const STILL_AT: Record<Mood, number> = { idle: 0, working: 0.8, waiting: 0.8, error: 1.2, weekend: 0 }
+const STILL_AT: Record<Mood, number> = { idle: 0, working: 0.8, waiting: 0.8, error: 1.2, weekend: 0, hungry: 1.95 }
 
 const reducedQuery = '(prefers-reduced-motion: reduce)'
 function subscribeReduced(cb: () => void) {
@@ -70,10 +76,11 @@ function MagpieRig({
   size = 48,
   celebrate = false,
   onCelebrateEnd,
+  still = false,
   className = '',
 }: Omit<Props, 'head'>) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const reduced = useSyncExternalStore(subscribeReduced, getReduced, () => false)
+  const reduced = useSyncExternalStore(subscribeReduced, getReduced, () => false) || still
   const [rig, setRig] = useState<Rig | null>(null)
   const [player, setPlayer] = useState<SpinePlayer | null>(null)
   const onEnd = useRef(onCelebrateEnd)

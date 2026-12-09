@@ -47,6 +47,8 @@ pupil
 bounds:2,667,17,17
 ray
 bounds:283,536,200,53
+rumble
+bounds:468,411,36,86
 shadow
 bounds:21,667,120,13
 shirt

@@ -84,7 +84,7 @@
   }
 }
 
-.worker.mood-error :is(.worker-avatar, .worker-stage) {
+.worker:is(.mood-error, .mood-hungry) :is(.worker-avatar, .worker-stage) {
   background: var(--stage-danger);
 }
 .worker.mood-waiting :is(.worker-avatar, .worker-stage) {
@@ -177,7 +177,7 @@
   }
 }
 
-.worker.mood-error .worker-panel-head {
+.worker:is(.mood-error, .mood-hungry) .worker-panel-head {
   background: var(--danger-bg);
 }
 .worker.mood-waiting .worker-panel-head {
@@ -324,9 +324,17 @@
     width: 28px;
     height: 28px;
 
+    /* A still weekend bird, larger than the stage and cropped to its head and shirt. */
+    place-items: start;
+
     .magpie {
-      margin: 3px 0 0 -1px;
+      margin: -2px 0 0 -7px;
     }
+  }
+
+  /* The tip scene is drawn to fill the stage itself. */
+  &.tip .empty-stage .magpie {
+    margin: 0;
   }
 }
 
