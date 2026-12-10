@@ -102,6 +102,11 @@ class Posting(Base):
     description: Mapped[str | None] = mapped_column(Text)
     salary: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     work_mode: Mapped[str | None] = mapped_column(String(16))
+    role_category: Mapped[str | None] = mapped_column(String(32), index=True)
+    """Our role category (``careervault_jobparse.text.role_category.ROLE_CATEGORIES``), translated
+    from the board's label or the title; set on every parsed posting."""
+    role_category_raw: Mapped[str | None] = mapped_column(Text)
+    """The board's own category label, before translation (``None`` when the page states none)."""
     parse_error: Mapped[str | None] = mapped_column(Text)
     """Why the page could not be parsed; such postings are kept (so the link is not
     fetched again) but never served by the feed."""

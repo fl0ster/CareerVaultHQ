@@ -24,9 +24,17 @@ class PostingPage:
     """``after`` is older than postings that were pruned: the client missed some."""
 
 
-def postings_page(session: Session, *, after: int, limit: int, sources: list[str] | None = None) -> PostingPage:
-    """Parsed postings with ``id > after`` (oldest first). ``next_cursor`` is the last id
-    returned (or ``after`` when nothing is new), so passing it back resumes the feed."""
+def postings_page(
+    session: Session,
+    *,
+    after: int,
+    limit: int,
+    sources: list[str] | None = None,
+    categories: list[str] | None = None,
+) -> PostingPage:
+    """Parsed postings with ``id > after`` (oldest first), optionally only of some sources
+    and/or role categories. ``next_cursor`` is the last id returned (or ``after`` when
+    nothing is new), so passing it back resumes the feed."""
     query = (
         select(Posting)
         .where(Posting.id > after, Posting.parse_error.is_(None))
@@ -36,12 +44,24 @@ def postings_page(session: Session, *, after: int, limit: int, sources: list[str
     )
     if sources:
         query = query.where(Posting.source_key.in_(sources))
+    if categories:
+        query = query.where(Posting.role_category.in_(categories))
     items = list(session.scalars(query))
     next_cursor = items[-1].id if items else after
-    if not items and not sources:
+    if not items and not sources and not categories:
         # Skip over unparseable postings so an idle cursor still advances.
         next_cursor = max(after, session.scalar(select(func.max(Posting.id))) or 0)
     return PostingPage(items, next_cursor, truncated=after < pruned_through(session))
+
+
+def category_counts(session: Session) -> dict[str, int]:
+    """Served (parsed) postings per role category."""
+    rows = session.execute(
+        select(Posting.role_category, func.count())
+        .where(Posting.parse_error.is_(None), Posting.role_category.is_not(None))
+        .group_by(Posting.role_category)
+    )
+    return dict(rows.all())
 
 
 def prune(session: Session, retention_days: int, now: datetime | None = None) -> int:

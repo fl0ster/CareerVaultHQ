@@ -11,12 +11,13 @@ from __future__ import annotations
 import logging
 import re
 from datetime import UTC, datetime
+from types import ModuleType
 from typing import Any
 from urllib.parse import urlparse
 
 from careervault_jobparse.text.company import company_key
 from careervault_jobsources import generic
-from careervault_jobsources.parse import parse_page
+from careervault_jobsources.parse import parse_page, role_category_of
 from careervault_jobsources.sources import load_source
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -36,6 +37,14 @@ def normalize_title(title: str | None) -> str:
 def link_domain(link: str) -> str:
     """Domain of ``link``, lowercased and without a leading ``www.``."""
     return urlparse(link).netloc.lower().removeprefix("www.")
+
+
+def _module(key: str) -> ModuleType:
+    """The source's module, or the generic parser when this repository does not have it."""
+    try:
+        return load_source(key)
+    except Exception:  # noqa: BLE001 - unknown or broken here (e.g. a scraper-only drop-in)
+        return generic
 
 
 def _source(session: Session, key: str) -> Source:
@@ -79,11 +88,7 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
         session.execute(update(Posting).where(Posting.id == existing_id).values(last_seen_at=datetime.now(UTC)))
         session.commit()
         return "known", existing_id
-    try:
-        module = load_source(key)
-    except Exception:  # noqa: BLE001 - unknown or broken here (e.g. a scraper-only drop-in)
-        module = generic
-    page = parse_page(module, html)
+    page = parse_page(_module(key), html)
     ckey = company_key(page.company) if page.error is None else None
     title = normalize_title(page.title)
     if ckey is not None and title:
@@ -106,6 +111,8 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
         description=page.description or None,
         salary=page.salary,
         work_mode=page.work_mode,
+        role_category=page.role_category,
+        role_category_raw=page.role_category_raw or None,
         parse_error=page.error,
         first_seen_at=now,
         last_seen_at=now,
@@ -113,3 +120,28 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
     session.add(posting)
     session.commit()
     return "new", posting.id
+
+
+def backfill_role_categories(session: Session, batch: int = 200) -> int:
+    """Give every parsed posting without one its role category, from the stored page (the
+    source's ``parse_board_category`` hook, else the title). Postings stored before role
+    categories existed need it once; afterwards there is nothing left to do. Commits."""
+    modules: dict[str, ModuleType] = {}
+    done = 0
+    pending = (
+        select(Posting.id, Posting.source_key, Posting.html, Posting.title)
+        .where(Posting.role_category.is_(None), Posting.parse_error.is_(None))
+        .limit(batch)
+    )
+    # role_category_for never answers None, so each batch leaves the pending set.
+    while rows := session.execute(pending).all():
+        for posting_id, key, html, title in rows:
+            if key not in modules:
+                modules[key] = _module(key)
+            category, raw = role_category_of(modules[key], html or "", title)
+            session.execute(
+                update(Posting).where(Posting.id == posting_id).values(role_category=category, role_category_raw=raw or None)
+            )
+        session.commit()
+        done += len(rows)
+    return done

@@ -68,3 +68,17 @@ def test_import_job_uses_the_matching_source(monkeypatch):
     assert job.title == "From skillshot"
     assert job.company == "Acme"  # empty from the source -> generic fallback
     assert job.description == "x" * 200
+
+
+def test_extract_job_gives_a_role_category():
+    job = extract.extract_job("https://careers.acme.example/jobs/1", lambda url: UNKNOWN_PAGE)
+    assert (job.role_category, job.role_category_raw) == ("engineering", "")
+    jsonld = JSONLD_PAGE.replace('"title": "Data Engineer"', '"title": "Data Engineer", "occupationalCategory": "Testing"')
+    job = extract.extract_job("https://careers.acme.example/jobs/2", lambda url: jsonld)
+    assert (job.role_category, job.role_category_raw) == ("qa", "Testing")  # the board's label beats the title
+
+
+def test_extract_job_uses_the_source_board_category(monkeypatch):
+    monkeypatch.setattr(skillshot, "parse_board_category", lambda html: "Audio")
+    job = extract.extract_job("https://www.skillshot.pl/jobs/1", lambda url: UNKNOWN_PAGE)
+    assert (job.role_category, job.role_category_raw) == ("creative", "Audio")

@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from careervault_job_repository.config import get_settings
+from careervault_job_repository.ingest import backfill_role_categories
 from careervault_job_repository.store import Base
+
+log = logging.getLogger(__name__)
+
+ADDED_COLUMNS = {"postings": {"role_category": "VARCHAR(32)", "role_category_raw": "TEXT"}}
+"""Columns added to tables after they were first created. ``create_all`` creates missing
+tables only, so a database from before the column gets it here (nullable, no data lost)."""
+ADDED_INDEXES = {"ix_postings_role_category": ("postings", "role_category")}
 
 
 def make_engine(url: str) -> Engine:
@@ -36,7 +45,26 @@ def session_factory() -> sessionmaker[Session]:
     return sessionmaker(get_engine(), expire_on_commit=False)
 
 
+def _add_missing_columns(engine: Engine) -> None:
+    with engine.begin() as conn:
+        tables = inspect(conn)
+        for table, columns in ADDED_COLUMNS.items():
+            present = {column["name"] for column in tables.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in present:
+                    log.info("Adding column %s.%s", table, name)
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        for index, (table, column) in ADDED_INDEXES.items():
+            conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({column})"))
+
+
 def init_db(engine: Engine | None = None) -> None:
-    """Create the schema. A database from before the split (the scraper's) is used as is:
-    its ``runs`` table and ``postings.run_id`` column are simply ignored."""
-    Base.metadata.create_all(engine or get_engine())
+    """Create the schema, add columns that newer versions brought (``ADDED_COLUMNS``) and
+    backfill them. A database from before the split (the scraper's) is used as is: its
+    ``runs`` table and ``postings.run_id`` column are simply ignored."""
+    engine = engine or get_engine()
+    Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
+    with sessionmaker(engine)() as session:
+        if done := backfill_role_categories(session):
+            log.info("Gave %d stored postings their role category", done)

@@ -83,3 +83,20 @@ def test_seen_prunes_postings_past_retention(client, session, sources_dir):
     client.post("/v1/ingest/sources/fake/seen", json={"links": []}, headers=INGEST)
     session.expire_all()
     assert session.scalar(select(Posting)) is None
+
+
+def test_pushed_page_gets_a_role_category(client, session, sources_dir):
+    write_source(sources_dir)
+    _push(client, A, page("QA Engineer", "ACME"))
+    _push(client, B, page("Ślusarz", "ACME"))
+    first, second = session.scalars(select(Posting).order_by(Posting.id))
+    assert (first.role_category, first.role_category_raw) == ("qa", None)
+    assert second.role_category == "other"
+
+
+def test_a_board_category_hook_is_translated_and_kept_raw(client, session, sources_dir):
+    path = write_source(sources_dir)
+    path.write_text(path.read_text() + "\ndef parse_board_category(html):\n    return 'Grafika i animacja'\n")
+    _push(client, A, page("Java Developer", "ACME"))
+    posting = session.scalar(select(Posting))
+    assert (posting.role_category, posting.role_category_raw) == ("creative", "Grafika i animacja")
