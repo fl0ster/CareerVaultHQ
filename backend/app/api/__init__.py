@@ -14,6 +14,7 @@ from app.api.routes import (
     feed,
     gmail_monitor,
     health,
+    job_categories,
     jobs,
     latex,
     nav,
@@ -34,6 +35,7 @@ tenant_router = APIRouter(dependencies=[Depends(require_user)])
 tenant_router.include_router(latex.router, prefix="/latex", tags=["latex"])
 tenant_router.include_router(feed.router, prefix="/feed", tags=["feed"])
 tenant_router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
+tenant_router.include_router(job_categories.router, prefix="/job-categories", tags=["job-categories"])
 tenant_router.include_router(companies.router, prefix="/companies", tags=["companies"])
 tenant_router.include_router(work_history.router, prefix="/work-history", tags=["work-history"])
 tenant_router.include_router(work_journal.router, prefix="/work-history", tags=["work-journal"])

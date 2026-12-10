@@ -85,13 +85,15 @@ def feed_status(
 ) -> FeedStatus:
     origin = session.scalar(select(FeedState).where(FeedState.stream == FeedState.ORIGIN))
     since = datetime.now(UTC) - TRUNCATION_NOTICE
-    truncated = [
-        Truncated(source=row.stream.removeprefix("postings:"), at=_utc(row.truncated_at))
-        for row in session.scalars(
-            select(FeedState).where(FeedState.stream.like("postings:%"), FeedState.truncated_at.is_not(None))
-        )
-        if _utc(row.truncated_at) >= since
-    ]
+    # One cursor per source and category: report each source once, at its latest miss.
+    missed: dict[str, datetime] = {}
+    for row in session.scalars(
+        select(FeedState).where(FeedState.stream.like(f"{FeedState.POSTINGS_PREFIX}%"), FeedState.truncated_at.is_not(None))
+    ):
+        at, source = _utc(row.truncated_at), FeedState.source_of(row.stream)
+        if at >= since and (source not in missed or at > missed[source]):
+            missed[source] = at
+    truncated = [Truncated(source=source, at=at) for source, at in sorted(missed.items())]
     out = FeedStatus(
         ok=True,
         scraper_url=settings.scraper_url,

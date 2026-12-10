@@ -7,10 +7,13 @@
    from its start (known links are skipped). Company ids need nothing: they are derived from
    the name, identically by every scraper (``app.services.companies``).
 2. The source list is mirrored (``sync_sources``).
-3. For every subscribed source (enabled, offered by the feed) its postings are paged from
-   that source's cursor, oldest first. Each posting whose link is new becomes a ``Job`` and
-   a ``JobParseResult`` (already parsed, company resolved, enrichment included when the
-   scraper has it); the page and the advanced cursor are committed together.
+3. Only the role categories the candidate opted in to are read
+   (``app.services.job_categories``): with none chosen yet, or skipped, the sync stops here
+   and no posting is ingested. For every subscribed source (enabled, offered by the feed)
+   and selected category, postings are paged from that pair's cursor, oldest first, so a
+   newly selected category or source backfills on its own. Each posting whose link is new
+   becomes a ``Job`` and a ``JobParseResult`` (already parsed, company resolved, enrichment
+   included when the scraper has it); the page and the advanced cursor are committed together.
 4. The new jobs are queued for evaluation **newest first**: after a long absence the
    freshest postings get scored before the backlog.
 
@@ -36,6 +39,7 @@ from app.integrations.scraper import ScraperClient, ScraperError
 from app.integrations.scraper.models import Posting
 from app.models import FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
 from app.services.companies import upsert_feed_company
+from app.services.job_categories import selected_categories
 from app.services.sources import subscribed_sources, sync_sources
 
 log = logging.getLogger(__name__)
@@ -89,14 +93,16 @@ def ingest_source(
     source: ScrapeSource,
     run: ScrapeRun,
     settings: Settings,
+    category: str,
 ) -> tuple[list[tuple[datetime, JobParseResult]], int, int]:
-    """Page one source's postings from its cursor. Returns ``(new results with their
-    first-seen time, postings read, duplicates)``. Commits per page."""
-    state = _state(session, FeedState.postings(source.key))
+    """Page one source's postings in one role category from their cursor. Returns ``(new
+    results with their first-seen time, postings read, duplicates)``. Commits per page."""
+    state = _state(session, FeedState.postings(source.key, category))
     new: list[tuple[datetime, JobParseResult]] = []
     read = duplicates = 0
     while True:
-        page = client.postings(
+        page = client.postings_by_category(
+            categories=[category],
             after=state.cursor,
             limit=settings.feed_page_size,
             sources=[source.key],
@@ -154,6 +160,8 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
             "sources": {"<key>": {"read": .., "new": .., "duplicates": ..}, ...},
             "count": <postings read>, "new": <jobs created>, "duplicates": <links already known>,
             "reset": <the feed origin changed>,
+            "categories": [<role categories read>],
+            "skipped": <why nothing was read, e.g. no categories selected; else absent>,
             "evaluate_jobs": [<RQ job ids>],
         }
 
@@ -174,16 +182,22 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
         try:
             _check_company_keys(client)
             sync_sources(session, client.sources())
-            for source in subscribed_sources(session):
-                source_new, source_read, source_duplicates = ingest_source(session, client, source, run, settings)
-                summary["sources"][source.key] = {
-                    "read": source_read,
-                    "new": len(source_new),
-                    "duplicates": source_duplicates,
-                }
-                new += source_new
-                read += source_read
-                duplicates += source_duplicates
+            categories = selected_categories(session)
+            summary["categories"] = categories
+            if not categories:
+                summary["skipped"] = "no job categories selected"
+            for source in subscribed_sources(session) if categories else []:
+                counts = summary["sources"].setdefault(source.key, {"read": 0, "new": 0, "duplicates": 0})
+                for category in categories:
+                    found, category_read, category_duplicates = ingest_source(
+                        session, client, source, run, settings, category
+                    )
+                    counts["read"] += category_read
+                    counts["new"] += len(found)
+                    counts["duplicates"] += category_duplicates
+                    new += found
+                    read += category_read
+                    duplicates += category_duplicates
         except ScraperError as exc:
             session.rollback()
             origin.last_error = str(exc)

@@ -17,6 +17,9 @@ import JobLink from './JobLink.tsx'
 import AddJobComposer from './AddJobComposer.tsx'
 import SwipeDeck from './SwipeDeck.tsx'
 import MatchingSettings from './MatchingSettings.tsx'
+import CategorySetup from './CategorySetup.tsx'
+import JobCategoriesDialog from './JobCategoriesDialog.tsx'
+import { jobCategoriesStore, loadJobCategories } from './categories.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
@@ -672,6 +675,20 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   // Feed status, shown only when something is wrong. Syncing is automatic (see useFeed).
   const feedState = useFeed()
 
+  // Job categories: nothing is pulled from the job boards until at least one is opted in to.
+  // Reloaded on every visit (the fit scores follow the work history).
+  const categories = useStore(jobCategoriesStore)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
+  const [categoriesError, setCategoriesError] = useState<string | null>(null)
+  useEffect(() => {
+    loadJobCategories().then(
+      () => setCategoriesError(null),
+      (e) => setCategoriesError(`Could not load the job categories: ${describeError(e)}`),
+    )
+  }, [])
+  const needsCategories = categories?.selected === null
+  const skippedCategories = categories?.selected?.length === 0
+
   const searching = search !== ''
   const shownInbox = rescoring ? inbox.filter((j) => !rescoring.has(j.id)) : inbox
   const inboxIds = new Set(inbox.map((j) => j.id))
@@ -765,13 +782,26 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
           </p>
         )}
 
+        {categoriesError && <p className="error">{categoriesError}</p>}
+
+        {!searching && categories && needsCategories && <CategorySetup data={categories} />}
+
         {searching && results !== null && results.length === 0 ? (
           <EmptyState variant="inline">No jobs match your search.</EmptyState>
-        ) : !searching && empty ? (
+        ) : !searching && empty && needsCategories ? null : !searching && empty ? (
           <EmptyState>
-            {profileId === null
-              ? 'Add your work history first; a candidate profile is built from it and scraped jobs are scored against it.'
-              : 'No evaluated jobs yet. New jobs appear here automatically once they are scraped and scored.'}
+            {profileId === null ? (
+              'Add your work history first; a candidate profile is built from it and scraped jobs are scored against it.'
+            ) : skippedCategories ? (
+              <>
+                No job categories are selected, so no jobs are pulled from the job boards.{' '}
+                <button type="button" className="secondary small cat-empty-action" onClick={() => setCategoriesOpen(true)}>
+                  Choose job categories
+                </button>
+              </>
+            ) : (
+              'No evaluated jobs yet. New jobs appear here automatically once they are scraped and scored.'
+            )}
           </EmptyState>
         ) : (
           <>
@@ -871,8 +901,12 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
               ...prev,
             ])
           }
+          onCategories={() => setCategoriesOpen(true)}
+          categoryCount={categories?.selected?.length ?? null}
         />
       )}
+
+      {categoriesOpen && <JobCategoriesDialog onClose={() => setCategoriesOpen(false)} />}
 
       {companyId != null && (
         <CompanyDialog key={companyId} companyId={companyId} onClose={() => setCompanyId(null)} />
