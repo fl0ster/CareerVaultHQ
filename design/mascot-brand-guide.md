@@ -41,7 +41,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 |---|---|---|
 | Full bird (rig) | `frontend/src/mascot/rig/magpie.json`, `.atlas` and `.png` | Spine 4.2 cutout rig, animated |
 | Head mark | `frontend/src/mascot/rig/magpie-mark.png` | static PNG, round head plus beak |
-| Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark filling a round stage, with a flat sun lightbulb over its crown that rises above the stage |
+| Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark on a round stage, with a flat sun lightbulb centred over it that rises above the stage |
 | Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: head on a full-bleed sun square |
 | Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
 | Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
@@ -72,15 +72,15 @@ The head means **"something is here for you"**. It is static and never animated 
 | Favicon / touch icon | 16, 32, 64, 180 | blue square / full-bleed sun (baked in) |
 | Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
 | "Jobs to review" stat tile | 30px | sun tile, top-right corner |
-| Inline tip (empty state that explains) | 28px tip mark, filling the disc, its bulb rising 8px above it | 28px `stage` disc |
+| Inline tip (empty state that explains) | 28px tip mark on the disc, its bulb rising 8px above it | 28px `stage` disc |
 
 The plain one-line empty state isn't a mark any more: it shows the `weekend` bird, cropped (Level 2).
 
 - Put it only beside a count of **new** things, or (as the tip mark) in a one-line empty state that explains. It never decorates headings, buttons or menus.
 - **The tip mark** means **"good to know"**: a one-line empty state whose copy tells the user something, such as when it fills in or what to do next ("The flow appears once you have applied somewhere."). A plain "nothing here" line uses the inline weekend bust (Level 2).
   - A flat sun (`--sun`) bulb sits straight above the head's crown, with four short sun glow rays, a small white highlight and a magpie-black screw base. No outlines, gradients or "i", like the bird itself.
-  - The head fills most of the disc (21px tall on the 28px disc) with its crown about a third of the way down, so the eye and beak read at a glance. The disc's round edge crops its chin, back and beak tip. The scene leans 2px right of the disc's centre so the beak stays on the stage.
-  - The bulb is the one part of any mark allowed past its stage: it sits centred on the disc's top edge, so its top half and its glow rays rise about 8px above the circle, and its screw base rests just over the crown. Breaking the circle gives the bulb room and keeps the icon from feeling cramped. Leave those 8px clear above the disc: the `tip` line carries a larger top margin for it.
+  - The head is 18px tall on the 28px disc, with its crown just above the middle, so the eye and beak read at a glance. The disc's round edge crops its chin. The head leans 2px right of the disc's centre so the whole beak stays on the stage.
+  - The bulb is the one part of any mark allowed past its stage: it sits centred on the disc, horizontally and on its top edge, so its top half and its glow rays rise about 8px above the circle, and its screw base rests just over the crown. The bulb doesn't follow the head's lean. Breaking the circle gives the bulb room and keeps the icon from feeling cramped. Leave those 8px clear above the disc: the `tip` line carries a larger top margin for it.
   - This crop and overhang are drawn into the mark (the head is clipped to the disc inside the SVG, and the stage itself doesn't clip). Don't crop, clip or nudge it further with CSS.
   - It only ever appears on the 28px `stage` disc. Never on sun, which means "new".
 - The minimum height is 16px. Above 32px, use a Level 2 or 3 bird instead of scaling up the mark.
