@@ -64,7 +64,7 @@ export default function WorkJournalWidget() {
   if (current.length === 0) return null
   if (!open) {
     return (
-      <Widget title="Work log" span="full" href={pageHref('employment')} linkLabel="Full journal">
+      <Widget title="Journal" span="full" href={pageHref('employment')} linkLabel="Full journal">
         <button
           type="button"
           className="quick-log-weekend"
@@ -83,7 +83,7 @@ export default function WorkJournalWidget() {
     )
   }
   return (
-    <Widget title="Work log" span="full" href={pageHref('employment')} linkLabel="Full journal">
+    <Widget title="Journal" span="full" href={pageHref('employment')} linkLabel="Full journal">
       <ul className="quick-log-list">
         {current.map((role) => (
           <QuickLogRow key={role.id} role={role} />
