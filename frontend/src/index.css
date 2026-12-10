@@ -8,13 +8,13 @@
  */
 :root {
   /* Surfaces and text: a pale dawn lilac */
-  --canvas: #f4f0f8;
-  --surface: #fdfcff;
-  --surface-2: #f8f5fc;
-  --sidebar: #e9e3f4;
-  --border: #e5dfef;
-  --border-strong: #d0c8e2;
-  --text: #5d5677;
+  --canvas: #f1ecf7;
+  --surface: #ffffff;
+  --surface-2: #f7f4fc;
+  --sidebar: #dfd6ef;
+  --border: #ddd5ea;
+  --border-strong: #c3b9da;
+  --text: #4e4769;
   --text-h: #1d1838;
 
   /* Feather: the magpie's iridescent blue. Where you are: links, selection, focus, current page. */
@@ -72,7 +72,7 @@
   --on-strong: #ffffff;
 
   /* Overlays. The world is flat: depth comes from tone steps, never from shadows. */
-  --hover-tint: rgba(29, 24, 56, 0.055);
+  --hover-tint: rgba(29, 24, 56, 0.07);
   --backdrop: rgba(29, 24, 56, 0.38);
   --shadow-sm: none;
   --shadow-md: none;
@@ -128,21 +128,21 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     /* Sunset: ink violet ground, plum surfaces, lavender text */
-    --canvas: #191731;
-    --surface: #221f41;
-    --surface-2: #2a2750;
-    --sidebar: #16112a;
-    --border: #332f5b;
-    --border-strong: #4a4579;
-    --text: #b9b2da;
+    --canvas: #24213f;
+    --surface: #2e2a52;
+    --surface-2: #37335f;
+    --sidebar: #1c1836;
+    --border: #423d6c;
+    --border-strong: #5a5490;
+    --text: #c7c1e3;
     --text-h: #f5f1ff;
     --accent: #97aaff;
     --accent-hover: #b3c0ff;
     --accent-bg: rgba(122, 146, 255, 0.17);
     --accent-border: rgba(151, 170, 255, 0.45);
     --on-accent: #111538;
-  --accent-fill: #4669ec;
-  --on-accent-fill: #ffffff;
+    --accent-fill: #4669ec;
+    --on-accent-fill: #ffffff;
     --sun: #f8c64a;
     --sun-hover: #ffd56e;
     --on-sun: #2b2006;
@@ -179,7 +179,7 @@
     --data-coral-bg: rgba(255, 140, 115, 0.16);
     --data-coral-fg: #ffb9a8;
     --data-coral-solid: #f39580;
-    --hover-tint: rgba(245, 241, 255, 0.065);
+    --hover-tint: rgba(245, 241, 255, 0.08);
     --backdrop: rgba(8, 6, 24, 0.62);
     --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
     color-scheme: dark;
@@ -188,13 +188,13 @@
 
 :root[data-theme='dark'] {
   /* Sunset: ink violet ground, plum surfaces, lavender text */
-  --canvas: #191731;
-  --surface: #221f41;
-  --surface-2: #2a2750;
-  --sidebar: #16112a;
-  --border: #332f5b;
-  --border-strong: #4a4579;
-  --text: #b9b2da;
+  --canvas: #24213f;
+  --surface: #2e2a52;
+  --surface-2: #37335f;
+  --sidebar: #1c1836;
+  --border: #423d6c;
+  --border-strong: #5a5490;
+  --text: #c7c1e3;
   --text-h: #f5f1ff;
   --accent: #97aaff;
   --accent-hover: #b3c0ff;
@@ -239,7 +239,7 @@
   --data-coral-bg: rgba(255, 140, 115, 0.16);
   --data-coral-fg: #ffb9a8;
   --data-coral-solid: #f39580;
-  --hover-tint: rgba(245, 241, 255, 0.065);
+  --hover-tint: rgba(245, 241, 255, 0.08);
   --backdrop: rgba(8, 6, 24, 0.62);
   --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
   color-scheme: dark;

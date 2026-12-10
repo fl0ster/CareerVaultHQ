@@ -400,6 +400,21 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   display: none;
 }
 
+/* A feather mark at the bookmark's left end, so the current page reads at a glance in both
+   themes and in the drawer, not only by its fill. */
+.nav-item.bookmark::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 4px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 /* Settings: a single entry pinned to the bottom of the menu */
 .sidebar-nav ul.nav-bottom {
   margin-top: auto;

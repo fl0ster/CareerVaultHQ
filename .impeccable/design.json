@@ -172,8 +172,8 @@
       "canvas": {
         "role": "neutral",
         "displayName": "Dawn Lilac",
-        "canonical": "#f4f0f8",
-        "oklch": "oklch(96.1% 0.011 308.3)",
+        "canonical": "#f1ecf7",
+        "oklch": "oklch(95.0% 0.016 306.4)",
         "tonalRamp": [
           "#0c0b0c",
           "#272628",
@@ -188,8 +188,8 @@
       "surface": {
         "role": "neutral",
         "displayName": "Dawn Paper",
-        "canonical": "#fdfcff",
-        "oklch": "oklch(99.3% 0.004 301.4)",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 0)",
         "tonalRamp": [
           "#0b0b0c",
           "#262627",
@@ -204,8 +204,8 @@
       "surface-2": {
         "role": "neutral",
         "displayName": "Lilac Paper",
-        "canonical": "#f8f5fc",
-        "oklch": "oklch(97.4% 0.010 305.4)",
+        "canonical": "#f7f4fc",
+        "oklch": "oklch(97.2% 0.011 303.1)",
         "tonalRamp": [
           "#0b0b0c",
           "#272628",
@@ -220,8 +220,8 @@
       "sidebar": {
         "role": "neutral",
         "displayName": "Lilac Haze",
-        "canonical": "#e9e3f4",
-        "oklch": "oklch(92.6% 0.024 301.9)",
+        "canonical": "#dfd6ef",
+        "oklch": "oklch(89.1% 0.035 302.0)",
         "tonalRamp": [
           "#0c0a0e",
           "#27252b",
@@ -236,8 +236,8 @@
       "border": {
         "role": "neutral",
         "displayName": "Lilac Hairline",
-        "canonical": "#e5dfef",
-        "oklch": "oklch(91.3% 0.022 302.9)",
+        "canonical": "#ddd5ea",
+        "oklch": "oklch(88.6% 0.030 303.0)",
         "tonalRamp": [
           "#0c0a0e",
           "#27252b",
@@ -252,8 +252,8 @@
       "border-strong": {
         "role": "neutral",
         "displayName": "Violet Hairline",
-        "canonical": "#d0c8e2",
-        "oklch": "oklch(84.7% 0.037 299.7)",
+        "canonical": "#c3b9da",
+        "oklch": "oklch(80.5% 0.047 299.2)",
         "tonalRamp": [
           "#0c0a0f",
           "#27252d",
@@ -268,8 +268,8 @@
       "text": {
         "role": "neutral",
         "displayName": "Dusk Indigo",
-        "canonical": "#5d5677",
-        "oklch": "oklch(47.3% 0.053 294.0)",
+        "canonical": "#4e4769",
+        "oklch": "oklch(41.9% 0.056 293.3)",
         "tonalRamp": [
           "#0c0913",
           "#272336",
@@ -300,7 +300,7 @@
       "hover-tint": {
         "role": "neutral",
         "displayName": "Hover Tint",
-        "canonical": "rgba(29, 24, 56, 0.055)"
+        "canonical": "rgba(29, 24, 56, 0.07)"
       },
       "backdrop": {
         "role": "neutral",
@@ -843,8 +843,8 @@
       "sunset-canvas": {
         "role": "neutral",
         "displayName": "Sunset Canvas",
-        "canonical": "#191731",
-        "oklch": "oklch(22.2% 0.050 285.1)",
+        "canonical": "#24213f",
+        "oklch": "oklch(26.7% 0.055 286.6)",
         "tonalRamp": [
           "#0a0a13",
           "#252436",
@@ -859,8 +859,8 @@
       "sunset-surface": {
         "role": "neutral",
         "displayName": "Sunset Surface",
-        "canonical": "#221f41",
-        "oklch": "oklch(26.2% 0.062 285.3)",
+        "canonical": "#2e2a52",
+        "oklch": "oklch(31.1% 0.070 286.1)",
         "tonalRamp": [
           "#0a0a15",
           "#242439",
@@ -875,8 +875,8 @@
       "sunset-surface-2": {
         "role": "neutral",
         "displayName": "Sunset Surface 2",
-        "canonical": "#2a2750",
-        "oklch": "oklch(29.9% 0.073 284.4)",
+        "canonical": "#37335f",
+        "oklch": "oklch(34.8% 0.075 285.9)",
         "tonalRamp": [
           "#0a0917",
           "#24233c",
@@ -891,8 +891,8 @@
       "sunset-sidebar": {
         "role": "neutral",
         "displayName": "Sunset Sidebar",
-        "canonical": "#16112a",
-        "oklch": "oklch(19.9% 0.049 290.5)",
+        "canonical": "#1c1836",
+        "oklch": "oklch(23.1% 0.056 287.2)",
         "tonalRamp": [
           "#0b0a13",
           "#262435",
@@ -907,8 +907,8 @@
       "sunset-border": {
         "role": "neutral",
         "displayName": "Sunset Border",
-        "canonical": "#332f5b",
-        "oklch": "oklch(33.3% 0.076 285.6)",
+        "canonical": "#423d6c",
+        "oklch": "oklch(38.8% 0.078 287.0)",
         "tonalRamp": [
           "#0a0917",
           "#24233d",
@@ -923,8 +923,8 @@
       "sunset-border-strong": {
         "role": "neutral",
         "displayName": "Sunset Border Strong",
-        "canonical": "#4a4579",
-        "oklch": "oklch(42.0% 0.085 286.5)",
+        "canonical": "#5a5490",
+        "oklch": "oklch(47.9% 0.095 286.8)",
         "tonalRamp": [
           "#0a0919",
           "#252240",
@@ -939,8 +939,8 @@
       "sunset-text": {
         "role": "neutral",
         "displayName": "Sunset Text",
-        "canonical": "#b9b2da",
-        "oklch": "oklch(78.3% 0.057 293.1)",
+        "canonical": "#c7c1e3",
+        "oklch": "oklch(82.7% 0.048 293.4)",
         "tonalRamp": [
           "#0b0914",
           "#272337",

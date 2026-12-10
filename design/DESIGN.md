@@ -13,15 +13,15 @@ colors:
   accent-border: "rgba(58, 79, 200, 0.4)"
   accent-fill: "#3a4fc8"
   on-accent-fill: "#ffffff"
-  canvas: "#f4f0f8"
-  surface: "#fdfcff"
-  surface-2: "#f8f5fc"
-  sidebar: "#e9e3f4"
-  border: "#e5dfef"
-  border-strong: "#d0c8e2"
-  text: "#5d5677"
+  canvas: "#f1ecf7"
+  surface: "#ffffff"
+  surface-2: "#f7f4fc"
+  sidebar: "#dfd6ef"
+  border: "#ddd5ea"
+  border-strong: "#c3b9da"
+  text: "#4e4769"
   text-h: "#1d1838"
-  hover-tint: "rgba(29, 24, 56, 0.055)"
+  hover-tint: "rgba(29, 24, 56, 0.07)"
   backdrop: "rgba(29, 24, 56, 0.38)"
   info-bg: "#e4e8fb"
   info-fg: "#3e4f9c"
@@ -51,13 +51,13 @@ colors:
   stage: "linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 62%, #ffe6c7 80%, #ffd3a8 100%)"
   stage-warn: "linear-gradient(180deg, #ffd885 0%, #ffe9b8 62%, #ffd6a6 80%, #ffbf8a 100%)"
   stage-danger: "linear-gradient(180deg, #f6b3c2 0%, #ffdbe2 62%, #ffd3c2 80%, #ffb39e 100%)"
-  sunset-canvas: "#191731"
-  sunset-surface: "#221f41"
-  sunset-surface-2: "#2a2750"
-  sunset-sidebar: "#16112a"
-  sunset-border: "#332f5b"
-  sunset-border-strong: "#4a4579"
-  sunset-text: "#b9b2da"
+  sunset-canvas: "#24213f"
+  sunset-surface: "#2e2a52"
+  sunset-surface-2: "#37335f"
+  sunset-sidebar: "#1c1836"
+  sunset-border: "#423d6c"
+  sunset-border-strong: "#5a5490"
+  sunset-text: "#c7c1e3"
   sunset-text-h: "#f5f1ff"
   sunset-accent: "#97aaff"
   sunset-accent-fill: "#4669ec"
@@ -262,7 +262,7 @@ Three roles and no more. Feather blue marks selection and where you are; the dar
 - **Pale Sun** (`sun-bg`) with **Amber Ink** (`sun-fg`): the tinted, non-pressable form of sun, for soft highlights that are not actions.
 
 ### Secondary
-- **Feather Cobalt** (`accent`; Sunset `sunset-accent`, a light periwinkle): where you are and where you can go. Links, focus rings and outlines, caret and checkbox accent, the active settings tab text and its underline, the current-page outline of the profile card, and the text of default (non-primary) buttons.
+- **Feather Cobalt** (`accent`; Sunset `sunset-accent`, a light periwinkle): where you are and where you can go. Links, focus rings and outlines, caret and checkbox accent, the active settings tab text and its underline, the current-page outline of the profile card, the short feather mark at the left end of the side-menu bookmark, and the text of default (non-primary) buttons.
 - **Feather Fill** (`accent-fill` with `on-accent-fill`; Sunset `sunset-accent-fill`): solid fills for "you are here" inside the page: the active segmented-control tab and the worker job count. (The side menu marks the current page with the bookmark instead, in `canvas`.) In Sunset the fill (#4669ec) is darker than the text accent so white text on it stays legible.
 - **Feather Mist** (`accent-bg`, `accent-border`): the resting tint of default buttons and plain counters, the profile avatar disc (with `accent` initials), and the hover border of controls.
 - **Golden-Hour Sky** (`stage`): the disc the mascot stands on, for the worker character, empty states, dialogs and the setup wizard. It's a vertical sky gradient, blue down to the bird's feet with a warm horizon under them, and the system's one gradient. The weather follows the worker: `stage-warn` (an amber sky) while it waits and `stage-danger` (a rose dusk) on error, and when the bird is `hungry` (out of LLM credits). It's always light and identical in both themes, so the black bird reads on the ink-violet Sunset UI too.
@@ -377,7 +377,7 @@ Rounded, confident, and colour-coded by job.
 - **Error / Disabled:** errors in `danger-fg`; disabled at half opacity.
 
 ### Navigation
-- **Side menu:** on `sidebar`. The brand mark and wordmark sit at the top, then the profile card, then 40px pill nav items (14px/550, heading ink, 13px gap to an icon). Entries are grouped into labelled sections, **Work Nest** (Employment, My Career) and **Job Search** (Jobs, Applications, Interviews, Offers). Each label is 13px/720 Bricolage in `text`, followed on the same line by a `border-strong` hairline; on the icon rail only the hairline shows. The current page is a **bookmark**: the entry takes the page's own `canvas` colour, stays pill-rounded on the left, runs flush to the menu's right edge into the page with a square top-right edge, and joins it with a single 16px concave corner below. Its label and icon turn feather (`accent`) and bold. The bookmark doesn't slide or animate between entries; it simply sits on the current page, Settings at the bottom included. Hover previews the same tab shape (flush right, square top-right, concave corner below) in `hover-tint`, with the label staying heading ink; the entry right above the bookmark leaves the join to it. Nav entries have no transitions, so the shape and fill switch instantly. In the mobile drawer there is no page beside the menu, so entries are pills again and the bookmark becomes an `accent-bg` pill. Sub-pages open under a group with a `border-strong` guide line. Settings is pinned to the bottom, with the three-way theme switch (a tinted pill tray whose active segment is `surface`) in the footer.
+- **Side menu:** on `sidebar`. The brand mark and wordmark sit at the top, then the profile card, then 40px pill nav items (14px/550, heading ink, 13px gap to an icon). Entries are grouped into labelled sections, **Work Nest** (Employment, My Career) and **Job Search** (Jobs, Applications, Interviews, Offers). Each label is 13px/720 Bricolage in `text`, followed on the same line by a `border-strong` hairline; on the icon rail only the hairline shows. The current page is a **bookmark**: the entry takes the page's own `canvas` colour, stays pill-rounded on the left, runs flush to the menu's right edge into the page with a square top-right edge, and joins it with a single 16px concave corner below. Its label and icon turn feather (`accent`) and bold, and a 4×18px feather pill sits just inside its rounded left end, so the current page reads at a glance even where the canvas and sidebar tones sit close. The bookmark doesn't slide or animate between entries; it simply sits on the current page, Settings at the bottom included. Hover previews the same tab shape (flush right, square top-right, concave corner below) in `hover-tint`, with the label staying heading ink; the entry right above the bookmark leaves the join to it. Nav entries have no transitions, so the shape and fill switch instantly. In the mobile drawer there is no page beside the menu, so entries are pills again and the bookmark becomes an `accent-bg` pill that keeps the feather mark. Sub-pages open under a group with a `border-strong` guide line. Settings is pinned to the bottom, with the three-way theme switch (a tinted pill tray whose active segment is `surface`) in the footer.
 - **Rail:** labels fade out; counters shrink to 17px badges on the icon corner.
 - **Top bar:** breadcrumbs in body ink with the page name in heading ink at 650.
 - **Settings tabs:** underlined text tabs; the current tab is feather with a 3px feather underline that slides; hover previews a `border-strong` underline.
