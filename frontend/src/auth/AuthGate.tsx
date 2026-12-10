@@ -29,7 +29,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (state === null) return null
-  if (state.username === null) return <SignIn state={state} onSignedIn={setState} />
+  if (state.username === null) {
+    // A fresh sign-in always lands on the dashboard, not on whatever page the URL last held.
+    const signedIn = (s: AuthState) => {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      setState(s)
+    }
+    return <SignIn state={state} onSignedIn={signedIn} />
+  }
   if (!state.onboarded) return <OnboardingWizard onDone={() => setState({ ...state, onboarded: true })} />
   return children
 }
