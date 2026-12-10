@@ -955,25 +955,32 @@ button.detail-back {
   }
 }
 
-/* Floating "add job" pill: [+ Add job | categories]. The main part morphs the pill into a
-   Gmail-style compose window; the second opens the job categories. */
+/* Floating "add job" button that morphs into a Gmail-style compose window: a circle (also
+   My Career's add-position button), or with `.split` the Jobs pill [+ Add job | feeds]. */
 .add-job {
   position: fixed;
   right: 24px;
   bottom: 24px;
   z-index: 40;
-  width: 176px;
-  height: 52px;
-  border-radius: 26px;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
   background: var(--sun);
   border: 1px solid transparent;
   box-sizing: border-box;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box can still be scrolled (focus moving in shifts the pill). */
+  overflow: clip;
   transition:
     width 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     height 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     border-radius 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     background-color 0.2s ease;
+}
+
+.add-job.split {
+  width: 176px;
+  height: 52px;
+  border-radius: 26px;
 }
 
 .add-job.open {
@@ -984,6 +991,42 @@ button.detail-back {
   border-color: var(--border-strong);
 }
 
+/* The circle: one button over the whole shape. */
+.add-job-fab {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--on-sun);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+
+  &:hover {
+    background: var(--sun-hover);
+  }
+}
+
+.add-job.open .add-job-fab {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.add-job-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn-solid);
+  border: 2px solid var(--accent);
+}
+
+/* The split pill: two buttons side by side. */
 .add-job-pill {
   position: absolute;
   inset: 0;
@@ -1010,23 +1053,29 @@ button.detail-back {
       outline-offset: -4px;
     }
   }
+
+  .add-job-fab {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 6px 0 14px;
+    border-radius: 26px 0 0 26px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .add-job-dot {
+    right: auto;
+    left: 28px;
+  }
 }
 
 .add-job.open .add-job-pill {
   opacity: 0;
   pointer-events: none;
-}
-
-.add-job-pill .add-job-fab {
-  position: relative;
-  flex: 1;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 6px 0 14px;
-  border-radius: 26px 0 0 26px;
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .add-job-sep {
@@ -1048,17 +1097,6 @@ button.detail-back {
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.add-job-dot {
-  position: absolute;
-  top: 10px;
-  left: 28px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--warn-solid);
-  border: 2px solid var(--accent);
 }
 
 .add-job-panel {
@@ -1577,9 +1615,54 @@ button.detail-back {
 }
 
 .cat-warning {
-  margin: 0;
+  align-self: center;
   font-size: 13px;
   color: var(--warn-fg);
+}
+
+/* The dialog: a one-line subtitle, the pills (grouped when scored) and the buttons. */
+.cat-dialog .company-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.cat-dialog .cat-pills {
+  gap: 10px;
+}
+
+.cat-dialog .cat-pill {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+
+.cat-subtitle {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cat-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cat-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cat-dialog .cat-group h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
 }
 
 .cat-loading {

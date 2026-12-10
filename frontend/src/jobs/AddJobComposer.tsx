@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Download, Plus, Tags, X } from 'lucide-react'
+import { Download, Plus, Rss, X } from 'lucide-react'
 import { type ManualJobInput, type ManualJobStatus, jobsApi } from './api.ts'
 import { describeError } from '../cv/api.ts'
 
@@ -148,7 +148,7 @@ export default function AddJobComposer({
   const canImport = isHttpLink(draft.link)
 
   return (
-    <div ref={rootRef} className={open ? 'add-job open' : 'add-job'}>
+    <div ref={rootRef} className={open ? 'add-job split open' : 'add-job split'}>
       <div className="add-job-pill" inert={open}>
         <button
           type="button"
@@ -170,7 +170,7 @@ export default function AddJobComposer({
           }
           title="Choose which job categories are pulled and scored"
         >
-          <Tags size={18} aria-hidden="true" />
+          <Rss size={18} aria-hidden="true" />
           {categoryCount !== null && <span className="add-job-cats-count">{categoryCount}</span>}
         </button>
       </div>

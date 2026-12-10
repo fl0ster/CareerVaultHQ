@@ -8,7 +8,6 @@ import {
   loadJobCategories,
   saveJobCategories,
   scored,
-  scoreHint,
 } from './categories.ts'
 import { useSelection } from './useSelection.ts'
 
@@ -39,7 +38,10 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
       aria-labelledby="cat-dialog-title"
     >
       <header className="company-dialog-head">
-        <h2 id="cat-dialog-title">Job categories</h2>
+        <div>
+          <h2 id="cat-dialog-title">Job categories</h2>
+          <p className="cat-subtitle">Only these jobs are pulled and scored.</p>
+        </div>
         <button type="button" className="secondary small company-dialog-close" onClick={close} aria-label="Close">
           ✕
         </button>
@@ -51,7 +53,7 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
           <p className="error">{error}</p>
         ) : (
           <p className="cat-loading">
-            <span className="spinner" aria-hidden="true" /> Matching categories to your experience…
+            <span className="spinner" aria-hidden="true" /> Loading…
           </p>
         )}
       </div>
@@ -80,19 +82,15 @@ function CategoryForm({ data, onDone }: { data: JobCategories; onDone: () => voi
 
   return (
     <>
-      <p className="match-hint">
-        Only jobs in the selected categories are pulled from the job boards and scored. {scoreHint(data)}
-      </p>
+      {!data.has_work_history && <p className="cat-note">Add your work history to see match %.</p>}
       <CategoryPicker
         // Sorted once scores exist; random until then (re-mounted when they arrive).
         key={scored(data) ? 'scored' : 'unscored'}
         categories={data.categories}
         selected={selected}
         onToggle={toggle}
+        grouped
       />
-      {selected.size === 0 && (
-        <p className="cat-warning">With no category selected, no new jobs are pulled. You can still add jobs yourself.</p>
-      )}
       {error && <p className="error">{error}</p>}
       <div className="cat-actions">
         <button type="button" className="primary" disabled={saving || !changed} onClick={() => void save()}>
@@ -101,6 +99,7 @@ function CategoryForm({ data, onDone }: { data: JobCategories; onDone: () => voi
         <button type="button" className="secondary" onClick={onDone}>
           Cancel
         </button>
+        {selected.size === 0 && <span className="cat-warning">No new jobs will be pulled</span>}
       </div>
     </>
   )

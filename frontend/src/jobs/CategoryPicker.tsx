@@ -19,47 +19,71 @@ function order(categories: JobCategory[]): string[] {
 const postings = (count: number | null) =>
   count === null ? undefined : `${count.toLocaleString()} open ${count === 1 ? 'posting' : 'postings'}`
 
-/** The role categories as toggle pills, each with its fit score (when there is a work history). */
+/** Scores from here up are listed under "Good matches" when the picker is `grouped`. */
+const GOOD_MATCH = 0.5
+
+/** The role categories as toggle pills, each with its fit score (when there is a work history).
+ * `grouped` splits scored categories into good matches and the rest. */
 export default function CategoryPicker({
   categories,
   selected,
   onToggle,
   label = 'Job categories',
+  grouped = false,
 }: {
   categories: JobCategory[]
   selected: ReadonlySet<string>
   onToggle: (key: string) => void
   label?: string
+  grouped?: boolean
 }) {
   const [keys] = useState(() => order(categories))
   const byKey = new Map(categories.map((c) => [c.key, c]))
+  const shown = keys.flatMap((key) => byKey.get(key) ?? [])
+
+  const pill = (category: JobCategory) => {
+    const on = selected.has(category.key)
+    const percent = category.score === null ? null : Math.round(category.score * 100)
+    return (
+      <button
+        key={category.key}
+        type="button"
+        className="cat-pill"
+        aria-pressed={on}
+        onClick={() => onToggle(category.key)}
+        aria-label={percent === null ? category.label : `${category.label}, ${percent}% match`}
+        title={postings(category.count)}
+      >
+        {on ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+        {category.label}
+        {percent !== null && (
+          <span className="cat-pill-score" aria-hidden="true">
+            {percent}%
+          </span>
+        )}
+      </button>
+    )
+  }
+
+  const good = shown.filter((c) => c.score !== null && c.score >= GOOD_MATCH)
+  if (!grouped || good.length === 0 || good.length === shown.length) {
+    return (
+      <div className="cat-pills" role="group" aria-label={label}>
+        {shown.map(pill)}
+      </div>
+    )
+  }
+  const rest = shown.filter((c) => !good.includes(c))
   return (
-    <div className="cat-pills" role="group" aria-label={label}>
-      {keys.map((key) => {
-        const category = byKey.get(key)
-        if (!category) return null
-        const on = selected.has(key)
-        const percent = category.score === null ? null : Math.round(category.score * 100)
-        return (
-          <button
-            key={key}
-            type="button"
-            className="cat-pill"
-            aria-pressed={on}
-            onClick={() => onToggle(key)}
-            aria-label={percent === null ? category.label : `${category.label}, ${percent}% match`}
-            title={postings(category.count)}
-          >
-            {on ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-            {category.label}
-            {percent !== null && (
-              <span className="cat-pill-score" aria-hidden="true">
-                {percent}%
-              </span>
-            )}
-          </button>
-        )
-      })}
+    <div className="cat-groups">
+      <div className="cat-group" role="group" aria-labelledby="cat-group-good">
+        <h3 id="cat-group-good">Good matches</h3>
+        <div className="cat-pills">{good.map(pill)}</div>
+      </div>
+      <div className="cat-group" role="group" aria-labelledby="cat-group-more">
+        <h3 id="cat-group-more">More</h3>
+        <div className="cat-pills">{rest.map(pill)}</div>
+      </div>
     </div>
   )
 }
