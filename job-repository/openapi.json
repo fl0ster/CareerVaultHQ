@@ -19,6 +19,29 @@
         "title": "Capabilities",
         "type": "object"
       },
+      "CategoryOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ],
+        "title": "CategoryOut",
+        "type": "object"
+      },
       "CompanyRef": {
         "properties": {
           "id": {
@@ -100,6 +123,21 @@
             "title": "Description",
             "type": "string"
           },
+          "role_category": {
+            "title": "Role Category",
+            "type": "string"
+          },
+          "role_category_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Category Raw"
+          },
           "salary": {
             "anyOf": [
               {
@@ -146,6 +184,8 @@
           "description",
           "salary",
           "work_mode",
+          "role_category",
+          "role_category_raw",
           "source"
         ],
         "title": "ExtractOut",
@@ -318,6 +358,21 @@
             "title": "Link",
             "type": "string"
           },
+          "role_category": {
+            "title": "Role Category",
+            "type": "string"
+          },
+          "role_category_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Category Raw"
+          },
           "salary": {
             "anyOf": [
               {
@@ -367,6 +422,8 @@
           "description",
           "salary",
           "work_mode",
+          "role_category",
+          "role_category_raw",
           "first_seen_at",
           "last_seen_at",
           "enrichment"
@@ -748,6 +805,57 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/categories": {
+      "get": {
+        "description": "Every role category (a fixed, coarse set shared by all boards), with how many\npostings of it the feed holds now; categories without postings included.",
+        "operationId": "categories_v1_categories_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryOut"
+                  },
+                  "title": "Response Categories V1 Categories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Categories"
+      }
+    },
     "/v1/extract": {
       "post": {
         "operationId": "extract_url_v1_extract_post",
@@ -1133,6 +1241,134 @@
           }
         },
         "summary": "Postings"
+      }
+    },
+    "/v1/postings/by-category": {
+      "get": {
+        "description": "The feed of the given role categories (``category=`` repeated for several). The\ncursor works as in ``/v1/postings``: keep one per category set.",
+        "operationId": "postings_by_category_v1_postings_by_category_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "items": {
+                "enum": [
+                  "engineering",
+                  "data",
+                  "infrastructure",
+                  "qa",
+                  "design",
+                  "creative",
+                  "management",
+                  "marketing",
+                  "sales",
+                  "support",
+                  "hr",
+                  "finance",
+                  "operations",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "title": "Category",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_html",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Html",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostingPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Postings By Category"
       }
     },
     "/v1/postings/{posting_id}/enrich": {

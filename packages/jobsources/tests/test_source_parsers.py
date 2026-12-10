@@ -3,6 +3,7 @@
 import pytest
 
 from careervault_jobsources import generic
+from careervault_jobsources.parse import parse_page
 from careervault_jobsources.sources import skillshot
 
 
@@ -73,3 +74,88 @@ def test_skillshot_parse_work_mode_ignores_page_chrome():
     """Page chrome ("Praca zdalna" in the nav) does not count; without a location there is no mode."""
     html = "<html><body><nav>Praca zdalna</nav><div id='job_presentation'><h1>Dev</h1></div></body></html>"
     assert skillshot.parse_work_mode(html) is None
+
+
+def _badge_page(category: str | None, title: str = "Dev") -> str:
+    badge = f"<span class='badge badge-job-category'>{category}</span>" if category else ""
+    return (
+        f"<html><body><div id='job_presentation'><h1>{title}</h1>"
+        f"<p><span class='badge badge-job-stala'>Praca stała</span> {badge}</p></div></body></html>"
+    )
+
+
+def test_skillshot_parse_board_category():
+    assert skillshot.parse_board_category(_badge_page("Grafika i animacja")) == "Grafika i animacja"
+    assert skillshot.parse_board_category(_badge_page(None)) == ""
+
+
+@pytest.mark.parametrize(
+    ("category", "title", "expected"),
+    [
+        ("Programowanie", "Junior Unity Developer", "engineering"),
+        ("Grafika i animacja", "3D Artist", "creative"),
+        ("Design", "Level Designer", "design"),
+        ("Audio", "Sound Designer", "creative"),
+        ("Testowanie", "Junior Game Tester", "qa"),
+        ("Zarządzanie", "Producer", "management"),
+        ("Testowanie", "Senior Java Developer", "qa"),  # the board's label beats the title
+        ("Inne", "Cinematic Designer", "creative"),  # "Inne" says nothing: the title decides
+        ("Inne", "Ślusarz", "other"),
+        (None, "QA Engineer", "qa"),
+    ],
+)
+def test_skillshot_role_category_is_translated(category, title, expected):
+    html = _badge_page(category, title)
+    page = parse_page(skillshot, html)
+    assert page.role_category == expected
+    assert page.role_category_raw == (category or "")
+
+
+def test_skillshot_fetch_jobs_reads_every_listing_page(monkeypatch):
+    def listing(ids):
+        return "".join(f"<a href='/jobs/{i}-offer'>Offer</a>" for i in ids)
+
+    pages = {1: listing([1, 2]), 2: listing([3]), 3: listing([])}
+    requested = []
+
+    class Response:
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            pass
+
+    def fake_get(url, params, **kwargs):
+        requested.append((url, params["page"]))
+        return Response(pages[params["page"]])
+
+    monkeypatch.setattr(skillshot.httpx, "get", fake_get)
+    monkeypatch.setattr(skillshot, "LISTING_PAGE_DELAY", 0)
+    links = [job["link"] for job in skillshot.fetch_jobs()]
+    assert links == [f"https://www.skillshot.pl/jobs/{i}-offer" for i in (1, 2, 3)]
+    assert requested == [("https://www.skillshot.pl/jobs", n) for n in (1, 2, 3)]
+
+
+def test_skillshot_fetch_jobs_stops_at_max_pages(monkeypatch):
+    calls = iter(range(1000))
+
+    class Response:
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(skillshot.httpx, "get", lambda url, params, **kw: Response(f"<a href='/jobs/{next(calls)}'>x</a>"))
+    monkeypatch.setattr(skillshot, "LISTING_PAGE_DELAY", 0)
+    assert len(skillshot.fetch_jobs()) == skillshot.MAX_PAGES
+
+
+def test_generic_parse_board_category_reads_jsonld():
+    html = (
+        "<html><head><script type='application/ld+json'>"
+        '{"@type": "JobPosting", "title": "Dev", "occupationalCategory": "Software Development"}'
+        "</script></head><body></body></html>"
+    )
+    assert generic.parse_board_category(html) == "Software Development"
+    assert generic.parse_board_category("<html><body>Nothing</body></html>") == ""

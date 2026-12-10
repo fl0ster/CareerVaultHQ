@@ -1,5 +1,5 @@
 """Parsing one job page with a source module's ``parse_*`` hooks (and the shared text
-fallbacks for salary and work mode)."""
+fallbacks for salary, work mode and role category)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,11 @@ from dataclasses import dataclass
 from types import ModuleType
 from typing import Any
 
+from careervault_jobparse.text.role_category import role_category_for
 from careervault_jobparse.text.salary import salary_from_text
 from careervault_jobparse.text.work_mode import WORK_MODES, work_mode_from_text
+
+from careervault_jobsources import generic
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +28,10 @@ class ParsedPage:
     description: str = ""
     salary: dict[str, Any] | None = None
     work_mode: str | None = None
+    role_category: str | None = None
+    """One of ``careervault_jobparse.text.role_category.ROLE_CATEGORIES`` (set for every parsed page)."""
+    role_category_raw: str = ""
+    """The board's own category label, before translation (``""`` when the page states none)."""
     error: str | None = None
 
 
@@ -59,4 +66,25 @@ def parse_page(module: ModuleType, html: str) -> ParsedPage:
         log.warning("Unknown work mode %r", mode)
         mode = None
     page.work_mode = mode
+    page.role_category, page.role_category_raw = role_category_of(module, html, page.title)
     return page
+
+
+def board_category(module: ModuleType, html: str) -> str:
+    """The board's own category label of a job page: the source's ``parse_board_category``
+    hook, else the generic one (JSON-LD ``occupationalCategory``); ``""`` when neither finds one."""
+
+    def from_generic() -> str:
+        return generic.parse_board_category(html) if module is not generic else ""
+
+    label = _optional(module, "parse_board_category", html, from_generic)
+    return label.strip() if isinstance(label, str) else ""
+
+
+def role_category_of(module: ModuleType, html: str, title: str | None) -> tuple[str, str]:
+    """``(our role category, the board's label)`` of a job page. The board's label is always
+    translated by ``role_category_for`` (with the source's ``ROLE_CATEGORY_ALIASES``), so a
+    source never sets one of our categories itself."""
+    label = board_category(module, html)
+    aliases = getattr(module, "ROLE_CATEGORY_ALIASES", None)
+    return role_category_for(label, title, aliases if isinstance(aliases, dict) else None), label

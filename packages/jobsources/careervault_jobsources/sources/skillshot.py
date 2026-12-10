@@ -1,8 +1,13 @@
-"""Skillshot scraper: fetches job listings from skillshot.pl (programming category)."""
+"""Skillshot scraper: fetches every job listing of skillshot.pl (all categories, every
+page of ``/jobs?page=N``). The board's category (Programowanie, Grafika i animacja, Design,
+Audio, Testowanie, Zarządzanie, Inne) is a badge on each job page
+(``parse_board_category``); the shared keyword rules translate all of them, "Inne" falling
+back to the title."""
 
 from __future__ import annotations
 
 import re
+import time
 
 import httpx
 from bs4 import BeautifulSoup
@@ -14,8 +19,12 @@ from careervault_jobsources.sources._helpers import html_to_text
 
 NAME = "Skillshot"
 BASE_URL = "https://www.skillshot.pl"
-URL = f"{BASE_URL}/jobs?category=programowanie"
+URL = f"{BASE_URL}/jobs"
 DOMAINS = ("skillshot.pl",)
+MAX_PAGES = 20
+"""Listing pages read per run at most (30 offers each; the board had 3 in 2026-12)."""
+LISTING_PAGE_DELAY = 1.0
+"""Seconds between two listing pages."""
 
 _JOB_HREF = re.compile(r"^/jobs/\d+")
 _USER_HREF = re.compile(r"^/users/\d+")
@@ -39,9 +48,21 @@ def parse_jobs(html: str) -> list[dict]:
 
 
 def fetch_jobs() -> list[dict]:
-    resp = httpx.get(URL, headers=HEADERS, follow_redirects=True, timeout=30)
-    resp.raise_for_status()
-    return parse_jobs(resp.text)
+    """Every listed job: ``/jobs?page=1``, ``2``, ... until a page adds no new link (past the
+    last page the board answers an empty list) or ``MAX_PAGES``."""
+    jobs: list[dict] = []
+    seen: set[str] = set()
+    for number in range(1, MAX_PAGES + 1):
+        if number > 1 and LISTING_PAGE_DELAY > 0:
+            time.sleep(LISTING_PAGE_DELAY)
+        resp = httpx.get(URL, params={"page": number}, headers=HEADERS, follow_redirects=True, timeout=30)
+        resp.raise_for_status()
+        new = [job for job in parse_jobs(resp.text) if job["link"] not in seen]
+        if not new:
+            break
+        seen.update(job["link"] for job in new)
+        jobs.extend(new)
+    return jobs
 
 
 def parse_description(html: str) -> str:
@@ -124,3 +145,12 @@ def parse_work_mode(html: str) -> str | None:
     Poznań"), else maybe in the offer body ("praca stacjonarna w biurze"). ``None`` when
     neither states it (a bare city such as "Łódź" is not taken to mean on-site)."""
     return work_mode_from_text(parse_location(html)) or work_mode_from_text(parse_description(html))
+
+
+def parse_board_category(html: str) -> str:
+    """Skillshot's own category of a single job page: the ``badge-job-category`` badge next
+    to the contract type (``<span class="badge badge-job-category">Testowanie</span>``);
+    ``""`` when the page has none. Translated by ``role_category_for``."""
+    soup = BeautifulSoup(html, "html.parser")
+    badge = soup.find("span", class_="badge-job-category")
+    return badge.get_text(" ", strip=True) if badge else ""

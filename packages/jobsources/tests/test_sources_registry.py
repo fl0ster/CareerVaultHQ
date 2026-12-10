@@ -39,3 +39,27 @@ def test_parse_page_reads_fields_and_falls_back_to_text(sources_dir):
     assert (parsed.title, parsed.company, parsed.error) == ("Dev", "ACME", None)
     assert parsed.salary["min"] == 10000 and parsed.work_mode == "remote"
     assert parse_page(module, "BROKEN").error == "ValueError: no title"
+
+
+def test_parse_page_translates_a_board_category_hook(sources_dir):
+    path = write_source(sources_dir)
+    path.write_text(
+        path.read_text()
+        + "\ndef parse_board_category(html):\n    return 'Kreatywne'\n"
+        + "\nROLE_CATEGORY_ALIASES = {'kreatywne': 'creative'}\n"
+    )
+    parsed = parse_page(load_source("fake"), page("Java Developer", "ACME"))
+    assert (parsed.role_category, parsed.role_category_raw) == ("creative", "Kreatywne")
+
+
+def test_parse_page_without_a_hook_falls_back_to_the_title(sources_dir):
+    module = load_source(write_source(sources_dir).stem)
+    assert parse_page(module, page("QA Engineer", "ACME")).role_category == "qa"
+    assert parse_page(module, page("Ślusarz", "ACME")).role_category == "other"
+
+
+def test_a_broken_board_category_hook_does_not_fail_the_page(sources_dir):
+    path = write_source(sources_dir)
+    path.write_text(path.read_text() + "\ndef parse_board_category(html):\n    raise ValueError('boom')\n")
+    parsed = parse_page(load_source("fake"), page("QA Engineer", "ACME"))
+    assert (parsed.error, parsed.role_category, parsed.role_category_raw) == (None, "qa", "")

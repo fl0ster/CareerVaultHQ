@@ -1,5 +1,5 @@
-"""The ``/v1`` HTTP API: the feed (postings), the source list, extract-from-URL and
-enrichment for clients, and ``/v1/ingest`` for the scraper.
+"""The ``/v1`` HTTP API: the feed (postings, also by role category), the source and
+category lists, extract-from-URL and enrichment for clients, and ``/v1/ingest`` for the scraper.
 
 Auth: clients send ``Authorization: Bearer $JOB_REPOSITORY_TOKEN`` when that is set (always
 set it when the repository is reachable from outside); open otherwise (bundled mode). The
@@ -12,9 +12,10 @@ import secrets
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from careervault_jobparse.text.company import COMPANY_KEY_VERSION
+from careervault_jobparse.text.role_category import LABELS, OTHER, ROLE_CATEGORIES
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -24,11 +25,13 @@ from careervault_job_repository import __version__, enrich, extract, ingest, saf
 from careervault_job_repository.companies import company_for
 from careervault_job_repository.config import Settings, get_settings
 from careervault_job_repository.db import init_db, session_factory
-from careervault_job_repository.feed import postings_page
+from careervault_job_repository.feed import category_counts, postings_page
 from careervault_job_repository.llm import LlmError, LlmNotConfigured, OpenRouterClient
 from careervault_job_repository.store import Company, Posting, Source, aware
 
 log = logging.getLogger(__name__)
+
+RoleCategory = Literal[*ROLE_CATEGORIES]
 
 # --- contract models ----------------------------------------------------------------------
 
@@ -90,6 +93,10 @@ class PostingOut(BaseModel):
     description: str | None
     salary: dict[str, Any] | None
     work_mode: str | None
+    role_category: str
+    """Our role category (``GET /v1/categories``), translated from the board's label or the title."""
+    role_category_raw: str | None
+    """The board's own category label, before translation (``None`` when the page states none)."""
     first_seen_at: datetime
     last_seen_at: datetime
     enrichment: Enrichment | None
@@ -104,6 +111,14 @@ class PostingPageOut(BaseModel):
     """The cursor is older than postings already pruned (client away past retention)."""
 
 
+class CategoryOut(BaseModel):
+    key: str
+    """What ``role_category`` holds and ``GET /v1/postings/by-category?category=`` takes."""
+    label: str
+    count: int
+    """Postings of this category currently in the feed."""
+
+
 class ExtractIn(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
 
@@ -115,6 +130,8 @@ class ExtractOut(BaseModel):
     description: str
     salary: dict[str, Any] | None
     work_mode: str | None
+    role_category: str
+    role_category_raw: str | None
     source: str | None
 
 
@@ -230,6 +247,8 @@ def _posting_out(posting: Posting, include_html: bool) -> PostingOut:
         description=posting.description,
         salary=posting.salary,
         work_mode=posting.work_mode,
+        role_category=posting.role_category or OTHER,
+        role_category_raw=posting.role_category_raw,
         first_seen_at=aware(posting.first_seen_at),
         last_seen_at=aware(posting.last_seen_at),
         enrichment=Enrichment(**posting.enrichment) if posting.enrichment else None,
@@ -312,6 +331,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             truncated=page.truncated,
         )
 
+    @app.get("/v1/postings/by-category", response_model=PostingPageOut, dependencies=[v1])
+    def postings_by_category(
+        session: SessionDep,
+        category: Annotated[list[RoleCategory], Query(min_length=1)],
+        after: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=500)] = 200,
+        source: Annotated[list[str] | None, Query()] = None,
+        include_html: bool = False,
+    ) -> PostingPageOut:
+        """The feed of the given role categories (``category=`` repeated for several). The
+        cursor works as in ``/v1/postings``: keep one per category set."""
+        page = postings_page(session, after=after, limit=limit, sources=source, categories=list(category))
+        return PostingPageOut(
+            items=[_posting_out(p, include_html) for p in page.items],
+            next_cursor=page.next_cursor,
+            truncated=page.truncated,
+        )
+
+    @app.get("/v1/categories", response_model=list[CategoryOut], dependencies=[v1])
+    def categories(session: SessionDep) -> list[CategoryOut]:
+        """Every role category (a fixed, coarse set shared by all boards), with how many
+        postings of it the feed holds now; categories without postings included."""
+        counts = category_counts(session)
+        return [CategoryOut(key=key, label=LABELS[key], count=counts.get(key, 0)) for key in ROLE_CATEGORIES]
+
     @app.post("/v1/postings/{posting_id}/enrich", response_model=Enrichment, dependencies=[v1])
     def enrich_posting(
         posting_id: int, session: SessionDep, llm: Annotated[OpenRouterClient, Depends(get_llm)]
@@ -345,6 +389,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             description=job.description,
             salary=job.salary,
             work_mode=job.work_mode,
+            role_category=job.role_category,
+            role_category_raw=job.role_category_raw or None,
             source=job.source,
         )
 

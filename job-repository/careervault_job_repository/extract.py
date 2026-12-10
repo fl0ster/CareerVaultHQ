@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 from careervault_jobparse.text.salary import salary_from_text
 from careervault_jobparse.text.work_mode import WORK_MODES, work_mode_from_text
 from careervault_jobsources import generic
+from careervault_jobsources.parse import role_category_of
 from careervault_jobsources.sources import get_available_sources, load_source
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,10 @@ class ExtractedJob:
     description: str
     salary: dict[str, Any] | None
     work_mode: str | None
+    role_category: str
+    """One of ``careervault_jobparse.text.role_category.ROLE_CATEGORIES``."""
+    role_category_raw: str
+    """The board's own category label (``""`` when the page states none)."""
     source: str | None
     """``NAME`` of the source module owning the domain; ``None`` for unknown domains."""
 
@@ -91,7 +96,10 @@ def extract_job(url: str, fetch_html: Callable[[str], str]) -> ExtractedJob:
     salary = salary or salary_from_text(values["description"])
     mode = (module and _call(module, "parse_work_mode", html)) or _call(generic, "parse_work_mode", html)
     mode = mode or work_mode_from_text(values["description"])
+    category, category_raw = role_category_of(module or generic, html, values["title"])
     return ExtractedJob(
+        role_category=category,
+        role_category_raw=category_raw,
         source=getattr(module, "NAME", None) if module is not None else None,
         salary=salary or None,
         work_mode=mode if mode in WORK_MODES else None,
