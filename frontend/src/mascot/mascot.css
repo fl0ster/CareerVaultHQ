@@ -349,9 +349,21 @@
     }
   }
 
-  /* The tip scene is drawn to fill the stage itself. */
-  &.tip .empty-stage .magpie {
-    margin: 0;
+  /* The tip scene fills the stage and crops its own head; its bulb rises 8px above the disc. */
+  &.tip {
+    margin-top: 16px;
+
+    .empty-stage {
+      position: relative;
+      overflow: visible;
+
+      .magpie {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        margin: 0;
+      }
+    }
   }
 }
 

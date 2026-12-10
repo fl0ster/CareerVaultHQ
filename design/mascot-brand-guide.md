@@ -41,7 +41,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 |---|---|---|
 | Full bird (rig) | `frontend/src/mascot/rig/magpie.json`, `.atlas` and `.png` | Spine 4.2 cutout rig, animated |
 | Head mark | `frontend/src/mascot/rig/magpie-mark.png` | static PNG, round head plus beak |
-| Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark with a flat sun lightbulb above its crown |
+| Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark on a round stage, with a flat sun lightbulb centred over it that rises above the stage |
 | Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: head on a full-bleed sun square |
 | Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
 | Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
@@ -53,7 +53,7 @@ In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the 
 - `<Magpie mood="hungry" />` gives the out-of-credits bird. Put it on a `--stage-danger` disc (section 4).
 - `<EmptyState>` gives the page empty state (the animated `weekend` bird on its disc); `variant="inline"` gives the one-line version (the still `weekend` bust) and `variant="tip"` the one-line version with the tip mark.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
-- `<MagpieTip />` gives the tip mark, a square scene drawn to fill a 28px stage disc. In practice, use it through `<EmptyState variant="tip">`.
+- `<MagpieTip />` gives the tip mark: a 28px-wide scene whose bottom square fills a 28px stage disc and whose bulb rises 8px above it. In practice, use it through `<EmptyState variant="tip">`.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels
@@ -72,14 +72,16 @@ The head means **"something is here for you"**. It is static and never animated 
 | Favicon / touch icon | 16, 32, 64, 180 | blue square / full-bleed sun (baked in) |
 | Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
 | "Jobs to review" stat tile | 30px | sun tile, top-right corner |
-| Inline tip (empty state that explains) | 28px tip mark, filling the disc | 28px `stage` disc |
+| Inline tip (empty state that explains) | 28px tip mark on the disc, its bulb rising 8px above it | 28px `stage` disc |
 
 The plain one-line empty state isn't a mark any more: it shows the `weekend` bird, cropped (Level 2).
 
 - Put it only beside a count of **new** things, or (as the tip mark) in a one-line empty state that explains. It never decorates headings, buttons or menus.
 - **The tip mark** means **"good to know"**: a one-line empty state whose copy tells the user something, such as when it fills in or what to do next ("The flow appears once you have applied somewhere."). A plain "nothing here" line uses the inline weekend bust (Level 2).
   - A flat sun (`--sun`) bulb sits straight above the head's crown, with four short sun glow rays, a small white highlight and a magpie-black screw base. No outlines, gradients or "i", like the bird itself.
-  - The head sits low and its chin falls off the bottom of the disc, which makes room for the bulb. The scene leans 1.5px right of the disc's centre so the beak stays on the stage. This crop is drawn into the mark; don't crop or nudge it further with CSS.
+  - The head is 18px tall on the 28px disc, with its crown just above the middle, so the eye and beak read at a glance. The disc's round edge crops its chin. The head leans 2px right of the disc's centre so the whole beak stays on the stage.
+  - The bulb is the one part of any mark allowed past its stage: it sits centred on the disc, horizontally and on its top edge, so its top half and its glow rays rise about 8px above the circle, and its screw base rests just over the crown. The bulb doesn't follow the head's lean. Breaking the circle gives the bulb room and keeps the icon from feeling cramped. Leave those 8px clear above the disc: the `tip` line carries a larger top margin for it.
+  - This crop and overhang are drawn into the mark (the head is clipped to the disc inside the SVG, and the stage itself doesn't clip). Don't crop, clip or nudge it further with CSS.
   - It only ever appears on the 28px `stage` disc. Never on sun, which means "new".
 - The minimum height is 16px. Above 32px, use a Level 2 or 3 bird instead of scaling up the mark.
 
@@ -137,7 +139,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - **The weather follows the worker's mood**, switched by the `mood-waiting`, `mood-error` and `mood-hungry` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`.
 - **A `hungry` bird always stands on `--stage-danger`**, wherever it appears: running out of LLM credits is an error the user has to act on, so it gets the error's rose dusk.
 
-**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust.
+**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground.
 
 **Forbidden:**
 - Any dark stage: ink, black, near-black, or a dark tint of a status colour. The black bird disappears on it.
@@ -149,7 +151,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - The full bird on sun. Sun belongs to the head and means "new".
 - More than one magpie inside one component.
 
-**Clear space:** keep at least 1/8 of the bird's size free on every side of the stage disc. Nothing may overlap the bird except the worker job count badge on the pill.
+**Clear space:** keep at least 1/8 of the bird's size free on every side of the stage disc. Nothing may overlap the bird except the worker job count badge on the pill. The tip mark's bulb, which rises 8px over its disc's top edge, counts as part of the mark: keep the clear space around it too.
 
 The options weighed before the sky was chosen are kept in `mascot/explore/backgrounds/` (`round1.png`, `round2.png`).
 
@@ -190,7 +192,7 @@ Rules:
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in chin crop and the inline weekend bust are the exceptions). Never mirror it.
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in crop to its disc and the inline weekend bust are the exceptions). Never mirror it.
 - Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, the celebration's rays, party hat, blowout and confetti, the hungry bird's rumble marks, and the tip mark's bulb). The shirt is worn in `weekend` only, the party hat in `celebrate` only. Never give the hungry bird food, a dish or anything to peck at: it pecks the bare ground.
 - Zoom or scale the bird's canvas, with CSS or in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.
