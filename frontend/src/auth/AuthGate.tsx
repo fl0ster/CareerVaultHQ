@@ -1,8 +1,9 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import OnboardingWizard from '../onboarding/OnboardingWizard.tsx'
 import WizardFrame from '../onboarding/WizardFrame.tsx'
 import { type AuthState, authApi } from './api.ts'
+import '../updates/updates.css'
 import './auth.css'
 
 /**
@@ -41,6 +42,7 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [forgot, setForgot] = useState(false)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -59,13 +61,13 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
     ? 'This install has no account yet. The one you create now is the only one, and it keeps everyone else on your network out.'
     : register
       ? 'Set up your account to start organising your search.'
-      : 'Sign in to pick up where you left off.'
+      : null
 
   const form = (
     <form className="auth-card" onSubmit={submit}>
       <header>
         <h1>{title}</h1>
-        <p className="auth-note">{lede}</p>
+        {lede && <p className="auth-note">{lede}</p>}
       </header>
       <label>
         Username
@@ -110,6 +112,14 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
       <button type="submit" className="auth-submit" disabled={busy}>
         {busy ? 'One moment…' : register ? 'Create account' : 'Sign in'}
       </button>
+      {!register && (
+        <p className="auth-forgot">
+          <button type="button" className="auth-link" onClick={() => setForgot(true)}>
+            Forgot password?
+          </button>
+        </p>
+      )}
+      {forgot && <ForgotPassword managed={state.signup} onClose={() => setForgot(false)} />}
       {state.signup && (
         <p className="auth-switch">
           {register ? 'Already have an account?' : 'New to Pica?'}{' '}
@@ -123,4 +133,47 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
 
   // Creating the account is the setup wizard's first step; signing in shares its frame.
   return <WizardFrame step={register ? 'account' : 'sign-in'}>{form}</WizardFrame>
+}
+
+/**
+ * How to get back in. Self-hosted: the server's reset-password command. Managed (anyone can sign
+ * up): a placeholder until there is an email reset flow.
+ */
+function ForgotPassword({ managed, onClose }: { managed: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="update-dialog"
+      aria-labelledby="forgot-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
+    >
+      <h2 id="forgot-title">Forgot your password?</h2>
+      {managed ? (
+        <p>Resetting your password here is coming soon. Until then, contact support to get back into your account.</p>
+      ) : (
+        <>
+          <p>
+            On the machine running Pica, in the folder with your <code>docker-compose.yml</code>, run:
+          </p>
+          <p className="update-command">
+            <code>docker compose exec careervaulthq python -m app.services.auth reset-password &lt;username&gt;</code>
+          </p>
+          <p className="update-note muted">It prints a new password and signs every browser out. Sign in with it.</p>
+        </>
+      )}
+      <div className="update-buttons">
+        <button type="button" className="primary" autoFocus onClick={onClose}>
+          Got it
+        </button>
+      </div>
+    </dialog>
+  )
 }

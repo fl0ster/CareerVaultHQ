@@ -478,3 +478,14 @@ div.parallax-layer img {
     transition: none;
   }
 }
+
+/* Sign-in: the short form sits in the middle of its side */
+.wizard-sign-in .auth-panel .wizard-column {
+  align-self: center;
+}
+@media (min-width: 860px) {
+  .wizard-sign-in .auth-panel {
+    place-items: center;
+    padding-top: 48px;
+  }
+}

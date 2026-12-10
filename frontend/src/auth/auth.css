@@ -186,3 +186,9 @@
     font-size: 36px;
   }
 }
+
+.auth-forgot {
+  margin: -8px 0 0;
+  text-align: center;
+  font-size: 13px;
+}
