@@ -688,6 +688,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   }, [])
   const needsCategories = categories?.selected === null
   const skippedCategories = categories?.selected?.length === 0
+  // From the work history itself: the candidate profile is only built once jobs are scored, so a
+  // missing profile does not mean a missing history.
+  const noWorkHistory = categories?.has_work_history === false
 
   const searching = search !== ''
   const shownInbox = rescoring ? inbox.filter((j) => !rescoring.has(j.id)) : inbox
@@ -744,13 +747,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
       {/* The list stays mounted under an open job so loaded pages and polling survive. */}
       <div hidden={detailOpen}>
-        <p>
-          {profileId === undefined
-            ? 'Loading…'
-            : profileId === null
-              ? 'No candidate profile yet.'
-              : null}
-        </p>
+        <p>{profileId === undefined ? 'Loading…' : null}</p>
 
         <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'}>
         <div className="jobs-controls">
@@ -790,7 +787,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
           <EmptyState variant="inline">No jobs match your search.</EmptyState>
         ) : !searching && empty && needsCategories ? null : !searching && empty ? (
           <EmptyState>
-            {profileId === null ? (
+            {noWorkHistory ? (
               'Add your work history first; a candidate profile is built from it and scraped jobs are scored against it.'
             ) : skippedCategories ? (
               <>
