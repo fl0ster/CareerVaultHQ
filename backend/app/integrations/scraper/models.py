@@ -65,6 +65,18 @@ class Posting(_Model):
     last_seen_at: datetime | None = None
     enrichment: Enrichment | None = None
     html: str | None = None
+    role_category: str = "other"
+    """``careervault_jobparse.text.role_category`` key (``engineering``, ``data``, ...)."""
+    role_category_raw: str | None = None
+    """The board's own category label the key was derived from, when it had one."""
+
+
+class Category(_Model):
+    """A role category with the number of postings the repository holds in it."""
+
+    key: str
+    label: str
+    count: int = 0
 
 
 class PostingPage(_Model):
@@ -81,3 +93,4 @@ class Extracted(_Model):
     salary: dict[str, Any] | None = None
     work_mode: str | None = None
     source: str | None = None
+    role_category: str = "other"

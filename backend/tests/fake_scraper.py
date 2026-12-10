@@ -11,10 +11,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 from careervault_jobparse.text.company import COMPANY_KEY_VERSION, company_key
+from careervault_jobparse.text.role_category import LABELS, ROLE_CATEGORIES
 
 from app.integrations.scraper import ScraperError, ScraperUnavailable
 from app.integrations.scraper.models import (
     Capabilities,
+    Category,
     CompanyRef,
     Enrichment,
     Extracted,
@@ -84,6 +86,32 @@ class FakeScraper:
     ) -> PostingPage:
         self._call("postings", (after, tuple(sources or ())))
         items = [p for p in self.posting_list if p.id > after and (not sources or p.source in sources)][:limit]
+        if not include_html:
+            items = [p.model_copy(update={"html": None}) for p in items]
+        return PostingPage(items=items, next_cursor=items[-1].id if items else after, truncated=after < self.pruned_through)
+
+    def categories(self) -> list[Category]:
+        self._call("categories")
+        return [
+            Category(key=key, label=LABELS[key], count=sum(p.role_category == key for p in self.posting_list))
+            for key in ROLE_CATEGORIES
+        ]
+
+    def postings_by_category(
+        self,
+        *,
+        categories: list[str],
+        after: int,
+        limit: int,
+        sources: list[str] | None = None,
+        include_html: bool = False,
+    ) -> PostingPage:
+        self._call("postings_by_category", (tuple(categories), after, tuple(sources or ())))
+        items = [
+            p
+            for p in self.posting_list
+            if p.id > after and p.role_category in categories and (not sources or p.source in sources)
+        ][:limit]
         if not include_html:
             items = [p.model_copy(update={"html": None}) for p in items]
         return PostingPage(items=items, next_cursor=items[-1].id if items else after, truncated=after < self.pruned_through)

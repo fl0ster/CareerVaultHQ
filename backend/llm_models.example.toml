@@ -13,6 +13,12 @@
 # kind: chat | used in: app.services.candidate_profile
 # candidate_profile = "openai/gpt-4o-mini"
 
+# Probability per role category of the job feed that it fits the candidate's work history (the %
+# on the category pills the candidate opts in to). One call per work history; cached until it
+# changes.
+# kind: decision | used in: app.services.job_categories
+# job_category_fit = "typesafe/jev-1.14"
+
 # Yes/no: does the text (job description or recruiter e-mail) describe the recruitment process at
 # all? Gates the extraction below.
 # kind: decision | used in: app.tasks.parse.parse (also app.tasks.gmail.interview_steps)

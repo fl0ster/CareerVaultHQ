@@ -11,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.config import Settings, get_settings
 from app.integrations.scraper.models import (
+    Category,
     Enrichment,
     Extracted,
     FeedSource,
@@ -81,6 +82,28 @@ class ScraperClient:
         if sources:
             params["source"] = sources
         return self._parse(PostingPage, self._request("GET", "/v1/postings", params=params))
+
+    def categories(self) -> list[Category]:
+        """Every role category with its posting count (empty ones included)."""
+        return [self._parse(Category, row) for row in self._request("GET", "/v1/categories")]
+
+    def postings_by_category(
+        self,
+        *,
+        categories: list[str],
+        after: int,
+        limit: int,
+        sources: list[str] | None = None,
+        include_html: bool = False,
+    ) -> PostingPage:
+        """Like :meth:`postings`, only the postings in ``categories`` (at least one). Keep one
+        cursor per set of categories: the cursor only means something for the same filter."""
+        if not categories:
+            raise ValueError("at least one category is required")
+        params: dict[str, Any] = {"category": categories, "after": after, "limit": limit, "include_html": include_html}
+        if sources:
+            params["source"] = sources
+        return self._parse(PostingPage, self._request("GET", "/v1/postings/by-category", params=params))
 
     def extract(self, url: str) -> Extracted:
         return self._parse(Extracted, self._request("POST", "/v1/extract", json={"url": url}))

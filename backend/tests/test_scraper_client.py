@@ -47,6 +47,33 @@ def test_postings_sends_params_and_token():
     assert request.headers["Authorization"] == "Bearer t0k"
 
 
+def test_categories_and_postings_by_category():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/v1/categories":
+            return httpx.Response(200, json=[{"key": "engineering", "label": "Software engineering", "count": 7}])
+        posting = POSTING | {"role_category": "engineering", "role_category_raw": "Backend"}
+        return httpx.Response(200, json={"items": [posting], "next_cursor": 3, "truncated": False})
+
+    client = _client(handler)
+    assert [(c.key, c.count) for c in client.categories()] == [("engineering", 7)]
+    page = client.postings_by_category(categories=["engineering", "data"], after=1, limit=10, sources=["skillshot"])
+    assert (page.items[0].role_category, page.items[0].role_category_raw) == ("engineering", "Backend")
+    request = seen[1]
+    assert request.url.path == "/v1/postings/by-category"
+    assert request.url.params.get_list("category") == ["engineering", "data"]
+    assert request.url.params.get_list("source") == ["skillshot"]
+    with pytest.raises(ValueError):
+        client.postings_by_category(categories=[], after=0, limit=10)
+
+
+def test_postings_without_a_category_default_to_other():
+    page = _client(lambda r: httpx.Response(200, json={"items": [POSTING], "next_cursor": 3})).postings(after=0, limit=1)
+    assert page.items[0].role_category == "other"
+
+
 def test_no_token_sends_no_auth_header():
     seen = []
 

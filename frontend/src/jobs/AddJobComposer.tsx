@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Download, Plus, X } from 'lucide-react'
+import { Download, Plus, Rss, X } from 'lucide-react'
 import { type ManualJobInput, type ManualJobStatus, jobsApi } from './api.ts'
 import { describeError } from '../cv/api.ts'
 
@@ -16,15 +16,26 @@ const isHttpLink = (value: string) => {
 }
 
 /**
- * Floating "add job" button in the bottom-right corner that morphs into a Gmail-style
- * compose window. Clicking outside minimises it back into the button; the draft is kept.
+ * Floating "add job" pill in the bottom-right corner. Its main part morphs into a Gmail-style
+ * compose window; clicking outside minimises it back into the pill and the draft is kept. Its
+ * second part opens the job categories (`onCategories`), with the number selected.
  *
  * With a link entered, "Import" fetches and parses the page into the draft (nothing is
  * saved until "Add job"). An import is cancelled when the window is minimised, the page is
  * left, the link is edited, or the draft is discarded or submitted, so a late response never
  * fills the form behind the user's back. Fields the user edits while it runs are kept.
  */
-export default function AddJobComposer({ onAdded }: { onAdded: (status: ManualJobStatus, input: ManualJobInput) => void }) {
+export default function AddJobComposer({
+  onAdded,
+  onCategories,
+  categoryCount,
+}: {
+  onAdded: (status: ManualJobStatus, input: ManualJobInput) => void
+  /** Open the job categories. */
+  onCategories: () => void
+  /** Categories opted in to; `null` while unknown or never chosen. */
+  categoryCount: number | null
+}) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<ManualJobInput>(EMPTY)
   const [saving, setSaving] = useState(false)
@@ -137,18 +148,32 @@ export default function AddJobComposer({ onAdded }: { onAdded: (status: ManualJo
   const canImport = isHttpLink(draft.link)
 
   return (
-    <div ref={rootRef} className={open ? 'add-job open' : 'add-job'}>
-      <button
-        type="button"
-        className="add-job-fab"
-        onClick={() => setOpen(true)}
-        aria-label="Add a job manually"
-        title={hasDraft ? 'Continue adding job (draft)' : 'Add a job manually'}
-        tabIndex={open ? -1 : 0}
-      >
-        <Plus size={24} aria-hidden="true" />
-        {hasDraft && <span className="add-job-dot" aria-hidden="true" />}
-      </button>
+    <div ref={rootRef} className={open ? 'add-job split open' : 'add-job split'}>
+      <div className="add-job-pill" inert={open}>
+        <button
+          type="button"
+          className="add-job-fab"
+          onClick={() => setOpen(true)}
+          title={hasDraft ? 'Continue adding job (draft)' : 'Add a job manually'}
+        >
+          <Plus size={20} aria-hidden="true" />
+          <span>Add job</span>
+          {hasDraft && <span className="add-job-dot" aria-label="(draft)" />}
+        </button>
+        <span className="add-job-sep" aria-hidden="true" />
+        <button
+          type="button"
+          className="add-job-cats"
+          onClick={onCategories}
+          aria-label={
+            categoryCount === null ? 'Job categories' : `Job categories: ${categoryCount} selected`
+          }
+          title="Choose which job categories are pulled and scored"
+        >
+          <Rss size={18} aria-hidden="true" />
+          {categoryCount !== null && <span className="add-job-cats-count">{categoryCount}</span>}
+        </button>
+      </div>
 
       <form className="add-job-panel" onSubmit={submit} aria-hidden={!open} inert={!open}>
         <header className="add-job-head">

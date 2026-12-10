@@ -111,7 +111,7 @@ export function isRelevant(evaluation: Exclusion): boolean {
   return evaluation.relevance >= 0 && !isExcluded(evaluation)
 }
 
-async function parse<T>(res: Response): Promise<T> {
+export async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T
   let message = `HTTP ${res.status}`
   try {
