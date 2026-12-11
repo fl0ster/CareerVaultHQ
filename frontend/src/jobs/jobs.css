@@ -1608,6 +1608,36 @@ button.detail-back {
   }
 }
 
+/* The first-run picker: a tag cloud, each tag sized by its fit (--fit, 0-1). */
+.cat-cloud {
+  justify-content: center;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0;
+
+  .cat-pill {
+    gap: 0.3em;
+    padding: 0.3em 0.7em;
+    font-size: calc(13px + var(--fit, 0.5) * 14px);
+    font-weight: calc(500 + var(--fit, 0.5) * 250);
+    line-height: 1.2;
+    color: color-mix(in srgb, var(--text-h) calc(55% + var(--fit, 0.5) * 45%), var(--text));
+    border: 1px solid transparent;
+    background: var(--accent-bg);
+    border-radius: 999px;
+
+    &:hover {
+      border-color: var(--accent);
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--on-accent-fill);
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+    }
+  }
+}
+
 .cat-actions {
   display: flex;
   flex-wrap: wrap;

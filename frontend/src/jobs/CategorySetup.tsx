@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { describeError } from '../cv/api.ts'
 import CategoryPicker from './CategoryPicker.tsx'
-import { type JobCategories, saveJobCategories, scored, scoreHint } from './categories.ts'
+import { type JobCategories, saveJobCategories, cloudHint, scored } from './categories.ts'
 import { useSelection } from './useSelection.ts'
 
 /** First visit to the Jobs page: no job is pulled until the candidate opts in to at least
@@ -27,11 +27,12 @@ export default function CategorySetup({ data }: { data: JobCategories }) {
       <h2 id="cat-setup-title">Which jobs should we look for?</h2>
       <p className="cat-hint">
         Pick the kinds of roles you want. Only jobs in these categories are pulled from the job boards and scored.{' '}
-        {scoreHint(data)}
+        {cloudHint(data)}
       </p>
       <CategoryPicker
-        // Sorted once scores exist; random until then (re-mounted when they arrive).
+        // Sized by fit once scores exist (re-mounted when they arrive).
         key={scored(data) ? 'scored' : 'unscored'}
+        cloud
         categories={data.categories}
         selected={selected}
         onToggle={toggle}
