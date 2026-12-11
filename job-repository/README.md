@@ -66,12 +66,12 @@ The scraper (ingest token):
 | | |
 |---|---|
 | `PUT /v1/ingest/sources/{key}` | The source's status (name, health fields, plan) |
-| `POST /v1/ingest/sources/{key}/seen {links}` | Marks the stored links as still listed and returns `{unknown}`, the links to fetch and push. Also prunes postings past retention. |
+| `POST /v1/ingest/sources/{key}/seen {links}` | Marks the stored links as still listed and returns `{unknown}`, the links to fetch and push. |
 | `POST /v1/ingest/postings {source, link, html}` | One raw job page. It is parsed with the source's module when this repository has it, else with the generic parser. Returns `{status: new \| known \| duplicate, id}`. A duplicate is the same offer (link domain, title, company) under another link of the source. |
 
 ### Feed semantics
 - **Cursor:** `id` increases monotonically and is never reused. Request `after=<last id seen>` and keep `next_cursor` from the response. Items come oldest first, and pages stay stable while new postings arrive.
-- **Retention:** a posting is pruned once no listing has shown it for `JOB_REPOSITORY_RETENTION_DAYS`. A job that is still listed stays in the feed, and it is never published again as new.
+- **Retention:** a posting is pruned once no listing has shown it for `JOB_REPOSITORY_RETENTION_DAYS` (a background pass at start and then hourly, in batches of 500, so no request waits on it). A job that is still listed stays in the feed, and it is never published again as new.
 - **Truncation:** `truncated: true` means the cursor is older than postings that were already pruned. The client was away too long and missed some, and the UI should say so.
 - **Filtering:** `source=` can be repeated to filter by source. Keep one cursor per source so that subscribing to a new source backfills its retained postings.
 - **Role category:** each posting carries `role_category`, one of a fixed, coarse set shared by every board (`careervault_jobparse.text.role_category.ROLE_CATEGORIES`: engineering, data, infrastructure, qa, design, creative, management, marketing, sales, support, hr, finance, operations, other). It also carries `role_category_raw`, the board's own label. A source never chooses one of our categories. Its optional `parse_board_category` hook returns the board's label, which is always translated by `role_category_for`, using the source's `ROLE_CATEGORY_ALIASES` first, then keyword rules on the label, then on the title, then `other`. Without the hook, the page's JSON-LD `occupationalCategory` is used. `/v1/postings/by-category` uses the same cursor as the feed, so keep one cursor per set of categories. Postings stored before categories existed are categorised once at startup, from their stored page.

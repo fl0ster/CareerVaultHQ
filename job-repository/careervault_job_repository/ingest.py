@@ -23,7 +23,6 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from careervault_job_repository.companies import company_for
-from careervault_job_repository.feed import prune
 from careervault_job_repository.store import Posting, Source
 
 log = logging.getLogger(__name__)
@@ -65,16 +64,14 @@ def upsert_source(session: Session, key: str, status: dict[str, Any]) -> Source:
     return row
 
 
-def seen(session: Session, key: str, links: list[str], retention_days: int) -> list[str]:
+def seen(session: Session, key: str, links: list[str]) -> list[str]:
     """The links of a listing that are not stored yet; the stored ones are marked seen now.
-    Prunes postings past retention too (once per scrape is often enough). Commits."""
+    Commits. (Postings past retention are pruned in the background, see ``feed.run_pruner``.)"""
     links = list(dict.fromkeys(links))
     known = set(session.scalars(select(Posting.link).where(Posting.link.in_(links)))) if links else set()
     if known:
         session.execute(update(Posting).where(Posting.link.in_(known)).values(last_seen_at=datetime.now(UTC)))
     session.commit()
-    if pruned := prune(session, retention_days):
-        log.info("Pruned %d postings older than %d days", pruned, retention_days)
     return [link for link in links if link not in known]
 
 

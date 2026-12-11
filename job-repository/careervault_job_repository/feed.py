@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from threading import Event
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from careervault_job_repository.store import Posting, State
+
+log = logging.getLogger(__name__)
 
 
 def pruned_through(session: Session) -> int:
@@ -64,19 +68,42 @@ def category_counts(session: Session) -> dict[str, int]:
     return dict(rows.all())
 
 
-def prune(session: Session, retention_days: int, now: datetime | None = None) -> int:
-    """Delete postings not seen in any listing for ``retention_days`` and remember the
-    highest pruned id (for ``truncated``). Returns the number deleted. Commits."""
+PRUNE_BATCH = 500
+"""Postings deleted per transaction: each holds the write lock only briefly, so ingest
+and the feed keep answering while a large backlog (full HTML pages, on an SD card) goes."""
+PRUNE_INTERVAL = 3600.0
+"""Seconds between the background pruner's passes (the first runs at start)."""
+
+
+def prune(session: Session, retention_days: int, now: datetime | None = None, batch: int = PRUNE_BATCH) -> int:
+    """Delete postings not seen in any listing for ``retention_days``, ``batch`` at a time
+    (one commit each), and remember the highest pruned id (for ``truncated``). Returns the
+    number deleted."""
     cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
-    old = select(Posting.id).where(Posting.last_seen_at < cutoff)
-    highest = session.scalar(select(func.max(old.subquery().c.id)))
-    if highest is None:
-        return 0
-    deleted = session.execute(delete(Posting).where(Posting.last_seen_at < cutoff)).rowcount
-    state = session.get(State, State.PRUNED_THROUGH)
-    if state is None:
-        session.add(State(key=State.PRUNED_THROUGH, value=str(highest)))
-    elif int(state.value) < highest:
-        state.value = str(highest)
-    session.commit()
-    return deleted or 0
+    deleted = 0
+    while ids := list(
+        session.scalars(select(Posting.id).where(Posting.last_seen_at < cutoff).order_by(Posting.id).limit(batch))
+    ):
+        session.execute(delete(Posting).where(Posting.id.in_(ids)))
+        state = session.get(State, State.PRUNED_THROUGH)
+        if state is None:
+            session.add(State(key=State.PRUNED_THROUGH, value=str(ids[-1])))
+        elif int(state.value) < ids[-1]:
+            state.value = str(ids[-1])
+        session.commit()
+        deleted += len(ids)
+    return deleted
+
+
+def run_pruner(sessions: sessionmaker[Session], retention_days: int, stop: Event, interval: float = PRUNE_INTERVAL) -> None:
+    """Prune now, then every ``interval`` seconds until ``stop`` is set (a background thread
+    of the API, so no request waits on it)."""
+    while True:
+        try:
+            with sessions() as session:
+                if pruned := prune(session, retention_days):
+                    log.info("Pruned %d postings older than %d days", pruned, retention_days)
+        except Exception:
+            log.exception("Pruning failed")
+        if stop.wait(interval):
+            return

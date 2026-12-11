@@ -75,14 +75,16 @@ def test_seen_returns_unknown_links_and_refreshes_known(client, session, sources
     assert session.scalar(select(Posting)).last_seen_at.replace(tzinfo=UTC) > old
 
 
-def test_seen_prunes_postings_past_retention(client, session, sources_dir):
+def test_seen_does_not_prune(client, session, sources_dir):
+    """Pruning a big backlog inside the request timed the scraper out; a background pass does it."""
     write_source(sources_dir)
     _push(client, A, page("Dev", "ACME"))
     session.execute(Posting.__table__.update().values(last_seen_at=datetime.now(UTC) - timedelta(days=40)))
     session.commit()
-    client.post("/v1/ingest/sources/fake/seen", json={"links": []}, headers=INGEST)
+    res = client.post("/v1/ingest/sources/fake/seen", json={"links": [B]}, headers=INGEST)
+    assert res.json() == {"unknown": [B]}
     session.expire_all()
-    assert session.scalar(select(Posting)) is None
+    assert session.scalar(select(Posting)) is not None
 
 
 def test_pushed_page_gets_a_role_category(client, session, sources_dir):
