@@ -12,7 +12,7 @@ export const TICKER_SLOTS = 4
 /** At most one chip enters per step. */
 const STEP_MS = 450
 /** How long a leaving chip stays to play its exit. */
-export const EXIT_MS = 1200
+export const EXIT_MS = 2400
 
 export type Chip = {
   job: QueueJob
@@ -45,14 +45,16 @@ export function layoutLane(chips: Chip[], pending: QueueJob[]): Chip[] {
 }
 
 /** One paced step: settle the lane (stamping new exits with `now`, dropping exits that have
- * played), then let one more job enter if a slot is free. Returns `chips` itself when
+ * played), then let one more job enter if a slot is free and no chip is sliding into the pill. Returns `chips` itself when
  * nothing changed. */
 export function stepLane(chips: Chip[], pending: QueueJob[], now: number): Chip[] {
   const settled = layoutLane(chips, pending)
     .map((c) => (c.leaving && c.leaving.at === 0 ? { ...c, leaving: { ...c.leaving, at: now } } : c))
     .filter((c) => !c.leaving || now - c.leaving.at < EXIT_MS)
   const shown = new Set(settled.filter((c) => !c.leaving).map((c) => c.job.job_id))
-  const job = shown.size < TICKER_SLOTS ? pending.find((j) => !shown.has(j.job_id)) : undefined
+  // A new chip waits until a chip sliding into the pill is gone: the lane moves up first.
+  const handoff = settled.some((c) => c.leaving?.to === 'pill')
+  const job = shown.size < TICKER_SLOTS && !handoff ? pending.find((j) => !shown.has(j.job_id)) : undefined
   const next = job ? layoutLane([...settled, { job, slot: TICKER_SLOTS }], pending) : settled
   const same = next.length === chips.length && next.every((c, i) => sameChip(c, chips[i]))
   return same ? chips : next

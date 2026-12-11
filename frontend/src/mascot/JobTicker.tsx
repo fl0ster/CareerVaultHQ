@@ -13,7 +13,12 @@ export default function JobTicker({ pending }: { pending: QueueJob[] }) {
   const chips = useTickerLane(pending)
   if (chips.length === 0) return null
   return (
-    <div className="worker-ticker" aria-hidden="true" style={{ '--slots': TICKER_SLOTS } as CSSProperties}>
+    <div
+      // While a chip slides into the pill the others follow on its curve, so none catches it up.
+      className={chips.some((c) => c.leaving?.to === 'pill') ? 'worker-ticker handoff' : 'worker-ticker'}
+      aria-hidden="true"
+      style={{ '--slots': TICKER_SLOTS } as CSSProperties}
+    >
       {chips.map((chip) => (
         <span
           key={chip.job.job_id}
