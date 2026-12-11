@@ -1549,13 +1549,6 @@ button.detail-back {
   }
 }
 
-.cat-hint {
-  margin: 0;
-  max-width: 62ch;
-  color: var(--text);
-  font-size: 14px;
-}
-
 .cat-pills {
   display: flex;
   flex-wrap: wrap;

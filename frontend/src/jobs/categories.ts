@@ -64,12 +64,5 @@ export async function saveJobCategories(selected: string[]): Promise<JobCategori
   return data
 }
 
-/** The line under the first-run tag cloud: what the tag sizes mean, or why they are all equal. */
-export function cloudHint(data: JobCategories): string {
-  if (!data.has_work_history) return 'Add your work history to see how well each category fits you.'
-  if (data.score_error) return 'Could not rate the categories against your work history right now.'
-  return 'The bigger the tag, the better it fits your work history.'
-}
-
 /** Whether any category has a fit score. */
 export const scored = (data: JobCategories) => data.categories.some((c) => c.score !== null)
