@@ -45,16 +45,14 @@ export function layoutLane(chips: Chip[], pending: QueueJob[]): Chip[] {
 }
 
 /** One paced step: settle the lane (stamping new exits with `now`, dropping exits that have
- * played), then let one more job enter if a slot is free and no chip is sliding into the pill. Returns `chips` itself when
- * nothing changed. */
+ * played), then let one more job enter if a slot is free. A chip that enters while another
+ * slides into the pill moves up with the rest of the lane. Returns `chips` itself when nothing changed. */
 export function stepLane(chips: Chip[], pending: QueueJob[], now: number): Chip[] {
   const settled = layoutLane(chips, pending)
     .map((c) => (c.leaving && c.leaving.at === 0 ? { ...c, leaving: { ...c.leaving, at: now } } : c))
     .filter((c) => !c.leaving || now - c.leaving.at < EXIT_MS)
   const shown = new Set(settled.filter((c) => !c.leaving).map((c) => c.job.job_id))
-  // A new chip waits until a chip sliding into the pill is gone: the lane moves up first.
-  const handoff = settled.some((c) => c.leaving?.to === 'pill')
-  const job = shown.size < TICKER_SLOTS && !handoff ? pending.find((j) => !shown.has(j.job_id)) : undefined
+  const job = shown.size < TICKER_SLOTS ? pending.find((j) => !shown.has(j.job_id)) : undefined
   const next = job ? layoutLane([...settled, { job, slot: TICKER_SLOTS }], pending) : settled
   const same = next.length === chips.length && next.every((c, i) => sameChip(c, chips[i]))
   return same ? chips : next
@@ -68,6 +66,13 @@ function sameChip(a: Chip, b: Chip): boolean {
  * leave as soon as the worker takes them (`layoutLane`). */
 export function useTickerLane(pending: QueueJob[]): Chip[] {
   const [chips, setChips] = useState<Chip[]>([])
+  // When the queue changes, step in the same render, so a chip freed up by a departure enters
+  // in the very frame the lane starts moving up. (`now` 0 leaves stamping exits to the timer.)
+  const [seen, setSeen] = useState(pending)
+  if (seen !== pending) {
+    setSeen(pending)
+    setChips((prev) => stepLane(prev, pending, 0))
+  }
   const pendingRef = useRef(pending)
   useEffect(() => {
     pendingRef.current = pending
