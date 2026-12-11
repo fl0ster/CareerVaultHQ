@@ -4,11 +4,13 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
+from fakeredis import FakeStrictRedis
 from sqlalchemy import select
 
 from app import models
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.db import session_factory
+from app.queue import TenantQueue, feed_queue_for
 from app.services.openrouter import OpenRouterService
 from tests.conftest import ensure_source
 
@@ -233,13 +235,75 @@ def test_evaluate_parse_results_scores_only_given_ids(task_engine, requests_seen
     assert evaluate_task.evaluate_pending_jobs()["pending"] == 2
 
 
-def test_evaluate_feed_job_scores_that_one_job(task_engine, requests_seen):
+class Clock:
+    """A fake ``time``: ``sleep`` moves ``now`` on and is recorded."""
+
+    def __init__(self) -> None:
+        self.t = 1000.0
+        self.slept: list[float] = []
+
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.t += seconds
+
+
+@pytest.fixture
+def main_queue(monkeypatch):
+    queue = TenantQueue("jobs", connection=FakeStrictRedis())
+    monkeypatch.setattr(evaluate_task, "get_queue", lambda: queue)
+    return queue
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    c = Clock()
+    monkeypatch.setattr(evaluate_task, "_now", c.now)
+    monkeypatch.setattr(evaluate_task, "_sleep", c.sleep)
+    return c
+
+
+def test_evaluate_feed_job_scores_that_one_job(task_engine, requests_seen, main_queue, clock):
     wanted = _seed(task_engine, jobs=2)["parsed_ids"][0]
 
     result = evaluate_task.evaluate_feed_job(wanted)
 
     assert [e["job_parse_result_id"] for e in result["evaluations"]] == [wanted]
     assert evaluate_task.evaluate_feed_job(wanted)["pending"] == 0
+
+
+def test_feed_evaluations_start_one_interval_apart(main_queue, clock):
+    assert evaluate_task.wait_for_turn(main_queue) and clock.slept == []
+    clock.t += 2.0  # the first one took 2 s
+    assert evaluate_task.wait_for_turn(main_queue)
+    assert clock.t == pytest.approx(1006.0)  # started 6 s (the default interval) after the first
+    assert max(clock.slept) <= evaluate_task.TURN_POLL_SECONDS
+
+
+def test_pacing_off_with_a_zero_interval(main_queue, clock, monkeypatch):
+    monkeypatch.setenv("FEED_EVALUATION_INTERVAL_SECONDS", "0")
+    get_settings.cache_clear()
+    try:
+        assert all(evaluate_task.wait_for_turn(main_queue) for _ in range(3))
+        assert clock.slept == []
+    finally:
+        get_settings.cache_clear()
+
+
+def test_a_waiting_feed_evaluation_steps_aside_for_another_task(task_engine, requests_seen, main_queue, clock):
+    wanted = _seed(task_engine, jobs=1)["parsed_ids"][0]
+    assert evaluate_task.wait_for_turn(main_queue)  # an earlier feed evaluation took the turn
+    main_queue.enqueue(print, "a CV")
+
+    result = evaluate_task.evaluate_feed_job(wanted)
+
+    assert requests_seen == []  # not scored yet
+    again = feed_queue_for(main_queue).jobs
+    assert [j.id for j in again] == [result["deferred"]]
+    assert again[0].func_name == "app.tasks.evaluate.evaluate.evaluate_feed_job"
+    assert again[0].args == (wanted,)
 
 
 def test_jobs_parsed_over_a_week_ago_are_not_evaluated(task_engine, requests_seen):

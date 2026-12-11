@@ -4,7 +4,6 @@ import JobTicker from './JobTicker.tsx'
 import { useQueueStatus } from '../queue/useQueueStatus.ts'
 import type { QueueJob } from '../queue/api.ts'
 import { jobCompany, jobLabel, jobTitle, kindLabel } from '../queue/labels.ts'
-import { useSteadyCount } from '../queue/steady.ts'
 import { useLlmStatus } from '../llm/store.ts'
 import { pageHref } from '../shell/nav.ts'
 
@@ -57,7 +56,6 @@ export default function WorkerMascot() {
   const current = status?.current ?? null
   const pending = status?.pending ?? []
   const pendingCount = status?.pending_count ?? 0
-  const shownCount = useSteadyCount(pendingCount)
   const currentTitle = current ? jobTitle(current) : null
 
   // Celebrate once the whole batch is done: wait for the queue to stay empty for a moment so
@@ -166,9 +164,9 @@ export default function WorkerMascot() {
               onCelebrateEnd={() => setCelebrating(false)}
             />
           </span>
-          {shownCount > 0 && (
-            <span className="worker-count" key={shownCount}>
-              {shownCount}
+          {pendingCount > 0 && (
+            <span className="worker-count" key={pendingCount}>
+              {pendingCount}
             </span>
           )}
         </span>

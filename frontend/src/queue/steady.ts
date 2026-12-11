@@ -2,34 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { QueueJob } from './api.ts'
 
 /**
- * Pacing for the worker status. The queue fills in bursts (a feed sync queues dozens of
- * evaluations at once) and the worker can drain several between two polls; these hooks turn
- * that into a steady stream, so the user sees jobs coming in one after another.
+ * The incoming-jobs ticker's lane. The pacing itself happens in the worker (a feed sync's
+ * evaluations start one every few seconds), so the lane mirrors the queue: a chip leaves the
+ * moment its job starts, and new chips come in quickly one after another, so a freshly filled
+ * queue still lines up chip by chip instead of popping in all at once.
  */
 
-const COUNT_STEP_MS = 120
-
-/** `target`, but counting up one at a time (a burst of 40 ticks up instead of jumping);
- * going down shows at once. */
-export function useSteadyCount(target: number): number {
-  const [shown, setShown] = useState(target)
-  const [prevTarget, setPrevTarget] = useState(target)
-  if (target !== prevTarget) {
-    setPrevTarget(target)
-    if (target < shown) setShown(target)
-  }
-  const behind = shown < target
-  useEffect(() => {
-    if (!behind) return
-    const timer = window.setInterval(() => setShown((n) => Math.min(n + 1, target)), COUNT_STEP_MS)
-    return () => window.clearInterval(timer)
-  }, [behind, target])
-  return shown
-}
-
 export const TICKER_SLOTS = 4
-/** Arrivals are paced: at most one chip enters per step. */
-const STEP_MS = 1800
+/** At most one chip enters per step. */
+const STEP_MS = 450
 /** How long a leaving chip stays to play its exit. */
 export const EXIT_MS = 1200
 

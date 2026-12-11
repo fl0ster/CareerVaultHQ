@@ -5,8 +5,8 @@ import { TICKER_SLOTS, useTickerLane } from '../queue/steady.ts'
 
 /**
  * Incoming jobs, as a ticker beside the worker pill: the next jobs to run glide in from the
- * left, one at a time, and slip under the pill as the worker takes them. Paced by
- * `useTickerLane`, so a burst of queued jobs still arrives as a steady stream. Decorative: the
+ * left and slip under the pill as the worker takes them. The worker paces the feed's
+ * evaluations, so the lane just mirrors the queue (`useTickerLane`). Decorative: the
  * pill's label names the job being worked on.
  */
 export default function JobTicker({ pending }: { pending: QueueJob[] }) {
