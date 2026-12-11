@@ -74,6 +74,12 @@
   text-overflow: ellipsis;
 }
 
+/* Nothing to report: "All quiet" steps back. */
+.worker.mood-idle .worker-bubble-title {
+  font-weight: 500;
+  color: var(--text);
+}
+
 
 .worker-avatar {
   position: relative;
