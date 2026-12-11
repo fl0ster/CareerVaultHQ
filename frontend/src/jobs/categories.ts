@@ -64,12 +64,5 @@ export async function saveJobCategories(selected: string[]): Promise<JobCategori
   return data
 }
 
-/** The line under the picker: what the % means, or why there is none. */
-export function scoreHint(data: JobCategories): string {
-  if (!data.has_work_history) return 'Add your work history to see how well each category fits you.'
-  if (data.score_error) return 'Could not rate the categories against your work history right now.'
-  return 'The % is how well each category fits your work history.'
-}
-
-/** Whether any category has a fit score (they are then sorted best first). */
+/** Whether any category has a fit score. */
 export const scored = (data: JobCategories) => data.categories.some((c) => c.score !== null)

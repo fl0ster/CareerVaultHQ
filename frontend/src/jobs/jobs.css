@@ -1549,13 +1549,6 @@ button.detail-back {
   }
 }
 
-.cat-hint {
-  margin: 0;
-  max-width: 62ch;
-  color: var(--text);
-  font-size: 14px;
-}
-
 .cat-pills {
   display: flex;
   flex-wrap: wrap;
@@ -1605,6 +1598,41 @@ button.detail-back {
   [aria-pressed='true'] > & {
     color: var(--on-accent-fill);
     background: color-mix(in srgb, var(--on-accent-fill) 18%, transparent);
+  }
+}
+
+/* The first-run picker: a tag cloud, each tag sized by its fit (--fit, 0-1). */
+.cat-cloud {
+  justify-content: center;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0;
+
+  .cat-pill {
+    gap: 0.3em;
+    padding: 0.3em 0.7em;
+    font-size: calc(13px + var(--fit, 0.5) * 14px);
+    font-weight: calc(500 + var(--fit, 0.5) * 250);
+    line-height: 1.2;
+    color: color-mix(in srgb, var(--text-h) calc(55% + var(--fit, 0.5) * 45%), var(--text));
+    border: 1px solid transparent;
+    background: var(--accent-bg);
+    border-radius: 999px;
+
+    &:hover {
+      border-color: var(--accent);
+    }
+
+    /* Same size and shape whether pressed or chosen: only the colours change. */
+    &:active {
+      transform: none;
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--on-accent-fill);
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+    }
   }
 }
 
