@@ -105,8 +105,10 @@ export default function WorkerMascot() {
   let mood: Mood
   let title: string
   let sub: string
-  /** A small first line above the title in the pill (the job being evaluated: "Evaluating"). */
+  /** A small first line above the title in the pill ("Evaluating" a job offer, "Working on" another task). */
   let eyebrow: string | null = null
+  /** The pill's title, when it differs from the panel's (its eyebrow already says part of it). */
+  let bubbleTitle: string | null = null
   if (error) {
     mood = 'error'
     title = "Can't reach the worker"
@@ -129,6 +131,9 @@ export default function WorkerMascot() {
   } else if (current) {
     mood = 'working'
     title = `Working on ${kindLabel(current)}`
+    // Two lines in the pill, so the task's name isn't cut off after "Working on".
+    eyebrow = 'Working on'
+    bubbleTitle = kindLabel(current)
     sub = pendingCount > 0 ? `${plural(pendingCount, 'job')} waiting after this` : current.description
   } else if (pendingCount > 0) {
     mood = 'waiting'
@@ -152,10 +157,10 @@ export default function WorkerMascot() {
         aria-label={`Background jobs: ${title}. ${sub}`}
       >
         <span className="worker-bubble" key={title} aria-live="polite">
-          {/* One line (two while evaluating); the rest, and the full title, is in the tooltip and the panel. */}
+          {/* One line (two while working on a job); the rest, and the full title, is in the tooltip and the panel. */}
           {eyebrow && <span className="worker-bubble-eyebrow">{eyebrow}</span>}
           <span className={eyebrow ? 'worker-bubble-title job' : 'worker-bubble-title'} title={`${title}: ${sub}`}>
-            {title}
+            {bubbleTitle ?? title}
           </span>
           <span className="sr-only">{sub}</span>
         </span>

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import type { QueueJob } from '../queue/api.ts'
 import { jobCompany, jobTitle, kindLabel } from '../queue/labels.ts'
 import { TICKER_SLOTS, useTickerLane } from '../queue/steady.ts'
@@ -6,11 +6,14 @@ import { TICKER_SLOTS, useTickerLane } from '../queue/steady.ts'
 /**
  * Incoming jobs, as a ticker beside the worker pill: the next jobs to run glide in from the
  * left and slip under the pill as the worker takes them. The worker paces the feed's
- * evaluations, so the lane just mirrors the queue (`useTickerLane`). Decorative: the
- * pill's label names the job being worked on.
+ * evaluations, so the lane just mirrors the queue (`useTickerLane`). Only job offers being
+ * evaluated ride in: other tasks (a CV, a feed sync) are listed in the popup alone.
+ * Decorative: the pill's label names the job being worked on.
  */
 export default function JobTicker({ pending }: { pending: QueueJob[] }) {
-  const chips = useTickerLane(pending)
+  // Memoised: the lane restarts its step whenever it is handed a new array.
+  const offers = useMemo(() => pending.filter((job) => jobTitle(job) !== null), [pending])
+  const chips = useTickerLane(offers)
   if (chips.length === 0) return null
   return (
     <div
@@ -25,8 +28,8 @@ export default function JobTicker({ pending }: { pending: QueueJob[] }) {
           className={chip.leaving ? `ticker-chip leaving-${chip.leaving.to}` : 'ticker-chip'}
           style={{ '--slot': chip.slot } as CSSProperties}
         >
-          <span className="ticker-title">{jobTitle(chip.job) ?? kindLabel(chip.job)}</span>
-          <span className="ticker-sub">{jobTitle(chip.job) ? (jobCompany(chip.job) ?? kindLabel(chip.job)) : 'Queued'}</span>
+          <span className="ticker-title">{jobTitle(chip.job)}</span>
+          <span className="ticker-sub">{jobCompany(chip.job) ?? kindLabel(chip.job)}</span>
         </span>
       ))}
     </div>
