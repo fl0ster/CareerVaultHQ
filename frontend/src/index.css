@@ -79,16 +79,13 @@
   --shadow-lg: none;
   --focus-ring: 0 0 0 3px rgba(58, 79, 200, 0.3);
 
-  /* The profile photo behind the dashboard card: contrast squeezed and pushed toward the theme,
-     then veiled in the surface colour, so the text stays at 4.5:1 on any picture. */
-  --photo-tone: contrast(0.55) brightness(1.25);
-  --photo-veil: 72%;
+  /* Grain over the profile card's glow (its colours come from the photo, see photoPalette.ts) */
   --photo-grain: 0.3;
 
   /* The magpie's disc: a golden-hour sky, blue down to the bird's feet with a warm horizon
      under them. The worker's state changes the weather: amber when queued, a rose dusk on error.
-     Always light and the same in both themes, so the black bird reads everywhere. The one
-     gradient in the system (design/mascot-brand-guide.md, section 4). */
+     Always light and the same in both themes, so the black bird reads everywhere. One of the
+     system's two gradients, with the profile card's photo glow (design/mascot-brand-guide.md, section 4). */
   --stage: linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 62%, #ffe6c7 80%, #ffd3a8 100%);
   --stage-warn: linear-gradient(180deg, #ffd885 0%, #ffe9b8 62%, #ffd6a6 80%, #ffbf8a 100%);
   --stage-danger: linear-gradient(180deg, #f6b3c2 0%, #ffdbe2 62%, #ffd3c2 80%, #ffb39e 100%);
@@ -188,8 +185,6 @@
     --hover-tint: rgba(245, 241, 255, 0.08);
     --backdrop: rgba(8, 6, 24, 0.62);
     --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
-    --photo-tone: contrast(0.55) brightness(0.7);
-    --photo-veil: 70%;
     --photo-grain: 0.4;
     color-scheme: dark;
   }
@@ -251,8 +246,6 @@
   --hover-tint: rgba(245, 241, 255, 0.08);
   --backdrop: rgba(8, 6, 24, 0.62);
   --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
-  --photo-tone: contrast(0.55) brightness(0.7);
-  --photo-veil: 70%;
   --photo-grain: 0.4;
   color-scheme: dark;
 }

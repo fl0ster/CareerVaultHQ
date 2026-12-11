@@ -127,7 +127,7 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 
 ![Allowed and forbidden backgrounds](mascot/sheets/backgrounds.png)
 
-The full bird stands on a **golden-hour sky**: a vertical gradient that's blue down to the bird's feet, with a warm horizon band under them. It's the only gradient in the design system. The worker's state changes the weather, not the bird:
+The full bird stands on a **golden-hour sky**: a vertical gradient that's blue down to the bird's feet, with a warm horizon band under them. It's one of only two gradients in the design system; the other is the profile card's photo glow (DESIGN.md, Profile Card). The worker's state changes the weather, not the bird:
 
 | Token | State | Sky, top to horizon |
 |---|---|---|
