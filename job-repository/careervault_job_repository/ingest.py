@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 
 from careervault_jobparse.text.company import company_key
 from careervault_jobsources import generic
-from careervault_jobsources.parse import parse_page, role_category_of
+from careervault_jobsources.parse import parse_page
 from careervault_jobsources.sources import load_source
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -120,28 +120,3 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
     session.add(posting)
     session.commit()
     return "new", posting.id
-
-
-def backfill_role_categories(session: Session, batch: int = 200) -> int:
-    """Give every parsed posting without one its role category, from the stored page (the
-    source's ``parse_board_category`` hook, else the title). Postings stored before role
-    categories existed need it once; afterwards there is nothing left to do. Commits."""
-    modules: dict[str, ModuleType] = {}
-    done = 0
-    pending = (
-        select(Posting.id, Posting.source_key, Posting.html, Posting.title)
-        .where(Posting.role_category.is_(None), Posting.parse_error.is_(None))
-        .limit(batch)
-    )
-    # role_category_for never answers None, so each batch leaves the pending set.
-    while rows := session.execute(pending).all():
-        for posting_id, key, html, title in rows:
-            if key not in modules:
-                modules[key] = _module(key)
-            category, raw = role_category_of(modules[key], html or "", title)
-            session.execute(
-                update(Posting).where(Posting.id == posting_id).values(role_category=category, role_category_raw=raw or None)
-            )
-        session.commit()
-        done += len(rows)
-    return done
