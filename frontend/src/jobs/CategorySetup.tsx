@@ -24,7 +24,7 @@ export default function CategorySetup({ data }: { data: JobCategories }) {
 
   return (
     <section className="cat-setup" aria-labelledby="cat-setup-title">
-      <h2 id="cat-setup-title">Which jobs should we look for?</h2>
+      <h2 id="cat-setup-title">Select your career</h2>
       <CategoryPicker
         // Sized by fit once scores exist (re-mounted when they arrive).
         key={scored(data) ? 'scored' : 'unscored'}
