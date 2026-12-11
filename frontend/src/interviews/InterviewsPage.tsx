@@ -5,8 +5,8 @@ import { type ApplicationPageProps, useApplicationList } from '../applications/u
 import InterviewCard from './InterviewCard.tsx'
 
 /** Applications in the interview stage, as cards. */
-export default function InterviewsPage({ detailId, version, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
-  const list = useApplicationList({ status: INTERVIEW_STATUS, detailId, version, onBack, onCrumbsChange })
+export default function InterviewsPage({ detailId, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
+  const list = useApplicationList({ status: INTERVIEW_STATUS, detailId, onBack, onCrumbsChange })
 
   return (
     <ApplicationsLayout

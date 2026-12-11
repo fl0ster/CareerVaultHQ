@@ -1,14 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { BriefcaseBusiness, Check, CircleCheck, Plus, Send } from 'lucide-react'
-import {
-  addDays,
-  isCurrentPosition,
-  journalApi,
-  today,
-  WORK_HISTORY_CHANGED,
-  type WorkHistoryEntry,
-  workHistoryApi,
-} from '../../work-history/api.ts'
+import { addDays, isCurrentPosition, journalApi, today, type WorkHistoryEntry } from '../../work-history/api.ts'
+import { useWorkHistory } from '../../work-history/queries.ts'
 import { pageHref } from '../../shell/nav.ts'
 import Magpie from '../../mascot/Magpie.tsx'
 import { useLlmStatus } from '../../llm/store.ts'
@@ -29,26 +22,12 @@ function composeNote(picked: string[], extra: string): string {
  * On weekends it starts collapsed to a resting magpie; a click opens the log as usual.
  */
 export default function WorkJournalWidget() {
-  const [current, setCurrent] = useState<WorkHistoryEntry[]>([])
+  // A failed load just leaves the widget out.
+  const current = (useWorkHistory().data ?? []).filter(isCurrentPosition)
   const llmReady = useLlmStatus()?.available ?? false
   const [open, setOpen] = useState(() => !isWeekend(new Date()))
   /** Positions whose missing suggestions were already asked for (once per visit). */
   const asked = useRef(new Set<number>())
-
-  useEffect(() => {
-    let live = true
-    const load = () =>
-      workHistoryApi
-        .list()
-        .then((entries) => live && setCurrent(entries.filter(isCurrentPosition)))
-        .catch(() => live && setCurrent([]))
-    load()
-    window.addEventListener(WORK_HISTORY_CHANGED, load)
-    return () => {
-      live = false
-      window.removeEventListener(WORK_HISTORY_CHANGED, load)
-    }
-  }, [])
 
   // Notes logged before suggestions existed: have the worker draft them (they show next visit).
   useEffect(() => {

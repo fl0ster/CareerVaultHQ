@@ -80,7 +80,7 @@ export type CandidateDetails = CandidateDetailsInput & {
 }
 
 export const candidateDetailsApi = {
-  get: () => fetch(DETAILS_API).then((r) => parse<CandidateDetails | null>(r)),
+  get: (signal?: AbortSignal) => fetch(DETAILS_API, { signal }).then((r) => parse<CandidateDetails | null>(r)),
   save: (input: CandidateDetailsInput) =>
     fetch(DETAILS_API, {
       method: 'PUT',

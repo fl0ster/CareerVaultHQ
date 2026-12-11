@@ -41,7 +41,7 @@ async function parse<T>(res: Response): Promise<T> {
 }
 
 export const cvSettingsApi = {
-  get: () => fetch(API).then((r) => parse<CvSettings>(r)),
+  get: (signal?: AbortSignal) => fetch(API, { signal }).then((r) => parse<CvSettings>(r)),
   save: (input: CvSettingsInput) =>
     fetch(API, {
       method: 'PUT',

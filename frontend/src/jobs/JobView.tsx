@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowUpRight, ExternalLink } from 'lucide-react'
 import { type EvaluatedJob, type EvaluatedJobDetail, jobsApi } from './api.ts'
 import RelevanceMeter from './RelevanceMeter.tsx'
 import '../applications/applications.css'
-import { type Application, applicationsApi, currentEvent, isAutoEvent } from '../applications/api.ts'
+import { applicationsApi, currentEvent, isAutoEvent } from '../applications/api.ts'
 import StatusBadge from '../applications/StatusBadge.tsx'
 import { describeError } from '../cv/api.ts'
 import CreateApplicationButton from './CreateApplicationButton.tsx'
@@ -11,6 +12,7 @@ import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { pageHref } from '../shell/nav.ts'
 import TechPills from './TechPills.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import { qk, queryClient } from '../shell/queryClient.ts'
 
 /** Top-right of the job header: the application's status pill (a link to it), or an
  * "Apply" pill that creates one. */
@@ -24,20 +26,14 @@ function JobApplicationPill({
   evaluationId: number | null
   onCreated: (applicationId: number) => void
 }) {
-  const [application, setApplication] = useState<Application | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (applicationId == null) return
-    const controller = new AbortController()
-    applicationsApi
-      .get(applicationId, controller.signal)
-      .then(setApplication)
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(`Could not load the application: ${describeError(e)}`)
-      })
-    return () => controller.abort()
-  }, [applicationId])
+  // The same cache entry as the application's own view.
+  const query = useQuery({
+    queryKey: qk.applications.detail(applicationId ?? -1),
+    queryFn: ({ signal }) => applicationsApi.get(applicationId!, signal),
+    enabled: applicationId != null,
+  })
+  const application = query.data ?? null
+  const error = query.error && `Could not load the application: ${describeError(query.error)}`
 
   if (applicationId == null) {
     if (evaluationId == null) return null
@@ -92,31 +88,17 @@ export default function JobView({
   onRescored,
   onTitle,
 }: Props) {
-  const [detail, setDetail] = useState<EvaluatedJobDetail | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  // Bumped by Try again; the job is (re)loaded on every change.
-  const [attempt, setAttempt] = useState(0)
+  // Shown from the cache straight away when the job was opened before; reloaded on opening.
+  const query = useQuery({ queryKey: qk.jobs.detail(jobId), queryFn: ({ signal }) => jobsApi.get(jobId, signal) })
+  const detail = query.data ?? null
+  const error = query.error && describeError(query.error)
+  const setDetail = (fresh: EvaluatedJobDetail) => queryClient.setQueryData(qk.jobs.detail(jobId), fresh)
   const [html, setHtml] = useState<string | null>(null)
   const [htmlError, setHtmlError] = useState<string | null>(null)
   // Created from this view; the list copy catches up through onApplicationCreated.
   const [createdId, setCreatedId] = useState<number | null>(null)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    jobsApi
-      .get(jobId)
-      .then((data) => {
-        if (!controller.signal.aborted) setDetail(data)
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(describeError(e))
-      })
-    return () => controller.abort()
-  }, [jobId, attempt])
-  const retry = () => {
-    setError(null)
-    setAttempt((a) => a + 1)
-  }
+  const retry = () => void query.refetch()
 
   const job = detail ?? initial
   const title = job ? (job.title ?? 'Untitled job') : null

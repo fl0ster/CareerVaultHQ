@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   type ConnectionTest,
   gmailMonitorApi,
@@ -14,6 +15,7 @@ import {
 import { isTerminal } from '../tools/api.ts'
 import { notifyApplicationsChanged } from '../applications/api.ts'
 import { createStore, useStore } from '../shell/store.ts'
+import { qk, queryClient } from '../shell/queryClient.ts'
 import './gmail.css'
 import EmptyState from '../mascot/EmptyState.tsx'
 import { useLlm } from '../llm/store.ts'
@@ -367,31 +369,27 @@ function MonitoredAddress({ email, onOpenDetails }: { email: string; onOpenDetai
 
 export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () => void }) {
   const llm = useLlm()
-  const [settings, setSettings] = useState<MonitorSettings | null>(null)
-  const [mails, setMails] = useState<ProcessedMail[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [refresh, setRefresh] = useState(0)
+  // Shown from the cache straight away, reloaded on entry and after a check.
+  const settingsQuery = useQuery({
+    queryKey: qk.gmail.settings,
+    queryFn: ({ signal }) => gmailMonitorApi.settings(signal),
+  })
+  const mailsQuery = useQuery({ queryKey: qk.gmail.mails, queryFn: ({ signal }) => gmailMonitorApi.mails(signal) })
+  const settings = settingsQuery.data ?? null
+  const mails = mailsQuery.data
+  const loadFailed = settingsQuery.error ?? mailsQuery.error
+  const loadError = loadFailed && `Could not load the Gmail monitor: ${message(loadFailed)}`
+  /** Saving, rotating the secret or starting a check failed. */
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? loadError
   const [test, setTest] = useState<ConnectionTest | null>(null)
   const [testing, setTesting] = useState(false)
   const [onFinished] = useState(() => () => {
-    setRefresh((n) => n + 1)
+    void queryClient.invalidateQueries({ queryKey: qk.gmail.all })
     notifyApplicationsChanged()
   })
   const { job, setJob, running } = useMonitorJob(onFinished)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    Promise.all([gmailMonitorApi.settings(controller.signal), gmailMonitorApi.mails(controller.signal)])
-      .then(([s, m]) => {
-        setSettings(s)
-        setMails(m)
-        setError(null)
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(`Could not load the Gmail monitor: ${message(e)}`)
-      })
-    return () => controller.abort()
-  }, [refresh])
+  const setSettings = (next: MonitorSettings) => queryClient.setQueryData(qk.gmail.settings, next)
 
   const save = async (patch: MonitorSettingsUpdate): Promise<boolean> => {
     try {
@@ -434,15 +432,9 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
     }
   }
 
-  if (!settings) {
-    return error ? (
-      <ErrorState
-        errors={error}
-        onRetry={() => {
-          setError(null)
-          setRefresh((n) => n + 1)
-        }}
-      />
+  if (!settings || !mails) {
+    return loadError && !settingsQuery.isFetching && !mailsQuery.isFetching ? (
+      <ErrorState errors={loadError} onRetry={() => void queryClient.invalidateQueries({ queryKey: qk.gmail.all })} />
     ) : (
       <span className="spinner" aria-hidden="true" />
     )
@@ -579,7 +571,11 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
           >
             {running ? 'Checking…' : 'Run now'}
           </button>
-          <button type="button" className="secondary" onClick={() => setRefresh((n) => n + 1)}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void queryClient.invalidateQueries({ queryKey: qk.gmail.all })}
+          >
             Refresh
           </button>
           {job && (

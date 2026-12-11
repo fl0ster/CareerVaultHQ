@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import './cost.css'
-import { getCostReport, type CostQuery, type CostReport, type Granularity } from './api.ts'
+import { getCostReport, type CostQuery, type Granularity } from './api.ts'
 import AllowanceCard from './AllowanceCard.tsx'
 import { BreakdownChart, TimeChart } from './charts.tsx'
 import { formatBucket, formatCompact, formatCount, formatUsd } from './format.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import { qk } from '../shell/queryClient.ts'
 
 const RANGES = [
   { id: '24h', label: '24 hours', hours: 24, granularity: 'hour' },
@@ -32,9 +34,6 @@ type Filters = {
   status: string
 }
 
-/** What the report should show, plus a counter bumped by every change and on each page visit. */
-type Request = { filters: Filters; n: number }
-
 const DEFAULT_FILTERS: Filters = {
   range: '30d',
   granularity: 'day',
@@ -58,34 +57,20 @@ function toQuery(f: Filters): CostQuery {
 }
 
 export default function CostPage() {
-  // ``n`` is bumped by every filter change (the page loads fresh on every entry: it mounts then); ``loadedFor`` tracks which
-  // request the shown report belongs to, so ``loading`` needs no state of its own.
-  const [request, setRequest] = useState<Request>({ filters: DEFAULT_FILTERS, n: 0 })
-  const [loadedFor, setLoadedFor] = useState(-1)
-  const [report, setReport] = useState<CostReport | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
+  // Keyed by the filters, not the query: the query's start time moves with the clock. The last
+  // report for these filters shows straight away; while other filters load, the previous
+  // report stays on screen, dimmed.
+  const query = useQuery({
+    queryKey: qk.cost(filters),
+    queryFn: ({ signal }) => getCostReport(toQuery(filters), signal),
+    placeholderData: keepPreviousData,
+  })
+  const report = query.data ?? null
+  const loading = query.isPlaceholderData || (query.isFetching && !report)
+  const error = query.error && `Could not load the cost report: ${query.error.message}`
 
-  const filters = request.filters
-  const loading = loadedFor !== request.n
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getCostReport(toQuery(request.filters), controller.signal)
-      .then((r) => {
-        setReport(r)
-        setError(null)
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(`Could not load the cost report: ${String(e instanceof Error ? e.message : e)}`)
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadedFor(request.n)
-      })
-    return () => controller.abort()
-  }, [request])
-
-  const update = (patch: Partial<Filters>) =>
-    setRequest((prev) => ({ filters: { ...prev.filters, ...patch }, n: prev.n + 1 }))
+  const update = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }))
   const setRange = (range: RangeId) => {
     const preset = RANGES.find((r) => r.id === range)!
     update({ range, granularity: preset.granularity })
@@ -145,7 +130,7 @@ export default function CostPage() {
       <ErrorState
         errors={error}
         variant={report ? 'inline' : 'page'}
-        onRetry={() => setRequest((prev) => ({ ...prev, n: prev.n + 1 }))}
+        onRetry={() => void query.refetch()}
       />
 
       {report && (

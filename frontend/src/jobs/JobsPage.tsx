@@ -36,6 +36,7 @@ import ErrorState from '../mascot/ErrorState.tsx'
 import { FeedNotice } from './FeedBar.tsx'
 import { useFeed } from './feed.ts'
 import { useStoredState } from '../shell/useStoredState.ts'
+import { qk, queryClient } from '../shell/queryClient.ts'
 
 const PAGE_SIZE = 50
 /** Rows per request while polling for newly scored jobs (the API maximum). */
@@ -59,6 +60,20 @@ type Decided = { job: EvaluatedJob; decision: JobDecision; applicationId: number
 
 /** Section a re-scored job stays in until the next full reload, whatever its new score. */
 type Section = 'inbox' | 'feed'
+
+/** What the page had loaded when it was left: the rows and the paging and polling cursors.
+ * Kept in the query cache so coming back shows them at once and only polls for what changed
+ * meanwhile. Dropped when jobs or applications change elsewhere (shell/invalidation.ts): the
+ * polls would not catch a decision made there on a row already loaded. */
+export type JobsSession = {
+  inbox: EvaluatedJob[]
+  feed: EvaluatedJob[]
+  hasMore: boolean
+  profileId: number | null
+  oldest: number | null
+  scored: number
+  pinned: Map<number, Section>
+}
 
 /** `jobs` with each score's `outdated` flag recomputed against the profiles built from the
  * current work history (`current`); the same array when nothing changed. */
@@ -214,10 +229,12 @@ type Props = {
 }
 
 export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumbsChange }: Props) {
-  const [inbox, setInbox] = useState<EvaluatedJob[]>([])
-  const [feed, setFeed] = useState<EvaluatedJob[]>([])
-  const [profileId, setProfileId] = useState<number | null | undefined>(undefined)
-  const [hasMore, setHasMore] = useState(true)
+  // Picked up where the last visit left off, if nothing changed elsewhere since (see JobsSession).
+  const [session] = useState(() => queryClient.getQueryData<JobsSession>(qk.jobs.session))
+  const [inbox, setInbox] = useState<EvaluatedJob[]>(session?.inbox ?? [])
+  const [feed, setFeed] = useState<EvaluatedJob[]>(session?.feed ?? [])
+  const [profileId, setProfileId] = useState<number | null | undefined>(session?.profileId)
+  const [hasMore, setHasMore] = useState(session?.hasMore ?? true)
   const [loading, setLoading] = useState(false)
   /** Loading the jobs (or the search results) failed. */
   const [error, setError] = useState<string | null>(null)
@@ -242,21 +259,21 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
   // Mirrors of state for async callbacks so they never read stale values.
   const loadingRef = useRef(false)
-  const hasMoreRef = useRef(true)
-  const profileRef = useRef<number | null | undefined>(undefined)
+  const hasMoreRef = useRef(session?.hasMore ?? true)
+  const profileRef = useRef<number | null | undefined>(session?.profileId)
   /** Oldest job id the feed endpoint returned: the paging cursor (the feed is ordered by
    * job id, so rows never move). Rows moved into the feed locally do not move it. */
-  const oldestRef = useRef<number | null>(null)
+  const oldestRef = useRef<number | null>(session?.oldest ?? null)
   /** Newest evaluation id polled so far: the polling cursor. Separate from the paging one
    * because a job can be scored (or re-scored) long after newer jobs were added. `null`
    * until the first page is loaded. */
-  const scoredRef = useRef<number | null>(null)
-  const inboxRef = useRef<EvaluatedJob[]>([])
+  const scoredRef = useRef<number | null>(session?.scored ?? null)
+  const inboxRef = useRef<EvaluatedJob[]>(session?.inbox ?? [])
   /** Bumped on every local decision; a poll that started before one is discarded. */
   const mutationRef = useRef(0)
   const pollingRef = useRef(false)
   /** Jobs re-scored here, pinned to the section they were in so they do not move. */
-  const pinnedRef = useRef(new Map<number, Section>())
+  const pinnedRef = useRef(new Map<number, Section>(session?.pinned))
   /** Jobs being re-scored with new matching settings: hidden from the inbox until the reload
    * that follows brings their new scores. */
   const [rescoring, setRescoring] = useState<ReadonlySet<number> | null>(null)
@@ -264,6 +281,29 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   useEffect(() => {
     inboxRef.current = inbox
   }, [inbox])
+
+  // Leaving the page keeps what it loaded for the next visit (only once the first load is in).
+  const feedRef = useRef(feed)
+  useEffect(() => {
+    feedRef.current = feed
+  }, [feed])
+  useEffect(
+    () => () => {
+      const profile = profileRef.current
+      const scored = scoredRef.current
+      if (profile === undefined || scored === null) return
+      queryClient.setQueryData<JobsSession>(qk.jobs.session, {
+        inbox: inboxRef.current,
+        feed: feedRef.current,
+        hasMore: hasMoreRef.current,
+        profileId: profile,
+        oldest: oldestRef.current,
+        scored,
+        pinned: new Map(pinnedRef.current),
+      })
+    },
+    [],
+  )
   const inboxModeRef = useRef(inboxMode)
   useEffect(() => {
     inboxModeRef.current = inboxMode
@@ -431,7 +471,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     return () => window.clearTimeout(timer)
   }, [inboxCount, poll])
 
-  // The page mounts on entry, so the first load is always fresh. Then check for newly
+  // The page mounts on entry: the first poll loads everything, or, picking up a session, the
+  // inbox and whatever was scored since. Then check for newly
   // evaluated jobs periodically and whenever the window regains focus or applications
   // change elsewhere in the app.
   useEffect(() => {

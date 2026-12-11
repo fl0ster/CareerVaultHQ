@@ -1,10 +1,12 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'
 import '../candidate-profile/candidate-profile.css'
 import './cv-settings.css'
 import { type CvSettings, type CvSettingsInput, type RuleKey, type TimelineRules, cvSettingsApi } from './api.ts'
 import { DualSlider, Slider } from './RangeSlider.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import { qk, queryClient } from '../shell/queryClient.ts'
 
 const RULE_KEYS: RuleKey[] = ['max_entries', 'min_entries', 'high_relevance', 'irrelevant_relevance', 'min_months']
 
@@ -69,44 +71,29 @@ function Card({
 }
 
 export default function CvSettingsPage() {
-  const [saved, setSaved] = useState<CvSettings | undefined>(undefined)
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // Shown from the cache straight away and reloaded on entry.
+  const query = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) })
+  const saved = query.data
+  const [draft, setDraft] = useState<Draft | null>(() => (saved ? toDraft(saved) : null))
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [tick, setTick] = useState(0)
 
-  const apply = (s: CvSettings) => {
-    setSaved(s)
-    setDraft(toDraft(s))
+  // Fresh settings (the first load, a reload in the background) replace the form's values
+  // unless it holds edits of its own.
+  const [base, setBase] = useState(saved)
+  if (saved !== base) {
+    setBase(saved)
+    if (saved && (!draft || !base || JSON.stringify(draft) === JSON.stringify(toDraft(base)))) setDraft(toDraft(saved))
   }
 
-  useEffect(() => {
-    let cancelled = false
-    cvSettingsApi.get().then(
-      (s) => {
-        if (cancelled) return
-        apply(s)
-        setLoadError(null)
-      },
-      (e) => {
-        if (!cancelled) setLoadError(`Could not load CV settings: ${String(e instanceof Error ? e.message : e)}`)
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [tick])
+  const apply = (s: CvSettings) => {
+    setDraft(toDraft(s))
+    queryClient.setQueryData(qk.cvSettings, s)
+  }
 
-  if (loadError) {
+  if (!saved && query.error && !query.isFetching) {
     return (
-      <ErrorState
-        errors={loadError}
-        onRetry={() => {
-          setLoadError(null)
-          setTick((t) => t + 1)
-        }}
-      />
+      <ErrorState errors={`Could not load CV settings: ${query.error.message}`} onRetry={() => query.refetch()} />
     )
   }
   if (!saved || !draft) return <p>Loading…</p>
