@@ -232,12 +232,17 @@
   }
 }
 
-/* The rest move up on the same curve, never catching the chip ahead (it travels further),
- * and a new card entering at the far end joins them on it. */
+/* The rest move up on the same curve, never catching the chip ahead (it travels further).
+ * A new card joins them from one place further out, so it moves up just as far, at the same
+ * spacing, as if it had been waiting in line all along. */
 .worker-ticker.handoff .ticker-chip:not(.leaving-pill) {
   transition:
     translate var(--handoff),
     opacity 600ms ease;
+
+  @starting-style {
+    translate: calc(-1 * (var(--slot) + 1) * var(--chip-pitch)) 0;
+  }
 }
 
 .ticker-title {

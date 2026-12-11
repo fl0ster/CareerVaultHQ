@@ -66,12 +66,16 @@ function sameChip(a: Chip, b: Chip): boolean {
  * leave as soon as the worker takes them (`layoutLane`). */
 export function useTickerLane(pending: QueueJob[]): Chip[] {
   const [chips, setChips] = useState<Chip[]>([])
+  // When the queue changes, step in the same render, so a chip freed up by a departure enters
+  // in the very frame the lane starts moving up. (`now` 0 leaves stamping exits to the timer.)
+  const [seen, setSeen] = useState(pending)
+  if (seen !== pending) {
+    setSeen(pending)
+    setChips((prev) => stepLane(prev, pending, 0))
+  }
   const pendingRef = useRef(pending)
   useEffect(() => {
     pendingRef.current = pending
-    // Step at once, so a chip freed up by a departure enters alongside it, not a step later.
-    const frame = requestAnimationFrame(() => setChips((prev) => stepLane(prev, pending, Date.now())))
-    return () => cancelAnimationFrame(frame)
   }, [pending])
 
   const running = pending.length > 0 || chips.length > 0
