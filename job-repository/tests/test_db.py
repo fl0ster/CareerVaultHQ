@@ -1,5 +1,5 @@
 """``init_db`` on a database from before role categories: the columns are added and the
-stored postings get their category, nothing else changes."""
+stored parsed postings get "other" (their pages are not re-parsed), nothing else changes."""
 
 from datetime import UTC, datetime
 
@@ -17,7 +17,7 @@ CREATE TABLE postings (
 """
 
 
-def test_init_db_adds_and_backfills_role_categories(tmp_path):
+def test_init_db_adds_role_categories_and_marks_old_postings_other(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
     now = datetime.now(UTC).isoformat()
     with engine.begin() as conn:
@@ -39,4 +39,4 @@ def test_init_db_adds_and_backfills_role_categories(tmp_path):
     assert "ix_postings_role_category" in {i["name"] for i in inspect(engine).get_indexes("postings")}
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT title, role_category FROM postings ORDER BY id")).all()
-    assert rows == [("QA Engineer", "qa"), ("Ślusarz", "other"), (None, None)]  # unparsed postings are not served
+    assert rows == [("QA Engineer", "other"), ("Ślusarz", "other"), (None, None)]  # unparsed postings are not served
