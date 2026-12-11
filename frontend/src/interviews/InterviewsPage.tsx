@@ -13,7 +13,7 @@ export default function InterviewsPage({ detailId, version, onOpen, onBack, onCr
       list={list}
       onOpen={onOpen}
       onBack={onBack}
-      emptyText="No interviews yet."
+      emptyText="No interviews yet. An application shows up here once it moves to the Interview stage: set its status on the Applications tab."
       renderList={(applications, onOpenCompany) => (
         <ul className="iv-grid">
           {applications.map((a) => (

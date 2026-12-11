@@ -83,7 +83,12 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
   }
 
   const current = entries.filter(isCurrentPosition)
-  if (current.length === 0) return <EmptyState>No current positions.</EmptyState>
+  if (current.length === 0) return (
+      <EmptyState>
+        No current position to keep a journal for. Accept an offer, or add a role without an end date in My Career, and it
+        shows up here.
+      </EmptyState>
+    )
 
   return (
     <>
