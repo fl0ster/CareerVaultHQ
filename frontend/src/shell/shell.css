@@ -138,7 +138,9 @@
   pointer-events: none;
 }
 
-/* The profile picture, stretched, blurred and tinted behind the card. */
+/* The profile picture, blurred across the whole card under an even veil of the card's colour.
+   Its contrast is squeezed and pushed toward the theme first (--photo-tone), so no picture,
+   however dark, bright or loud, can bring the ground near the text: only its colours show. */
 .profile-bg {
   position: absolute;
   inset: 0;
@@ -157,28 +159,28 @@
     position: absolute;
   }
   &::before {
-    /* A fixed size from the top-left corner: the card widens as the dashboard's bookmark,
-       and a picture sized to the card would shift when it does. */
-    top: -16px;
-    left: -16px;
-    width: 300px;
-    height: 160px;
+    /* Bleeds past the card so the blur's soft rim stays outside the clip. */
+    inset: -24px;
     background: inherit;
     background-size: cover;
     background-position: center;
     transform: translateZ(0);
-    filter: blur(12px) saturate(1.2);
+    filter: blur(18px) saturate(1.4) var(--photo-tone);
   }
   &::after {
     inset: 0;
-    /* Most of the photo shows top-left, fading into the card's own colour. */
-    background: radial-gradient(
-      ellipse 66% 150% at 0% 0%,
-      color-mix(in srgb, var(--tab-fill, var(--surface)) 55%, transparent) 0%,
-      color-mix(in srgb, var(--tab-fill, var(--surface)) 85%, transparent) 50%,
-      var(--tab-fill, var(--surface)) 100%
-    );
+    background: color-mix(in srgb, var(--surface) var(--photo-veil), transparent);
   }
+}
+
+/* Fine grain over the veil, like frosted glass; it also breaks up the blur's banding. */
+.profile-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: var(--photo-grain);
+  mix-blend-mode: overlay;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .profile-avatar {
