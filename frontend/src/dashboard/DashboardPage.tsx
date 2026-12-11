@@ -5,8 +5,8 @@ import type { DashboardStats } from './api.ts'
 import { useDashboardStats } from './useDashboardStats.ts'
 import SankeyWidget from './widgets/SankeyWidget.tsx'
 import StatTilesWidget from './widgets/StatTilesWidget.tsx'
+import DailyJobsWidget from './widgets/DailyJobsWidget.tsx'
 import UpcomingInterviewsWidget from './widgets/UpcomingInterviewsWidget.tsx'
-import WeeklyActivityWidget from './widgets/WeeklyActivityWidget.tsx'
 import WorkJournalWidget from './widgets/WorkJournalWidget.tsx'
 
 /** The dashboard's widgets, in display order. Each takes the shared stats and picks what it
@@ -14,7 +14,7 @@ import WorkJournalWidget from './widgets/WorkJournalWidget.tsx'
 const WIDGETS: { id: string; Component: ComponentType<{ stats: DashboardStats }> }[] = [
   { id: 'stats', Component: StatTilesWidget },
   { id: 'flow', Component: ({ stats }) => <SankeyWidget flow={stats.flow} /> },
-  { id: 'weekly', Component: ({ stats }) => <WeeklyActivityWidget weeks={stats.weekly_applied} /> },
+  { id: 'daily', Component: ({ stats }) => <DailyJobsWidget days={stats.daily_jobs} /> },
   { id: 'upcoming', Component: ({ stats }) => <UpcomingInterviewsWidget rounds={stats.upcoming} /> },
 ]
 

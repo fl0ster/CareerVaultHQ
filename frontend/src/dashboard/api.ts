@@ -14,10 +14,13 @@ export type FlowLink = { source: string; target: string; value: number }
 /** Sankey graph of the search, from applications through each interview round to outcomes. */
 export type Flow = { nodes: FlowNode[]; links: FlowLink[] }
 
-export type WeekCount = {
-  /** Monday of the week, `YYYY-MM-DD`. */
-  week_start: string
-  count: number
+export type DayCount = {
+  /** UTC day, `YYYY-MM-DD`. */
+  day: string
+  /** Jobs first evaluated that day. */
+  evaluated: number
+  /** Of those, the ones relevant by their newest evaluation. */
+  relevant: number
 }
 
 export type UpcomingRound = {
@@ -42,8 +45,8 @@ export type DashboardStats = {
   /** Applied applications that heard back (interview, rejection or offer). */
   responded: number
   applied: number
-  /** Applications sent per week, oldest first. */
-  weekly_applied: WeekCount[]
+  /** New jobs evaluated per day and how many were relevant, oldest first. */
+  daily_jobs: DayCount[]
   /** Scheduled interview rounds from now on, soonest first. */
   upcoming: UpcomingRound[]
 }
