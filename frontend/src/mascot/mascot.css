@@ -376,7 +376,7 @@
 
 /*
  * Error states: something failed to load. The stunned `error` bird on its rose `stage-danger` sky,
- * one per area however many loads failed. With a retry, the stage and a "Try again" label are one button.
+ * one per area however many loads failed. A retry is a "Try again" button under the messages; the bird itself isn't clickable.
  */
 .error-state {
   display: flex;
@@ -396,9 +396,6 @@
     border-radius: 50%;
     background: var(--stage-danger);
     overflow: hidden;
-    transition:
-      box-shadow var(--t-fast) ease,
-      transform var(--t-fast) var(--ease-out);
 
     .magpie {
       margin-top: 10px;
@@ -454,31 +451,6 @@
   min-height: 40px;
   padding: 9px 22px;
   font-size: 14px;
-}
-
-/* A click on the bird retries too: its disc is a (mouse-only) button beside the labelled one. */
-.error-stage-button {
-  flex: none;
-  width: auto;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 50%;
-
-  &:hover:not(:disabled) {
-    border: none;
-  }
-  &:active:not(:disabled) .error-stage {
-    transform: scale(0.96);
-  }
-}
-
-/* Hovering the bird rings its disc and outlines "Try again", the button it stands in for. */
-.error-stage-button:hover .error-stage {
-  box-shadow: 0 0 0 3px var(--danger-solid);
-}
-.error-state:has(.error-stage-button:hover) .error-retry {
-  border-color: var(--accent-border);
 }
 
 /* The whole app failed: a big bird in the middle of the screen. */
@@ -549,9 +521,6 @@
     min-height: 34px;
     padding: 6px 16px;
     font-size: 13px;
-  }
-  .error-stage-button:hover .error-stage {
-    box-shadow: 0 0 0 2px var(--danger-solid);
   }
 }
 

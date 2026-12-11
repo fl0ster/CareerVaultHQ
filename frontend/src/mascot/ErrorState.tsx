@@ -6,7 +6,7 @@ type Problem = string | null | undefined | false
 type Props = {
   /** Every load error of the area, in any number: falsy entries are dropped, and with none left nothing renders. */
   errors: Problem | Problem[]
-  /** Adds a "Try again" button under the messages; a click on the magpie retries too. */
+  /** Adds a "Try again" button under the messages. */
   onRetry?: () => void
   /** A heading over the messages, for when the messages alone don't say what failed. */
   title?: string
@@ -39,7 +39,7 @@ function Message({ text }: { text: string }) {
 /**
  * Something failed to load: the stunned magpie keeps it company, on its rose `stage-danger` sky.
  * One per area, however many loads failed: they are listed together under the one bird.
- * With `onRetry` a "Try again" button sits under the messages, and the bird's stage retries too.
+ * With `onRetry` a "Try again" button sits under the messages.
  */
 export default function ErrorState({ errors, onRetry, title, variant = 'page', children, className = '' }: Props) {
   const messages = [...new Set((Array.isArray(errors) ? errors : [errors]).filter((e): e is string => !!e))]
@@ -58,14 +58,7 @@ export default function ErrorState({ errors, onRetry, title, variant = 'page', c
   const several = messages.length > 1
   return (
     <div className={`error-state ${variant} ${className}`} role="alert">
-      {onRetry ? (
-        // The bird is part of the retry too; the labelled button under the messages is the one to tab to.
-        <button type="button" className="error-stage-button" onClick={onRetry} tabIndex={-1} aria-hidden="true">
-          {stage}
-        </button>
-      ) : (
-        stage
-      )}
+      {stage}
       <div className="error-body">
         {title && <h2 className="error-title">{title}</h2>}
         {several ? (
