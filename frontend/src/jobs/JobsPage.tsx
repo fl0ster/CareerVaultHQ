@@ -701,6 +701,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const noWorkHistory = categories?.has_work_history === false
 
   const searching = search !== ''
+  // The first-run category cloud is on screen: the add-a-job button stays out of its way.
+  const choosingCategories = !searching && categories != null && needsCategories
   const shownInbox = rescoring ? inbox.filter((j) => !rescoring.has(j.id)) : inbox
   const inboxIds = new Set(inbox.map((j) => j.id))
   const ordered = searching ? (results ?? []) : [...shownInbox, ...feed]
@@ -786,7 +788,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         />
         {undoError && <p className="error">{undoError}</p>}
 
-        {!searching && categories && needsCategories && <CategorySetup data={categories} />}
+        {choosingCategories && <CategorySetup data={categories} />}
 
         {searching && results !== null && results.length === 0 ? (
           <EmptyState variant="inline">No jobs match your search.</EmptyState>
@@ -895,7 +897,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         </div>
       </div>
 
-      {!detailOpen && (
+      {!detailOpen && !choosingCategories && (
         <AddJobComposer
           onAdded={(status, input) =>
             setProcessing((prev) => [
