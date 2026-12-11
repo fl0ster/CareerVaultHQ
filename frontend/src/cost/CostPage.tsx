@@ -134,7 +134,7 @@ export default function CostPage() {
         onRetry={() => void query.refetch()}
       />
 
-      {!report && !error && <LoadingState>Loading the cost report…</LoadingState>}
+      {!report && !error && <LoadingState />}
 
       {report && (
         <div className={loading ? 'cost-report loading' : 'cost-report'}>

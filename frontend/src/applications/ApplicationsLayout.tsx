@@ -34,6 +34,8 @@ export default function ApplicationsLayout({ list, onOpen, onBack, filters, empt
   const { applications, detailOpen } = list
   // Company popup; also opens over the application view.
   const [companyId, setCompanyId] = useState<string | null>(null)
+  // Nothing loaded yet: only the waiting magpie shows, without the search box and filters.
+  const firstLoad = applications === null && list.loadErrors.length === 0
 
   return (
     <div className="app-page">
@@ -42,9 +44,11 @@ export default function ApplicationsLayout({ list, onOpen, onBack, filters, empt
 
       {/* The list stays mounted under an open application so its filters and search survive. */}
       <div hidden={detailOpen}>
-        <ApplicationsToolbar search={list.searchInput} onSearchChange={list.setSearchInput} active={!detailOpen}>
-          {filters}
-        </ApplicationsToolbar>
+        {!firstLoad && (
+          <ApplicationsToolbar search={list.searchInput} onSearchChange={list.setSearchInput} active={!detailOpen}>
+            {filters}
+          </ApplicationsToolbar>
+        )}
 
         <ErrorState
           errors={list.loadErrors}
@@ -53,7 +57,7 @@ export default function ApplicationsLayout({ list, onOpen, onBack, filters, empt
         />
         {list.error && <p className="error">{list.error}</p>}
 
-        {applications === null && list.loadErrors.length === 0 && <LoadingState />}
+        {firstLoad && <LoadingState />}
 
         {applications !== null && applications.length === 0 && list.loadErrors.length === 0 && (
           <EmptyState variant={list.search ? 'inline' : 'page'}>

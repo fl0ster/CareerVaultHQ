@@ -48,7 +48,7 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
     if (query.error && !query.isFetching) {
       return <ErrorState errors={`Could not load your employment: ${query.error.message}`} onRetry={() => query.refetch()} />
     }
-    return <LoadingState>Loading your employment…</LoadingState>
+    return <LoadingState />
   }
 
   if (openId != null) {

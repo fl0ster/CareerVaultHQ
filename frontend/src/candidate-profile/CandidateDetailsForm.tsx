@@ -127,7 +127,7 @@ export default function CandidateDetailsForm() {
         <ErrorState errors={`Could not load candidate details: ${query.error.message}`} onRetry={() => query.refetch()} />
       )
     }
-    return <LoadingState>Loading your details…</LoadingState>
+    return <LoadingState />
   }
 
   return (
