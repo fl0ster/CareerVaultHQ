@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -25,7 +26,7 @@ from careervault_job_repository import __version__, enrich, extract, ingest, saf
 from careervault_job_repository.companies import company_for
 from careervault_job_repository.config import Settings, get_settings
 from careervault_job_repository.db import init_db, session_factory
-from careervault_job_repository.feed import category_counts, postings_page
+from careervault_job_repository.feed import category_counts, postings_page, run_pruner
 from careervault_job_repository.llm import LlmError, LlmNotConfigured, OpenRouterClient
 from careervault_job_repository.store import Company, Posting, Source, aware
 
@@ -266,7 +267,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         init_db()
         settings.effective_ingest_token()  # create the token file now, for a bundled scraper
-        yield
+        stop = threading.Event()
+        pruner = threading.Thread(
+            target=run_pruner, args=(session_factory(), settings.retention_days, stop), name="pruner", daemon=True
+        )
+        pruner.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            pruner.join(timeout=10)
 
     app = FastAPI(
         title="CareerVaultHQ job repository",
@@ -305,9 +315,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return _source_out(ingest.upsert_source(session, key, body.model_dump()))
 
     @app.post("/v1/ingest/sources/{key}/seen", response_model=SeenOut, dependencies=[ingest_auth])
-    def ingest_seen(key: str, body: SeenIn, session: SessionDep, settings: SettingsDep) -> SeenOut:
+    def ingest_seen(key: str, body: SeenIn, session: SessionDep) -> SeenOut:
         """Marks the stored links as still listed and returns the others."""
-        return SeenOut(unknown=ingest.seen(session, key, body.links, settings.retention_days))
+        return SeenOut(unknown=ingest.seen(session, key, body.links))
 
     @app.post("/v1/ingest/postings", response_model=IngestOut, dependencies=[ingest_auth])
     def ingest_posting(body: PostingIn, session: SessionDep) -> IngestOut:
