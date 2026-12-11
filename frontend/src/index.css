@@ -79,6 +79,13 @@
   --shadow-lg: none;
   --focus-ring: 0 0 0 3px rgba(58, 79, 200, 0.3);
 
+  /* The profile photo behind the dashboard card: contrast squeezed and pushed toward the theme,
+     then veiled in the surface colour, so the text stays at 4.5:1 on any picture. */
+  --photo-tone: contrast(0.55) brightness(1.25);
+  --photo-veil: 72%;
+  --photo-grain: 0.3;
+  --photo-dust: color-mix(in srgb, var(--text-h) 22%, transparent);
+
   /* The magpie's disc: a golden-hour sky, blue down to the bird's feet with a warm horizon
      under them. The worker's state changes the weather: amber when queued, a rose dusk on error.
      Always light and the same in both themes, so the black bird reads everywhere. The one
@@ -182,6 +189,10 @@
     --hover-tint: rgba(245, 241, 255, 0.08);
     --backdrop: rgba(8, 6, 24, 0.62);
     --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
+    --photo-tone: contrast(0.55) brightness(0.7);
+    --photo-veil: 70%;
+    --photo-grain: 0.4;
+    --photo-dust: color-mix(in srgb, var(--text-h) 40%, transparent);
     color-scheme: dark;
   }
 }
@@ -242,6 +253,10 @@
   --hover-tint: rgba(245, 241, 255, 0.08);
   --backdrop: rgba(8, 6, 24, 0.62);
   --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
+  --photo-tone: contrast(0.55) brightness(0.7);
+  --photo-veil: 70%;
+  --photo-grain: 0.4;
+  --photo-dust: color-mix(in srgb, var(--text-h) 40%, transparent);
   color-scheme: dark;
 }
 
