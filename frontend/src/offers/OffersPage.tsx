@@ -40,7 +40,7 @@ export default function OffersPage({ detailId, version, onOpen, onBack, onCrumbs
       list={list}
       onOpen={onOpen}
       onBack={onBack}
-      emptyText="No offers yet."
+      emptyText="No offers yet. When a company makes you an offer, set that application's status to Offer and it lands here, ready to compare."
       renderList={(items, onOpenCompany) => (
         <ul className="offer-grid">
           {items.map((a) => (

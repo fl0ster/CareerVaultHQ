@@ -55,23 +55,6 @@ function App() {
   // Menu badges. Only the page on screen is mounted, so the shell keeps these fresh itself.
   const counts = useNavCounts(page)
   const jobsInbox = counts?.jobs_inbox ?? 0
-  // Applications / Interviews / Offers only appear in the menu while they have applications.
-  const hiddenPages: PageId[] = [
-    ...(counts?.applications ? [] : (['applications'] as const)),
-    ...(counts?.interviews ? [] : (['interviews'] as const)),
-    ...(counts?.offers ? [] : (['offers'] as const)),
-    // Employment only while a position is held now.
-    ...(counts?.employment ? [] : (['employment'] as const)),
-  ]
-
-  // The Applications / Interviews / Offers list emptied out: fall back to Applications, or Jobs when there are none.
-  const stageEmpty = counts != null && route.detail === null && hiddenPages.includes(page)
-  const fallbackPage: PageId =
-    page === 'employment' ? 'work-history' : counts?.applications ? 'applications' : 'jobs'
-  useEffect(() => {
-    if (stageEmpty) window.location.hash = pageHref(fallbackPage)
-  }, [stageEmpty, fallbackPage])
-
   // Pages put back their own scroll position when leaving a detail view.
   useEffect(() => {
     window.history.scrollRestoration = 'manual'
@@ -236,7 +219,6 @@ function App() {
             magpie: true,
           },
         }}
-        hiddenPages={hiddenPages}
         collapsed={rail === 'collapsed'}
         onToggleCollapsed={() => setRail(rail === 'collapsed' ? 'expanded' : 'collapsed')}
         mobileOpen={menuOpen}
