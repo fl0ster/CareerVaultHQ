@@ -29,9 +29,9 @@ export function useSteadyCount(target: number): number {
 
 export const TICKER_SLOTS = 4
 /** Arrivals are paced: at most one chip enters per step. */
-const STEP_MS = 750
+const STEP_MS = 1800
 /** How long a leaving chip stays to play its exit. */
-export const EXIT_MS = 600
+export const EXIT_MS = 1200
 
 export type Chip = {
   job: QueueJob
