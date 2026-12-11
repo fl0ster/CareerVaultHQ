@@ -1,5 +1,4 @@
-"""Bulldogjob scraper: remote fullstack / mobile / backend / gamedev offers (the filters are
-part of ``URL``).
+"""Bulldogjob scraper: every offer of the board (all roles and cities).
 
 Listing and offer pages are Next.js apps embedding their data in ``__NEXT_DATA__``: the
 listing 50 offers per page plus the total count, offer pages the full job object.
@@ -16,11 +15,15 @@ from careervault_jobsources.sources._helpers import html_to_text, join_fields, n
 
 NAME = "BulldogJob"
 BASE_URL = "https://bulldogjob.pl"
-URL = f"{BASE_URL}/companies/jobs/s/city,Remote/role,fullstack,mobile,backend,gamedev"
-"""Listing scraped; edit its ``city,...`` / ``role,...`` segments to change the scope."""
+URL = f"{BASE_URL}/companies/jobs"
+"""Listing scraped; page ``n`` is ``/companies/jobs/s/page,<n>``."""
 DOMAINS = ("bulldogjob.pl", "bulldogjob.com")
-MAX_PAGES = 20
-"""Pages are fetched until the total count is reached; the cap guards against loops."""
+MAX_PAGES = 10
+"""Listing pages read per run at most (50 offers each); pages are fetched until the total
+count is reached or the cap."""
+
+ROLE_CATEGORY_ALIASES = {"administrator": "infrastructure", "ai": "data"}
+"""Role keys the keyword rules miss; analyst, erp and gamedev are left to the title."""
 
 _CONTRACTS = (
     ("contractB2b", "B2B", "b2bSalary"),
@@ -49,7 +52,7 @@ def fetch_jobs() -> list[dict]:
     seen: set[str] = set()
     with httpx.Client(headers=HEADERS, timeout=30, follow_redirects=True) as client:
         for page in range(1, MAX_PAGES + 1):
-            resp = client.get(URL if page == 1 else f"{URL}/page,{page}")
+            resp = client.get(URL if page == 1 else f"{URL}/s/page,{page}")
             resp.raise_for_status()
             page_jobs, total = parse_jobs(resp.text)
             new = [job for job in page_jobs if job["link"] not in seen]
@@ -146,3 +149,11 @@ def parse_work_mode(html: str) -> str | None:
     if modes:
         return work_mode_from_text(" ".join(_WORK_MODE_WORDS.get(str(m).lower(), str(m)) for m in modes))
     return "remote" if job.get("remote") else None
+
+
+def parse_board_category(html: str) -> str:
+    """Bulldogjob's own category of an offer page: its first role (``job.roles``, e.g.
+    ``["project_manager"]``, as ``"project manager"``); ``""`` without one. Translated by
+    ``role_category_for``."""
+    roles = [str(r).strip() for r in _job(html).get("roles") or [] if r]
+    return roles[0].replace("_", " ") if roles else ""

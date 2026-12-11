@@ -1,7 +1,7 @@
-"""NoFluffJobs scraper: postings of the categories in ``CATEGORIES`` (mobile and fullstack).
+"""NoFluffJobs scraper: every posting of the board (all categories, Poland).
 
-The listing comes from the public search API (``POST /api/search/posting``), paged with a
-``page`` query parameter. Posting pages are an Angular app that embeds the full posting
+The listing comes from the public search API (``POST /api/search/posting``), newest first,
+paged with a ``page`` query parameter. Posting pages are an Angular app that embeds the full posting
 (salary, requirements, tasks, description) in its ``serverApp-state`` script.
 """
 
@@ -14,13 +14,31 @@ from careervault_jobsources.sources._helpers import html_to_text, join_fields, s
 
 NAME = "NoFluffJobs"
 BASE_URL = "https://nofluffjobs.com"
-CATEGORIES = ("mobile", "fullstack")
-"""Search categories scraped (``criteriaSearch.category`` of the search API)."""
-URL = f"{BASE_URL}/pl/?criteria=category%3D{','.join(CATEGORIES)}"
+URL = f"{BASE_URL}/pl/"
 API_URL = f"{BASE_URL}/api/search/posting"
 API_PARAMS = {"salaryCurrency": "PLN", "salaryPeriod": "month", "region": "pl"}
 DOMAINS = ("nofluffjobs.com",)
-MAX_PAGES = 20
+MAX_PAGES = 10
+"""Listing pages read per run at most (~150 postings each). Listings are newest first, so
+frequent runs keep up with only the first pages."""
+JOB_PAGE_DELAY = 0.1
+"""Seconds between two posting-page fetches. A page loads in ~0.15 s; the default 0.5 s
+pause made a run take most of its time waiting."""
+
+ROLE_CATEGORY_ALIASES = {
+    "artificialIntelligence": "data",
+    "businessIntelligence": "data",
+    "businessAnalyst": "management",
+    "projectManager": "management",
+    "productManagement": "management",
+    "agile": "management",
+    "uxUi": "design",
+    "itAdministrator": "infrastructure",
+    "sysAdministrator": "infrastructure",
+    "customerService": "support",
+}
+"""Category keys the keyword rules miss (camelCase); gameDev, erp, consulting and other are
+left to the title."""
 
 _PERIODS = {"hour": "hour", "day": "day", "week": "week", "month": "month", "year": "year"}
 _GROSS = {"permanent": True, "b2b": False}
@@ -39,7 +57,7 @@ def parse_jobs(data: dict) -> list[dict]:
 def fetch_jobs() -> list[dict]:
     jobs: list[dict] = []
     seen: set[str] = set()
-    payload = {"criteriaSearch": {"category": list(CATEGORIES)}}
+    payload = {"criteriaSearch": {}}
     with httpx.Client(headers=HEADERS, timeout=30, follow_redirects=True) as client:
         for page in range(1, MAX_PAGES + 1):
             resp = client.post(API_URL, params={**API_PARAMS, "page": page}, json=payload)
@@ -152,3 +170,9 @@ def parse_work_mode(html: str) -> str | None:
     if days >= 5:
         return "remote"
     return "hybrid" if days > 0 else "office"
+
+
+def parse_board_category(html: str) -> str:
+    """NoFluffJobs' own category of a posting page (``basics.category``, e.g. ``"backend"``,
+    ``"businessAnalyst"``); ``""`` when it has none. Translated by ``role_category_for``."""
+    return str((_posting(html).get("basics") or {}).get("category") or "").strip()

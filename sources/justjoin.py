@@ -1,7 +1,7 @@
-"""justjoin.it scraper: offers of the categories in ``CATEGORIES`` (mobile and game development).
+"""justjoin.it scraper: every offer of the board (all categories and locations).
 
-The listing is a Next.js app: each page embeds its offers (``PAGE_SIZE`` per page) in the
-React Server Components payload; a page past the last one is a 404. Offer pages embed the
+The listing is a Next.js app: each page embeds its offers (``PAGE_SIZE`` per page, newest
+first) in the React Server Components payload; a page past the last one is a 404. Offer pages embed the
 full offer object (skills, salaries, work mode, the HTML body) the same way.
 """
 
@@ -14,13 +14,28 @@ from careervault_jobsources.sources._helpers import html_to_blocks, join_fields,
 
 NAME = "JustJoin"
 BASE_URL = "https://justjoin.it"
-CATEGORIES = ("mobile", "game")
-"""Listing categories scraped (``/job-offers/all-locations/<category>``)."""
-URL = f"{BASE_URL}/job-offers/all-locations/{CATEGORIES[0]}"
+URL = f"{BASE_URL}/job-offers/all-locations"
 DOMAINS = ("justjoin.it",)
 PAGE_SIZE = 50
-MAX_PAGES = 20
-"""Per category; only guards against an endless loop."""
+MAX_PAGES = 10
+"""Listing pages read per run at most. Listings are newest first, so frequent runs keep up
+with only the first pages."""
+JOB_PAGE_DELAY = 0.1
+"""Seconds between two offer-page fetches (the default 0.5 s mostly made runs wait)."""
+
+ROLE_CATEGORY_ALIASES = {
+    "ai": "data",
+    "pm": "management",
+    "admin": "infrastructure",
+    "net": "engineering",
+    "c": "engineering",
+    "go": "engineering",
+    "scala": "engineering",
+    "ruby": "engineering",
+    "html": "engineering",
+    "low-code": "engineering",
+}
+"""Category keys the keyword rules miss; erp, crm, game and other are left to the title."""
 
 _PERIODS = {"hour": "hour", "day": "day", "week": "week", "month": "month", "year": "year"}
 _WORK_MODES = {"remote": "remote", "hybrid": "hybrid", "office": "office"}
@@ -36,20 +51,18 @@ def fetch_jobs() -> list[dict]:
     jobs: list[dict] = []
     seen: set[str] = set()
     with httpx.Client(headers=HEADERS, timeout=30, follow_redirects=True) as client:
-        for category in CATEGORIES:
-            listing_url = f"{BASE_URL}/job-offers/all-locations/{category}"
-            for page in range(1, MAX_PAGES + 1):
-                resp = client.get(listing_url, params={"page": page} if page > 1 else None)
-                if resp.status_code == 404:
-                    break  # past the last page
-                resp.raise_for_status()
-                page_jobs = parse_jobs(resp.text)
-                for job in page_jobs:
-                    if job["link"] not in seen:
-                        seen.add(job["link"])
-                        jobs.append(job)
-                if len(page_jobs) < PAGE_SIZE:
-                    break
+        for page in range(1, MAX_PAGES + 1):
+            resp = client.get(URL, params={"page": page} if page > 1 else None)
+            if resp.status_code == 404:
+                break  # past the last page
+            resp.raise_for_status()
+            page_jobs = parse_jobs(resp.text)
+            for job in page_jobs:
+                if job["link"] not in seen:
+                    seen.add(job["link"])
+                    jobs.append(job)
+            if len(page_jobs) < PAGE_SIZE:
+                break
     return jobs
 
 
@@ -155,3 +168,10 @@ def parse_work_mode(html: str) -> str | None:
     """Work mode of an offer page (``offer.workplaceType``: remote / hybrid / office)."""
     value = _label(_offer(html)[0].get("workplaceType"))
     return _WORK_MODES.get(str(value).lower())
+
+
+def parse_board_category(html: str) -> str:
+    """justjoin.it's own category of an offer page (``offer.category.key``, e.g. ``"data"``,
+    ``"pm"``); ``""`` when it has none. Translated by ``role_category_for``."""
+    category = _offer(html)[0].get("category")
+    return str((category.get("key") if isinstance(category, dict) else category) or "").strip()

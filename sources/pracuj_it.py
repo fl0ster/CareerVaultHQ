@@ -1,10 +1,10 @@
-"""it.pracuj.pl scraper: fully remote backend / mobile / fullstack / gamedev offers (the
-filters are part of ``URL``).
+"""pracuj.pl scraper: every offer of the board (all professions, not only IT; the key stays
+``pracuj_it`` so the postings already scraped keep their source).
 
 Pracuj Group board, like theprotocol.it: listing and offer pages are Next.js apps whose
 ``__NEXT_DATA__`` carries react-query state (``dehydratedState.queries``). The listing
-groups offers published in several cities (50 groups per page, ``&pn=<n>``); offer pages
-(on www.pracuj.pl) carry the offer with its section model.
+(newest first) groups offers published in several cities (50 groups per page, ``?pn=<n>``);
+offer pages carry the offer with its section model.
 """
 
 from __future__ import annotations
@@ -16,15 +16,29 @@ from careervault_jobparse.text.work_mode import work_mode_from_text
 from careervault_jobsources.fetch import HEADERS
 from careervault_jobsources.sources._helpers import join_fields, next_data_props, parse_pracuj_sections
 
-NAME = "PracujIT"
-URL = "https://it.pracuj.pl/praca?wm=home-office&its=backend,mobile,fullstack,gamedev"
-"""Listing scraped: ``wm`` work modes (``home-office`` = fully remote), ``its`` IT
-specialisations."""
+NAME = "Pracuj"
+URL = "https://www.pracuj.pl/praca"
+"""Listing scraped; add filters as query parameters (e.g. ``?wm=home-office`` for fully
+remote offers) to narrow it."""
 DOMAINS = ("pracuj.pl",)
 PAGE_SIZE = 50
-MAX_PAGES = 20
+MAX_PAGES = 10
+"""Listing pages read per run at most. Listings are newest first, so frequent runs keep up
+with only the first pages."""
 
 _WORK_MODE_WORDS = {"home-office": "remote", "hybrid": "hybrid", "full-office": "onsite"}
+
+ROLE_CATEGORY_ALIASES = {
+    "IT - Administracja": "infrastructure",
+    "Inżynieria": "other",
+    "Bankowość": "finance",
+    "Ubezpieczenia": "finance",
+    "Prawo": "operations",
+    "Łańcuch dostaw": "operations",
+}
+"""Top-level categories the keyword rules mislead on or miss. "Inżynieria" is mechanical,
+civil, ... engineering, not software ("IT - Rozwój oprogramowania" is). The rest (Produkcja,
+Budownictwo, Zdrowie, ...) are left to the title."""
 
 
 def _queries(html: str) -> list[dict]:
@@ -52,7 +66,7 @@ def fetch_jobs() -> list[dict]:
     seen: set[str] = set()
     with httpx.Client(headers=HEADERS, timeout=60, follow_redirects=True) as client:
         for page in range(1, MAX_PAGES + 1):
-            resp = client.get(URL if page == 1 else f"{URL}&pn={page}")
+            resp = client.get(URL, params={"pn": page} if page > 1 else None)
             resp.raise_for_status()
             page_jobs, total = parse_jobs(resp.text)
             for job in page_jobs:
@@ -178,3 +192,15 @@ def parse_work_mode(html: str) -> str | None:
         return "remote"
     codes = [str(m.get("code") or "") for m in employment.get("workModes") or [] if isinstance(m, dict)]
     return work_mode_from_text(" ".join(_WORK_MODE_WORDS.get(c, c) for c in codes))
+
+
+def parse_board_category(html: str) -> str:
+    """pracuj.pl's own category of an offer page: the top-level category (one of ~35, e.g.
+    ``"Transport / Spedycja / Logistyka"``) of its first ``attributes.categories`` entry, or
+    that entry itself when it has no parent; ``""`` without one. Translated by
+    ``role_category_for`` (see ``ROLE_CATEGORY_ALIASES``)."""
+    categories = (_offer(html).get("attributes") or {}).get("categories") or []
+    first = categories[0] if categories and isinstance(categories[0], dict) else {}
+    parent = first.get("parent") if isinstance(first.get("parent"), dict) else {}
+    name = parent.get("name") or first.get("name")
+    return name.strip() if isinstance(name, str) else ""
