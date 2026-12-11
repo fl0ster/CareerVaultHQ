@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 from functools import lru_cache
 
+from careervault_jobparse.text.role_category import OTHER
 from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from careervault_job_repository.config import get_settings
-from careervault_job_repository.ingest import backfill_role_categories
 from careervault_job_repository.store import Base
 
 log = logging.getLogger(__name__)
@@ -59,12 +59,18 @@ def _add_missing_columns(engine: Engine) -> None:
 
 
 def init_db(engine: Engine | None = None) -> None:
-    """Create the schema, add columns that newer versions brought (``ADDED_COLUMNS``) and
-    backfill them. A database from before the split (the scraper's) is used as is: its
-    ``runs`` table and ``postings.run_id`` column are simply ignored."""
+    """Create the schema and add columns that newer versions brought (``ADDED_COLUMNS``). A
+    database from before the split (the scraper's) is used as is: its ``runs`` table and
+    ``postings.run_id`` column are simply ignored. Parsed postings stored before role
+    categories existed get ``"other"`` in one UPDATE: re-parsing every stored page on start
+    takes too long and too much memory on a Raspberry Pi."""
     engine = engine or get_engine()
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
-    with sessionmaker(engine)() as session:
-        if done := backfill_role_categories(session):
-            log.info("Gave %d stored postings their role category", done)
+    with engine.begin() as conn:
+        done = conn.execute(
+            text("UPDATE postings SET role_category = :other WHERE role_category IS NULL AND parse_error IS NULL"),
+            {"other": OTHER},
+        ).rowcount
+    if done:
+        log.info("Gave %d stored postings the role category %r", done, OTHER)
