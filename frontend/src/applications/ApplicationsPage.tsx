@@ -7,9 +7,9 @@ import { type ApplicationPageProps, useApplicationList } from './useApplicationL
 
 /** Every application, filterable by status. Without a filter, the shortlisted ones (not
  * applied to yet) get their own section on top, like the Jobs inbox. */
-export default function ApplicationsPage({ detailId, version, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
+export default function ApplicationsPage({ detailId, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
   const [filter, setFilter] = useState('')
-  const list = useApplicationList({ status: filter || undefined, detailId, version, onBack, onCrumbsChange })
+  const list = useApplicationList({ status: filter || undefined, detailId, onBack, onCrumbsChange })
   const { statuses, counts } = list
 
   const renderRows = (applications: Application[], onOpenCompany: (id: string) => void) => (

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react'
 import { type CandidateDetailsInput, candidateDetailsApi } from '../candidate-profile/api.ts'
-import { candidateDetailsStore } from '../candidate-profile/store.ts'
+import { setCandidateDetails } from '../candidate-profile/store.ts'
 
 type Field = 'first_name' | 'last_name' | 'email' | 'phone' | 'location' | 'linkedin'
 
@@ -51,7 +51,7 @@ export default function DetailsStep({ initial, fromCv, onBack, onNext }: Props) 
     setError(null)
     try {
       const saved = await candidateDetailsApi.save(draft)
-      candidateDetailsStore.set(saved)
+      setCandidateDetails(saved)
       onNext(draft)
     } catch (err) {
       setError(`Could not save your details: ${err instanceof Error ? err.message : String(err)}`)

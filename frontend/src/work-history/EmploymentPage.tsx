@@ -1,5 +1,5 @@
 import { BellRing } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import '../interviews/interviews.css'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
@@ -9,15 +9,8 @@ import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import { useDetailScroll } from '../shell/useDetailScroll.ts'
 import './work-history.css'
-import {
-  daysAgo,
-  isCurrentPosition,
-  journalApi,
-  type JournalNote,
-  WORK_HISTORY_CHANGED,
-  type WorkHistoryEntry,
-  workHistoryApi,
-} from './api.ts'
+import { daysAgo, isCurrentPosition, type WorkHistoryEntry } from './api.ts'
+import { useJournal, useWorkHistory } from './queries.ts'
 import JournalComposer from './JournalComposer.tsx'
 import JournalView from './JournalView.tsx'
 import '../dashboard/dashboard.css'
@@ -36,30 +29,13 @@ type Props = {
 /** The positions currently held, one card each (styled like the interview cards), each with
  * its work journal: a box to log a note, and the full journal a click on the card away. */
 export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrumbsChange }: Props) {
-  const [entries, setEntries] = useState<WorkHistoryEntry[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const query = useWorkHistory()
+  const entries = query.data ?? null
   // Company popup: its tag and application stats.
   const [companyId, setCompanyId] = useState<string | null>(null)
   const openId = detailId != null ? Number(detailId) : null
   const open = openId != null ? entries?.find((e) => e.id === openId && e.kind === 'job') : undefined
   useDetailScroll(openId != null)
-
-  const load = useCallback(
-    () =>
-      workHistoryApi.list().then(
-        (items) => {
-          setEntries(items)
-          setError(null)
-        },
-        (e: Error) => setError(e.message),
-      ),
-    [],
-  )
-  useEffect(() => {
-    load()
-    window.addEventListener(WORK_HISTORY_CHANGED, load)
-    return () => window.removeEventListener(WORK_HISTORY_CHANGED, load)
-  }, [load])
 
   const crumb = open?.role
   useEffect(() => {
@@ -67,8 +43,12 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
   }, [crumb, onCrumbsChange])
   useEffect(() => () => onCrumbsChange([]), [onCrumbsChange])
 
-  if (error) return <ErrorState errors={`Could not load your employment: ${error}`} onRetry={load} />
-  if (!entries) return <p className="muted">Loading…</p>
+  if (!entries) {
+    if (query.error && !query.isFetching) {
+      return <ErrorState errors={`Could not load your employment: ${query.error.message}`} onRetry={() => query.refetch()} />
+    }
+    return <p className="muted">Loading…</p>
+  }
 
   if (openId != null) {
     if (open) return <JournalView key={open.id} role={open} onBack={onBack} />
@@ -157,22 +137,9 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
 /** The latest notes of a position, newest first, as a timeline down the card's left column;
  * it follows the composer's height and fades out where it is cut off. */
 function JournalTimeline({ role }: { role: WorkHistoryEntry }) {
-  const [notes, setNotes] = useState<JournalNote[] | null>(null)
-
-  useEffect(() => {
-    let live = true
-    const load = () =>
-      journalApi
-        .get(role.id)
-        .then((j) => live && setNotes(j.entries.slice(0, 8)))
-        .catch(() => live && setNotes([]))
-    load()
-    window.addEventListener(WORK_HISTORY_CHANGED, load)
-    return () => {
-      live = false
-      window.removeEventListener(WORK_HISTORY_CHANGED, load)
-    }
-  }, [role.id])
+  const journal = useJournal(role.id)
+  // A journal that fails to load shows as empty.
+  const notes = journal.data ? journal.data.entries.slice(0, 8) : journal.isError ? [] : null
 
   if (!notes) return null
   if (notes.length === 0) return <p className="muted employment-log-empty">Nothing logged yet.</p>

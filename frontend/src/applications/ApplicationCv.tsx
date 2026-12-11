@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { FileDown, FilePlus, FileX, RefreshCw } from 'lucide-react'
 import { type GeneratedCv, cvApi, describeError, isInProgress, overrideCount, sameOverrides } from '../cv/api.ts'
 import { useLlm } from '../llm/store.ts'
 import { type Application, applicationsApi } from './api.ts'
+import { qk } from '../shell/queryClient.ts'
 
 type Props = {
   application: Application
@@ -20,25 +22,19 @@ export default function ApplicationCv({ application, onChange }: Props) {
   const llm = useLlm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  /** Earlier finished CVs of the job, newest first (`undefined` while loading). */
-  const [earlier, setEarlier] = useState<GeneratedCv[] | undefined>(undefined)
   const [showEarlier, setShowEarlier] = useState(false)
   const cv = application.cv
   const generating = busy || (cv != null && isInProgress(cv))
 
   const jobId = application.job.id
   const latestId = cv?.id ?? null
-  useEffect(() => {
-    const controller = new AbortController()
-    cvApi
-      .list({ job_id: jobId, limit: 100 }, controller.signal)
-      .then((page) => setEarlier(page.items.filter((c) => c.id !== latestId && c.status === 'finished')))
-      .catch(() => {
-        // Optional extra: without it only the latest CV is offered.
-        if (!controller.signal.aborted) setEarlier([])
-      })
-    return () => controller.abort()
-  }, [jobId, latestId])
+  const earlierQuery = useQuery({
+    queryKey: qk.cvs(jobId, latestId),
+    queryFn: ({ signal }) => cvApi.list({ job_id: jobId, limit: 100 }, signal),
+    select: (page) => page.items.filter((c) => c.id !== latestId && c.status === 'finished'),
+  })
+  // Optional extra: without it only the latest CV is offered.
+  const earlier = earlierQuery.data ?? (earlierQuery.isError ? [] : undefined)
 
   // Edits made in CV Settings that this CV was not generated with: regenerating applies them.
   const stale = cv != null && !sameOverrides(application.cv_overrides, cv.overrides)

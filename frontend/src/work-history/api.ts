@@ -118,7 +118,7 @@ async function parse<T>(res: Response): Promise<T> {
 }
 
 export const workHistoryApi = {
-  list: () => fetch(API).then((r) => parse<WorkHistoryEntry[]>(r)),
+  list: (signal?: AbortSignal) => fetch(API, { signal }).then((r) => parse<WorkHistoryEntry[]>(r)),
   create: (input: WorkHistoryInput) =>
     fetch(API, {
       method: 'POST',
@@ -201,7 +201,7 @@ export type Journal = {
 const journalUrl = (roleId: number) => `${API}/${roleId}/journal`
 
 export const journalApi = {
-  get: (roleId: number) => fetch(journalUrl(roleId)).then((r) => parse<Journal>(r)),
+  get: (roleId: number, signal?: AbortSignal) => fetch(journalUrl(roleId), { signal }).then((r) => parse<Journal>(r)),
   /** Queues the regeneration of the stale summaries and description on the worker; poll `get` while `refreshing`. */
   refresh: (roleId: number) => fetch(`${journalUrl(roleId)}/refresh`, { method: 'POST' }).then((r) => parse<Journal>(r)),
   add: (roleId: number, body: string, loggedOn?: string) =>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import './work-history.css'
 import { type WorkHistoryEntry, type WorkHistoryExport, type WorkHistoryInput, workHistoryApi } from './api.ts'
+import { useWorkHistory } from './queries.ts'
 import { type Bar, formatDuration, layout, type TenureSpan, todayIndex } from './timeline-model.ts'
 import { orderForList, tenureOf, tenures, type Tenures } from './tenure.ts'
 import { useScrollPointer } from './useScrollPointer.ts'
@@ -13,7 +14,7 @@ import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
 import { candidateDetailsApi } from '../candidate-profile/api.ts'
-import { candidateDetailsStore } from '../candidate-profile/store.ts'
+import { setCandidateDetails } from '../candidate-profile/store.ts'
 import { useLlm } from '../llm/store.ts'
 import { isPdf, mergeDetails, parseCv } from './cvImport.ts'
 import { countLabel, entryTitle, KIND_ORDER, KINDS } from './kinds.ts'
@@ -27,9 +28,6 @@ function importedSummary(entries: { kind?: WorkHistoryEntry['kind'] }[]): string
   if (parts.length === 0) return 'nothing'
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }
-
-/** How often the list is reloaded while an entry is being filled in from its application. */
-const PREFILL_POLL_MS = 3000
 
 /** Where a card sits among the roles of its tenure (newest on top); null when the role stands alone. */
 function tenurePlace(t: Tenures, entry: WorkHistoryEntry): 'first' | 'mid' | 'last' | null {
@@ -186,8 +184,11 @@ type PageProps = {
 
 export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCrumbsChange }: PageProps) {
   const llm = useLlm()
-  const [entries, setEntries] = useState<WorkHistoryEntry[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // Shown from the cache straight away; reloaded on entry, after changes and while an entry is
+  // being filled in from its application (see useWorkHistory).
+  const query = useWorkHistory()
+  const entries = query.data ?? null
+  const loadError = query.error ? `Could not load your career: ${query.error.message}` : null
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [transfer, setTransfer] = useState<{ kind: 'ok' | 'error'; text: string; notes?: string[] } | null>(null)
   /** What the dropzone is busy with (`null` when idle). */
@@ -257,30 +258,15 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
     lastOpen.current = null
   }, [open, listMode])
 
-  const load = () =>
-    workHistoryApi.list().then(
-      (items) => {
-        setEntries(items)
-        setLoadError(null)
-      },
-      (e) => setLoadError(`Could not load your career: ${String(e instanceof Error ? e.message : e)}`),
-    )
+  /** Reloads the entries; resolves once the fresh ones are in the cache. */
+  const load = () => query.refetch()
 
   useEffect(() => {
-    load()
     left.current = false
     return () => {
       left.current = true
     }
   }, [])
-
-  // Keep reloading while an entry is being filled in from its application in the background.
-  const filling = entries?.some((e) => e.prefill_state === 'queued') ?? false
-  useEffect(() => {
-    if (!filling) return
-    const timer = window.setTimeout(load, PREFILL_POLL_MS)
-    return () => window.clearTimeout(timer)
-  }, [filling, entries])
 
   const create = async (input: WorkHistoryInput) => {
     await workHistoryApi.create(input)
@@ -366,7 +352,7 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
       try {
         const { details, filled } = mergeDetails(await candidateDetailsApi.get(), cv.candidate_details)
         if (filled.length > 0) {
-          candidateDetailsStore.set(await candidateDetailsApi.save(details))
+          setCandidateDetails(await candidateDetailsApi.save(details))
           filledText = ` Filled in personal details: ${filled.join(', ')}.`
         }
       } catch (e) {

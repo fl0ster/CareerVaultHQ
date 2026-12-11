@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, type FormEvent, useRef, useState } from 'react'
 import { ImageUp, Trash2, UserRound } from 'lucide-react'
 import { WORK_MODES } from '../applications/api.ts'
 import {
@@ -8,7 +8,7 @@ import {
   DEFAULT_GROWTH_REACH,
   type LanguageEntry,
 } from './api.ts'
-import { candidateDetailsStore } from './store.ts'
+import { setCandidateDetails, useCandidateDetails } from './store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
 
 type Draft = CandidateDetailsInput
@@ -57,40 +57,27 @@ function formatDate(iso: string): string {
 }
 
 export default function CandidateDetailsForm() {
-  const [details, setDetails] = useState<CandidateDetails | null | undefined>(undefined)
-  const [draft, setDraft] = useState<Draft>(() => toDraft(null))
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // `undefined` until loaded; shown from the cache straight away and reloaded on entry.
+  const query = useCandidateDetails(true)
+  const details = query.data
+  const [draft, setDraft] = useState<Draft>(() => toDraft(details ?? null))
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const photoInput = useRef<HTMLInputElement>(null)
-  // Bumped by Try again; the details are (re)loaded on every change.
-  const [tick, setTick] = useState(0)
 
-  const apply = (d: CandidateDetails | null) => {
-    setDetails(d)
-    setDraft(toDraft(d))
-    candidateDetailsStore.set(d)
+  // Fresh details (the first load, a reload in the background) replace the form's values
+  // unless it holds edits of its own.
+  const [base, setBase] = useState(details)
+  if (details !== base) {
+    setBase(details)
+    if (JSON.stringify(draft) === JSON.stringify(toDraft(base ?? null))) setDraft(toDraft(details ?? null))
   }
 
-  useEffect(() => {
-    let cancelled = false
-    candidateDetailsApi.get().then(
-      (d) => {
-        if (cancelled) return
-        apply(d)
-        setLoadError(null)
-      },
-      (e) => {
-        if (!cancelled) setLoadError(`Could not load candidate details: ${String(e instanceof Error ? e.message : e)}`)
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [tick])
-
-  const load = () => setTick((t) => t + 1)
+  const apply = (d: CandidateDetails | null) => {
+    setDraft(toDraft(d))
+    setCandidateDetails(d)
+  }
 
   const dirty = details !== undefined && JSON.stringify(draft) !== JSON.stringify(toDraft(details ?? null))
 
@@ -133,18 +120,14 @@ export default function CandidateDetailsForm() {
     setSaveError(null)
   }
 
-  if (loadError) {
-    return (
-      <ErrorState
-        errors={loadError}
-        onRetry={() => {
-          setLoadError(null)
-          load()
-        }}
-      />
-    )
+  if (details === undefined) {
+    if (query.error && !query.isFetching) {
+      return (
+        <ErrorState errors={`Could not load candidate details: ${query.error.message}`} onRetry={() => query.refetch()} />
+      )
+    }
+    return <p>Loading…</p>
   }
-  if (details === undefined) return <p>Loading…</p>
 
   return (
     <form className="cp-form cd-form" onSubmit={submit}>
