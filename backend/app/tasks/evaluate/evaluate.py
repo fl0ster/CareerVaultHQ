@@ -30,6 +30,8 @@ The entry points:
   for that profile yet (a periodic catch-up, e.g. from the scheduler).
 * ``evaluate_parse_results(ids)`` - the given ``job_parse_results`` rows only (the parse
   task enqueues this for the job it just parsed).
+* ``evaluate_feed_job(id)`` - one job a feed sync brought in, queued on the low-priority feed
+  queue (``app.queue.feed_queue_for``) so the backlog never holds up other tasks.
 * ``rescore_parse_results(ids)`` - like ``evaluate_parse_results`` but on the user's explicit
   request (``POST /api/jobs/{job_id}/rescore``) for a job scored against an outdated
   profile: neither ``MAX_PARSE_AGE`` nor the failure backoff applies.
@@ -456,6 +458,12 @@ def evaluate_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:
         profile = _current_profile(session)
         pending = unevaluated_among(session, profile.id, parse_result_ids)
         return _evaluate(session, profile, pending)
+
+
+def evaluate_feed_job(parse_result_id: int) -> dict[str, Any]:
+    """``evaluate_parse_results([parse_result_id])`` for one job of a feed sync; a task of its
+    own so the queue tells a feed sync's stream apart from other scoring."""
+    return evaluate_parse_results([parse_result_id])
 
 
 def rescore_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:

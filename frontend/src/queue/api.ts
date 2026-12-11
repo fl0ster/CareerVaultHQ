@@ -11,7 +11,10 @@ export type QueueJob = {
   status: string
   enqueued_at?: string | null
   started_at?: string | null
+  /** Lightweight details, e.g. `title` and `company` of the job offer being scored. */
   meta: Record<string, string | number | boolean>
+  /** `feed`: one of a feed sync's evaluations, run only while nothing else waits. */
+  queue?: 'main' | 'feed'
 }
 
 export type QueueStatus = {

@@ -9,6 +9,7 @@ from rq.job import Job, JobStatus
 
 from app.config import Settings
 from app.db import session_factory
+from app.queue import feed_queue_for
 from app.scheduler import scheduler
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -56,6 +57,16 @@ def test_tick_does_not_enqueue_while_previous_is_active(sched, queue):
     for status in (JobStatus.QUEUED, JobStatus.STARTED):
         _set_status(queue, status)
         assert sched.tick(T0 + timedelta(minutes=11)) == "active"
+
+
+def test_tick_holds_off_while_feed_evaluations_wait(sched, queue):
+    feed = feed_queue_for(queue)
+    waiting = feed.enqueue(print, "a feed evaluation")
+    assert sched.tick(T0) == "active"
+    assert queue.jobs == []
+
+    feed.remove(waiting)
+    assert sched.tick(T0) == "enqueued"
 
 
 def test_tick_replaces_finished_run_after_interval(sched, queue):

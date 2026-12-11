@@ -68,6 +68,7 @@ from app.services.openrouter import LlmUnavailable, OpenRouterError, OpenRouterS
 from app.services.relevance import location_excluded, relevance, relevant_condition
 from app.services.score_explanation import explain_evaluation
 from app.tasks.evaluate import recent_scored, rescore_parse_results, rescore_recent_jobs
+from app.tasks.parse.parse import evaluation_meta
 
 log = logging.getLogger(__name__)
 
@@ -613,6 +614,7 @@ def rescore_job(
     )
     if scored_by is not None and scored_by in current_profile_ids(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "already scored against the latest profile")
+    meta, description = evaluation_meta(parsed)
     try:
         rq_job = queue.enqueue(
             rescore_parse_results,
@@ -621,8 +623,8 @@ def rescore_job(
             job_timeout=RESCORE_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"job_parse_result_id": parsed.id, "job_id": job_id},
-            description=f"re-score job {job_id}",
+            meta=meta,
+            description=f"re-{description}",
         )
     except Exception as exc:
         log.exception("Could not enqueue re-scoring of job %d", job_id)

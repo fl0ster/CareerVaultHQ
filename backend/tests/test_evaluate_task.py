@@ -233,6 +233,15 @@ def test_evaluate_parse_results_scores_only_given_ids(task_engine, requests_seen
     assert evaluate_task.evaluate_pending_jobs()["pending"] == 2
 
 
+def test_evaluate_feed_job_scores_that_one_job(task_engine, requests_seen):
+    wanted = _seed(task_engine, jobs=2)["parsed_ids"][0]
+
+    result = evaluate_task.evaluate_feed_job(wanted)
+
+    assert [e["job_parse_result_id"] for e in result["evaluations"]] == [wanted]
+    assert evaluate_task.evaluate_feed_job(wanted)["pending"] == 0
+
+
 def test_jobs_parsed_over_a_week_ago_are_not_evaluated(task_engine, requests_seen):
     seeded = _seed(task_engine, jobs=3)
     stale, fresh, borderline = seeded["parsed_ids"]

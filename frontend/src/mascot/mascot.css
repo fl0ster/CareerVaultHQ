@@ -17,9 +17,15 @@
 
 .worker {
   position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .worker-toggle {
+  position: relative;
+  z-index: 1;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -47,7 +53,15 @@
   min-width: 0;
   max-width: 260px;
   line-height: 1.25;
-  animation: rise-in var(--t-med) var(--ease-out);
+  /* A new job slides in from the left, the way the ticker brought it. */
+  animation: bubble-in var(--t-slow) var(--ease-out);
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
 }
 
 .worker-bubble-title {
@@ -135,6 +149,96 @@
 .worker-avatar-wrap {
   position: relative;
   flex: none;
+}
+
+/*
+ * Incoming jobs (JobTicker): chips ride a drifting conveyor towards the pill and slip under
+ * its left edge as the worker takes them. Slot 0 sits next to the pill; a new chip starts
+ * beyond the far end, which the mask fades out, and glides to its slot.
+ */
+.worker-ticker {
+  --chip-w: 128px;
+  --chip-gap: 8px;
+  --chip-pitch: calc(var(--chip-w) + var(--chip-gap));
+  --tuck: 22px; /* how far the lane runs under the pill */
+  position: relative;
+  flex: 0 1 auto;
+  width: calc(var(--slots) * var(--chip-pitch) + 40px);
+  min-width: 0;
+  height: 30px;
+  margin-right: calc(-1 * var(--tuck));
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 56px);
+  pointer-events: none;
+}
+
+.worker-ticker-track {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2px;
+  margin-top: -1px;
+  background: repeating-linear-gradient(90deg, var(--border-strong) 0 6px, transparent 6px 14px);
+  animation: ticker-drift 0.9s linear infinite;
+}
+
+@keyframes ticker-drift {
+  to {
+    background-position: 14px 0;
+  }
+}
+
+.ticker-chip {
+  position: absolute;
+  top: 3px;
+  right: calc(var(--tuck) + var(--chip-gap));
+  box-sizing: border-box;
+  width: var(--chip-w);
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-h);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  translate: calc(-1 * var(--slot) * var(--chip-pitch)) 0;
+  transition:
+    translate 700ms var(--ease-out),
+    opacity 400ms ease,
+    scale 500ms var(--ease-out);
+
+  @starting-style {
+    translate: calc(-1 * (var(--slots) + 1) * var(--chip-pitch)) 0;
+    opacity: 0;
+  }
+
+  /* Next in line: the feather blue of "where the work is". */
+  &.next {
+    border-color: var(--accent-border);
+    /* The tint over the opaque surface: the dark theme's tint is see-through. */
+    background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--surface);
+  }
+
+  /* Taken by the worker: slides on under the pill. */
+  &.leaving-pill {
+    translate: calc(var(--chip-pitch) * 0.9) 0;
+    scale: 0.7;
+    opacity: 0;
+  }
+  /* Pushed out of the lane: fades where it is. */
+  &.leaving-fade {
+    opacity: 0;
+  }
+}
+
+.topbar .worker-ticker {
+  @media (max-width: 900px) {
+    display: none;
+  }
 }
 
 /* Dropdown panel */

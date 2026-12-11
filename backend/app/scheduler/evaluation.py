@@ -6,7 +6,9 @@ profile was generated and every job has to be re-scored. The two never clash: bo
 through the same idempotent task, which skips (job, profile) pairs that are already scored,
 and the catch-up is enqueued under a fixed RQ job id so a second copy is not queued while
 one is still queued or running. If the previous catch-up failed the next one is delayed
-with exponential backoff. While the LLM is unavailable (no API key, the monthly allowance
+with exponential backoff. While a feed sync's evaluations still wait on the feed queue
+(``app.queue.feed_queue_for``) the catch-up holds off: it would otherwise score that backlog in
+one long run on the main queue, ahead of every CV. While the LLM is unavailable (no API key, the monthly allowance
 used up) nothing is enqueued: the pending jobs wait for it.
 """
 
@@ -22,10 +24,11 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import session_factory
+from app.queue import feed_queue_for, own_job_ids
 from app.scheduler.common import EPOCH, fetch_job, free_job_id, is_active
 from app.services.llm_access import llm_available
 from app.tasks.evaluate import evaluate_pending_jobs
-from app.tenancy import tenant_job_id
+from app.tenancy import current_tenant, tenant_job_id
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +39,8 @@ EVALUATE_TIMEOUT = 3600
 
 
 class EvaluationScheduler:
-    """Enqueues ``evaluate_pending_jobs`` every ``interval`` unless one is already active.
+    """Enqueues ``evaluate_pending_jobs`` every ``interval`` unless one is already active (or
+    feed evaluations are still queued).
 
     ``tick(now)`` returns ``"enqueued"``, ``"active"``, ``"waiting"`` or ``"paused"`` (the
     LLM is unavailable).
@@ -65,6 +69,9 @@ class EvaluationScheduler:
         if is_active(previous):
             log.info("Catch-up evaluation %s is still %s", previous.id, previous.get_status())
             return "active"
+        if self._feed_backlog():
+            log.info("Feed evaluations are still queued; holding off the catch-up")
+            return "active"
         with self.sessions() as session:
             if not llm_available(session, self.settings):
                 return "paused"
@@ -75,6 +82,11 @@ class EvaluationScheduler:
         self.next_run_at = now + delay
         self._log_enqueued(delay)
         return "enqueued"
+
+    def _feed_backlog(self) -> bool:
+        """Whether this tenant still has feed evaluations waiting."""
+        feed = feed_queue_for(self.queue)
+        return bool(own_job_ids(feed, feed.get_job_ids(), current_tenant.get()))
 
     def _delay_after(self, previous: Job | None) -> timedelta:
         """``interval`` normally; doubled per consecutive failed run, capped."""

@@ -10,7 +10,7 @@ from rq.exceptions import NoSuchJobError
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 
-from app.api.routes import queue_status
+from app import queue as app_queue
 from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import ApplicationStatus, FeedState, OpenRouterUsage, Tenant, User, WorkHistoryEntry
@@ -111,7 +111,7 @@ def test_queue_status_lists_only_the_tenants_jobs(managed, fake_queue, db_sessio
 
 
 def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, db_session, monkeypatch):
-    monkeypatch.setattr(queue_status, "CHUNK", 2)
+    monkeypatch.setattr(app_queue, "CHUNK", 2)
     bob = sign_up("bob")
     bobs = db_session.scalar(select(User.tenant_id).where(User.username == "bob"))
     # Enqueued before tenants existed (no meta): the default tenant's.
@@ -124,7 +124,7 @@ def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, db_s
     body = bob.get("/api/queue?limit=2").json()
     assert [j["job_id"] for j in body["pending"]] == ["b0", "b1"]
     assert body["pending_count"] == 5
-    assert queue_status._own_ids(fake_queue, fake_queue.get_job_ids(), "default") == ["old"]
+    assert app_queue.own_job_ids(fake_queue, fake_queue.get_job_ids(), "default") == ["old"]
 
 
 def test_scheduler_ticks_every_registered_tenant(engine, monkeypatch):
