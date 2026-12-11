@@ -12,8 +12,8 @@ const NO_LEADS: ReadonlySet<Lead> = new Set()
 
 /** Applications with an offer, as cards, each answered right from its card and marked where
  * it leads the other offers. */
-export default function OffersPage({ detailId, version, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
-  const list = useApplicationList({ status: OFFER_STATUS, detailId, version, onBack, onCrumbsChange })
+export default function OffersPage({ detailId, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
+  const list = useApplicationList({ status: OFFER_STATUS, detailId, onBack, onCrumbsChange })
   const { applications, setApplications } = list
   const offers = useMemo(() => (applications ?? []).filter((a) => a.status?.key === OFFER_STATUS), [applications])
   const leads = useMemo(() => compareOffers(offers), [offers])

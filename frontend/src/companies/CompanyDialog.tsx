@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { notifyApplicationsChanged } from '../applications/api.ts'
 import NotesEditor from '../notes/NotesEditor.tsx'
 import { CompanyTagBadge } from './CompanyTag.tsx'
@@ -9,6 +10,7 @@ import { setCompanyFilteredOut, useCompanyFilteredOut } from './tags.ts'
 import { describeError } from '../cv/api.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import { qk, queryClient } from '../shell/queryClient.ts'
 
 const JOBS_LIMIT = 10
 
@@ -25,8 +27,13 @@ type Props = {
 /** Popup with a company's tag, notes and most recently parsed jobs. */
 export default function CompanyDialog({ companyId, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [detail, setDetail] = useState<CompanyDetail | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Shown from the cache straight away when the company was opened before; reloaded on opening.
+  const query = useQuery({
+    queryKey: qk.companies.detail(companyId),
+    queryFn: ({ signal }) => getCompany(companyId, JOBS_LIMIT, signal),
+  })
+  const detail = query.data ?? null
+  const error = query.error && `Could not load the company: ${query.error.message}`
   const [savingFilter, setSavingFilter] = useState(false)
   const [filterError, setFilterError] = useState<string | null>(null)
   const filteredOut = useCompanyFilteredOut(companyId, detail?.filtered_out)
@@ -35,17 +42,6 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
     const dialog = ref.current
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
-
-  // The parent keys this component on ``companyId``, so state starts fresh per company.
-  useEffect(() => {
-    const controller = new AbortController()
-    getCompany(companyId, JOBS_LIMIT, controller.signal)
-      .then(setDetail)
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(`Could not load the company: ${String(e instanceof Error ? e.message : e)}`)
-      })
-    return () => controller.abort()
-  }, [companyId])
 
   const closeOnBackdrop = (event: React.MouseEvent<HTMLDialogElement>) => {
     if (event.target === ref.current) onClose()
@@ -90,7 +86,9 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
                 placeholder="Notes about this company (shared with its applications)"
                 onSave={async (notes) => {
                   const updated = await updateCompanyNotes(detail.id, notes)
-                  setDetail((prev) => (prev ? { ...prev, notes: updated.notes } : prev))
+                  queryClient.setQueryData<CompanyDetail>(qk.companies.detail(companyId), (prev) =>
+                    prev ? { ...prev, notes: updated.notes } : prev,
+                  )
                   // Applications show the company's notes too.
                   notifyApplicationsChanged()
                 }}

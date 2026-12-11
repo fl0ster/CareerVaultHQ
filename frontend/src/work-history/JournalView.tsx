@@ -1,15 +1,9 @@
 import { ArrowLeft, Check, Pencil, ShieldAlert, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import '../jobs/jobs.css'
 import { pageHref } from '../shell/nav.ts'
-import {
-  type Journal,
-  journalApi,
-  type JournalMonth,
-  type JournalNote,
-  WORK_HISTORY_CHANGED,
-  type WorkHistoryEntry,
-} from './api.ts'
+import { journalApi, type JournalMonth, type JournalNote, WORK_HISTORY_CHANGED, type WorkHistoryEntry } from './api.ts'
+import { setJournal, useJournal } from './queries.ts'
 import JournalComposer from './JournalComposer.tsx'
 import { shortReason, useLlmStatus } from '../llm/store.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
@@ -186,10 +180,14 @@ function Month({
  * regenerated on the worker when the journal is opened.
  */
 export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; onBack: () => void }) {
-  const [journal, setJournal] = useState<Journal | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const roleId = role.id
-  // The worker is regenerating the summaries: the view polls until it is done.
+  // Shown from the cache straight away (e.g. the Employment card's copy), reloaded on entry and
+  // after changes, and polled while the worker is regenerating the summaries.
+  const query = useJournal(roleId, POLL_INTERVAL)
+  const journal = query.data ?? null
+  /** Asking the worker to regenerate the journal failed. */
+  const [refreshError, setRefreshError] = useState<string | null>(null)
+  const error = query.error?.message ?? refreshError
   const refreshing = journal?.refreshing ?? false
 
   // Whether the LLM can summarise: unknown (null) until its status loads. Notes are logged
@@ -200,39 +198,31 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
 
   // Reads the journal as stored and, when something is out of date and the LLM is available,
   // asks the worker to regenerate it (lazily: on opening, after a change and once the LLM is
-  // back, never from the polling below, so a refresh that leaves things stale is not retried
-  // in a loop).
-  const load = useCallback(
-    () =>
-      journalApi
-        .get(roleId)
-        .then(async (current) => {
-          setJournal(current)
-          setError(null)
-          if (llmReady && current.stale && !current.refreshing) setJournal(await journalApi.refresh(roleId))
-        })
-        .catch((err: Error) => setError(err.message)),
-    [roleId, llmReady],
-  )
+  // back, never from the polling, so a refresh that leaves things stale is not retried in a
+  // loop). Joins a load already running instead of starting another.
+  const load = () =>
+    query.refetch({ cancelRefetch: false }).then(({ data: current }) => {
+      if (!current || !llmReady || !current.stale || current.refreshing) return
+      return journalApi.refresh(roleId).then(
+        (fresh) => {
+          setJournal(roleId, fresh)
+          setRefreshError(null)
+        },
+        (err: Error) => setRefreshError(err.message),
+      )
+    })
 
   useEffect(() => {
-    load()
-  }, [load])
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on opening and once the LLM's availability is known or changes
+  }, [roleId, llmReady])
 
+  // A refresh finished: the role's description and the menu counts may have changed.
+  const wasRefreshing = useRef(false)
   useEffect(() => {
-    if (!refreshing) return
-    const timer = window.setTimeout(() => {
-      journalApi
-        .get(roleId)
-        .then((current) => {
-          setJournal(current)
-          // Done: the role's description and the menu counts may have changed.
-          if (!current.refreshing) window.dispatchEvent(new Event(WORK_HISTORY_CHANGED))
-        })
-        .catch((err: Error) => setError(err.message))
-    }, POLL_INTERVAL)
-    return () => window.clearTimeout(timer)
-  }, [refreshing, journal, roleId])
+    if (wasRefreshing.current && !refreshing) window.dispatchEvent(new Event(WORK_HISTORY_CHANGED))
+    wasRefreshing.current = refreshing
+  }, [refreshing])
 
   const overrides = [journal?.context_overridden && 'description', journal?.tech_overridden && 'technologies'].filter(
     Boolean,
@@ -262,7 +252,10 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
 
         <ErrorState
           errors={error && `Could not load the journal: ${error}`}
-          onRetry={() => void load()}
+          onRetry={() => {
+            setRefreshError(null)
+            void load()
+          }}
           variant={journal ? 'inline' : 'page'}
         />
         {paused && journal?.stale && <p className="journal-hint muted">Summaries wait for new notes: {paused}.</p>}

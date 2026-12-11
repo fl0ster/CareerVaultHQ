@@ -1,4 +1,5 @@
 import { StrictMode } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
@@ -6,6 +7,8 @@ import AuthGate from './auth/AuthGate.tsx'
 import { reloadWhenSignedOut } from './auth/api.ts'
 import ErrorState from './mascot/ErrorState.tsx'
 import ErrorBoundary from './shell/ErrorBoundary.tsx'
+import { queryClient } from './shell/queryClient.ts'
+import './shell/invalidation.ts'
 
 reloadWhenSignedOut()
 
@@ -22,9 +25,11 @@ createRoot(document.getElementById('root')!).render(
         />
       )}
     >
-      <AuthGate>
-        <App />
-      </AuthGate>
+      <QueryClientProvider client={queryClient}>
+        <AuthGate>
+          <App />
+        </AuthGate>
+      </QueryClientProvider>
     </ErrorBoundary>
   </StrictMode>,
 )

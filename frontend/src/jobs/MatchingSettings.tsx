@@ -8,10 +8,9 @@ import {
   DEFAULT_GROWTH_REACH,
   GROWTH_REACH_LABELS,
 } from '../candidate-profile/api.ts'
-import { candidateDetailsStore, loadCandidateDetails } from '../candidate-profile/store.ts'
+import { getCandidateDetails, loadCandidateDetails, setCandidateDetails, useCandidateDetails } from '../candidate-profile/store.ts'
 import { describeError } from '../cv/api.ts'
 import { QUEUE_JOB_FINISHED, queueApi } from '../queue/api.ts'
-import { useStore } from '../shell/store.ts'
 import { jobsApi } from './api.ts'
 import { COUNTRIES, findCountry, flagOf } from './countries.ts'
 import { MODE_ICONS } from './workModeIcons.ts'
@@ -81,7 +80,7 @@ export default function MatchingSettings({
   /** The queued re-score finished (or failed): time to reload. */
   onRescored: () => void
 }) {
-  const details = useStore(candidateDetailsStore)
+  const details = useCandidateDetails().data
   const saved = current(details)
   const llm = useLlm()
   const [draft, setDraft] = useState<Matching | null>(null)
@@ -119,14 +118,14 @@ export default function MatchingSettings({
   useEffect(() => {
     if (!draft) return
     const timer = window.setTimeout(() => {
-      const loaded = candidateDetailsStore.get()
+      const loaded = getCandidateDetails()
       if (loaded === undefined) {
         setError('Could not save: the personal details are not loaded yet.')
         return
       }
       candidateDetailsApi.save(toInput(loaded, draft)).then(
         (d) => {
-          candidateDetailsStore.set(d)
+          setCandidateDetails(d)
           setDraft((prev) => (prev === draft ? null : prev)) // keep changes made while saving
           setError(null)
         },

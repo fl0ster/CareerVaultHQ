@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 import './shell/shell.css'
 import ApplicationsPage from './applications/ApplicationsPage.tsx'
@@ -31,6 +31,7 @@ import {
   routeFromHash,
 } from './shell/nav.ts'
 import { useNavCounts } from './shell/useNavCounts.ts'
+import { qk, queryClient } from './shell/queryClient.ts'
 import { useStoredState } from './shell/useStoredState.ts'
 import { useTheme } from './shell/useTheme.ts'
 
@@ -105,9 +106,20 @@ function App() {
   }
   const detailOf = (id: PageId) => (route.page === id ? route.detail : null)
 
-  // A change in the counts (possibly made by a background task) also refreshes the open list.
+  // A change in the counts (possibly made by a background task, e.g. the Gmail monitor) means
+  // applications changed somewhere else: refetch them. The counts arriving at first is no change.
   const countsVersion = counts ? `${counts.applications}/${counts.shortlisted}/${counts.interviews}/${counts.offers}` : ''
-  /** Only the page on screen is created; entering a page mounts it, so it always loads fresh. */
+  const seenCounts = useRef(countsVersion)
+  useEffect(() => {
+    const prev = seenCounts.current
+    seenCounts.current = countsVersion
+    if (prev === '' || prev === countsVersion) return
+    // Joins a refetch already running (a change made here refetches the lists too).
+    void queryClient.invalidateQueries({ queryKey: qk.applications.all }, { cancelRefetch: false })
+  }, [countsVersion])
+
+  /** Only the page on screen is created; entering a page mounts it, and it shows the data it
+   * loaded last time from the query cache (shell/queryClient.ts) while refetching it. */
   const renderPage = (id: PageId): ReactNode => {
     switch (id) {
       case 'dashboard':
@@ -116,7 +128,6 @@ function App() {
         return (
           <InterviewsPage
             detailId={detailOf('interviews')}
-            version={countsVersion}
             onOpen={openIn('interviews')}
             onBack={backTo('interviews')}
             onCrumbsChange={onInterviewCrumbs}
@@ -126,7 +137,6 @@ function App() {
         return (
           <OffersPage
             detailId={detailOf('offers')}
-            version={countsVersion}
             onOpen={openIn('offers')}
             onBack={backTo('offers')}
             onCrumbsChange={onOfferCrumbs}
@@ -136,7 +146,6 @@ function App() {
         return (
           <ApplicationsPage
             detailId={detailOf('applications')}
-            version={countsVersion}
             onOpen={openIn('applications')}
             onBack={backTo('applications')}
             onCrumbsChange={onApplicationCrumbs}
@@ -237,8 +246,9 @@ function App() {
 
         <main className="content">
           {/* Only the current page is mounted. The key remounts it on every page change, so
-              each entry loads fresh; list <-> detail stays within one mount. State that has to
-              outlive a page (running jobs) lives in module-level stores (shell/store.ts). */}
+              each entry refetches its data (shown from the query cache meanwhile); list <-> detail
+              stays within one mount. State that has to outlive a page (running jobs) lives in
+              module-level stores (shell/store.ts) or the query cache (shell/queryClient.ts). */}
           {/* Settings keeps its heading and tabs mounted across its pages, so the tab underline slides. */}
           {onSettings && <SettingsHeader active={page} onNavigate={navigate} />}
           {onSettings ? (

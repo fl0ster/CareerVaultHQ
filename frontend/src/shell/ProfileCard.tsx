@@ -1,10 +1,9 @@
 import { type CSSProperties, useEffect, useState } from 'react'
 import { UserRound } from 'lucide-react'
-import { candidateDetailsStore, isProfileComplete, loadCandidateDetails } from '../candidate-profile/store.ts'
+import { isProfileComplete, useCandidateDetails } from '../candidate-profile/store.ts'
 import { openUpdate, useUpdates } from '../updates/store.ts'
 import { DASHBOARD_PAGE, type PageId, pageHref } from './nav.ts'
 import { type Glow, photoGlow } from './photoPalette.ts'
-import { useStore } from './store.ts'
 
 type Props = {
   /** The dashboard is on screen: the card itself is the current page. */
@@ -23,13 +22,9 @@ const initials = (first: string, last: string) => `${first.trim().charAt(0)}${la
  * the dashboard; the personal details are edited in Settings.
  */
 export default function ProfileCard({ dashboardActive, collapsed, onNavigate }: Props) {
-  const details = useStore(candidateDetailsStore)
+  // A failed load just leaves the card without a name; the Personal details tab reports errors.
+  const details = useCandidateDetails().data
   const update = useUpdates().info
-
-  useEffect(() => {
-    // A failed load just leaves the card without a name; the Personal details tab reports errors.
-    loadCandidateDetails().catch(() => {})
-  }, [])
 
   // The colours of the picture, keyed by it so a changed photo never shows the old glow.
   const photo = details?.photo
