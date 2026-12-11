@@ -473,11 +473,11 @@
   }
 }
 
-/* Either control lights up the bird's disc. */
-.error-state:has(.error-retry:hover, .error-stage-button:hover) .error-stage {
+/* Hovering the bird rings its disc and outlines "Try again", the button it stands in for. */
+.error-stage-button:hover .error-stage {
   box-shadow: 0 0 0 3px var(--danger-solid);
 }
-.error-state:has(.error-retry:hover, .error-stage-button:hover) .error-retry {
+.error-state:has(.error-stage-button:hover) .error-retry {
   border-color: var(--accent-border);
 }
 
@@ -550,7 +550,7 @@
     padding: 6px 16px;
     font-size: 13px;
   }
-  &:has(.error-retry:hover, .error-stage-button:hover) .error-stage {
+  .error-stage-button:hover .error-stage {
     box-shadow: 0 0 0 2px var(--danger-solid);
   }
 }
