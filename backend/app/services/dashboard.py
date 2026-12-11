@@ -27,6 +27,7 @@ from app.services.applications import (
     application_count,
     current_stage_counts,
 )
+from app.services.relevance import relevant_condition
 
 DAYS = 14
 """Days shown by the daily jobs widget, today included."""
@@ -137,17 +138,7 @@ def daily_jobs(
         .subquery()
     )
     newest = aliased(JobEvaluation)
-    relevant = case(
-        (
-            and_(
-                newest.match_probability >= threshold,
-                newest.work_mode_excluded.is_(False),
-                or_(newest.location_probability.is_(None), newest.location_probability >= location_threshold),
-            ),
-            1,
-        ),
-        else_=0,
-    ).label("relevant")
+    relevant = case((relevant_condition(newest, threshold, location_threshold), 1), else_=0).label("relevant")
     jobs = (
         select(per_job.c.first_at.label("at"), relevant)
         .join(newest, newest.id == per_job.c.newest_id)
