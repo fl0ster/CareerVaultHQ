@@ -90,6 +90,15 @@ CANDIDATE_PROFILE = ChatCall(
     used_in="app.services.candidate_profile",
 )
 
+JOB_CATEGORY_FIT = DecisionCall(
+    key="job_category_fit",
+    source="services.job_categories",
+    model=DEFAULT_DECISION_MODEL,
+    purpose="Probability per role category of the job feed that it fits the candidate's work history (the % on the "
+    "category pills the candidate opts in to). One call per work history; cached until it changes.",
+    used_in="app.services.job_categories",
+)
+
 # --- Job parsing (scraped / manual job descriptions) ----------------------------------------
 
 INTERVIEW_STEPS_PRESENCE = DecisionCall(
@@ -306,6 +315,7 @@ CV_CORE_TECH = ChatCall(
 
 ALL_CALLS: tuple[LlmCall, ...] = (
     CANDIDATE_PROFILE,
+    JOB_CATEGORY_FIT,
     INTERVIEW_STEPS_PRESENCE,
     INTERVIEW_STEPS_EXTRACT,
     INTERVIEW_STEPS_FAITHFUL,

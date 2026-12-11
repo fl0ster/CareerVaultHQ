@@ -127,17 +127,25 @@ class ScrapeSource(TenantMixin, Base):
 
 
 class FeedState(TenantMixin, Base):
-    """Cursor of one stream of the job feed: ``postings:<source key>`` (one per source, so
-    subscribing to a source backfills it on its own). The ``origin`` row remembers which
-    scraper (``Settings.scraper_url``) the cursors and posting ids belong to."""
+    """Cursor of one stream of the job feed: ``postings:<source key>|<role category>`` (one
+    per source and category, so subscribing to a source or opting in to a category backfills
+    it on its own). The ``origin`` row remembers which scraper (``Settings.scraper_url``)
+    the cursors and posting ids belong to."""
 
     __tablename__ = "feed_state"
 
     ORIGIN = "origin"
+    POSTINGS_PREFIX = "postings:"
 
     @staticmethod
-    def postings(source_key: str) -> str:
-        return f"postings:{source_key}"
+    def postings(source_key: str, category: str | None = None) -> str:
+        stream = f"{FeedState.POSTINGS_PREFIX}{source_key}"
+        return f"{stream}|{category}" if category else stream
+
+    @staticmethod
+    def source_of(stream: str) -> str:
+        """The source key of a ``postings:`` stream."""
+        return stream.removeprefix(FeedState.POSTINGS_PREFIX).split("|", 1)[0]
 
     tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), primary_key=True)
     stream: Mapped[str] = mapped_column(String(128), primary_key=True)
@@ -663,6 +671,26 @@ class CVSettings(TenantMixin, Base):
     high_relevance: Mapped[float | None] = mapped_column(Float)
     irrelevant_relevance: Mapped[float | None] = mapped_column(Float)
     min_months: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class JobCategorySettings(TenantMixin, Base):
+    """Which role categories of the job feed the candidate opted in to, and the cached fit
+    scores shown next to each (``app.services.job_categories``). One row per tenant,
+    created on first use. Only postings of the selected categories are ingested
+    (``app.tasks.ingest``): nothing is pulled before the candidate chooses."""
+
+    __tablename__ = "job_category_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), unique=True, index=True)
+    selected: Mapped[list[str] | None] = mapped_column(JSON)
+    """Category keys (``careervault_jobparse.text.role_category``); ``None`` = never chosen
+    (the Jobs page asks), ``[]`` = skipped. Either way no postings are ingested."""
+    scores: Mapped[dict[str, float] | None] = mapped_column(JSON)
+    """Probability per category key that it fits the candidate (Jev, ``llm_calls.JOB_CATEGORY_FIT``)."""
+    scores_key: Mapped[str | None] = mapped_column(String(64))
+    """``work_history_id`` of the history ``scores`` were computed from; another id = stale."""
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 

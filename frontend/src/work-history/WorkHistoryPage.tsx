@@ -17,6 +17,7 @@ import { candidateDetailsStore } from '../candidate-profile/store.ts'
 import { useLlm } from '../llm/store.ts'
 import { isPdf, mergeDetails, parseCv } from './cvImport.ts'
 import { countLabel, entryTitle, KIND_ORDER, KINDS } from './kinds.ts'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 /** "3 positions, 1 education entry and 2 certificates". */
 function importedSummary(entries: { kind?: WorkHistoryEntry['kind'] }[]): string {
@@ -186,7 +187,8 @@ type PageProps = {
 export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCrumbsChange }: PageProps) {
   const llm = useLlm()
   const [entries, setEntries] = useState<WorkHistoryEntry[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [transfer, setTransfer] = useState<{ kind: 'ok' | 'error'; text: string; notes?: string[] } | null>(null)
   /** What the dropzone is busy with (`null` when idle). */
   const [importing, setImporting] = useState<string | null>(null)
@@ -259,9 +261,9 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
     workHistoryApi.list().then(
       (items) => {
         setEntries(items)
-        setError(null)
+        setLoadError(null)
       },
-      (e) => setError(`Could not load your career: ${String(e instanceof Error ? e.message : e)}`),
+      (e) => setLoadError(`Could not load your career: ${String(e instanceof Error ? e.message : e)}`),
     )
 
   useEffect(() => {
@@ -300,12 +302,13 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
   const remove = async (entry: WorkHistoryEntry) => {
     const note = entry.application_id != null ? '\n\nThe application stays accepted.' : ''
     if (!window.confirm(`Delete "${entryTitle(entry)}"?${note}`)) return
+    setDeleteError(null)
     try {
       await workHistoryApi.remove(entry.id)
       onBack()
       await load()
     } catch (e) {
-      setError(`Could not delete: ${String(e instanceof Error ? e.message : e)}`)
+      setDeleteError(`Could not delete: ${String(e instanceof Error ? e.message : e)}`)
     }
   }
 
@@ -384,7 +387,7 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
 
   return (
     <>
-      {entries === null && !error && <p>Loading…</p>}
+      {entries === null && !loadError && <p>Loading…</p>}
 
       {listMode && transfer && (
         <div className="wh-transfer">
@@ -409,12 +412,8 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
         </div>
       )}
 
-      {error && (
-        <p className="error">
-          {error}{' '}
-          <button type="button" className="secondary small" onClick={load}>Retry</button>
-        </p>
-      )}
+      <ErrorState errors={loadError} onRetry={load} variant={entries ? 'inline' : 'page'} />
+      {deleteError && <p className="error">{deleteError}</p>}
 
       {listMode && entries?.length === 0 && (
         <ImportDropzone busy={importing} onFile={(file) => void (isPdf(file) ? importCv(file) : importJson(file))} />

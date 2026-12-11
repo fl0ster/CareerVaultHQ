@@ -65,9 +65,10 @@ from app.services.applications import clear_job_decision, set_job_decision
 from app.services.candidate_profile import current_profile_ids
 from app.services.evaluations import newest_evaluations
 from app.services.openrouter import LlmUnavailable, OpenRouterError, OpenRouterService, get_openrouter
-from app.services.relevance import location_excluded, relevance
+from app.services.relevance import location_excluded, relevance, relevant_condition
 from app.services.score_explanation import explain_evaluation
 from app.tasks.evaluate import recent_scored, rescore_parse_results, rescore_recent_jobs
+from app.tasks.parse.parse import evaluation_meta
 
 log = logging.getLogger(__name__)
 
@@ -312,12 +313,7 @@ def _undecided_relevant(threshold: float) -> ColumnElement[bool]:
     applied = select(Application.id).where(Application.job_parse_result_id == JobParseResult.id)
     filtered = select(Company.id).where(Company.id == JobParseResult.company_id, Company.filtered_out.is_(True))
     return and_(
-        JobEvaluation.match_probability >= threshold,
-        JobEvaluation.work_mode_excluded.is_(False),
-        or_(
-            JobEvaluation.location_probability.is_(None),
-            JobEvaluation.location_probability >= get_settings().location_match_threshold,
-        ),
+        relevant_condition(JobEvaluation, threshold, get_settings().location_match_threshold),
         not_(decided.exists()),
         not_(applied.exists()),
         not_(filtered.exists()),
@@ -618,6 +614,7 @@ def rescore_job(
     )
     if scored_by is not None and scored_by in current_profile_ids(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "already scored against the latest profile")
+    meta, description = evaluation_meta(parsed)
     try:
         rq_job = queue.enqueue(
             rescore_parse_results,
@@ -626,8 +623,8 @@ def rescore_job(
             job_timeout=RESCORE_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"job_parse_result_id": parsed.id, "job_id": job_id},
-            description=f"re-score job {job_id}",
+            meta=meta,
+            description=f"re-{description}",
         )
     except Exception as exc:
         log.exception("Could not enqueue re-scoring of job %d", job_id)

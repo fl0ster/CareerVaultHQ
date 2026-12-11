@@ -138,47 +138,39 @@
   pointer-events: none;
 }
 
-/* The profile picture, stretched, blurred and tinted behind the card. */
+/* A soft glow in the profile picture's own colours (photoPalette.ts): its two or three main
+   hues, pinned to a lightness band per theme, so the card feels like the user's without the
+   photo itself turning to soup behind the text. The main colour sits behind the avatar. */
 .profile-bg {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
-  /* Clip the blur to the rounded corners too: some engines let a filtered child spill past them. */
   overflow: clip;
-  contain: paint;
   isolation: isolate;
-  mask-image: linear-gradient(#000, #000);
   pointer-events: none;
+  background:
+    radial-gradient(75% 130% at 12% 40%, var(--glow-1) 0%, transparent 70%),
+    radial-gradient(70% 120% at 100% 100%, var(--glow-2) 0%, transparent 72%),
+    radial-gradient(60% 110% at 88% 0%, var(--glow-3) 0%, transparent 70%),
+    var(--surface);
+  animation: profile-glow-in var(--t-med) ease both;
+}
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
+@keyframes profile-glow-in {
+  from {
+    opacity: 0;
   }
-  &::before {
-    /* A fixed size from the top-left corner: the card widens as the dashboard's bookmark,
-       and a picture sized to the card would shift when it does. */
-    top: -16px;
-    left: -16px;
-    width: 300px;
-    height: 160px;
-    background: inherit;
-    background-size: cover;
-    background-position: center;
-    transform: translateZ(0);
-    filter: blur(12px) saturate(1.2);
-  }
-  &::after {
-    inset: 0;
-    /* Most of the photo shows top-left, fading into the card's own colour. */
-    background: radial-gradient(
-      ellipse 66% 150% at 0% 0%,
-      color-mix(in srgb, var(--tab-fill, var(--surface)) 55%, transparent) 0%,
-      color-mix(in srgb, var(--tab-fill, var(--surface)) 85%, transparent) 50%,
-      var(--tab-fill, var(--surface)) 100%
-    );
-  }
+}
+
+/* Fine grain over the glow, like frosted glass; it also breaks up the gradients' banding. */
+.profile-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: var(--photo-grain);
+  mix-blend-mode: overlay;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .profile-avatar {
@@ -637,6 +629,8 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 
   .worker {
     margin-left: auto;
+    /* The incoming-jobs ticker gives way to the breadcrumb first. */
+    flex-shrink: 1000;
   }
 }
 

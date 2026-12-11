@@ -2,6 +2,7 @@ import json
 
 import httpx
 import pytest
+from careervault_jobparse.text.role_category import ROLE_CATEGORIES
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -121,3 +122,38 @@ def test_llm_calls_are_logged(scraped, session, settings, monkeypatch):
 def test_timestamps_are_utc(client, scraped):
     item = client.get("/v1/postings").json()["items"][0]
     assert item["first_seen_at"].endswith(("+00:00", "Z"))
+
+
+def test_postings_carry_their_role_category(client, scraped):
+    (item,) = client.get("/v1/postings").json()["items"]
+    assert (item["role_category"], item["role_category_raw"]) == ("engineering", None)  # "Dev"
+
+
+def test_categories_lists_every_category_with_counts(client, scraped):
+    categories = client.get("/v1/categories").json()
+    assert [c["key"] for c in categories] == list(ROLE_CATEGORIES)
+    counts = {c["key"]: c["count"] for c in categories}
+    assert counts["engineering"] == 1 and sum(counts.values()) == 1
+    assert all(c["label"] for c in categories)
+
+
+def test_postings_by_category(client, session, scraped):
+    ingest_posting(session, "fake", "https://jobs.example.com/b", page("QA Engineer", "ACME"))
+    qa = session.scalar(select(Posting).where(Posting.role_category == "qa"))
+    body = client.get("/v1/postings/by-category", params={"category": "qa"}).json()
+    assert [i["id"] for i in body["items"]] == [qa.id] and body["next_cursor"] == qa.id
+    several = client.get("/v1/postings/by-category", params=[("category", "qa"), ("category", "engineering")]).json()
+    assert [i["id"] for i in several["items"]] == [scraped.id, qa.id]
+    assert client.get("/v1/postings/by-category", params={"category": "qa", "after": qa.id}).json()["items"] == []
+    assert client.get("/v1/postings/by-category", params={"category": "qa", "source": "other"}).json()["items"] == []
+
+
+def test_postings_by_category_rejects_unknown_or_missing_categories(client):
+    assert client.get("/v1/postings/by-category", params={"category": "wizardry"}).status_code == 422
+    assert client.get("/v1/postings/by-category").status_code == 422
+
+
+def test_category_endpoints_need_the_token(client, settings, monkeypatch):
+    monkeypatch.setattr(settings, "token", "s3cret")
+    assert client.get("/v1/categories").status_code == 401
+    assert client.get("/v1/postings/by-category", params={"category": "qa"}).status_code == 401

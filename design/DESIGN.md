@@ -13,15 +13,15 @@ colors:
   accent-border: "rgba(58, 79, 200, 0.4)"
   accent-fill: "#3a4fc8"
   on-accent-fill: "#ffffff"
-  canvas: "#f4f0f8"
-  surface: "#fdfcff"
-  surface-2: "#f8f5fc"
-  sidebar: "#e9e3f4"
-  border: "#e5dfef"
-  border-strong: "#d0c8e2"
-  text: "#5d5677"
+  canvas: "#f1ecf7"
+  surface: "#ffffff"
+  surface-2: "#f7f4fc"
+  sidebar: "#dfd6ef"
+  border: "#ddd5ea"
+  border-strong: "#c3b9da"
+  text: "#4e4769"
   text-h: "#1d1838"
-  hover-tint: "rgba(29, 24, 56, 0.055)"
+  hover-tint: "rgba(29, 24, 56, 0.07)"
   backdrop: "rgba(29, 24, 56, 0.38)"
   info-bg: "#e4e8fb"
   info-fg: "#3e4f9c"
@@ -51,13 +51,13 @@ colors:
   stage: "linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 62%, #ffe6c7 80%, #ffd3a8 100%)"
   stage-warn: "linear-gradient(180deg, #ffd885 0%, #ffe9b8 62%, #ffd6a6 80%, #ffbf8a 100%)"
   stage-danger: "linear-gradient(180deg, #f6b3c2 0%, #ffdbe2 62%, #ffd3c2 80%, #ffb39e 100%)"
-  sunset-canvas: "#191731"
-  sunset-surface: "#221f41"
-  sunset-surface-2: "#2a2750"
-  sunset-sidebar: "#16112a"
-  sunset-border: "#332f5b"
-  sunset-border-strong: "#4a4579"
-  sunset-text: "#b9b2da"
+  sunset-canvas: "#24213f"
+  sunset-surface: "#2e2a52"
+  sunset-surface-2: "#37335f"
+  sunset-sidebar: "#1c1836"
+  sunset-border: "#423d6c"
+  sunset-border-strong: "#5a5490"
+  sunset-text: "#c7c1e3"
   sunset-text-h: "#f5f1ff"
   sunset-accent: "#97aaff"
   sunset-accent-fill: "#4669ec"
@@ -265,7 +265,7 @@ Three roles and no more. Feather blue marks selection and where you are; the dar
 - **Feather Cobalt** (`accent`; Sunset `sunset-accent`, a light periwinkle): where you are and where you can go. Links, focus rings and outlines, caret and checkbox accent, the active settings tab text and its underline, the current-page outline of the profile card, and the text of default (non-primary) buttons.
 - **Feather Fill** (`accent-fill` with `on-accent-fill`; Sunset `sunset-accent-fill`): solid fills for "you are here" inside the page: the active segmented-control tab and the worker job count. (The side menu marks the current page with the bookmark instead, in `canvas`.) In Sunset the fill (#4669ec) is darker than the text accent so white text on it stays legible.
 - **Feather Mist** (`accent-bg`, `accent-border`): the resting tint of default buttons and plain counters, the profile avatar disc (with `accent` initials), and the hover border of controls.
-- **Golden-Hour Sky** (`stage`): the disc the mascot stands on, for the worker character, empty states, dialogs and the setup wizard. It's a vertical sky gradient, blue down to the bird's feet with a warm horizon under them, and the system's one gradient. The weather follows the worker: `stage-warn` (an amber sky) while it waits and `stage-danger` (a rose dusk) on error, and when the bird is `hungry` (out of LLM credits). It's always light and identical in both themes, so the black bird reads on the ink-violet Sunset UI too.
+- **Golden-Hour Sky** (`stage`): the disc the mascot stands on, for the worker character, empty states, dialogs and the setup wizard. It's a vertical sky gradient, blue down to the bird's feet with a warm horizon under them, and one of the system's only two gradients (the other is the profile card's photo glow). The weather follows the worker: `stage-warn` (an amber sky) while it waits and `stage-danger` (a rose dusk) on error, and when the bird is `hungry` (out of LLM credits). It's always light and identical in both themes, so the black bird reads on the ink-violet Sunset UI too.
 
 ### Neutral
 - **Dawn Lilac** (`canvas`): the page ground and the top bar.
@@ -384,7 +384,7 @@ Rounded, confident, and colour-coded by job.
 - **Segmented control:** a `surface` pill tray with a hairline; the active tab is a feather-fill pill.
 
 ### Profile Card
-A 24px-radius `surface` card in the sidebar that links to the dashboard. It holds a 52px feather-mist avatar (initials in the display face) and the name in Bricolage. On the dashboard the card is the current page and becomes the same bookmark as a nav entry: `canvas` fill, flush right into the page with the same square top-right edge and concave corner below, and its left side keeps the 24px card radius so it still reads as its own block. The avatar gets a feather ring.
+A 24px-radius `surface` card in the sidebar that links to the dashboard. It holds a 52px feather-mist avatar (initials in the display face) and the name in Bricolage. When the user has a photo, the card's ground is a soft **photo glow**: radial glows in the photo's two or three dominant hues (never the photo itself), with lightness pinned per theme (light L 0.90–0.95, dark L 0.34–0.40 at 70% over `surface`) and chroma capped, so the text keeps at least 5:1. Sickly hues are nudged, a loud clashing second colour is dropped, and grey or confetti photos get the plain `surface` card (`frontend/src/shell/photoPalette.ts`). On the dashboard the card is the current page and becomes the same bookmark as a nav entry: `canvas` fill, flush right into the page with the same square top-right edge and concave corner below, and its left side keeps the 24px card radius so it still reads as its own block. The avatar gets a feather ring.
 
 ### Setup Wizard
 A new account is set up in a full-screen wizard before the app opens, on the sign-in screen's two columns: the ink brand panel (`tip-bg`, with faint rings centred on the stage disc) on the left, the step on `canvas` on the right. Its four steps are Account (choosing the password), CV, Details and Career, and each has its own still magpie scene on the `stage` disc: holding a key, carrying a CV, beside a name badge, on a stack of papers. The scenes crossfade from step to step, with the step's heading and one line beneath them. Above the step's card, a row of four 6px pill segments fills in sun up to the current step, so the first segment is already filled when the wizard opens, and the step just reached fills from the left. The steps are top-aligned so the bar stays put while the cards change height. Skipping is a quiet text link; the step's one action is the sun pill, bottom right. Values read from the CV carry a small feather-mist "from your CV" pill beside the label.
@@ -393,9 +393,9 @@ A new account is set up in a full-screen wizard before the app opens, on the sig
 One segmented band of headline numbers: tiles on `surface` with 46px display numerals and 13.5px labels, 3px canvas seams, 24px outer radius. The "Jobs to review" tile turns sun with sun-ink text when there are new jobs, and the magpie head (30px) watches from its top-right corner, peeking in with a spring and tilting on hover.
 
 ### The Magpie Signature
-On a sun background, the magpie head means "something is here for you" and appears in these places only: the home-screen icon (the head rising from the bottom of a full-bleed sun square), the sun nav counters for new jobs and an overdue Employment journal (a sun pill with the head peeking out at its right edge, looking at the count, hidden on the rail), and the sun stat tile. The full-bodied magpie is the worker-status character on the pale feather `stage` disc, which turns pale sun while it waits and rose when in error. It has one Spine animation per mood (idle, working, waiting, error), blinks on top of them, and, once a busy queue drains, throws itself a party where it stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it settles back into its idle pose (`celebrate`). On Saturdays and Sundays the dashboard's Work log starts collapsed to a `Weekend` row: the magpie on a beach day in a Hawaiian shirt, wobbling gently by a coconut drink (`weekend`), on an 84px stage disc; a click on the row opens the log as usual until the dashboard is next loaded. The full bird always stands on a stage disc, including the support dialog's 96px one, because the black bird disappears on Sunset's dark grounds.
+On a sun background, the magpie head means "something is here for you" and appears in these places only: the home-screen icon (the head rising from the bottom of a full-bleed sun square), the sun nav counters for new jobs and an overdue Employment journal (a sun pill with the head peeking out at its right edge, looking at the count, hidden on the rail), and the sun stat tile. The full-bodied magpie is the worker-status character on the pale feather `stage` disc, which turns pale sun while it waits and rose when in error. It has one Spine animation per mood (idle, working, waiting, error), blinks on top of them, and, once a busy queue drains, throws itself a party where it stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it settles back into its idle pose (`celebrate`). On Saturdays and Sundays the dashboard's Work log starts collapsed to a `Weekend` row: the magpie on a beach day in a Hawaiian shirt, wobbling gently by a coconut drink (`weekend`), on an 84px stage disc; a click on the row opens the log as usual until the dashboard is next loaded. When something fails to load, the stunned `error` bird on a rose `stage-danger` disc takes its place (`ErrorState`): one bird per area, however many loads failed, with a "Try again" button under the messages (the bird itself isn't clickable). The full bird always stands on a stage disc, including the support dialog's 96px one, because the black bird disappears on Sunset's dark grounds.
 
-**Empty states** (`mascot/EmptyState.tsx`) are the magpie's other home, always on the pale feather `stage` disc, never on sun. The magpie is always off on its `weekend` beach day there, in the Hawaiian shirt. The `page` variant puts the animated full-body `weekend` bird on an 84px disc beside the message, inside a `surface` block at the 24px radius; below 600px it stacks and centres. The `inline` variant puts a still `weekend` frame, cropped to the head and shirt, on a 28px disc before a 14px line, for empty widgets, charts, dialog sections and the end of the jobs feed. The `tip` variant is the same line with the tip mark (the head with a flat sun bulb above it), for empty lines whose copy explains something, such as when the section fills in. Use them only for genuinely empty collections, never for a missing field (such as "No parsed description") or as decoration.
+**Empty states** (`mascot/EmptyState.tsx`) are the magpie's other home, always on the pale feather `stage` disc, never on sun. The magpie is always off on its `weekend` beach day there, in the Hawaiian shirt. The `page` variant puts the animated full-body `weekend` bird on an 84px disc beside the message, inside a `surface` block at the 24px radius; below 600px it stacks and centres. The `inline` variant puts a still `weekend` frame, cropped to the head and shirt, on a 28px disc before a 14px line, for empty widgets, charts, dialog sections and the end of the jobs feed. The `tip` variant is the same line with the tip mark (the head on the disc, with a flat sun bulb centred over it that rises above the disc's top edge), for empty lines whose copy explains something, such as when the section fills in. Use them only for genuinely empty collections, never for a missing field (such as "No parsed description") or as decoration.
 
 ### Dialogs and Panels
 Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening with a 420ms scale-and-rise. Floating panels (worker dropdown): `surface`, 24px radius, `border-strong` hairline, 380px wide, opening from their anchor corner.
@@ -415,7 +415,7 @@ Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening wi
 
 ### Don't:
 - **Don't** add drop shadows or set the shadow tokens to anything but `none`.
-- **Don't** use glossy or decorative gradients; flat colour only. The mascot's sky stage is the one exception.
+- **Don't** use glossy or decorative gradients; flat colour only. There are exactly two exceptions: the mascot's sky stage and the profile card's photo glow. Don't add a third.
 - **Don't** colour the current page or active tab yellow, or a primary action blue.
 - **Don't** put white text on sun.
 - **Don't** put more than one sun pill in a page header or toolbar.

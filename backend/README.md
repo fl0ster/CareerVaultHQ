@@ -22,7 +22,9 @@ has its own tests: `cd packages/jobparse && pytest`.
 Jobs come from a separate service, the job repository (`job-repository/`, see its README),
 which the scraper (`scraper/`) fills. The app never scrapes; it pulls parsed postings from
 the repository's feed (`JOB_REPOSITORY_URL`, default the bundled `http://job-repository:8100`)
-every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source. To use a remote repository, set
+every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source and role category. Only the
+categories the user opted in to on the Jobs page are pulled (`/api/job-categories`); until
+they choose, or if they skip, nothing is ingested. To use a remote repository, set
 `JOB_REPOSITORY_URL` and `JOB_REPOSITORY_TOKEN` (step by step: "Switching to a remote job
 repository" in the root README; the old `SCRAPER_URL` / `SCRAPER_TOKEN` names still work).
 On the next sync the app notices the new origin and resets its cursors. Company ids need

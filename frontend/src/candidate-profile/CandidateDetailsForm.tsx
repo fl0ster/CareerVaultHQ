@@ -9,6 +9,7 @@ import {
   type LanguageEntry,
 } from './api.ts'
 import { candidateDetailsStore } from './store.ts'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 type Draft = CandidateDetailsInput
 
@@ -63,7 +64,7 @@ export default function CandidateDetailsForm() {
   const [saving, setSaving] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const photoInput = useRef<HTMLInputElement>(null)
-  // Bumped by Retry; the details are (re)loaded on every change.
+  // Bumped by Try again; the details are (re)loaded on every change.
   const [tick, setTick] = useState(0)
 
   const apply = (d: CandidateDetails | null) => {
@@ -134,10 +135,13 @@ export default function CandidateDetailsForm() {
 
   if (loadError) {
     return (
-      <p className="error">
-        {loadError}{' '}
-        <button type="button" className="secondary small" onClick={load}>Retry</button>
-      </p>
+      <ErrorState
+        errors={loadError}
+        onRetry={() => {
+          setLoadError(null)
+          load()
+        }}
+      />
     )
   }
   if (details === undefined) return <p>Loading…</p>

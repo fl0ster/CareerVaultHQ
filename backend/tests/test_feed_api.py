@@ -27,14 +27,20 @@ def test_failed_last_sync_and_recent_truncation_are_issues(client, scraper, db_s
     db_session.add_all(
         [
             models.FeedState(stream=models.FeedState.ORIGIN, value="x", last_sync_at=now, last_error="HTTP 401"),
-            models.FeedState(stream=models.FeedState.postings("skillshot"), cursor=3, truncated_at=now),
-            models.FeedState(stream=models.FeedState.postings("old"), cursor=3, truncated_at=now - timedelta(days=30)),
+            models.FeedState(stream=models.FeedState.postings("skillshot", "data"), cursor=3, truncated_at=now),
+            models.FeedState(
+                stream=models.FeedState.postings("skillshot", "engineering"), cursor=3, truncated_at=now - timedelta(hours=1)
+            ),
+            models.FeedState(
+                stream=models.FeedState.postings("old", "data"), cursor=3, truncated_at=now - timedelta(days=30)
+            ),
         ]
     )
     db_session.commit()
     body = client.get(BASE).json()
     assert body["ok"] is False and body["last_sync_error"] == "HTTP 401"
-    assert [t["source"] for t in body["truncated"]] == ["skillshot"]  # old notices expire
+    # Old notices expire; a source missed in several categories is reported once, at the latest.
+    assert [t["source"] for t in body["truncated"]] == ["skillshot"]
 
 
 def test_sync_enqueues_once(client, fake_queue):

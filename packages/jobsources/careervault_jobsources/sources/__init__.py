@@ -39,6 +39,13 @@ Optional:
   it the description is scanned
 - ``parse_work_mode(html) -> str | None`` - ``"remote"``, ``"hybrid"`` or ``"office"``; without
   it the description is scanned
+- ``parse_board_category(html) -> str`` - the board's **own** category label of the job, as
+  the page states it (e.g. ``"Grafika i animacja"``). Never one of our categories: the label
+  is always translated by ``careervault_jobparse.text.role_category.role_category_for``.
+  Without it the page's JSON-LD ``occupationalCategory`` is used, and the title decides
+  when there is no label
+- ``ROLE_CATEGORY_ALIASES: dict[str, str]`` - board label -> our role category, only for
+  labels whose wording misleads the keyword rules (e.g. ``{"Kreatywne": "creative"}``)
 
 Helpers for modules: ``careervault_jobsources.fetch`` (``HEADERS``, ``FETCH_TIMEOUT``) and
 ``careervault_jobsources.sources._helpers``. Each ``parse_<field>`` hook gets the same page,

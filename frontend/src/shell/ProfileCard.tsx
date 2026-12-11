@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
 import { UserRound } from 'lucide-react'
 import { candidateDetailsStore, isProfileComplete, loadCandidateDetails } from '../candidate-profile/store.ts'
 import { openUpdate, useUpdates } from '../updates/store.ts'
 import { DASHBOARD_PAGE, type PageId, pageHref } from './nav.ts'
+import { type Glow, photoGlow } from './photoPalette.ts'
 import { useStore } from './store.ts'
 
 type Props = {
@@ -30,6 +31,19 @@ export default function ProfileCard({ dashboardActive, collapsed, onNavigate }: 
     loadCandidateDetails().catch(() => {})
   }, [])
 
+  // The colours of the picture, keyed by it so a changed photo never shows the old glow.
+  const photo = details?.photo
+  const [glow, setGlow] = useState<{ photo: string; glow: Glow | null }>()
+  useEffect(() => {
+    if (!photo) return
+    let live = true
+    photoGlow(photo).then((g) => live && setGlow({ photo, glow: g }))
+    return () => {
+      live = false
+    }
+  }, [photo])
+  const colours = photo && glow?.photo === photo ? glow.glow : null
+
   const complete = isProfileComplete(details)
   const name = complete ? `${details!.first_name.trim()} ${details!.last_name.trim()}` : 'Set up your profile'
   const loading = details === undefined
@@ -39,8 +53,16 @@ export default function ProfileCard({ dashboardActive, collapsed, onNavigate }: 
       className={`profile-card${dashboardActive ? ' active' : ''}${loading ? ' loading' : ''}`}
       title={collapsed ? `${DASHBOARD_PAGE.label}: ${name}` : undefined}
     >
-      {details?.photo && (
-        <span className="profile-bg" aria-hidden="true" style={{ backgroundImage: `url("${details.photo}")` }} />
+      {colours && (
+        <span
+          className="profile-bg"
+          aria-hidden="true"
+          style={
+            { '--glow-1': colours[0], '--glow-2': colours[1], '--glow-3': colours[2] } as CSSProperties
+          }
+        >
+          <span className="profile-grain" />
+        </span>
       )}
       {/* Covers the whole card: the card is the way to the dashboard. */}
       <a

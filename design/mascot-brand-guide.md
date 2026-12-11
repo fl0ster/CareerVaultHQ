@@ -41,7 +41,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 |---|---|---|
 | Full bird (rig) | `frontend/src/mascot/rig/magpie.json`, `.atlas` and `.png` | Spine 4.2 cutout rig, animated |
 | Head mark | `frontend/src/mascot/rig/magpie-mark.png` | static PNG, round head plus beak |
-| Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark with a flat sun lightbulb above its crown |
+| Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark on a round stage, with a flat sun lightbulb centred over it that rises above the stage |
 | Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: head on a full-bleed sun square |
 | Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
 | Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
@@ -52,8 +52,9 @@ In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the 
 - `<Magpie mood="weekend" still />` draws one still frame of a mood and never ticks.
 - `<Magpie mood="hungry" />` gives the out-of-credits bird. Put it on a `--stage-danger` disc (section 4).
 - `<EmptyState>` gives the page empty state (the animated `weekend` bird on its disc); `variant="inline"` gives the one-line version (the still `weekend` bust) and `variant="tip"` the one-line version with the tip mark.
+- `<ErrorState errors={…} onRetry={…}>` gives the error state for anything that failed to load: the `error` bird on a `--stage-danger` disc. `variant="page"` (the default) for a page or detail with nothing to show, `variant="inline"` for one part of a page or a dialog, `variant="screen"` when the whole app can't load. Pass every load error of the area at once: they are listed together under one bird. With `onRetry`, a roomy "Try again" button sits under the messages, to the right of the bird.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
-- `<MagpieTip />` gives the tip mark, a square scene drawn to fill a 28px stage disc. In practice, use it through `<EmptyState variant="tip">`.
+- `<MagpieTip />` gives the tip mark: a 28px-wide scene whose bottom square fills a 28px stage disc and whose bulb rises 8px above it. In practice, use it through `<EmptyState variant="tip">`.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels
@@ -72,14 +73,16 @@ The head means **"something is here for you"**. It is static and never animated 
 | Favicon / touch icon | 16, 32, 64, 180 | blue square / full-bleed sun (baked in) |
 | Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
 | "Jobs to review" stat tile | 30px | sun tile, top-right corner |
-| Inline tip (empty state that explains) | 28px tip mark, filling the disc | 28px `stage` disc |
+| Inline tip (empty state that explains) | 28px tip mark on the disc, its bulb rising 8px above it | 28px `stage` disc |
 
 The plain one-line empty state isn't a mark any more: it shows the `weekend` bird, cropped (Level 2).
 
 - Put it only beside a count of **new** things, or (as the tip mark) in a one-line empty state that explains. It never decorates headings, buttons or menus.
 - **The tip mark** means **"good to know"**: a one-line empty state whose copy tells the user something, such as when it fills in or what to do next ("The flow appears once you have applied somewhere."). A plain "nothing here" line uses the inline weekend bust (Level 2).
   - A flat sun (`--sun`) bulb sits straight above the head's crown, with four short sun glow rays, a small white highlight and a magpie-black screw base. No outlines, gradients or "i", like the bird itself.
-  - The head sits low and its chin falls off the bottom of the disc, which makes room for the bulb. The scene leans 1.5px right of the disc's centre so the beak stays on the stage. This crop is drawn into the mark; don't crop or nudge it further with CSS.
+  - The head is 18px tall on the 28px disc, with its crown just above the middle, so the eye and beak read at a glance. The disc's round edge crops its chin. The head leans 2px right of the disc's centre so the whole beak stays on the stage.
+  - The bulb is the one part of any mark allowed past its stage: it sits centred on the disc, horizontally and on its top edge, so its top half and its glow rays rise about 8px above the circle, and its screw base rests just over the crown. The bulb doesn't follow the head's lean. Breaking the circle gives the bulb room and keeps the icon from feeling cramped. Leave those 8px clear above the disc: the `tip` line carries a larger top margin for it.
+  - This crop and overhang are drawn into the mark (the head is clipped to the disc inside the SVG, and the stage itself doesn't clip). Don't crop, clip or nudge it further with CSS.
   - It only ever appears on the 28px `stage` disc. Never on sun, which means "new".
 - The minimum height is 16px. Above 32px, use a Level 2 or 3 bird instead of scaling up the mark.
 
@@ -93,13 +96,16 @@ The bird is the app's **status character**. Its mood always means something.
 | Worker panel header | 72px | 84px |
 | Page empty state | 64px, the `weekend` scene | 84px |
 | Inline empty state (one line) | 48px **still** `weekend` frame, cropped to head and shirt | 28px |
+| Page error state | 64px, the `error` mood | 84px `stage-danger` |
+| Inline error state (one line) | 36px **still** `error` frame, cropped to head, beak and stars | 28px `stage-danger` |
 | Weekend work log (dashboard) | 84px, the `weekend` scene | 84px |
 
 - It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
 - Horizontally, the disc's centre is the centre of the head and body, not of all the bird's pixels. The long, thin tail would otherwise pull the bird left. The rig's `FRAME` in `build_rig.py` bakes this in, so never nudge the canvas with CSS.
 - The animated bird's minimum size is **40px**. Below that, use the mark.
-- **The inline weekend bust** is the one cropped bird: `<Magpie mood="weekend" still size={48} />` in the 28px disc, offset so the head, beak and the top of the shirt fill it and the sky shows above the crown. It's a still frame (the `still` prop: one frame, never ticking), so several can share a screen and they don't count toward the two animated birds. The crop lives in `.empty-state.inline` in `mascot.css`; don't crop the bird anywhere else.
+- **The inline weekend bust** is the one cropped bird: `<Magpie mood="weekend" still size={48} />` in the 28px disc, offset so the head, beak and the top of the shirt fill it and the sky shows above the crown. It's a still frame (the `still` prop: one frame, never ticking), so several can share a screen and they don't count toward the two animated birds. The crop lives in `.empty-state.inline` in `mascot.css`. The inline error bust is the only other crop: a still 36px `error` frame in the 28px rose disc, showing the head, open beak, crossed-out eye and stars (`.error-state.inline`). Don't crop the bird anywhere else.
 - Use the page empty state only for genuinely empty collections. Never use it for a missing field or as decoration.
+- **Errors get one bird.** When something fails to load, the stunned `error` bird stands in for it, on a rose `stage-danger` disc. However many loads failed in an area, they share one `<ErrorState>`, listed under one bird, and an empty state never shows beside it. A retry is a roomy "Try again" button under the messages, beside the bird. The bird itself is never a control: no click, no hover ring. Only failed loads get the bird; a failed save or click stays a plain line of `danger-fg` text by the control.
 - **Empty states take the day off.** Every empty state shows the `weekend` bird: nothing to do here, so the bird is at the beach. A page empty state shows the whole animated scene; a one-line empty state shows the still bust. The one exception is the tip mark (Level 1), for one-line empty states whose copy explains something.
 
 ### Level 3: Illustration (large, still or celebrating)
@@ -111,6 +117,7 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 | Support dialog | 80px | 96px |
 | README / docs | 96 to 200px | about 1.15× |
 | Setup wizard finish (celebrates once) | 160px | 184px |
+| Whole-app error (server unreachable, a crash) | 120px, the `error` mood | 140px `stage-danger` |
 
 - It is crisp up to **200px** CSS on 2× screens, because the atlas is drawn at half the source resolution. For bigger art, raise `OUT_SCALE` in `cut_parts.py` and rebuild.
 - It may celebrate **once** on a real win, such as the first accepted offer. Otherwise it idles.
@@ -120,7 +127,7 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 
 ![Allowed and forbidden backgrounds](mascot/sheets/backgrounds.png)
 
-The full bird stands on a **golden-hour sky**: a vertical gradient that's blue down to the bird's feet, with a warm horizon band under them. It's the only gradient in the design system. The worker's state changes the weather, not the bird:
+The full bird stands on a **golden-hour sky**: a vertical gradient that's blue down to the bird's feet, with a warm horizon band under them. It's one of only two gradients in the design system; the other is the profile card's photo glow (DESIGN.md, Profile Card). The worker's state changes the weather, not the bird:
 
 | Token | State | Sky, top to horizon |
 |---|---|---|
@@ -134,10 +141,10 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - **The stage is always light.** Black is half the bird, so every colour in a stage is a light tone the black head and blue wing stand out from. The white belly keeps its black and blue edges, so it still reads at 40px.
 - **The stage is the same in both themes.** Like the bird's art, it doesn't follow Sunrise or Sunset. On the ink-violet Sunset UI it reads as a lit window, which is what keeps the bird visible. Never add a dark-theme override.
 - **The horizon sits at the feet.** The warm band starts at 62% of the disc's height, just under the bird when it's pushed below centre (section 3). Don't change the stops for one component.
-- **The weather follows the worker's mood**, switched by the `mood-waiting`, `mood-error` and `mood-hungry` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`.
+- **The weather follows the worker's mood**, switched by the `mood-waiting`, `mood-error` and `mood-hungry` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`; error states always use `--stage-danger`.
 - **A `hungry` bird always stands on `--stage-danger`**, wherever it appears: running out of LLM credits is an error the user has to act on, so it gets the error's rose dusk.
 
-**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust.
+**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground.
 
 **Forbidden:**
 - Any dark stage: ink, black, near-black, or a dark tint of a status colour. The black bird disappears on it.
@@ -149,7 +156,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - The full bird on sun. Sun belongs to the head and means "new".
 - More than one magpie inside one component.
 
-**Clear space:** keep at least 1/8 of the bird's size free on every side of the stage disc. Nothing may overlap the bird except the worker job count badge on the pill.
+**Clear space:** keep at least 1/8 of the bird's size free on every side of the stage disc. Nothing may overlap the bird except the worker job count badge on the pill. The tip mark's bulb, which rises 8px over its disc's top edge, counts as part of the mark: keep the clear space around it too.
 
 The options weighed before the sky was chosen are kept in `mascot/explore/backgrounds/` (`round1.png`, `round2.png`).
 
@@ -162,7 +169,7 @@ The options weighed before the sky was chosen are kept in `mascot/explore/backgr
 | `idle` | queue empty | 4.0s loop | slow breath, a glance up, a tail flick | `stage` |
 | `working` | a job is running | 2.2s loop | pulls a worm out of a dirt mound: bends down and bites, yanks back so the worm stretches taut, gives a little, yanks again harder, then dips for a new grip | `stage` |
 | `waiting` | jobs are waiting, or the first status isn't in yet | 4.8s loop | time passes: a white sun crosses the sky behind the bird, then a white crescent moon. Each rises behind its back on a gentle arc, passes over its head and sets in front of its beak, fading in and out at the ends. The bird cocks its head up with a springy bob and follows each one with its eye, glancing back as the next rises. It flicks its tail and taps a foot impatiently once a crossing. The sky's colour never changes | `stage-warn` |
-| `error` | the worker can't be reached | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
+| `error` | the worker can't be reached; error states (something failed to load) | 3.2s loop | stunned: a white X for an eye and the beak hanging open, it sways on its feet twice a loop with the body and then the drooping head a beat behind, while three white stars circle its crown, bigger as they pass in front | `stage-danger` |
 | `celebrate` | queue drained / first accepted offer | 3.0s once | a party, in its usual spot and facing left. A burst of soft white sun rays fades in behind the bird, opening out as it comes, and turns slowly for the whole party. The rays fade toward their tips, so they never show the canvas's edge, and fade out again at the end. A sun party hat with a coral pom-pom drops out of the sky; the bird looks up, the hat lands on its crown with a squash and a wobble, and it blinks into happy eyes. A rolled-up coral party blowout pops into its beak. It puffs up and toots: the blowout unrolls with a flutter while sun, coral and blue confetti falls in front of it. The blowout rolls back up, gives one little toot more, then hat and blowout pop away, it blinks back and ends in its idle pose, so the mood it returns to picks up without a jump | as the mood |
 | `weekend` | dashboard work log, collapsed on Saturdays and Sundays; every empty state (page: animated, one line: a still bust) | 4.0s loop | a beach day. In its usual spot and facing left, the bird wears a coral Hawaiian shirt with white hibiscus, and a coconut drink with a striped straw and a sun umbrella stands in front of its beak. It just wobbles slowly on its feet, the body and head a beat behind. The props carry the meaning, so the motion stays calm | `stage` |
 | `hungry` | the worker pill, once this month's LLM allowance (Settings → Cost) is used up | 3.6s loop | out of food. In its usual spot and facing left, the bird tips forward and pecks the bare ground in front of its beak three times, quick and hopeful: the beak opens on the way down and snaps shut on nothing. It straightens up, looks up with its beak hanging wide open like a begging chick, and its tummy rumbles: the bird shivers and two black rumble marks pop out round the front of its belly, jitter and pop away. Then it sighs down at the ground and bends to peck again. The pecking and the rumbling tummy carry the meaning, with no props, so it reads at 40px | `stage-danger` |
@@ -190,7 +197,7 @@ Rules:
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in chin crop and the inline weekend bust are the exceptions). Never mirror it.
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in crop to its disc and the inline weekend bust are the exceptions). Never mirror it.
 - Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, the celebration's rays, party hat, blowout and confetti, the hungry bird's rumble marks, and the tip mark's bulb). The shirt is worn in `weekend` only, the party hat in `celebrate` only. Never give the hungry bird food, a dish or anything to peck at: it pecks the bare ground.
 - Zoom or scale the bird's canvas, with CSS or in the rig.
 - Use the head on anything that isn't new or empty, or the full bird on sun.

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from careervault_job_repository.feed import postings_page, prune
+from careervault_job_repository.feed import category_counts, postings_page, prune
 from careervault_job_repository.store import Posting, Source
 
 NOW = datetime(2026, 11, 30, tzinfo=UTC)
@@ -67,3 +67,21 @@ def test_ids_are_never_reused_after_pruning_the_newest(session, sources_dir):
     newest = _posting(session, 1, days_ago=40)
     prune(session, 30, now=NOW)
     assert _posting(session, 2).id > newest.id
+
+
+def test_category_filter_and_counts(session, sources_dir):
+    _setup(session, sources_dir)
+    qa = _posting(session, 1)
+    qa.role_category = "qa"
+    eng = _posting(session, 2, source="other")
+    eng.role_category = "engineering"
+    broken = _posting(session, 3, parse_error="boom")
+    broken.role_category = "qa"
+    session.commit()
+    assert [p.id for p in postings_page(session, after=0, limit=10, categories=["qa"]).items] == [qa.id]
+    both = postings_page(session, after=0, limit=10, categories=["qa", "engineering"])
+    assert [p.id for p in both.items] == [qa.id, eng.id]
+    assert postings_page(session, after=0, limit=10, categories=["qa"], sources=["other"]).items == []
+    idle = postings_page(session, after=qa.id, limit=10, categories=["qa"])
+    assert idle.items == [] and idle.next_cursor == qa.id  # a filtered cursor only moves with its own postings
+    assert category_counts(session) == {"qa": 1, "engineering": 1}

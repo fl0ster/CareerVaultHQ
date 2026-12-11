@@ -13,8 +13,8 @@ from typing import Literal
 from sqlalchemy import ColumnElement, and_, case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Application, ApplicationEvent, ApplicationStatus, Company, JobParseResult
-from app.schemas.dashboard import DashboardStats, Flow, FlowKind, FlowLink, FlowNode, UpcomingRound, WeekCount
+from app.models import Application, ApplicationEvent, ApplicationStatus, Company, JobEvaluation, JobParseResult
+from app.schemas.dashboard import DashboardStats, DayCount, Flow, FlowKind, FlowLink, FlowNode, UpcomingRound
 from app.services.applications import (
     ACCEPTED_STATUS,
     APPLIED_STATUS,
@@ -27,9 +27,10 @@ from app.services.applications import (
     application_count,
     current_stage_counts,
 )
+from app.services.relevance import relevant_condition
 
-WEEKS = 8
-"""Weeks shown by the weekly activity widget, the current one included."""
+DAYS = 14
+"""Days shown by the daily jobs widget, today included."""
 UPCOMING_LIMIT = 5
 
 # An application "reached" a stage when it went through that state or one only reachable
@@ -121,26 +122,35 @@ def interview_outcomes(session: Session) -> dict[tuple[int, RoundOutcome], int]:
     return {(int(r), o): n for r, o, n in rows}
 
 
-def weekly_applied(session: Session, now: datetime, weeks: int = WEEKS) -> list[WeekCount]:
-    """Applications per week of first reaching ``APPLIED``, the last ``weeks`` weeks (UTC,
-    Monday-based), oldest first. One aggregate row, one column per week."""
-    this_week = now.astimezone(UTC).date() - timedelta(days=now.astimezone(UTC).weekday())
-    starts = [this_week - timedelta(weeks=i) for i in range(weeks - 1, -1, -1)]
-    bounds = [datetime.combine(day, time(), tzinfo=UTC) for day in [*starts, starts[-1] + timedelta(weeks=1)]]
+def daily_jobs(
+    session: Session, now: datetime, *, threshold: float, location_threshold: float, days: int = DAYS
+) -> list[DayCount]:
+    """Jobs per UTC day of their first evaluation, the last ``days`` days, oldest first, with
+    how many of them are relevant by their newest evaluation. One aggregate row, two columns
+    per day."""
+    today = now.astimezone(UTC).date()
+    starts = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
+    bounds = [datetime.combine(day, time(), tzinfo=UTC) for day in [*starts, starts[-1] + timedelta(days=1)]]
 
-    first_applied = (
-        select(func.min(ApplicationEvent.occurred_at).label("at"))
-        .select_from(ApplicationEvent)
-        .join(ApplicationStatus, ApplicationStatus.id == ApplicationEvent.status_id)
-        .where(ApplicationEvent.planned.is_(False), ApplicationStatus.key == APPLIED_STATUS)
-        .group_by(ApplicationEvent.application_id)
+    per_job = (
+        select(func.min(JobEvaluation.created_at).label("first_at"), func.max(JobEvaluation.id).label("newest_id"))
+        .group_by(JobEvaluation.job_parse_result_id)
         .subquery()
     )
-    at = first_applied.c.at
-    counts = session.execute(
-        select(*(_count_where(at >= start, at < end) for start, end in zip(bounds, bounds[1:], strict=False)))
-    ).one()
-    return [WeekCount(week_start=day, count=count) for day, count in zip(starts, counts, strict=True)]
+    newest = aliased(JobEvaluation)
+    relevant = case((relevant_condition(newest, threshold, location_threshold), 1), else_=0).label("relevant")
+    jobs = (
+        select(per_job.c.first_at.label("at"), relevant)
+        .join(newest, newest.id == per_job.c.newest_id)
+        .where(per_job.c.first_at >= bounds[0])
+        .subquery()
+    )
+    at = jobs.c.at
+    columns = []
+    for start, end in zip(bounds, bounds[1:], strict=False):
+        columns += [_count_where(at >= start, at < end), _count_where(at >= start, at < end, jobs.c.relevant == 1)]
+    counts = session.execute(select(*columns)).one()
+    return [DayCount(day=day, evaluated=counts[2 * i], relevant=counts[2 * i + 1]) for i, day in enumerate(starts)]
 
 
 def upcoming_rounds(session: Session, now: datetime, limit: int = UPCOMING_LIMIT) -> list[UpcomingRound]:
@@ -270,7 +280,9 @@ def build_flow(o: Outcomes, rounds: dict[tuple[int, RoundOutcome], int]) -> Flow
     return Flow(nodes=sorted(nodes.values(), key=lambda n: (n.column, order[n.kind])), links=links)
 
 
-def dashboard_stats(session: Session, *, jobs_inbox: int, now: datetime) -> DashboardStats:
+def dashboard_stats(
+    session: Session, *, jobs_inbox: int, now: datetime, threshold: float, location_threshold: float
+) -> DashboardStats:
     outcomes = application_outcomes(session)
     stages = current_stage_counts(session)
     return DashboardStats(
@@ -281,6 +293,6 @@ def dashboard_stats(session: Session, *, jobs_inbox: int, now: datetime) -> Dash
         offers=stages.get(OFFER_STATUS, 0),
         responded=outcomes.responded,
         applied=outcomes.applied,
-        weekly_applied=weekly_applied(session, now),
+        daily_jobs=daily_jobs(session, now, threshold=threshold, location_threshold=location_threshold),
         upcoming=upcoming_rounds(session, now),
     )

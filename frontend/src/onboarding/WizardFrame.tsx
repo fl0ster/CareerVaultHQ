@@ -24,7 +24,7 @@ export default function WizardFrame({
 }) {
   const [theme, setTheme] = useTheme()
   return (
-    <main className="auth wizard">
+    <main className={step === 'sign-in' ? 'auth wizard wizard-sign-in' : 'auth wizard'}>
       <aside className="auth-brand">
         <ParallaxScene step={step === 'sign-in' ? SIGN_IN_SCENE : stepIndex(step)} />
         <p className="wizard-brand">

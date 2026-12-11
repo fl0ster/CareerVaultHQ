@@ -36,10 +36,14 @@ class Flow(BaseModel):
     links: list[FlowLink]
 
 
-class WeekCount(BaseModel):
-    week_start: date
-    """Monday of the week (UTC)."""
-    count: int
+class DayCount(BaseModel):
+    day: date
+    """UTC day."""
+    evaluated: int
+    """Jobs first evaluated that day (re-scoring against a newer profile does not count again)."""
+    relevant: int
+    """Of those, the ones whose newest evaluation makes them relevant (score, work mode and
+    location), whatever was decided about them since."""
 
 
 class UpcomingRound(BaseModel):
@@ -65,7 +69,7 @@ class DashboardStats(BaseModel):
     responded: int
     """Applied applications that heard back (interview, rejection or offer)."""
     applied: int
-    weekly_applied: list[WeekCount]
-    """Applications sent (``APPLIED`` first reached) per week, oldest first."""
+    daily_jobs: list[DayCount]
+    """New jobs evaluated per day, and how many were relevant, oldest first."""
     upcoming: list[UpcomingRound]
     """Scheduled interview rounds from now on, soonest first."""

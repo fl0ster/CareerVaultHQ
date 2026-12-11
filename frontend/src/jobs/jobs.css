@@ -955,7 +955,8 @@ button.detail-back {
   }
 }
 
-/* Floating "add job" button that morphs into a Gmail-style compose window */
+/* Floating "add job" button that morphs into a Gmail-style compose window: a circle (also
+   My Career's add-position button), or with `.split` the Jobs pill [+ Add job | feeds]. */
 .add-job {
   position: fixed;
   right: 24px;
@@ -967,12 +968,19 @@ button.detail-back {
   background: var(--sun);
   border: 1px solid transparent;
   box-sizing: border-box;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box can still be scrolled (focus moving in shifts the pill). */
+  overflow: clip;
   transition:
     width 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     height 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     border-radius 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     background-color 0.2s ease;
+}
+
+.add-job.split {
+  width: 176px;
+  height: 52px;
+  border-radius: 26px;
 }
 
 .add-job.open {
@@ -983,6 +991,7 @@ button.detail-back {
   border-color: var(--border-strong);
 }
 
+/* The circle: one button over the whole shape. */
 .add-job-fab {
   position: absolute;
   inset: 0;
@@ -1015,6 +1024,79 @@ button.detail-back {
   border-radius: 50%;
   background: var(--warn-solid);
   border: 2px solid var(--accent);
+}
+
+/* The split pill: two buttons side by side. */
+.add-job-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  border-radius: inherit;
+  transition: opacity 0.15s ease;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--on-sun);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--sun-hover);
+    }
+
+    &:focus-visible {
+      outline-offset: -4px;
+    }
+  }
+
+  .add-job-fab {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 6px 0 14px;
+    border-radius: 26px 0 0 26px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .add-job-dot {
+    right: auto;
+    left: 28px;
+  }
+}
+
+.add-job.open .add-job-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.add-job-sep {
+  flex: none;
+  width: 1px;
+  margin: 12px 0;
+  background: var(--on-sun);
+  opacity: 0.25;
+}
+
+.add-job-pill .add-job-cats {
+  flex: none;
+  gap: 5px;
+  padding: 0 16px 0 12px;
+  border-radius: 0 26px 26px 0;
+}
+
+.add-job-cats-count {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .add-job-panel {
@@ -1120,6 +1202,7 @@ button.detail-back {
 
 @media (prefers-reduced-motion: reduce) {
   .add-job,
+  .add-job-pill,
   .add-job-panel,
   .job-item.processing .job-row-wrap {
     transition: none;
@@ -1448,4 +1531,176 @@ button.detail-back {
   .swipe-card.top {
     padding-top: 64px;
   }
+}
+
+/* Job categories: the first-run picker on the Jobs page and the dialog behind the add-job pill. */
+.cat-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 32px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-h);
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+
+  > svg {
+    flex: none;
+    color: var(--accent);
+  }
+
+  &:not(:has(.cat-pill-score)) {
+    padding-right: 12px;
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--on-accent-fill);
+    background: var(--accent-fill);
+    border: 1px solid var(--accent-fill);
+
+    > svg {
+      color: inherit;
+    }
+  }
+}
+
+.cat-pill-score {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: var(--accent-bg);
+
+  [aria-pressed='true'] > & {
+    color: var(--on-accent-fill);
+    background: color-mix(in srgb, var(--on-accent-fill) 18%, transparent);
+  }
+}
+
+/* The first-run picker: a tag cloud, each tag sized by its fit (--fit, 0-1). */
+.cat-cloud {
+  justify-content: center;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0;
+
+  .cat-pill {
+    gap: 0.3em;
+    padding: 0.3em 0.7em;
+    font-size: calc(13px + var(--fit, 0.5) * 14px);
+    font-weight: calc(500 + var(--fit, 0.5) * 250);
+    line-height: 1.2;
+    color: color-mix(in srgb, var(--text-h) calc(55% + var(--fit, 0.5) * 45%), var(--text));
+    border: 1px solid transparent;
+    background: var(--accent-bg);
+    border-radius: 999px;
+
+    &:hover {
+      border-color: var(--accent);
+    }
+
+    /* Same size and shape whether pressed or chosen: only the colours change. */
+    &:active {
+      transform: none;
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--on-accent-fill);
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+    }
+  }
+}
+
+.cat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-warning {
+  align-self: center;
+  font-size: 13px;
+  color: var(--warn-fg);
+}
+
+/* The dialog: a one-line subtitle, the pills (grouped when scored) and the buttons. */
+.cat-dialog .company-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.cat-dialog .cat-pills {
+  gap: 10px;
+}
+
+.cat-dialog .cat-pill {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+
+.cat-subtitle {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cat-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cat-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cat-dialog .cat-group h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.cat-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  color: var(--text);
+}
+
+.cat-empty-action {
+  margin-top: 4px;
 }

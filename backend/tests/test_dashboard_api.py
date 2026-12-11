@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime, timedelta
 
+from app.models import JobEvaluation
 from tests.test_applications_api import BASE, seed_cv_inputs, seed_evaluation
 from tests.test_jobs_api import seed_evaluated
 
@@ -24,8 +25,8 @@ def test_empty_database(client):
     stats = client.get(URL).json()
     assert stats["flow"] == {"nodes": [], "links": []}
     assert (stats["jobs_inbox"], stats["active"], stats["applied"], stats["responded"]) == (0, 0, 0, 0)
-    assert len(stats["weekly_applied"]) == 8
-    assert all(w["count"] == 0 for w in stats["weekly_applied"])
+    assert len(stats["daily_jobs"]) == 14
+    assert all(d["evaluated"] == d["relevant"] == 0 for d in stats["daily_jobs"])
     assert stats["upcoming"] == []
 
 
@@ -69,7 +70,6 @@ def test_funnel_counts_stages_reached(client, db_session):
     # Shortlisted, applied and interviewing are still open.
     assert (stats["active"], stats["interviews"], stats["offers"]) == (3, 1, 0)
     assert (stats["applied"], stats["responded"]) == (4, 3)
-    assert stats["weekly_applied"][-1]["count"] == 4
 
 
 def test_upcoming_lists_scheduled_rounds(client, db_session):
@@ -183,20 +183,24 @@ def test_round_labels_are_ordinals():
     ]
 
 
-def test_weekly_applied_buckets_by_first_applied_date(client, db_session):
-    seed_cv_inputs(client, db_session)
+def test_daily_jobs_bucket_by_first_evaluation_and_score_by_newest(client, db_session):
+    seed_evaluated(db_session, 5)  # jobs 0-3 scored 0.5 (old profile), then 0, 0.2, 0.4, 0.6
     now = datetime.now(UTC)
-    for i, days_ago in enumerate((0, 7, 7, 14, 70)):  # the last one is outside the 8 weeks
-        app = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session, i).id}).json()
-        app_id = app["id"]
-        # Applying cannot be dated before shortlisting, so shortlist well before.
-        shortlisted = {"occurred_at": (now - timedelta(days=100)).isoformat()}
-        assert client.patch(f"{BASE}/{app_id}/events/{app['events'][0]['id']}", json=shortlisted).status_code == 200
-        when = (now - timedelta(days=days_ago)).isoformat()
-        assert client.post(f"{BASE}/{app_id}/events", json={"status": "APPLIED", "occurred_at": when}).status_code == 201
+    evals = db_session.query(JobEvaluation).order_by(JobEvaluation.job_parse_result_id, JobEvaluation.id).all()
+    by_job: dict[int, list[JobEvaluation]] = {}
+    for e in evals:
+        by_job.setdefault(e.job_parse_result_id, []).append(e)
+    job0, job1, job2, _job3 = by_job.values()
+    for e in job0:  # outside the 14 days
+        e.created_at = now - timedelta(days=20)
+    for e in job1:
+        e.created_at = now - timedelta(days=1)
+    job2[0].created_at = now - timedelta(days=1)  # first scored yesterday, re-scored today
+    job2[1].match_probability = 0.9
+    db_session.commit()
 
-    weeks = client.get(URL).json()["weekly_applied"]
-    assert [w["count"] for w in weeks] == [0, 0, 0, 0, 0, 1, 2, 1]
-    starts = [date.fromisoformat(w["week_start"]) for w in weeks]
-    assert all(s.weekday() == 0 for s in starts)
-    assert starts[-1] == now.date() - timedelta(days=now.weekday())
+    days = client.get(URL).json()["daily_jobs"]
+    assert len(days) == 14
+    assert date.fromisoformat(days[-1]["day"]) == now.date()
+    assert [(d["evaluated"], d["relevant"]) for d in days[-2:]] == [(2, 1), (1, 1)]
+    assert sum(d["evaluated"] for d in days) == 3

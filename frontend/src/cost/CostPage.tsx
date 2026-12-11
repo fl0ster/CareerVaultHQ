@@ -4,6 +4,7 @@ import { getCostReport, type CostQuery, type CostReport, type Granularity } from
 import AllowanceCard from './AllowanceCard.tsx'
 import { BreakdownChart, TimeChart } from './charts.tsx'
 import { formatBucket, formatCompact, formatCount, formatUsd } from './format.ts'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 const RANGES = [
   { id: '24h', label: '24 hours', hours: 24, granularity: 'hour' },
@@ -75,7 +76,7 @@ export default function CostPage() {
         setError(null)
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(`Could not load cost report: ${String(e)}`)
+        if (!controller.signal.aborted) setError(`Could not load the cost report: ${String(e instanceof Error ? e.message : e)}`)
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadedFor(request.n)
@@ -141,7 +142,11 @@ export default function CostPage() {
         {loading && <span className="spinner" aria-label="Loading" />}
       </div>
 
-      {error && <p className="error">{error}</p>}
+      <ErrorState
+        errors={error}
+        variant={report ? 'inline' : 'page'}
+        onRetry={() => setRequest((prev) => ({ ...prev, n: prev.n + 1 }))}
+      />
 
       {report && (
         <div className={loading ? 'cost-report loading' : 'cost-report'}>

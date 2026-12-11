@@ -16,6 +16,7 @@ import { jobsApi } from './api.ts'
 import { COUNTRIES, findCountry, flagOf } from './countries.ts'
 import { MODE_ICONS } from './workModeIcons.ts'
 import { useLlm } from '../llm/store.ts'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 /** Delay before a slider change is saved, so dragging it sends one request. */
 const SAVE_DELAY_MS = 400
@@ -87,6 +88,9 @@ export default function MatchingSettings({
   const shown = draft ?? saved
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  // Bumped by Try again; the details are (re)loaded on every change.
+  const [attempt, setAttempt] = useState(0)
   const [rescoreJob, setRescoreJob] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   // Settings the newest jobs were last scored with; the first settings seen count as scored.
@@ -97,13 +101,14 @@ export default function MatchingSettings({
   useEffect(() => {
     loadCandidateDetails().then(
       (d) => {
+        setLoadError(null)
         if (readScored() !== null) return
         writeScored(settingsKey(current(d)))
         setScoredWith(settingsKey(current(d)))
       },
-      (e) => setError(`Could not load the matching settings: ${describeError(e)}`),
+      (e) => setLoadError(`Could not load the matching settings: ${describeError(e)}`),
     )
-  }, [])
+  }, [attempt])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -323,6 +328,7 @@ export default function MatchingSettings({
               </button>
             )}
 
+            <ErrorState variant="inline" errors={loadError} onRetry={() => setAttempt((a) => a + 1)} />
             {error && <p className="error">{error}</p>}
           </div>
         </dialog>

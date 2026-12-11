@@ -11,6 +11,7 @@ import ApplicationsToolbar from './ApplicationsToolbar.tsx'
 import Confetti from './Confetti.tsx'
 import type { ApplicationList } from './useApplicationList.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 type Props = {
   list: ApplicationList
@@ -44,9 +45,14 @@ export default function ApplicationsLayout({ list, onOpen, onBack, filters, empt
           {filters}
         </ApplicationsToolbar>
 
+        <ErrorState
+          errors={list.loadErrors}
+          onRetry={list.retry}
+          variant={applications?.length ? 'inline' : 'page'}
+        />
         {list.error && <p className="error">{list.error}</p>}
 
-        {applications !== null && applications.length === 0 && (
+        {applications !== null && applications.length === 0 && list.loadErrors.length === 0 && (
           <EmptyState variant={list.search ? 'inline' : 'page'}>
             {list.search ? 'No applications match your search.' : emptyText}
           </EmptyState>

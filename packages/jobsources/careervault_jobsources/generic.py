@@ -12,6 +12,7 @@ import re
 from functools import lru_cache
 
 from bs4 import BeautifulSoup
+from careervault_jobparse.text.role_category import board_category_from_jobposting
 from careervault_jobparse.text.salary import salary_from_jobposting, salary_from_text
 from careervault_jobparse.text.work_mode import work_mode_from_jobposting, work_mode_from_text
 
@@ -95,3 +96,9 @@ def parse_work_mode(html: str) -> str | None:
     """``"remote"`` when the embedded ``JobPosting`` is ``TELECOMMUTE``, else the work mode
     stated in the page's description text (see ``careervault_jobparse.text.work_mode``)."""
     return work_mode_from_jobposting(jsonld_jobposting(html)) or work_mode_from_text(parse_description(html))
+
+
+def parse_board_category(html: str) -> str:
+    """The board's own category from the embedded ``JobPosting`` (``occupationalCategory``,
+    else ``industry``); ``""`` when there is none. Translated by ``role_category_for``."""
+    return board_category_from_jobposting(jsonld_jobposting(html))
