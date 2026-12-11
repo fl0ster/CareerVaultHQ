@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { Eye, EyeOff } from 'lucide-react'
 import OnboardingWizard from '../onboarding/OnboardingWizard.tsx'
 import WizardFrame from '../onboarding/WizardFrame.tsx'
+import ErrorState from '../mascot/ErrorState.tsx'
 import { type AuthState, authApi } from './api.ts'
 import '../updates/updates.css'
 import './auth.css'
@@ -14,17 +15,28 @@ import './auth.css'
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null)
   const [failed, setFailed] = useState(false)
+  // Bumped by Try again; the state is (re)loaded on every change.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    authApi.state().then(setState, () => setFailed(true))
-  }, [])
+    authApi.state().then(
+      (s) => {
+        setFailed(false)
+        setState(s)
+      },
+      () => setFailed(true),
+    )
+  }, [attempt])
 
   if (failed) {
     return (
-      <main className="auth auth-solo">
-        <p className="error" role="alert">
-          Could not reach the server. Reload the page to try again.
-        </p>
+      <main>
+        <ErrorState
+          variant="screen"
+          title="Pica can't reach the server"
+          errors="Check that the server is running and your connection is up, then try again."
+          onRetry={() => setAttempt((a) => a + 1)}
+        />
       </main>
     )
   }

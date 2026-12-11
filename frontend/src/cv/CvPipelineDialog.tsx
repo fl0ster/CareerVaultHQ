@@ -27,6 +27,7 @@ import {
   withPlacements,
   wordCount,
 } from './pipeline.ts'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 const OUTCOMES: Outcome[] = ['listed', 'condensed', 'dropped']
 
@@ -1066,7 +1067,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
       )}
 
       {cv.error && <pre className="error cv-inline-error">{cv.error}</pre>}
-      {error && <p className="error">Could not load the pipeline report: {error}</p>}
+      <ErrorState variant="inline" errors={error && `Could not load the pipeline report: ${error}`} />
       {!pipeline && !error && <span className="spinner" aria-hidden="true" />}
       {empty && !cv.error && <p className="muted">No pipeline report yet: the generation has not finished.</p>}
 

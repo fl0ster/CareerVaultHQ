@@ -12,13 +12,6 @@
   background: var(--canvas);
 }
 
-/* The server-down message, alone in the middle */
-.auth-solo {
-  grid-template-rows: none;
-  place-items: center;
-  padding: 24px;
-}
-
 /* ---------------- Brand panel ---------------- */
 
 .auth-brand {

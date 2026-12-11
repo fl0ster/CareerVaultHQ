@@ -8,6 +8,7 @@ import { getCompany, updateCompanyNotes, type CompanyDetail } from './api.ts'
 import { setCompanyFilteredOut, useCompanyFilteredOut } from './tags.ts'
 import { describeError } from '../cv/api.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 const JOBS_LIMIT = 10
 
@@ -41,7 +42,7 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
     getCompany(companyId, JOBS_LIMIT, controller.signal)
       .then(setDetail)
       .catch((e) => {
-        if (!controller.signal.aborted) setError(String(e))
+        if (!controller.signal.aborted) setError(`Could not load the company: ${String(e instanceof Error ? e.message : e)}`)
       })
     return () => controller.abort()
   }, [companyId])
@@ -76,7 +77,7 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
       </header>
 
       <div className="company-dialog-body">
-        {error && <p className="error">{error}</p>}
+        <ErrorState variant="inline" errors={error} />
         {!detail && !error && <span className="spinner" aria-hidden="true" />}
 
         {detail && (

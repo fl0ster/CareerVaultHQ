@@ -373,3 +373,222 @@
     text-align: center;
   }
 }
+
+/*
+ * Error states: something failed to load. The stunned `error` bird on its rose `stage-danger` sky,
+ * one per area however many loads failed. With a retry, the stage and a "Try again" label are one button.
+ */
+.error-state {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+
+  .error-stage {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: var(--stage-danger);
+    overflow: hidden;
+    transition:
+      box-shadow var(--t-fast) ease,
+      transform var(--t-fast) var(--ease-out);
+
+    .magpie {
+      margin-top: 10px;
+    }
+  }
+}
+
+.error-body {
+  min-width: 0;
+  max-width: 62ch;
+
+  p,
+  ul {
+    margin: 0;
+  }
+  ul {
+    margin-top: 6px;
+    padding-left: 18px;
+  }
+  li + li {
+    margin-top: 4px;
+  }
+  li::marker {
+    color: var(--danger-fg);
+  }
+}
+
+/* What failed, in the error colour; the reason after it, quieter. */
+.error-what {
+  color: var(--danger-fg);
+  font-weight: 650;
+}
+.error-why {
+  color: var(--text);
+}
+
+.error-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: var(--text-h);
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* The bird is the button: its disc on top, the label under it. */
+.error-retry {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--r-md);
+
+  .error-retry-label {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-size: 13px;
+    border: 1px solid transparent;
+    transition: border-color var(--t-fast) ease;
+  }
+
+  &:hover:not(:disabled) {
+    .error-stage {
+      box-shadow: 0 0 0 3px var(--danger-solid);
+    }
+    .error-retry-label {
+      border-color: var(--accent-border);
+    }
+  }
+  &:focus-visible {
+    outline: none;
+
+    .error-stage {
+      box-shadow: var(--focus-ring);
+    }
+  }
+  &:active:not(:disabled) .error-stage {
+    transform: scale(0.96);
+  }
+}
+
+/* The whole app failed: a big bird in the middle of the screen. */
+.error-state.screen {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  background: none;
+  text-align: center;
+
+  .error-stage {
+    width: 140px;
+    height: 140px;
+
+    .magpie {
+      margin-top: 18px;
+    }
+  }
+  .error-title {
+    margin-bottom: 8px;
+    font-size: 28px;
+  }
+  .error-body {
+    font-size: 15px;
+
+    ul {
+      display: inline-block;
+      text-align: left;
+    }
+  }
+  /* Under a title the message explains; the title already carries the alarm. */
+  .error-title + p .error-what {
+    color: var(--text);
+    font-weight: 400;
+  }
+  .error-actions {
+    justify-content: center;
+  }
+}
+
+/* One part failed: a still bird, cropped to its head, in front of the line. */
+.error-state.inline {
+  gap: 10px;
+  margin: 8px 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+
+  /* A still 36px bird, a little larger than the stage: its head, open beak, crossed-out eye and stars show. */
+  .error-stage {
+    width: 28px;
+    height: 28px;
+    place-items: start;
+
+    .magpie {
+      margin: -1px 0 0 -4px;
+    }
+  }
+  .error-actions {
+    margin-top: 6px;
+  }
+
+  /* A pill: the disc at its left end, the label after it. */
+  .error-retry {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 12px 2px 2px;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    border: 1px solid transparent;
+
+    .error-retry-label {
+      padding: 0;
+      background: none;
+      border: none;
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--accent-border);
+
+      .error-stage {
+        box-shadow: none;
+      }
+    }
+    &:focus-visible {
+      box-shadow: var(--focus-ring);
+
+      .error-stage {
+        box-shadow: none;
+      }
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  .error-state.page {
+    flex-direction: column;
+    text-align: center;
+  }
+}

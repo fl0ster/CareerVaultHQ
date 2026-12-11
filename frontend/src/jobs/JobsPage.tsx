@@ -32,6 +32,7 @@ import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import { useStuck } from '../shell/useStuck.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
+import ErrorState from '../mascot/ErrorState.tsx'
 import { FeedNotice } from './FeedBar.tsx'
 import { useFeed } from './feed.ts'
 import { useStoredState } from '../shell/useStoredState.ts'
@@ -218,7 +219,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const [profileId, setProfileId] = useState<number | null | undefined>(undefined)
   const [hasMore, setHasMore] = useState(true)
   const [loading, setLoading] = useState(false)
+  /** Loading the jobs (or the search results) failed. */
   const [error, setError] = useState<string | null>(null)
+  const [undoError, setUndoError] = useState<string | null>(null)
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [busy, setBusy] = useState<Set<number>>(new Set())
   const [rowErrors, setRowErrors] = useState<Map<number, string>>(new Map())
@@ -579,7 +582,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     const last = history[history.length - 1]
     if (!last || undoing) return
     setUndoing(true)
-    setError(null)
+    setUndoError(null)
     mutationRef.current += 1
     try {
       if (last.applicationId != null) {
@@ -601,7 +604,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       notifyJobsChanged()
       // applicationsApi.remove already announced the deleted application.
     } catch (e) {
-      setError(`Could not undo: ${describeError(e)}`)
+      setUndoError(`Could not undo: ${describeError(e)}`)
     } finally {
       setUndoing(false)
     }
@@ -680,12 +683,17 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const categories = useStore(jobCategoriesStore)
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
+  const loadCategories = useCallback(
+    () =>
+      loadJobCategories().then(
+        () => setCategoriesError(null),
+        (e) => setCategoriesError(`Could not load the job categories: ${describeError(e)}`),
+      ),
+    [],
+  )
   useEffect(() => {
-    loadJobCategories().then(
-      () => setCategoriesError(null),
-      (e) => setCategoriesError(`Could not load the job categories: ${describeError(e)}`),
-    )
-  }, [])
+    void loadCategories()
+  }, [loadCategories])
   const needsCategories = categories?.selected === null
   const skippedCategories = categories?.selected?.length === 0
   // From the work history itself: the candidate profile is only built once jobs are scored, so a
@@ -738,16 +746,17 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
           />
         ) : (
           <div className="detail-view detail-status">
-            <p className="error">Could not load the job: not found</p>
-            <button type="button" className="secondary small" onClick={onBack}>
-              Back to jobs
-            </button>
+            <ErrorState errors="Could not load the job: not found">
+              <button type="button" className="secondary small" onClick={onBack}>
+                Back to jobs
+              </button>
+            </ErrorState>
           </div>
         ))}
 
       {/* The list stays mounted under an open job so loaded pages and polling survive. */}
       <div hidden={detailOpen}>
-        <p>{profileId === undefined ? 'Loading…' : null}</p>
+        <p>{profileId === undefined && !error ? 'Loading…' : null}</p>
 
         <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'}>
         <div className="jobs-controls">
@@ -766,26 +775,22 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
         <FeedNotice problems={feedState.problems} feed={feedState.feed} />
 
-        {error && (
-          <p className="error">
-            {error}{' '}
-            <button
-              type="button"
-              className="secondary small"
-              onClick={() => (searching ? loadResults(true) : poll())}
-            >
-              Retry
-            </button>
-          </p>
-        )}
-
-        {categoriesError && <p className="error">{categoriesError}</p>}
+        {/* The jobs and the categories load apart; whatever failed shares one error state. */}
+        <ErrorState
+          errors={[error, categoriesError]}
+          variant={ordered.length > 0 ? 'inline' : 'page'}
+          onRetry={() => {
+            if (error) void (searching ? loadResults(true) : poll())
+            if (categoriesError) void loadCategories()
+          }}
+        />
+        {undoError && <p className="error">{undoError}</p>}
 
         {!searching && categories && needsCategories && <CategorySetup data={categories} />}
 
         {searching && results !== null && results.length === 0 ? (
           <EmptyState variant="inline">No jobs match your search.</EmptyState>
-        ) : !searching && empty && needsCategories ? null : !searching && empty ? (
+        ) : !searching && empty && (needsCategories || error || categoriesError) ? null : !searching && empty ? (
           <EmptyState>
             {noWorkHistory ? (
               'Add your work history first; a candidate profile is built from it and scraped jobs are scored against it.'

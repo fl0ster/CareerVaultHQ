@@ -1,5 +1,5 @@
 import { BellRing } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import '../interviews/interviews.css'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
@@ -22,6 +22,7 @@ import JournalComposer from './JournalComposer.tsx'
 import JournalView from './JournalView.tsx'
 import '../dashboard/dashboard.css'
 import EmptyState from '../mascot/EmptyState.tsx'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 
 type Props = {
@@ -43,16 +44,22 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
   const open = openId != null ? entries?.find((e) => e.id === openId && e.kind === 'job') : undefined
   useDetailScroll(openId != null)
 
+  const load = useCallback(
+    () =>
+      workHistoryApi.list().then(
+        (items) => {
+          setEntries(items)
+          setError(null)
+        },
+        (e: Error) => setError(e.message),
+      ),
+    [],
+  )
   useEffect(() => {
-    const load = () =>
-      workHistoryApi
-        .list()
-        .then(setEntries)
-        .catch((e: Error) => setError(e.message))
     load()
     window.addEventListener(WORK_HISTORY_CHANGED, load)
     return () => window.removeEventListener(WORK_HISTORY_CHANGED, load)
-  }, [])
+  }, [load])
 
   const crumb = open?.role
   useEffect(() => {
@@ -60,7 +67,7 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
   }, [crumb, onCrumbsChange])
   useEffect(() => () => onCrumbsChange([]), [onCrumbsChange])
 
-  if (error) return <p className="muted">Could not load your employment: {error}</p>
+  if (error) return <ErrorState errors={`Could not load your employment: ${error}`} onRetry={load} />
   if (!entries) return <p className="muted">Loading…</p>
 
   if (openId != null) {

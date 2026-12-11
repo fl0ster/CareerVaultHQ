@@ -13,6 +13,8 @@ import GmailMonitorPage from './gmail/GmailMonitorPage.tsx'
 import CostPage from './cost/CostPage.tsx'
 import DashboardPage from './dashboard/DashboardPage.tsx'
 import ImportExportPage from './import-export/ImportExportPage.tsx'
+import ErrorState from './mascot/ErrorState.tsx'
+import ErrorBoundary from './shell/ErrorBoundary.tsx'
 import SettingsHeader from './shell/SettingsHeader.tsx'
 import Sidebar from './shell/Sidebar.tsx'
 import TopBar from './shell/TopBar.tsx'
@@ -199,6 +201,20 @@ function App() {
   }
   const item = findPage(page).item
   const onSettings = isSettingsPage(page)
+  // A page that crashes while rendering shows the error bird in its place; the menu still works.
+  const pageContent = (
+    <ErrorBoundary
+      resetKey={route.detail}
+      fallback={(error, reset) => (
+        <ErrorState
+          errors={`Something broke while showing this page: ${error instanceof Error ? error.message : String(error)}`}
+          onRetry={reset}
+        />
+      )}
+    >
+      {renderPage(page)}
+    </ErrorBoundary>
+  )
 
   return (
     <div className={`shell${rail === 'collapsed' ? ' rail' : ''}`}>
@@ -246,7 +262,7 @@ function App() {
           {onSettings ? (
             <section key={page} className="settings-panel" aria-label={item.title ?? item.label}>
               {item.description && <p className="settings-intro">{item.description}</p>}
-              {renderPage(page)}
+              {pageContent}
             </section>
           ) : (
             <section key={page} aria-labelledby={`page-${page}`}>
@@ -259,7 +275,7 @@ function App() {
                   </h1>
                   {item.description && <p>{item.description}</p>}
                 </header>
-                {renderPage(page)}
+                {pageContent}
               </div>
             </section>
           )}
