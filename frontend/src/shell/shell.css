@@ -639,6 +639,8 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 
   .worker {
     margin-left: auto;
+    /* The incoming-jobs ticker gives way to the breadcrumb first. */
+    flex-shrink: 1000;
   }
 }
 

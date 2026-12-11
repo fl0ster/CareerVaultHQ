@@ -86,6 +86,8 @@ def test_parse_job_enqueues_evaluation_first_in_line(task_engine, evaluate_queue
     queued = evaluate_queue.jobs
     assert [j.id for j in queued] == [result["evaluate_job"], waiting.id]
     assert queued[0].func_name == "app.tasks.evaluate.evaluate.evaluate_parse_results"
+    assert (queued[0].meta["title"], queued[0].meta["company"]) == ("Unity Dev", "ACME")
+    assert queued[0].description == "score Unity Dev at ACME"
 
 
 def test_parse_job_survives_queue_outage(task_engine, monkeypatch):

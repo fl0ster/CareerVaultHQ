@@ -1,26 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import Magpie, { type Mood } from './Magpie.tsx'
+import JobTicker from './JobTicker.tsx'
 import { useQueueStatus } from '../queue/useQueueStatus.ts'
 import type { QueueJob } from '../queue/api.ts'
+import { jobCompany, jobLabel, jobTitle, kindLabel } from '../queue/labels.ts'
 import { useLlmStatus } from '../llm/store.ts'
 import { pageHref } from '../shell/nav.ts'
 
-const KIND_LABELS: Record<string, string> = {
-  scrape: 'Scrape',
-  parse_job: 'Parse',
-  evaluate_parse_results: 'Evaluate',
-  evaluate_pending_jobs: 'Evaluate pending',
-  compile_latex: 'Compile LaTeX',
-  generate_cv: 'Generate CV',
-  check_rejection_mails: 'Gmail check',
-  cleanup_old_jobs: 'Cleanup',
-}
-
 const CELEBRATE_DELAY_MS = 2000
-
-function kindLabel(job: QueueJob): string {
-  return KIND_LABELS[job.kind] ?? job.kind
-}
 
 function elapsed(iso: string | null | undefined, now: number): string | null {
   if (!iso) return null
@@ -40,8 +27,8 @@ function JobRow({ job, running, now }: { job: QueueJob; running?: boolean; now: 
     <li className={running ? 'queue-job running' : 'queue-job'}>
       {running && <span className="spinner" aria-hidden="true" />}
       <span className="queue-kind">{kindLabel(job)}</span>
-      <span className="queue-desc" title={job.job_id}>
-        {job.description}
+      <span className="queue-desc" title={jobLabel(job)}>
+        {jobLabel(job)}
       </span>
       {since && <span className="queue-time">{running ? `Running for ${since}` : `Waiting for ${since}`}</span>}
     </li>
@@ -56,7 +43,8 @@ function resetDate(iso: string): string {
  * Background worker status, told by the magpie: it works while a job runs, eyes the
  * sun and moon passing while jobs wait (or the first status loads), hops once all queued jobs are finished and frets when the worker is unreachable.
  * It goes hungry once this month's LLM allowance is used up: AI features are paused until it resets or is raised.
- * Click it for the current and pending jobs, and for why AI features are off.
+ * Click it for the current and pending jobs, and for why AI features are off. While a job offer
+ * is scored the pill names it, and the jobs still to come ride in from the left (`JobTicker`).
  */
 export default function WorkerMascot() {
   const { status, error, fetchedAt } = useQueueStatus()
@@ -68,6 +56,7 @@ export default function WorkerMascot() {
   const current = status?.current ?? null
   const pending = status?.pending ?? []
   const pendingCount = status?.pending_count ?? 0
+  const currentTitle = current ? jobTitle(current) : null
 
   // Celebrate once the whole batch is done: wait for the queue to stay empty for a moment so
   // jobs scheduled back-to-back don't trigger a celebration after each one.
@@ -116,6 +105,8 @@ export default function WorkerMascot() {
   let mood: Mood
   let title: string
   let sub: string
+  /** A small first line above the title in the pill (the job being evaluated: "Evaluating"). */
+  let eyebrow: string | null = null
   if (error) {
     mood = 'error'
     title = "Can't reach the worker"
@@ -128,6 +119,13 @@ export default function WorkerMascot() {
     mood = 'waiting'
     title = 'Checking on the worker'
     sub = 'One moment'
+  } else if (current && currentTitle) {
+    // Evaluating a job offer: its title is what the user wants to read.
+    mood = 'working'
+    title = currentTitle
+    eyebrow = kindLabel(current)
+    const company = jobCompany(current)
+    sub = company ? `${kindLabel(current)} · ${company}` : kindLabel(current)
   } else if (current) {
     mood = 'working'
     title = `Working on ${kindLabel(current)}`
@@ -144,6 +142,7 @@ export default function WorkerMascot() {
 
   return (
     <div ref={root} className={`worker mood-${mood}`}>
+      <JobTicker pending={error ? [] : pending} />
       <button
         type="button"
         className="worker-toggle"
@@ -153,10 +152,12 @@ export default function WorkerMascot() {
         aria-label={`Background jobs: ${title}. ${sub}`}
       >
         <span className="worker-bubble" key={title} aria-live="polite">
-          <span className="worker-bubble-title">{title}</span>
-          <span className="worker-bubble-sub" title={sub}>
-            {sub}
+          {/* One line (two while evaluating); the rest, and the full title, is in the tooltip and the panel. */}
+          {eyebrow && <span className="worker-bubble-eyebrow">{eyebrow}</span>}
+          <span className={eyebrow ? 'worker-bubble-title job' : 'worker-bubble-title'} title={`${title}: ${sub}`}>
+            {title}
           </span>
+          <span className="sr-only">{sub}</span>
         </span>
         <span className="worker-avatar-wrap">
           <span className="worker-avatar">

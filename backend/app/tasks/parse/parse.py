@@ -44,10 +44,10 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import session_factory
 from app.models import Company, Job, JobParseResult, PendingJobParseRun
-from app.queue import get_queue
+from app.queue import feed_queue_for, get_queue
 from app.services.companies import company_for
 from app.services.openrouter import LlmUnavailable, OpenRouterLlm, OpenRouterService
-from app.tasks.evaluate import evaluate_parse_results
+from app.tasks.evaluate import evaluate_feed_job, evaluate_parse_results
 from app.tasks.parse import manual
 
 log = logging.getLogger(__name__)
@@ -147,6 +147,17 @@ def _save_result(session: Session, job: Job, values: dict[str, str]) -> tuple[Jo
     return result, company
 
 
+def evaluation_meta(result: JobParseResult) -> tuple[dict[str, Any], str]:
+    """The RQ ``meta`` and description of a job scoring ``result``: its title and company, so
+    the worker status names the job instead of its id."""
+    title = result.title or f"job {result.job_id}"
+    company = result.company.name if result.company else None
+    meta = {"job_parse_result_id": result.id, "job_id": result.job_id, "title": title}
+    if company:
+        meta["company"] = company
+    return meta, f"score {title}" + (f" at {company}" if company else "")
+
+
 def enqueue_evaluation(result: JobParseResult) -> str | None:
     """Enqueue ``evaluate_parse_results([result.id])`` (``result`` must be committed) and return the
     RQ job id. The job goes to the *front* of the queue, so the worker scores this job right
@@ -155,6 +166,7 @@ def enqueue_evaluation(result: JobParseResult) -> str | None:
     logged, not raised: the parse itself succeeded and a later ``evaluate_pending_jobs()``
     run picks the job up anyway."""
     settings = get_settings()
+    meta, description = evaluation_meta(result)
     try:
         rq_job = get_queue().enqueue(
             evaluate_parse_results,
@@ -163,8 +175,33 @@ def enqueue_evaluation(result: JobParseResult) -> str | None:
             job_timeout=EVALUATE_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"job_parse_result_id": result.id, "job_id": result.job_id},
-            description=f"evaluate job {result.job_id}",
+            meta=meta,
+            description=description,
+            at_front=True,
+        )
+    except Exception:
+        log.exception("Could not enqueue evaluation of job %d", result.job_id)
+        return None
+    return rq_job.id
+
+
+def enqueue_feed_evaluation(result: JobParseResult) -> str | None:
+    """Enqueue ``evaluate_feed_job(result.id)`` at the front of the feed queue
+    (``app.queue.feed_queue_for``) and return the RQ job id. The worker only takes it while the
+    main queue is empty, so a feed sync's dozens of evaluations never hold up a CV or anything
+    else. Failing to reach Redis is logged, not raised: the catch-up run scores it later."""
+    settings = get_settings()
+    meta, description = evaluation_meta(result)
+    try:
+        rq_job = feed_queue_for(get_queue()).enqueue(
+            evaluate_feed_job,
+            result.id,
+            job_id=uuid.uuid4().hex,
+            job_timeout=EVALUATE_TIMEOUT,
+            result_ttl=settings.job_result_ttl,
+            failure_ttl=settings.job_result_ttl,
+            meta=meta,
+            description=description,
             at_front=True,
         )
     except Exception:

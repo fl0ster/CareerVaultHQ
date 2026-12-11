@@ -30,6 +30,10 @@ The entry points:
   for that profile yet (a periodic catch-up, e.g. from the scheduler).
 * ``evaluate_parse_results(ids)`` - the given ``job_parse_results`` rows only (the parse
   task enqueues this for the job it just parsed).
+* ``evaluate_feed_job(id)`` - one job a feed sync brought in, queued on the low-priority feed
+  queue (``app.queue.feed_queue_for``) so the backlog never holds up other tasks. These are
+  paced (``wait_for_turn``): one starts at most every ``feed_evaluation_interval_seconds``, so
+  the jobs come in as a steady stream, and any other task jumps in during the gap.
 * ``rescore_parse_results(ids)`` - like ``evaluate_parse_results`` but on the user's explicit
   request (``POST /api/jobs/{job_id}/rescore``) for a job scored against an outdated
   profile: neither ``MAX_PARSE_AGE`` nor the failure backoff applies.
@@ -54,11 +58,13 @@ retried after an exponential backoff (``evaluate_retry_backoff_seconds``), at mo
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from careervault_jobparse.text.work_mode import WORK_MODES
+from rq import Queue, get_current_job
 from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -67,6 +73,7 @@ from app import llm_calls
 from app.config import get_settings
 from app.db import session_factory
 from app.models import CandidateDetails, CandidateProfile, JobEvaluation, JobEvaluationFailure, JobParseResult
+from app.queue import feed_queue_for, get_queue
 from app.services.candidate_profile import current_profile
 from app.services.openrouter import (
     LlmUnavailable,
@@ -456,6 +463,59 @@ def evaluate_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:
         profile = _current_profile(session)
         pending = unevaluated_among(session, profile.id, parse_result_ids)
         return _evaluate(session, profile, pending)
+
+
+FEED_TURN_KEY = "feed-evaluation:next-at"
+"""Redis key: the time (epoch seconds) the next feed evaluation may start."""
+TURN_POLL_SECONDS = 0.25
+"""How often a waiting feed evaluation checks whether another task has arrived."""
+
+_now = time.time
+_sleep = time.sleep
+
+
+def wait_for_turn(main: Queue) -> bool:
+    """Wait until the next feed evaluation may start (``feed_evaluation_interval_seconds`` after
+    the previous one started) and claim the turn. Returns ``False`` without waiting further as
+    soon as ``main`` holds a job: other tasks never wait for the pacing."""
+    interval = get_settings().feed_evaluation_interval_seconds
+    if interval <= 0:
+        return True
+    redis = main.connection
+    while True:
+        raw = redis.get(FEED_TURN_KEY)
+        due, now = float(raw) if raw else 0.0, _now()
+        if now >= due:
+            redis.set(FEED_TURN_KEY, now + interval)
+            return True
+        if main.count:
+            return False
+        _sleep(min(TURN_POLL_SECONDS, due - now))
+
+
+def evaluate_feed_job(parse_result_id: int) -> dict[str, Any]:
+    """``evaluate_parse_results([parse_result_id])`` for one job of a feed sync, in its turn
+    (``wait_for_turn``). When another task arrives during the wait, this job goes back to the
+    front of the feed queue (a new RQ job with the same meta) and steps aside; it returns
+    ``{"deferred": <new RQ job id>}``."""
+    main = get_queue()
+    if not wait_for_turn(main):
+        job = get_current_job()
+        meta = {k: v for k, v in (job.meta if job else {}).items() if k != "tenant"}
+        settings = get_settings()
+        again = feed_queue_for(main).enqueue(
+            evaluate_feed_job,
+            parse_result_id,
+            job_timeout=job.timeout if job else None,
+            result_ttl=settings.job_result_ttl,
+            failure_ttl=settings.job_result_ttl,
+            meta=meta,
+            description=job.description if job else None,
+            at_front=True,
+        )
+        log.info("Feed evaluation of parsed job %d steps aside for another task", parse_result_id)
+        return {"deferred": again.id}
+    return evaluate_parse_results([parse_result_id])
 
 
 def rescore_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:

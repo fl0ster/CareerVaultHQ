@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.db import session_factory
 from app.integrations.scraper import ScraperError
 from app.integrations.scraper.models import Enrichment
+from app.queue import feed_queue_for
 from app.services.job_categories import save_selection
 from tests.fake_scraper import NOW, FakeScraper
 
@@ -131,15 +132,20 @@ def test_truncated_feed_is_recorded(task_engine, scraper):
         assert s.get(models.FeedState, ("default", "postings:skillshot|other")).truncated_at is not None
 
 
-def test_evaluations_are_queued_newest_first(task_engine, scraper, queue):
+def test_evaluations_are_queued_newest_first_on_the_feed_queue(task_engine, scraper, queue):
     old = scraper.add_posting(first_seen_at=NOW - timedelta(days=3))
-    new = scraper.add_posting(first_seen_at=NOW)
+    new = scraper.add_posting(first_seen_at=NOW, title="Data Engineer", company="Globex")
     mid = scraper.add_posting("other", first_seen_at=NOW - timedelta(days=1))
     ingest.ingest_postings(scraper)
     with _session(task_engine) as s:
         by_posting = {r.id: r.feed_posting_id for r in s.scalars(select(models.JobParseResult))}
-    order = [by_posting[job.args[0][0]] for job in queue.jobs]
+    feed = feed_queue_for(queue)
+    assert queue.jobs == []  # nothing waits ahead of a CV or any other task
+    order = [by_posting[job.args[0]] for job in feed.jobs]
     assert order == [new.id, mid.id, old.id]
+    first = feed.jobs[0]
+    assert first.func_name == "app.tasks.evaluate.evaluate.evaluate_feed_job"
+    assert (first.meta["title"], first.meta["company"]) == ("Data Engineer", "Globex")
 
 
 def test_scraper_failure_is_recorded_and_raised(task_engine, scraper):
@@ -208,7 +214,7 @@ def test_only_selected_categories_are_ingested_and_evaluated(task_engine, scrape
         assert stored == {dev.id, analyst.id}
         assert s.get(models.FeedState, ("default", "postings:skillshot|engineering")).cursor == dev.id
         assert s.get(models.FeedState, ("default", "postings:other|data")).cursor == analyst.id
-    assert len(queue.jobs) == 2
+    assert len(feed_queue_for(queue).jobs) == 2
 
 
 def test_a_newly_selected_category_backfills(task_engine, scraper):

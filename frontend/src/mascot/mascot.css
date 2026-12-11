@@ -17,9 +17,15 @@
 
 .worker {
   position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .worker-toggle {
+  position: relative;
+  z-index: 1;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -42,12 +48,21 @@
   }
 }
 
+/* One line at a fixed, compact width: the pill keeps its size whatever the text, longer text is cut. */
 .worker-bubble {
   display: grid;
+  width: 116px;
   min-width: 0;
-  max-width: 260px;
   line-height: 1.25;
-  animation: rise-in var(--t-med) var(--ease-out);
+  /* A new job slides in from the left, the way the ticker brought it. */
+  animation: bubble-in var(--t-slow) var(--ease-out);
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
 }
 
 .worker-bubble-title {
@@ -59,14 +74,23 @@
   text-overflow: ellipsis;
 }
 
-.worker-bubble-sub {
-  font-size: 12px;
+/* Evaluating a job: a small "Evaluating" over the job's title, a touch smaller so more of it fits. */
+.worker-bubble-eyebrow {
+  font-size: 11px;
   font-weight: 500;
   color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.worker-bubble-title.job {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Nothing to report: "All quiet" steps back. */
+.worker.mood-idle .worker-bubble-title {
+  font-weight: 500;
+  color: var(--text);
+}
+
 
 .worker-avatar {
   position: relative;
@@ -135,6 +159,101 @@
 .worker-avatar-wrap {
   position: relative;
   flex: none;
+}
+
+/*
+ * Incoming jobs (JobTicker): faded, borderless cards (not buttons) as tall as the pill,
+ * gliding slowly in from the left and easing out under the pill, at full size, as the worker
+ * takes them. Slot 0 sits next to the pill; a new card starts beyond the far end, which the
+ * mask fades out.
+ */
+.worker-ticker {
+  --chip-w: 156px;
+  --chip-h: 52px; /* the pill's height: 42px avatar, 4px padding each side, 1px borders */
+  --chip-gap: 8px;
+  --chip-pitch: calc(var(--chip-w) + var(--chip-gap));
+  --tuck: 48px; /* how far the lane runs under the pill, for the cards to slip beneath it */
+  --glide: 1800ms cubic-bezier(0.45, 0, 0.25, 1);
+  /* Into the pill: sets off gently, gathers speed as it slips out of sight. */
+  --handoff: 2200ms cubic-bezier(0.32, 0, 0.67, 0);
+  --chip-opacity: 0.5;
+  position: relative;
+  flex: 0 1 auto;
+  width: calc(var(--slots) * var(--chip-pitch) + 40px + var(--tuck));
+  min-width: 0;
+  height: var(--chip-h);
+  margin-right: calc(-1 * var(--tuck));
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 72px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ticker-chip {
+  position: absolute;
+  top: 0;
+  right: calc(var(--tuck) + var(--chip-gap));
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  width: var(--chip-w);
+  height: var(--chip-h);
+  padding: 0 14px;
+  border-radius: 999px;
+  /* Faded and borderless: something on its way, not something to press. */
+  background: var(--surface-2);
+  color: var(--text);
+  line-height: 1.25;
+  opacity: var(--chip-opacity);
+  translate: calc(-1 * var(--slot) * var(--chip-pitch)) 0;
+  transition:
+    translate var(--glide),
+    opacity 600ms ease;
+
+  @starting-style {
+    translate: calc(-1 * (var(--slots) + 1) * var(--chip-pitch)) 0;
+    opacity: 0;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Taken by the worker: slips under the pill on the handoff curve, keeping its size. */
+  &.leaving-pill {
+    translate: calc(var(--tuck) + var(--chip-gap) + var(--chip-w)) 0;
+    transition: translate var(--handoff);
+  }
+  /* Pushed out of the lane: fades where it is. */
+  &.leaving-fade {
+    opacity: 0;
+  }
+}
+
+/* The rest move up on the same curve, never catching the chip ahead (it travels further). */
+.worker-ticker.handoff .ticker-chip:not(.leaving-pill) {
+  transition:
+    translate var(--handoff),
+    opacity 600ms ease;
+}
+
+.ticker-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.ticker-sub {
+  font-size: 11px;
+  color: var(--text);
+}
+
+.topbar .worker-ticker {
+  @media (max-width: 900px) {
+    display: none;
+  }
 }
 
 /* Dropdown panel */

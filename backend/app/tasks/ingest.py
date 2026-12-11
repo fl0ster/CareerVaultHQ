@@ -14,8 +14,9 @@
    newly selected category or source backfills on its own. Each posting whose link is new
    becomes a ``Job`` and a ``JobParseResult`` (already parsed, company resolved, enrichment
    included when the scraper has it); the page and the advanced cursor are committed together.
-4. The new jobs are queued for evaluation **newest first**: after a long absence the
-   freshest postings get scored before the backlog.
+4. The new jobs are queued for evaluation **newest first** on the low-priority feed queue
+   (``app.queue.feed_queue_for``): after a long absence the freshest postings get scored
+   before the backlog, and none of it holds up other tasks.
 
 A ``ScrapeRun`` row records the sync, and the jobs reference it (``app.services.cleanup``
 dates jobs by it). It runs on the scheduler's interval and on demand (``POST /api/feed/sync``);
@@ -128,13 +129,13 @@ def ingest_source(
 
 
 def _enqueue_newest_first(new: list[tuple[datetime, JobParseResult]]) -> list[str]:
-    """Queue each new job's evaluation at the front of the queue, oldest first, so the
+    """Queue each new job's evaluation at the front of the feed queue, oldest first, so the
     newest ends up in front."""
-    from app.tasks.parse.parse import enqueue_evaluation  # parse imports the evaluate task
+    from app.tasks.parse.parse import enqueue_feed_evaluation  # parse imports the evaluate task
 
     ids = []
     for _, result in sorted(new, key=lambda item: item[0]):
-        if (rq_id := enqueue_evaluation(result)) is not None:
+        if (rq_id := enqueue_feed_evaluation(result)) is not None:
             ids.append(rq_id)
     return ids
 

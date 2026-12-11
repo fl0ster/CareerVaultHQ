@@ -49,5 +49,36 @@ def get_redis() -> Redis:
 
 def get_queue() -> Queue:
     """FastAPI dependency. All background jobs (LaTeX compiles, scraping, parsing) go on
-    this single queue. Tests override this with a fakeredis-backed queue."""
+    this queue, except the feed's evaluations (``feed_queue_for``). Tests override this with
+    a fakeredis-backed queue."""
     return TenantQueue(get_settings().queue_name, connection=get_redis())
+
+
+FEED_SUFFIX = "-feed"
+
+
+def feed_queue_for(queue: Queue) -> Queue:
+    """The low-priority queue next to ``queue`` (same class and Redis): the evaluations a feed
+    sync queues, often dozens at once. The worker takes a job from it only while ``queue`` is
+    empty, so CV generation and every other task never waits behind that backlog."""
+    return type(queue)(f"{queue.name}{FEED_SUFFIX}", connection=queue.connection)
+
+
+CHUNK = 500
+
+
+def own_job_ids(queue: Queue, job_ids: list[str], tenant: str) -> list[str]:
+    """The ``tenant``'s ids among ``job_ids``, reading only each job's meta, a chunk at a time."""
+    own = []
+    for start in range(0, len(job_ids), CHUNK):
+        chunk = job_ids[start : start + CHUNK]
+        with queue.connection.pipeline() as pipe:
+            for job_id in chunk:
+                pipe.hget(Job.key_for(job_id), "meta")
+            metas = pipe.execute()
+        for job_id, raw in zip(chunk, metas, strict=True):
+            # Jobs from before tenants (no meta) are the default tenant's, as in ``job_tenant``.
+            meta = queue.serializer.loads(raw) if raw else {}
+            if meta.get("tenant", DEFAULT_TENANT) == tenant:
+                own.append(job_id)
+    return own

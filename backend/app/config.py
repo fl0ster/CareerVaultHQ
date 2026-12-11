@@ -121,6 +121,9 @@ class Settings(BaseSettings):
     # ``evaluate_retry_backoff_seconds * 2**(attempts-1)``, at most ``evaluate_max_attempts`` times.
     evaluate_max_attempts: int = 3
     evaluate_retry_backoff_seconds: int = 30 * 60
+    # A feed sync's evaluations start at most one per this many seconds, so its jobs come in as a
+    # steady stream rather than in one burst (0 = no pacing). Other tasks never wait for it.
+    feed_evaluation_interval_seconds: float = 6.0
     # A job with an evaluation whose ``match_probability`` is at or above this is relevant:
     # the daily cleanup never removes it (nor its parse result).
     relevant_job_threshold: float = 0.6
