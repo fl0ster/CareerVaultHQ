@@ -232,7 +232,8 @@
   }
 }
 
-/* The rest move up on the same curve, never catching the chip ahead (it travels further). */
+/* The rest move up on the same curve, never catching the chip ahead (it travels further),
+ * and a new card entering at the far end joins them on it. */
 .worker-ticker.handoff .ticker-chip:not(.leaving-pill) {
   transition:
     translate var(--handoff),
