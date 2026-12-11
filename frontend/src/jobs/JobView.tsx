@@ -12,6 +12,7 @@ import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { pageHref } from '../shell/nav.ts'
 import TechPills from './TechPills.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import LoadingState from '../mascot/LoadingState.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
 /** Top-right of the job header: the application's status pill (a link to it), or an
@@ -134,7 +135,7 @@ export default function JobView({
             {back}
           </ErrorState>
         ) : (
-          <span className="spinner" aria-hidden="true" />
+          <LoadingState>Loading the job…</LoadingState>
         )}
       </div>
     )

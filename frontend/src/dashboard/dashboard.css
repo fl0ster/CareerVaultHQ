@@ -28,21 +28,6 @@
   }
 }
 
-.widget--skeleton {
-  min-height: 160px;
-  background: var(--surface-2);
-}
-
-.widget--skeleton.widget--flow {
-  grid-column: 1 / -1;
-  min-height: 320px;
-}
-
-.widget--skeleton.widget--stats {
-  grid-column: 1 / -1;
-  min-height: 96px;
-}
-
 .widget-head {
   display: flex;
   align-items: baseline;

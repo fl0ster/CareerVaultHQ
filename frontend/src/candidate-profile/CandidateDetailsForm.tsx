@@ -10,6 +10,7 @@ import {
 } from './api.ts'
 import { setCandidateDetails, useCandidateDetails } from './store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import LoadingState from '../mascot/LoadingState.tsx'
 
 type Draft = CandidateDetailsInput
 
@@ -126,7 +127,7 @@ export default function CandidateDetailsForm() {
         <ErrorState errors={`Could not load candidate details: ${query.error.message}`} onRetry={() => query.refetch()} />
       )
     }
-    return <p>Loading…</p>
+    return <LoadingState>Loading your details…</LoadingState>
   }
 
   return (
