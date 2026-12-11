@@ -168,7 +168,8 @@ function Usage() {
         </span>
         <EmptyState>Page empty state: the weekend bird on an 84px stage.</EmptyState>
         <EmptyState variant="inline">Inline empty state: a still weekend bust on a 28px stage.</EmptyState>
-        <LoadingState>Page loading state: the waiting bird on an 84px stage.</LoadingState>
+        {/* Page loading state: the waiting bird on an 84px stage-warn disc, no text. */}
+        <LoadingState />
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">
         <span style={{ background: 'var(--surface)', borderRadius: 24, padding: 24, display: 'grid', justifyItems: 'center', gap: 8 }}>

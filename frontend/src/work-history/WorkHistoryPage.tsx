@@ -374,7 +374,7 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
 
   return (
     <>
-      {entries === null && !loadError && <LoadingState>Loading your work history…</LoadingState>}
+      {entries === null && !loadError && <LoadingState />}
 
       {listMode && transfer && (
         <div className="wh-transfer">

@@ -97,7 +97,7 @@ export default function CvSettingsPage() {
       <ErrorState errors={`Could not load CV settings: ${query.error.message}`} onRetry={() => query.refetch()} />
     )
   }
-  if (!saved || !draft) return <LoadingState>Loading CV settings…</LoadingState>
+  if (!saved || !draft) return <LoadingState />
 
   const { defaults } = saved
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(saved))

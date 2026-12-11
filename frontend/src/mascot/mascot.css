@@ -426,22 +426,21 @@
 }
 
 /* Empty states: the magpie keeps an empty spot company, always on its pale feather stage disc.
- * Loading states share the layout: the `waiting` bird on the same `--stage` disc. */
-.empty-state,
-.loading-state {
+ * The page version has no card: the bird stands centred with its line underneath. */
+.empty-state {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding: 24px 28px;
-  border-radius: var(--r-lg);
-  background: var(--surface);
+  gap: 12px;
+  padding: 32px 0;
   color: var(--text);
+  text-align: center;
 
   p {
     max-width: 58ch;
+    margin: 0;
   }
-  .empty-stage,
-  .loading-stage {
+  .empty-stage {
     flex: none;
     display: grid;
     place-items: center;
@@ -458,11 +457,11 @@
 }
 
 .empty-state.inline {
+  flex-direction: row;
   gap: 10px;
   margin: 8px 0;
   padding: 0;
-  border-radius: 0;
-  background: none;
+  text-align: start;
   font-size: 14px;
 
   .empty-stage {
@@ -495,17 +494,27 @@
   }
 }
 
-@media (max-width: 600px) {
-  .empty-state:not(.inline),
-  .loading-state {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-/* Held back a moment, so a load that finishes quickly never flashes the bird. */
+/* Loading states: just the `waiting` bird on its yellow `--stage-warn` sky, centred, no text or card.
+ * Held back a moment, so a load that finishes quickly never flashes the bird. */
 .loading-state {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
   animation: loading-in 200ms ease-out 250ms both;
+
+  .loading-stage {
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: var(--stage-warn);
+    overflow: hidden;
+
+    .magpie {
+      margin-top: 10px;
+    }
+  }
 }
 
 @keyframes loading-in {
