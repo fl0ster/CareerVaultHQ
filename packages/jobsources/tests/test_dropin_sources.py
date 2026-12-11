@@ -41,8 +41,13 @@ def _nfj_page(posting: dict) -> str:
     return f'<html><script id="serverApp-state" type="application/json">{state}</script></html>'
 
 
-def _pracuj_page(categories: list) -> str:
-    offer = {"attributes": {"jobTitle": "Kierowca", "categories": categories}, "sections": []}
+def _pracuj_page(categories: list, specializations: list[str] | None = None) -> str:
+    attrs = [{"code": "it-specializations", "model": {"items": [{"name": n} for n in specializations or []]}}]
+    offer = {
+        "attributes": {"jobTitle": "Developer", "categories": categories},
+        "primaryAttributes": attrs if specializations else [],
+        "sections": [],
+    }
     return _next_page({"dehydratedState": {"queries": [{"state": {"data": offer}}]}})
 
 
@@ -82,12 +87,24 @@ def test_nofluffjobs_board_category_is_basics_category():
     assert role_category_of(module, testing, "Tester") == ("qa", "testing")
 
 
-def test_pracuj_board_category_is_the_top_level_category():
+def test_pracuj_board_category_is_the_it_specialisation():
     module = _load("pracuj_it")
-    child = {"id": 5031004, "name": "Kierowcy", "parent": {"id": 5031, "name": "Transport / Spedycja / Logistyka"}}
-    page = _pracuj_page([child])
-    assert module.parse_board_category(page) == "Transport / Spedycja / Logistyka"
-    assert role_category_of(module, page, "Kierowca")[0] == "operations"
-    assert module.parse_board_category(_pracuj_page([{"name": "Programming"}])) == "Programming"
-    engineering = _pracuj_page([{"name": "Konstrukcja", "parent": {"name": "Inżynieria"}}])
-    assert role_category_of(module, engineering, "Inżynier konstruktor")[0] == "other"
+    assert module.URL.startswith("https://it.pracuj.pl/")
+    sysadmin = {"name": "Administrowanie systemami", "parent": {"name": "IT - Administracja"}}
+    page = _pracuj_page([sysadmin], ["Architecture", "Backend", "Full-stack"])
+    assert module.parse_board_category(page) == "Backend"  # not the alphabetically first "Architecture"
+    assert role_category_of(module, page, ".NET Developer") == ("engineering", "Backend")
+    assert module.parse_board_category(_pracuj_page([sysadmin], ["Architecture"])) == "Architecture"
+    owner = _pracuj_page([sysadmin], ["Product Management"])
+    assert role_category_of(module, owner, "Product Owner")[0] == "management"
+    admin = _pracuj_page([sysadmin], ["IT admin"])
+    assert role_category_of(module, admin, "Administrator systemów")[0] == "infrastructure"
+    programming = _pracuj_page([{"name": "Programowanie", "parent": {"name": "IT - Rozwój oprogramowania"}}])
+    assert module.parse_board_category(programming) == "Programowanie"
+
+
+def test_nofluffjobs_scrapes_only_it_categories():
+    module = _load("nofluffjobs")
+    assert {"backend", "testing", "businessAnalyst", "ux"} <= set(module.CATEGORIES)
+    assert not {"hr", "sales", "marketing", "finance", "law", "logistics", "other"} & set(module.CATEGORIES)
+    assert set(module.ROLE_CATEGORY_ALIASES) <= set(module.CATEGORIES)

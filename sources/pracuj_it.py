@@ -1,5 +1,4 @@
-"""pracuj.pl scraper: every offer of the board (all professions, not only IT; the key stays
-``pracuj_it`` so the postings already scraped keep their source).
+"""it.pracuj.pl scraper: every IT offer of pracuj.pl (all IT specialisations, any work mode).
 
 Pracuj Group board, like theprotocol.it: listing and offer pages are Next.js apps whose
 ``__NEXT_DATA__`` carries react-query state (``dehydratedState.queries``). The listing
@@ -16,10 +15,10 @@ from careervault_jobparse.text.work_mode import work_mode_from_text
 from careervault_jobsources.fetch import HEADERS
 from careervault_jobsources.sources._helpers import join_fields, next_data_props, parse_pracuj_sections
 
-NAME = "Pracuj"
-URL = "https://www.pracuj.pl/praca"
-"""Listing scraped; add filters as query parameters (e.g. ``?wm=home-office`` for fully
-remote offers) to narrow it."""
+NAME = "PracujIT"
+URL = "https://it.pracuj.pl/praca"
+"""Listing scraped: pracuj.pl's IT section only. Add filters as query parameters to narrow
+it (``wm=home-office`` fully remote, ``its=backend,devops`` IT specialisations)."""
 DOMAINS = ("pracuj.pl",)
 PAGE_SIZE = 50
 MAX_PAGES = 10
@@ -29,16 +28,17 @@ with only the first pages."""
 _WORK_MODE_WORDS = {"home-office": "remote", "hybrid": "hybrid", "full-office": "onsite"}
 
 ROLE_CATEGORY_ALIASES = {
-    "IT - Administracja": "infrastructure",
-    "Inżynieria": "other",
-    "Bankowość": "finance",
-    "Ubezpieczenia": "finance",
-    "Prawo": "operations",
-    "Łańcuch dostaw": "operations",
+    "Product Management": "management",
+    "Project Management": "management",
+    "Agile": "management",
+    "Business analytics": "management",
+    "System analytics": "management",
+    "IT admin": "infrastructure",
 }
-"""Top-level categories the keyword rules mislead on or miss. "Inżynieria" is mechanical,
-civil, ... engineering, not software ("IT - Rozwój oprogramowania" is). The rest (Produkcja,
-Budownictwo, Zdrowie, ...) are left to the title."""
+"""IT specialisations the keyword rules miss or misread ("IT admin" would be engineering,
+the analytics ones data); "SAP&ERP" is left to the title."""
+_BROAD_SPECIALIZATIONS = {"Architecture"}
+"""Specialisations employers tick next to the real one; used only when there is no other."""
 
 
 def _queries(html: str) -> list[dict]:
@@ -195,12 +195,19 @@ def parse_work_mode(html: str) -> str | None:
 
 
 def parse_board_category(html: str) -> str:
-    """pracuj.pl's own category of an offer page: the top-level category (one of ~35, e.g.
-    ``"Transport / Spedycja / Logistyka"``) of its first ``attributes.categories`` entry, or
-    that entry itself when it has no parent; ``""`` without one. Translated by
-    ``role_category_for`` (see ``ROLE_CATEGORY_ALIASES``)."""
-    categories = (_offer(html).get("attributes") or {}).get("categories") or []
+    """pracuj.pl's own category of an offer page: its IT specialisation (the
+    ``it-specializations`` attribute, e.g. ``"Backend"``, ``"QA/Testing"``; listed
+    alphabetically, so the first one that is not ``"Architecture"``), else its first category
+    (``"Programowanie"``); ``""`` without either. Translated by ``role_category_for``."""
+    offer = _offer(html)
+    specs = []
+    for attr in (offer.get("primaryAttributes") or []) + (offer.get("secondaryAttributes") or []):
+        if isinstance(attr, dict) and attr.get("code") == "it-specializations":
+            specs = [n.strip() for n in _names((attr.get("model") or {}).get("items")) if n.strip()]
+            break
+    if specs:
+        return next((s for s in specs if s not in _BROAD_SPECIALIZATIONS), specs[0])
+    categories = (offer.get("attributes") or {}).get("categories") or []
     first = categories[0] if categories and isinstance(categories[0], dict) else {}
-    parent = first.get("parent") if isinstance(first.get("parent"), dict) else {}
-    name = parent.get("name") or first.get("name")
+    name = first.get("name")
     return name.strip() if isinstance(name, str) else ""

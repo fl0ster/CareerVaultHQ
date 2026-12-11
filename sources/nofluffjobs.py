@@ -1,4 +1,4 @@
-"""NoFluffJobs scraper: every posting of the board (all categories, Poland).
+"""NoFluffJobs scraper: every IT posting of the board (the categories in ``CATEGORIES``, Poland).
 
 The listing comes from the public search API (``POST /api/search/posting``), newest first,
 paged with a ``page`` query parameter. Posting pages are an Angular app that embeds the full posting
@@ -14,7 +14,34 @@ from careervault_jobsources.sources._helpers import html_to_text, join_fields, s
 
 NAME = "NoFluffJobs"
 BASE_URL = "https://nofluffjobs.com"
-URL = f"{BASE_URL}/pl/"
+CATEGORIES = (
+    "backend",
+    "frontend",
+    "fullstack",
+    "mobile",
+    "embedded",
+    "gameDev",
+    "architecture",
+    "testing",
+    "devops",
+    "security",
+    "sysAdministrator",
+    "support",
+    "data",
+    "artificialIntelligence",
+    "businessIntelligence",
+    "businessAnalyst",
+    "projectManager",
+    "productManagement",
+    "agile",
+    "ux",
+    "erp",
+)
+"""Search categories scraped (``criteriaSearch.category``): the board's IT ones. Left out:
+sales, marketing, officeAdministration, hr, finance, customerService, law, logistics,
+consulting, civilEngineer, mechanics, electricalEng, electronics, telecommunication,
+automation, robotics and other."""
+URL = f"{BASE_URL}/pl/?criteria=category%3D{','.join(CATEGORIES)}"
 API_URL = f"{BASE_URL}/api/search/posting"
 API_PARAMS = {"salaryCurrency": "PLN", "salaryPeriod": "month", "region": "pl"}
 DOMAINS = ("nofluffjobs.com",)
@@ -29,16 +56,10 @@ ROLE_CATEGORY_ALIASES = {
     "artificialIntelligence": "data",
     "businessIntelligence": "data",
     "businessAnalyst": "management",
-    "projectManager": "management",
     "productManagement": "management",
     "agile": "management",
-    "uxUi": "design",
-    "itAdministrator": "infrastructure",
-    "sysAdministrator": "infrastructure",
-    "customerService": "support",
 }
-"""Category keys the keyword rules miss (camelCase); gameDev, erp, consulting and other are
-left to the title."""
+"""Category keys the keyword rules miss (camelCase); gameDev and erp are left to the title."""
 
 _PERIODS = {"hour": "hour", "day": "day", "week": "week", "month": "month", "year": "year"}
 _GROSS = {"permanent": True, "b2b": False}
@@ -57,7 +78,7 @@ def parse_jobs(data: dict) -> list[dict]:
 def fetch_jobs() -> list[dict]:
     jobs: list[dict] = []
     seen: set[str] = set()
-    payload = {"criteriaSearch": {}}
+    payload = {"criteriaSearch": {"category": list(CATEGORIES)}}
     with httpx.Client(headers=HEADERS, timeout=30, follow_redirects=True) as client:
         for page in range(1, MAX_PAGES + 1):
             resp = client.post(API_URL, params={**API_PARAMS, "page": page}, json=payload)
