@@ -20,6 +20,7 @@ import './gmail.css'
 import EmptyState from '../mascot/EmptyState.tsx'
 import { useLlm } from '../llm/store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import LoadingState from '../mascot/LoadingState.tsx'
 
 function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : '—'
@@ -436,7 +437,7 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
     return loadError && !settingsQuery.isFetching && !mailsQuery.isFetching ? (
       <ErrorState errors={loadError} onRetry={() => void queryClient.invalidateQueries({ queryKey: qk.gmail.all })} />
     ) : (
-      <span className="spinner" aria-hidden="true" />
+      <LoadingState>Loading the Gmail monitor…</LoadingState>
     )
   }
 

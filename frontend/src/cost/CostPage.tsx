@@ -6,6 +6,7 @@ import AllowanceCard from './AllowanceCard.tsx'
 import { BreakdownChart, TimeChart } from './charts.tsx'
 import { formatBucket, formatCompact, formatCount, formatUsd } from './format.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import LoadingState from '../mascot/LoadingState.tsx'
 import { qk } from '../shell/queryClient.ts'
 
 const RANGES = [
@@ -132,6 +133,8 @@ export default function CostPage() {
         variant={report ? 'inline' : 'page'}
         onRetry={() => void query.refetch()}
       />
+
+      {!report && !error && <LoadingState>Loading the cost report…</LoadingState>}
 
       {report && (
         <div className={loading ? 'cost-report loading' : 'cost-report'}>

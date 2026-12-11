@@ -21,7 +21,7 @@ export function useDashboardStats(): StatsState & { retry: () => void } {
   })
   const stats = query.data ?? null
   // Keep the last numbers on screen; only report the error when there are none (and not
-  // while trying again: the skeleton shows then).
+  // while trying again: the loading bird shows then).
   const error = stats || !query.error || query.isFetching ? null : query.error.message
   return { stats, error, retry: () => void query.refetch() }
 }

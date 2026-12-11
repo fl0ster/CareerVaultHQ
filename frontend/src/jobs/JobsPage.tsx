@@ -32,6 +32,7 @@ import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import { useStuck } from '../shell/useStuck.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
+import LoadingState from '../mascot/LoadingState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
 import { FeedNotice } from './FeedBar.tsx'
 import { useFeed } from './feed.ts'
@@ -800,7 +801,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
       {/* The list stays mounted under an open job so loaded pages and polling survive. */}
       <div hidden={detailOpen}>
-        <p>{profileId === undefined && !error && !choosingCategories ? 'Loading…' : null}</p>
+        {profileId === undefined && !error && !choosingCategories && <LoadingState>Loading your jobs…</LoadingState>}
 
         <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'} hidden={choosingCategories}>
         <div className="jobs-controls">

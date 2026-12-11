@@ -1,4 +1,5 @@
 import ErrorState from '../mascot/ErrorState.tsx'
+import LoadingState from '../mascot/LoadingState.tsx'
 import ApplicationView from './ApplicationView.tsx'
 import type { ApplicationList } from './useApplicationList.ts'
 
@@ -41,7 +42,7 @@ export default function ApplicationDetailPane({ list, onOpenCompany, onBack }: P
           </button>
         </ErrorState>
       ) : (
-        <span className="spinner" aria-hidden="true" />
+        <LoadingState>Loading the application…</LoadingState>
       )}
     </div>
   )
