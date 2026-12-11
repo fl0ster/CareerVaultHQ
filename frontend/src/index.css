@@ -84,7 +84,6 @@
   --photo-tone: contrast(0.55) brightness(1.25);
   --photo-veil: 72%;
   --photo-grain: 0.3;
-  --photo-dust: color-mix(in srgb, var(--text-h) 22%, transparent);
 
   /* The magpie's disc: a golden-hour sky, blue down to the bird's feet with a warm horizon
      under them. The worker's state changes the weather: amber when queued, a rose dusk on error.
@@ -192,7 +191,6 @@
     --photo-tone: contrast(0.55) brightness(0.7);
     --photo-veil: 70%;
     --photo-grain: 0.4;
-    --photo-dust: color-mix(in srgb, var(--text-h) 40%, transparent);
     color-scheme: dark;
   }
 }
@@ -256,7 +254,6 @@
   --photo-tone: contrast(0.55) brightness(0.7);
   --photo-veil: 70%;
   --photo-grain: 0.4;
-  --photo-dust: color-mix(in srgb, var(--text-h) 40%, transparent);
   color-scheme: dark;
 }
 

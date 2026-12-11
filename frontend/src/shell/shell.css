@@ -183,83 +183,6 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Dust in the light: two layers of specks rising slowly at different speeds, swaying a little.
-   Each layer is one tile taller than the card and rises by exactly one tile, so the loop is seamless. */
-.profile-dust {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  transition: opacity var(--t-fast) ease;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -12px;
-    right: -12px;
-    height: calc(100% + var(--tile-h));
-    background-size: var(--tile-w) var(--tile-h);
-    animation:
-      dust-rise var(--rise) linear infinite,
-      dust-sway var(--sway) ease-in-out infinite alternate;
-  }
-  &::before {
-    --tile-w: 96px;
-    --tile-h: 80px;
-    --rise: 24s;
-    --sway: 7s;
-    background-image:
-      radial-gradient(circle at 18px 22px, var(--photo-dust) 0 0.7px, transparent 1.3px),
-      radial-gradient(circle at 63px 57px, var(--photo-dust) 0 0.5px, transparent 1.1px),
-      radial-gradient(circle at 82px 9px, var(--photo-dust) 0 0.6px, transparent 1.2px);
-  }
-  &::after {
-    --tile-w: 140px;
-    --tile-h: 120px;
-    --rise: 38s;
-    --sway: 9s;
-    background-image:
-      radial-gradient(circle at 40px 84px, var(--photo-dust) 0 1px, transparent 1.6px),
-      radial-gradient(circle at 112px 30px, var(--photo-dust) 0 0.8px, transparent 1.4px);
-    animation:
-      dust-rise var(--rise) linear infinite,
-      dust-sway var(--sway) ease-in-out infinite alternate,
-      dust-twinkle 5s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes dust-rise {
-  to {
-    transform: translateY(calc(-1 * var(--tile-h)));
-  }
-}
-
-@keyframes dust-sway {
-  from {
-    translate: -6px 0;
-  }
-  to {
-    translate: 6px 0;
-  }
-}
-
-@keyframes dust-twinkle {
-  from {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .profile-dust::before,
-  .profile-dust::after {
-    animation: none;
-  }
-}
-
 .profile-avatar {
   flex: none;
   display: grid;
@@ -620,7 +543,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 /* Collapsed to an icon rail */
 .shell.rail .sidebar {
   .profile-text,
-  .profile-dust,
   .nav-label,
   .nav-chevron,
   .brand-word {
@@ -1007,7 +929,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   /* The rail only applies to wide screens. */
   .shell.rail .sidebar {
     .profile-text,
-    .profile-dust,
     .nav-label,
     .nav-chevron {
       opacity: 1;

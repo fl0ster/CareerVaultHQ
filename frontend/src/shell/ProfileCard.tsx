@@ -42,7 +42,6 @@ export default function ProfileCard({ dashboardActive, collapsed, onNavigate }: 
       {details?.photo && (
         <span className="profile-bg" aria-hidden="true" style={{ backgroundImage: `url("${details.photo}")` }}>
           <span className="profile-grain" />
-          <span className="profile-dust" />
         </span>
       )}
       {/* Covers the whole card: the card is the way to the dashboard. */}
