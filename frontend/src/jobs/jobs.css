@@ -1630,6 +1630,11 @@ button.detail-back {
       border-color: var(--accent);
     }
 
+    /* Same size and shape whether pressed or chosen: only the colours change. */
+    &:active {
+      transform: none;
+    }
+
     &[aria-pressed='true'] {
       color: var(--on-accent-fill);
       background: var(--accent-fill);
