@@ -448,46 +448,37 @@
   margin-top: 12px;
 }
 
-/* The bird is the button: its disc on top, the label under it. */
-.error-retry {
+/* "Try again" and any way back, under the messages: roomy, so they're easy targets. */
+.error-actions button {
+  width: auto;
+  min-height: 40px;
+  padding: 9px 22px;
+  font-size: 14px;
+}
+
+/* A click on the bird retries too: its disc is a (mouse-only) button beside the labelled one. */
+.error-stage-button {
   flex: none;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
   width: auto;
   padding: 0;
   background: none;
   border: none;
-  border-radius: var(--r-md);
-
-  .error-retry-label {
-    padding: 4px 12px;
-    border-radius: 999px;
-    background: var(--accent-bg);
-    color: var(--accent);
-    font-size: 13px;
-    border: 1px solid transparent;
-    transition: border-color var(--t-fast) ease;
-  }
+  border-radius: 50%;
 
   &:hover:not(:disabled) {
-    .error-stage {
-      box-shadow: 0 0 0 3px var(--danger-solid);
-    }
-    .error-retry-label {
-      border-color: var(--accent-border);
-    }
-  }
-  &:focus-visible {
-    outline: none;
-
-    .error-stage {
-      box-shadow: var(--focus-ring);
-    }
+    border: none;
   }
   &:active:not(:disabled) .error-stage {
     transform: scale(0.96);
   }
+}
+
+/* Either control lights up the bird's disc. */
+.error-state:has(.error-retry:hover, .error-stage-button:hover) .error-stage {
+  box-shadow: 0 0 0 3px var(--danger-solid);
+}
+.error-state:has(.error-retry:hover, .error-stage-button:hover) .error-retry {
+  border-color: var(--accent-border);
 }
 
 /* The whole app failed: a big bird in the middle of the screen. */
@@ -532,6 +523,7 @@
 
 /* One part failed: a still bird, cropped to its head, in front of the line. */
 .error-state.inline {
+  align-items: flex-start;
   gap: 10px;
   margin: 8px 0;
   padding: 0;
@@ -553,36 +545,13 @@
     margin-top: 6px;
   }
 
-  /* A pill: the disc at its left end, the label after it. */
-  .error-retry {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 12px 2px 2px;
-    border-radius: 999px;
-    background: var(--accent-bg);
-    border: 1px solid transparent;
-
-    .error-retry-label {
-      padding: 0;
-      background: none;
-      border: none;
-    }
-
-    &:hover:not(:disabled) {
-      border-color: var(--accent-border);
-
-      .error-stage {
-        box-shadow: none;
-      }
-    }
-    &:focus-visible {
-      box-shadow: var(--focus-ring);
-
-      .error-stage {
-        box-shadow: none;
-      }
-    }
+  .error-actions button {
+    min-height: 34px;
+    padding: 6px 16px;
+    font-size: 13px;
+  }
+  &:has(.error-retry:hover, .error-stage-button:hover) .error-stage {
+    box-shadow: 0 0 0 2px var(--danger-solid);
   }
 }
 
@@ -590,5 +559,9 @@
   .error-state.page {
     flex-direction: column;
     text-align: center;
+
+    .error-actions {
+      justify-content: center;
+    }
   }
 }

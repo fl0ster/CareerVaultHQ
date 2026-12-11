@@ -6,7 +6,7 @@ type Problem = string | null | undefined | false
 type Props = {
   /** Every load error of the area, in any number: falsy entries are dropped, and with none left nothing renders. */
   errors: Problem | Problem[]
-  /** Makes the magpie's stage a "Try again" button. */
+  /** Adds a "Try again" button under the messages; a click on the magpie retries too. */
   onRetry?: () => void
   /** A heading over the messages, for when the messages alone don't say what failed. */
   title?: string
@@ -39,7 +39,7 @@ function Message({ text }: { text: string }) {
 /**
  * Something failed to load: the stunned magpie keeps it company, on its rose `stage-danger` sky.
  * One per area, however many loads failed: they are listed together under the one bird.
- * With `onRetry` the bird's stage and a "Try again" label form one button.
+ * With `onRetry` a "Try again" button sits under the messages, and the bird's stage retries too.
  */
 export default function ErrorState({ errors, onRetry, title, variant = 'page', children, className = '' }: Props) {
   const messages = [...new Set((Array.isArray(errors) ? errors : [errors]).filter((e): e is string => !!e))]
@@ -50,13 +50,18 @@ export default function ErrorState({ errors, onRetry, title, variant = 'page', c
       <Magpie mood="error" still={variant === 'inline'} size={BIRD[variant]} />
     </span>
   )
+  const retry = onRetry && (
+    <button type="button" className="error-retry" onClick={onRetry}>
+      Try again
+    </button>
+  )
   const several = messages.length > 1
   return (
     <div className={`error-state ${variant} ${className}`} role="alert">
       {onRetry ? (
-        <button type="button" className="error-retry" onClick={onRetry}>
+        // The bird is part of the retry too; the labelled button under the messages is the one to tab to.
+        <button type="button" className="error-stage-button" onClick={onRetry} tabIndex={-1} aria-hidden="true">
           {stage}
-          <span className="error-retry-label">Try again</span>
         </button>
       ) : (
         stage
@@ -79,7 +84,12 @@ export default function ErrorState({ errors, onRetry, title, variant = 'page', c
             <Message text={messages[0]} />
           </p>
         )}
-        {children && <div className="error-actions">{children}</div>}
+        {(retry || children) && (
+          <div className="error-actions">
+            {retry}
+            {children}
+          </div>
+        )}
       </div>
     </div>
   )
