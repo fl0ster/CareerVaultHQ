@@ -10,6 +10,7 @@ import CreateApplicationButton from './CreateApplicationButton.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { pageHref } from '../shell/nav.ts'
 import TechPills from './TechPills.tsx'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 /** Top-right of the job header: the application's status pill (a link to it), or an
  * "Apply" pill that creates one. */
@@ -93,6 +94,8 @@ export default function JobView({
 }: Props) {
   const [detail, setDetail] = useState<EvaluatedJobDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Bumped by Try again; the job is (re)loaded on every change.
+  const [attempt, setAttempt] = useState(0)
   const [html, setHtml] = useState<string | null>(null)
   const [htmlError, setHtmlError] = useState<string | null>(null)
   // Created from this view; the list copy catches up through onApplicationCreated.
@@ -109,7 +112,11 @@ export default function JobView({
         if (!controller.signal.aborted) setError(describeError(e))
       })
     return () => controller.abort()
-  }, [jobId])
+  }, [jobId, attempt])
+  const retry = () => {
+    setError(null)
+    setAttempt((a) => a + 1)
+  }
 
   const job = detail ?? initial
   const title = job ? (job.title ?? 'Untitled job') : null
@@ -141,10 +148,9 @@ export default function JobView({
     return (
       <div className="detail-view detail-status">
         {error ? (
-          <>
-            <p className="error">Could not load the job: {error}</p>
+          <ErrorState errors={`Could not load the job: ${error}`} onRetry={retry}>
             {back}
-          </>
+          </ErrorState>
         ) : (
           <span className="spinner" aria-hidden="true" />
         )}
@@ -217,7 +223,7 @@ export default function JobView({
 
         <TechPills technologies={technologies} />
 
-        {error && <p className="error">Could not load job details: {error}</p>}
+        <ErrorState variant="inline" errors={error && `Could not load job details: ${error}`} onRetry={retry} />
         {!detail && !error && <span className="spinner" aria-hidden="true" />}
         {detail && (
           <div className="job-desc">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { WORK_MODES } from '../applications/api.ts'
 import { type CandidateDetailsInput, DEFAULT_GROWTH_REACH } from '../candidate-profile/api.ts'
 import { loadCandidateDetails } from '../candidate-profile/store.ts'
+import ErrorState from '../mascot/ErrorState.tsx'
 import type { WorkHistoryExport } from '../work-history/api.ts'
 import { type CvImportResult, mergeDetails } from '../work-history/cvImport.ts'
 import CvStep from './CvStep.tsx'
@@ -45,16 +46,21 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [fromCv, setFromCv] = useState<ReadonlySet<string>>(new Set())
   const [history, setHistory] = useState<WorkHistoryExport[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  // Bumped by Try again; the saved details are (re)loaded on every change.
+  const [attempt, setAttempt] = useState(0)
   /** Everything is saved: the finish screen shows until the user opens the app. */
   const [finished, setFinished] = useState(false)
 
   useEffect(() => {
     // Saved earlier (a reload mid-wizard, or a profile from before the wizard).
     loadCandidateDetails().then(
-      (saved) => setDetails((d) => d ?? (saved ? { ...EMPTY_DETAILS, ...saved } : EMPTY_DETAILS)),
+      (saved) => {
+        setLoadError(null)
+        setDetails((d) => d ?? (saved ? { ...EMPTY_DETAILS, ...saved } : EMPTY_DETAILS))
+      },
       (err) => setLoadError(err instanceof Error ? err.message : String(err)),
     )
-  }, [])
+  }, [attempt])
 
   const afterCv = (result: CvImportResult | null) => {
     if (result && result !== cv) {
@@ -80,9 +86,7 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
   if (loadError) {
     return (
       <WizardFrame step={step}>
-        <p className="error" role="alert">
-          Could not load your profile: {loadError}. Reload the page to try again.
-        </p>
+        <ErrorState errors={`Could not load your profile: ${loadError}`} onRetry={() => setAttempt((a) => a + 1)} />
       </WizardFrame>
     )
   }

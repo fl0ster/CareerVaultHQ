@@ -373,3 +373,164 @@
     text-align: center;
   }
 }
+
+/*
+ * Error states: something failed to load. The stunned `error` bird on its rose `stage-danger` sky,
+ * one per area however many loads failed. A retry is a "Try again" button under the messages; the bird itself isn't clickable.
+ */
+.error-state {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+
+  .error-stage {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: var(--stage-danger);
+    overflow: hidden;
+
+    .magpie {
+      margin-top: 10px;
+    }
+  }
+}
+
+.error-body {
+  min-width: 0;
+  max-width: 62ch;
+
+  p,
+  ul {
+    margin: 0;
+  }
+  ul {
+    margin-top: 6px;
+    padding-left: 18px;
+  }
+  li + li {
+    margin-top: 4px;
+  }
+  li::marker {
+    color: var(--danger-fg);
+  }
+}
+
+/* What failed, in the error colour; the reason after it, quieter. */
+.error-what {
+  color: var(--danger-fg);
+  font-weight: 650;
+}
+.error-why {
+  color: var(--text);
+}
+
+.error-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: var(--text-h);
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* "Try again" and any way back, under the messages: roomy, so they're easy targets. */
+.error-actions button {
+  width: auto;
+  min-height: 40px;
+  padding: 9px 22px;
+  font-size: 14px;
+}
+
+/* The whole app failed: a big bird in the middle of the screen. */
+.error-state.screen {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  background: none;
+  text-align: center;
+
+  .error-stage {
+    width: 140px;
+    height: 140px;
+
+    .magpie {
+      margin-top: 18px;
+    }
+  }
+  .error-title {
+    margin-bottom: 8px;
+    font-size: 28px;
+  }
+  .error-body {
+    font-size: 15px;
+
+    ul {
+      display: inline-block;
+      text-align: left;
+    }
+  }
+  /* Under a title the message explains; the title already carries the alarm. */
+  .error-title + p .error-what {
+    color: var(--text);
+    font-weight: 400;
+  }
+  .error-actions {
+    justify-content: center;
+  }
+}
+
+/* One part failed: a still bird, cropped to its head, in front of the line. */
+.error-state.inline {
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+
+  /* A still 36px bird, a little larger than the stage: its head, open beak, crossed-out eye and stars show. */
+  .error-stage {
+    width: 28px;
+    height: 28px;
+    place-items: start;
+
+    .magpie {
+      margin: -1px 0 0 -4px;
+    }
+  }
+  .error-actions {
+    margin-top: 6px;
+  }
+
+  .error-actions button {
+    min-height: 34px;
+    padding: 6px 16px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .error-state.page {
+    flex-direction: column;
+    text-align: center;
+
+    .error-actions {
+      justify-content: center;
+    }
+  }
+}

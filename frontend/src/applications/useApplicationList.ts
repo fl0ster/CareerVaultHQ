@@ -37,6 +37,11 @@ export type ApplicationList = {
   applications: Application[] | null
   setApplications: Dispatch<SetStateAction<Application[] | null>>
   statuses: ApplicationStatus[]
+  /** What failed to load (the statuses, the list), for one error state. */
+  loadErrors: string[]
+  /** Loads the list, the open application and, after a failure, the statuses again. */
+  retry: () => void
+  /** A change made from the list failed (status, offer answer). */
   error: string | null
   setError: (error: string | null) => void
   searchInput: string
@@ -84,9 +89,18 @@ export function useApplicationList({
     setDetailError(null)
   }
   const [error, setError] = useState<string | null>(null)
+  const [statusesError, setStatusesError] = useState<string | null>(null)
+  const [listError, setListError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
+  // Bumped by retry after the statuses failed: they are loaded once otherwise.
+  const [statusesAttempt, setStatusesAttempt] = useState(0)
 
   const reload = useCallback(() => setTick((t) => t + 1), [])
+  const retry = () => {
+    if (statusesError) setStatusesAttempt((a) => a + 1)
+    setDetailError(null)
+    reload()
+  }
   const detailOpen = detailId != null
   useDetailScroll(detailOpen)
 
@@ -126,12 +140,15 @@ export function useApplicationList({
     const controller = new AbortController()
     applicationsApi
       .statuses(controller.signal)
-      .then(setStatuses)
+      .then((s) => {
+        setStatuses(s)
+        setStatusesError(null)
+      })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(`Could not load statuses: ${describeError(e)}`)
+        if (!controller.signal.aborted) setStatusesError(`Could not load statuses: ${describeError(e)}`)
       })
     return () => controller.abort()
-  }, [])
+  }, [statusesAttempt])
 
   useEffect(() => {
     const term = searchInput.trim()
@@ -146,10 +163,11 @@ export function useApplicationList({
       .list({ limit: PAGE_SIZE, status, q: search || undefined }, controller.signal)
       .then((page) => {
         setApplications(page.items)
+        setListError(null)
         setError(null)
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(`Could not load applications: ${describeError(e)}`)
+        if (!controller.signal.aborted) setListError(`Could not load applications: ${describeError(e)}`)
       })
     return () => controller.abort()
   }, [status, search, tick])
@@ -236,6 +254,8 @@ export function useApplicationList({
     applications,
     setApplications,
     statuses,
+    loadErrors: [statusesError, listError].filter((e) => e !== null),
+    retry,
     error,
     setError,
     searchInput,

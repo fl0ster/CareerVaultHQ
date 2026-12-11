@@ -1,3 +1,4 @@
+import ErrorState from '../mascot/ErrorState.tsx'
 import ApplicationView from './ApplicationView.tsx'
 import type { ApplicationList } from './useApplicationList.ts'
 
@@ -31,12 +32,14 @@ export default function ApplicationDetailPane({ list, onOpenCompany, onBack }: P
   return (
     <div className="detail-view detail-status">
       {detailError || openId == null ? (
-        <>
-          <p className="error">Could not load the application: {detailError ?? 'not found'}</p>
+        <ErrorState
+          errors={`Could not load the application: ${detailError ?? 'not found'}`}
+          onRetry={detailError ? list.retry : undefined}
+        >
           <button type="button" className="secondary small" onClick={onBack}>
             Back to applications
           </button>
-        </>
+        </ErrorState>
       ) : (
         <span className="spinner" aria-hidden="true" />
       )}

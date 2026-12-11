@@ -6,10 +6,6 @@
   align-items: start;
 }
 
-.dashboard-error {
-  color: var(--danger-fg);
-}
-
 /* Widget frame */
 .widget {
   min-width: 0;

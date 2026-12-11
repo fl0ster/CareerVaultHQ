@@ -4,6 +4,7 @@ import '../candidate-profile/candidate-profile.css'
 import './cv-settings.css'
 import { type CvSettings, type CvSettingsInput, type RuleKey, type TimelineRules, cvSettingsApi } from './api.ts'
 import { DualSlider, Slider } from './RangeSlider.tsx'
+import ErrorState from '../mascot/ErrorState.tsx'
 
 const RULE_KEYS: RuleKey[] = ['max_entries', 'min_entries', 'high_relevance', 'irrelevant_relevance', 'min_months']
 
@@ -99,12 +100,13 @@ export default function CvSettingsPage() {
 
   if (loadError) {
     return (
-      <p className="error">
-        {loadError}{' '}
-        <button type="button" className="secondary small" onClick={() => setTick((t) => t + 1)}>
-          Retry
-        </button>
-      </p>
+      <ErrorState
+        errors={loadError}
+        onRetry={() => {
+          setLoadError(null)
+          setTick((t) => t + 1)
+        }}
+      />
     )
   }
   if (!saved || !draft) return <p>Loading…</p>
