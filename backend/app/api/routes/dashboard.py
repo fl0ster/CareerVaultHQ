@@ -1,7 +1,7 @@
 """Numbers behind the Dashboard widgets.
 
 ``GET /api/dashboard/stats`` returns, in one request, the job-search flow (scored jobs down
-to answered offers), a few headline counts, applications sent per week and the next
+to answered offers), a few headline counts, new and relevant jobs per day and the next
 scheduled interview rounds. Everything is counted in SQL by ``app.services.dashboard``.
 """
 
@@ -31,4 +31,6 @@ def dashboard_stats(
         session,
         jobs_inbox=inbox_count(session, settings.relevant_job_threshold),
         now=datetime.now(UTC),
+        threshold=settings.relevant_job_threshold,
+        location_threshold=settings.location_match_threshold,
     )
