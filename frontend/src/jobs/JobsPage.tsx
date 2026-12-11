@@ -753,6 +753,12 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   // Shown in place at the top of the list until the scored row arrives from the API.
   const shownProcessing = searching ? [] : processing.filter((p) => !orderedIds.has(p.jobId))
 
+  // The first load: until the jobs to decide and the first page of the feed are both in (also
+  // after a full reload outside a search), only the waiting magpie shows: no search, settings,
+  // notices or list.
+  const firstLoad =
+    !error && !choosingCategories && !searching && (profileId === undefined || (loading && feed.length === 0 && hasMore))
+
   const empty =
     profileId !== undefined && inbox.length === 0 && feed.length === 0 && !hasMore && shownProcessing.length === 0
 
@@ -801,9 +807,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
       {/* The list stays mounted under an open job so loaded pages and polling survive. */}
       <div hidden={detailOpen}>
-        {profileId === undefined && !error && !choosingCategories && <LoadingState>Loading your jobs…</LoadingState>}
+        {firstLoad && <LoadingState />}
 
-        <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'} hidden={choosingCategories}>
+        <div ref={toolbarRef} className={stuck ? 'app-toolbar stuck' : 'app-toolbar'} hidden={choosingCategories || firstLoad}>
         <div className="jobs-controls">
           <span className="app-search app-search-box">
             <Search size={16} aria-hidden="true" className="app-search-icon" />
@@ -818,7 +824,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         </div>
         </div>
 
-        {!choosingCategories && <FeedNotice problems={feedState.problems} feed={feedState.feed} />}
+        {!choosingCategories && !firstLoad && <FeedNotice problems={feedState.problems} feed={feedState.feed} />}
 
         {/* The jobs and the categories load apart; whatever failed shares one error state. */}
         <ErrorState
@@ -833,7 +839,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
         {choosingCategories && <CategorySetup data={categories} />}
 
-        {choosingCategories ? null : searching && results !== null && results.length === 0 ? (
+        {choosingCategories || firstLoad ? null : searching && results !== null && results.length === 0 ? (
           <EmptyState variant="inline">No jobs match your search.</EmptyState>
         ) : !searching && empty && (needsCategories || error || categoriesError) ? null : !searching && empty ? (
           <EmptyState>
@@ -933,7 +939,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         )}
 
         <div ref={sentinel} className="sentinel">
-          {(searching ? resultsLoading : loading) && !choosingCategories && <span className="spinner" aria-hidden="true" />}
+          {(searching ? resultsLoading : loading) && !choosingCategories && !firstLoad && <span className="spinner" aria-hidden="true" />}
           {!searching && !choosingCategories && !hasMore && feed.length > 0 && (
             <EmptyState variant="inline">All jobs loaded.</EmptyState>
           )}

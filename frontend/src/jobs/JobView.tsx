@@ -135,7 +135,7 @@ export default function JobView({
             {back}
           </ErrorState>
         ) : (
-          <LoadingState>Loading the job…</LoadingState>
+          <LoadingState />
         )}
       </div>
     )

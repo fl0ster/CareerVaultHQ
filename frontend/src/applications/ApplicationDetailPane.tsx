@@ -42,7 +42,7 @@ export default function ApplicationDetailPane({ list, onOpenCompany, onBack }: P
           </button>
         </ErrorState>
       ) : (
-        <LoadingState>Loading the application…</LoadingState>
+        <LoadingState />
       )}
     </div>
   )

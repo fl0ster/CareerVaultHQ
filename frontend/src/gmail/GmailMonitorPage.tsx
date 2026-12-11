@@ -437,7 +437,7 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
     return loadError && !settingsQuery.isFetching && !mailsQuery.isFetching ? (
       <ErrorState errors={loadError} onRetry={() => void queryClient.invalidateQueries({ queryKey: qk.gmail.all })} />
     ) : (
-      <LoadingState>Loading the Gmail monitor…</LoadingState>
+      <LoadingState />
     )
   }
 

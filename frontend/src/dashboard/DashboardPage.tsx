@@ -1,7 +1,6 @@
 import { type ComponentType, Fragment } from 'react'
 import './dashboard.css'
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
 import type { DashboardStats } from './api.ts'
 import { useDashboardStats } from './useDashboardStats.ts'
 import SankeyWidget from './widgets/SankeyWidget.tsx'
@@ -27,7 +26,11 @@ export default function DashboardPage() {
     return error ? (
       <ErrorState errors={`Could not load the dashboard: ${error}`} onRetry={retry} />
     ) : (
-      <LoadingState>Loading your dashboard…</LoadingState>
+      <div className="dashboard" aria-busy="true">
+        {WIDGETS.map((w) => (
+          <div key={w.id} className={`widget widget--skeleton widget--${w.id}`} />
+        ))}
+      </div>
     )
   }
   return (
