@@ -74,6 +74,17 @@
   text-overflow: ellipsis;
 }
 
+/* Evaluating a job: a small "Evaluating" over the job's title, a touch smaller so more of it fits. */
+.worker-bubble-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+}
+.worker-bubble-title.job {
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* Nothing to report: "All quiet" steps back. */
 .worker.mood-idle .worker-bubble-title {
   font-weight: 500;
@@ -151,9 +162,10 @@
 }
 
 /*
- * Incoming jobs (JobTicker): flat, dashed "queued" cards (not buttons) as tall as the pill,
- * gliding slowly in from the left and dipping under the pill as the worker takes them. Slot 0
- * sits next to the pill; a new card starts beyond the far end, which the mask fades out.
+ * Incoming jobs (JobTicker): faded, borderless cards (not buttons) as tall as the pill,
+ * gliding slowly in from the left and easing out under the pill, at full size, as the worker
+ * takes them. Slot 0 sits next to the pill; a new card starts beyond the far end, which the
+ * mask fades out.
  */
 .worker-ticker {
   --chip-w: 156px;
@@ -162,6 +174,7 @@
   --chip-pitch: calc(var(--chip-w) + var(--chip-gap));
   --tuck: 48px; /* how far the lane runs under the pill, for the cards to slip beneath it */
   --glide: 1800ms cubic-bezier(0.45, 0, 0.25, 1);
+  --chip-opacity: 0.5;
   position: relative;
   flex: 0 1 auto;
   width: calc(var(--slots) * var(--chip-pitch) + 40px + var(--tuck));
@@ -185,11 +198,11 @@
   height: var(--chip-h);
   padding: 0 14px;
   border-radius: 999px;
-  /* Flat and dashed: something on its way, not something to press. */
+  /* Faded and borderless: something on its way, not something to press. */
   background: var(--surface-2);
-  border: 1px dashed var(--border-strong);
   color: var(--text);
   line-height: 1.25;
+  opacity: var(--chip-opacity);
   translate: calc(-1 * var(--slot) * var(--chip-pitch)) 0;
   transition:
     translate var(--glide),
@@ -206,22 +219,10 @@
     white-space: nowrap;
   }
 
-  /* Next in line: the feather blue of "where the work is". */
-  &.next {
-    border-color: var(--accent-border);
-    /* The tint over the opaque surface: the dark theme's tint is see-through. */
-    background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--surface);
-  }
-
-  /* Taken by the worker: a little pull back, then it flops in under the pill. */
+  /* Taken by the worker: eases out under the pill, keeping its size. */
   &.leaving-pill {
-    translate: calc(var(--tuck) + var(--chip-w)) 6px;
-    scale: 0.88;
-    opacity: 0;
-    transition:
-      translate 1100ms cubic-bezier(0.55, -0.35, 0.6, 1.15),
-      scale 1100ms cubic-bezier(0.55, -0.35, 0.6, 1),
-      opacity 250ms ease 850ms;
+    translate: calc(var(--tuck) + var(--chip-gap) + var(--chip-w)) 0;
+    transition: translate 1100ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   /* Pushed out of the lane: fades where it is. */
   &.leaving-fade {

@@ -17,9 +17,7 @@ export default function JobTicker({ pending }: { pending: QueueJob[] }) {
       {chips.map((chip) => (
         <span
           key={chip.job.job_id}
-          className={
-            chip.leaving ? `ticker-chip leaving-${chip.leaving.to}` : chip.slot === 0 ? 'ticker-chip next' : 'ticker-chip'
-          }
+          className={chip.leaving ? `ticker-chip leaving-${chip.leaving.to}` : 'ticker-chip'}
           style={{ '--slot': chip.slot } as CSSProperties}
         >
           <span className="ticker-title">{jobTitle(chip.job) ?? kindLabel(chip.job)}</span>

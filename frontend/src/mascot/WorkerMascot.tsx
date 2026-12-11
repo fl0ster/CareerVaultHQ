@@ -105,6 +105,8 @@ export default function WorkerMascot() {
   let mood: Mood
   let title: string
   let sub: string
+  /** A small first line above the title in the pill (the job being evaluated: "Evaluating"). */
+  let eyebrow: string | null = null
   if (error) {
     mood = 'error'
     title = "Can't reach the worker"
@@ -118,9 +120,10 @@ export default function WorkerMascot() {
     title = 'Checking on the worker'
     sub = 'One moment'
   } else if (current && currentTitle) {
-    // Scoring a job offer: its title is what the user wants to read.
+    // Evaluating a job offer: its title is what the user wants to read.
     mood = 'working'
     title = currentTitle
+    eyebrow = kindLabel(current)
     const company = jobCompany(current)
     sub = company ? `${kindLabel(current)} · ${company}` : kindLabel(current)
   } else if (current) {
@@ -149,8 +152,9 @@ export default function WorkerMascot() {
         aria-label={`Background jobs: ${title}. ${sub}`}
       >
         <span className="worker-bubble" key={title} aria-live="polite">
-          {/* One line; the rest (and the full title) is in the tooltip and the panel. */}
-          <span className="worker-bubble-title" title={`${title}: ${sub}`}>
+          {/* One line (two while evaluating); the rest, and the full title, is in the tooltip and the panel. */}
+          {eyebrow && <span className="worker-bubble-eyebrow">{eyebrow}</span>}
+          <span className={eyebrow ? 'worker-bubble-title job' : 'worker-bubble-title'} title={`${title}: ${sub}`}>
             {title}
           </span>
           <span className="sr-only">{sub}</span>

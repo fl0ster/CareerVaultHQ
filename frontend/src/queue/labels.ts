@@ -4,18 +4,18 @@ const KIND_LABELS: Record<string, string> = {
   ingest_postings: 'Feed sync',
   scrape: 'Scrape',
   parse_job: 'Parse',
-  evaluate_parse_results: 'Scoring',
-  evaluate_feed_job: 'Scoring',
-  rescore_parse_results: 'Re-scoring',
-  rescore_recent_jobs: 'Re-scoring',
-  evaluate_pending_jobs: 'Catch-up scoring',
+  evaluate_parse_results: 'Evaluating',
+  evaluate_feed_job: 'Evaluating',
+  rescore_parse_results: 'Re-evaluating',
+  rescore_recent_jobs: 'Re-evaluating',
+  evaluate_pending_jobs: 'Catch-up evaluation',
   compile_latex: 'Compile LaTeX',
   generate_cv: 'Generate CV',
   check_rejection_mails: 'Gmail check',
   cleanup_old_jobs: 'Cleanup',
 }
 
-/** What kind of work a queue job is, e.g. "Scoring" or "Generate CV". */
+/** What kind of work a queue job is, e.g. "Evaluating" or "Generate CV". */
 export function kindLabel(job: QueueJob): string {
   return KIND_LABELS[job.kind] ?? job.kind
 }
