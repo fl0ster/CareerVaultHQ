@@ -48,10 +48,10 @@
   }
 }
 
-/* A fixed width: the pill keeps its size whatever the text, long titles are cut. */
+/* One line at a fixed, compact width: the pill keeps its size whatever the text, longer text is cut. */
 .worker-bubble {
   display: grid;
-  width: 200px;
+  width: 116px;
   min-width: 0;
   line-height: 1.25;
   /* A new job slides in from the left, the way the ticker brought it. */
@@ -74,14 +74,6 @@
   text-overflow: ellipsis;
 }
 
-.worker-bubble-sub {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 .worker-avatar {
   position: relative;

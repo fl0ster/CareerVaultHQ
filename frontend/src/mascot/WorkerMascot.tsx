@@ -151,10 +151,11 @@ export default function WorkerMascot() {
         aria-label={`Background jobs: ${title}. ${sub}`}
       >
         <span className="worker-bubble" key={title} aria-live="polite">
-          <span className="worker-bubble-title">{title}</span>
-          <span className="worker-bubble-sub" title={sub}>
-            {sub}
+          {/* One line; the rest (and the full title) is in the tooltip and the panel. */}
+          <span className="worker-bubble-title" title={`${title}: ${sub}`}>
+            {title}
           </span>
+          <span className="sr-only">{sub}</span>
         </span>
         <span className="worker-avatar-wrap">
           <span className="worker-avatar">
