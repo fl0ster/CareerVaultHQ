@@ -1,65 +1,66 @@
 /*
- * The public landing page (managed service only). Buttons are the shared ones (App.css): the sun
- * pill for the one thing to press, the outlined secondary beside it. Flat by rule: no shadows.
+ * The public landing page (managed service). Dark only: the page carries the Sunset tokens (the
+ * `sunset` class on the root, see Landing.tsx). The hero is a painted golden-hour scene whose
+ * layers move at their own speeds as the page scrolls; below it the page sits on the Sunset
+ * ground. White text, with sun yellow marking the words that matter. Flat by rule: no shadows.
  */
 .landing {
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  --gutter: clamp(16px, 4vw, 40px);
+  min-height: 100svh;
+  font-size: 16px;
+  line-height: 1.6;
   background: var(--canvas);
+  color: var(--text);
 
-  main,
-  .landing-bar,
-  .landing-foot {
-    box-sizing: border-box;
+  /* Low specificity, so the link styles below set their own colour */
+  :where(a:not(.button)) {
+    color: var(--accent);
+    text-underline-offset: 3px;
   }
 
-  main {
-    width: min(100%, 1080px);
-    margin: 0 auto;
-    padding: 0 24px;
+  mark {
+    color: var(--sun);
+    background: none;
   }
-}
 
-.landing-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(100%, 1080px);
-  margin: 0 auto;
-  padding: 20px 24px;
-}
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
 
-.landing-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-family: var(--heading);
-  font-size: 22px;
-  font-weight: 760;
-  letter-spacing: -0.02em;
-  color: var(--text-h);
+  h2 {
+    margin: 0;
+    font-size: clamp(30px, 4vw, 46px);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
 
-  /* The white silhouette on a feather-blue tile, like the favicon: it reads in both themes. */
-  img {
-    box-sizing: border-box;
-    width: 36px;
-    height: 36px;
-    padding: 5px;
-    border-radius: var(--r-sm);
-    background: var(--accent-fill);
+  /* Low specificity: the app parts shown on the page (the swipe card's title) keep their own */
+  :where(h3) {
+    margin: 0;
+    font-family: var(--heading);
+    font-size: 21px;
+    font-weight: 760;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0;
   }
 }
 
-.landing-actions,
-.landing-cta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+/* White over the painted scene */
+.landing-bar,
+.landing-intro {
+  --text-h: #ffffff;
+  --text: rgba(255, 255, 255, 0.9);
+  --border-strong: rgba(255, 255, 255, 0.6);
+  --hover-tint: rgba(255, 255, 255, 0.14);
+  --accent-border: rgba(255, 255, 255, 0.85);
+  color: var(--text);
 }
 
 .landing-cta .button {
@@ -67,143 +68,828 @@
   font-size: 15px;
 }
 
-/* ---------------- Hero ---------------- */
+/* ---------------- Top bar ---------------- */
 
-.landing-hero {
-  display: grid;
-  grid-template-columns: 1fr auto;
+.landing-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
   align-items: center;
-  gap: 48px;
-  padding: 72px 0 64px;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px var(--gutter);
+
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
 }
 
-.landing-copy {
+.landing-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--heading);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #fff;
+
+  /* The white magpie on its own, no tile */
+  img {
+    height: 34px;
+    width: auto;
+  }
+}
+
+.landing-icon-link {
   display: grid;
-  gap: 20px;
-  max-width: 600px;
-  animation: landing-rise var(--t-slow) var(--ease-out) both;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  transition: background-color var(--t-fast) ease;
+
+  &:hover {
+    background: var(--hover-tint);
+  }
+}
+
+/* The community's way in: a filled white-glass pill, so it reads as an action, not a link */
+.landing .landing-discord {
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.4);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.26);
+    border-color: rgba(255, 255, 255, 0.7);
+  }
+}
+
+/* ---------------- Hero: the parallax ---------------- */
+
+/*
+ * The page scrolls at its own pace; Landing.tsx writes --p (0 to 1 as the hero leaves the
+ * screen) and each layer moves against it at its own speed: the sky lags most, then the forest,
+ * the foliage drifts and grows past, and the magpie flies up faster than the page.
+ */
+.landing-hero {
+  --p: 0;
+  position: relative;
+  height: 100svh;
+  min-height: 600px;
+  overflow: hidden;
+  /* The sky's own colour, while its image loads */
+  background: #a19dbd;
+}
+
+.landing-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
+  pointer-events: none;
+}
+
+.landing-layer.sky {
+  translate: 0 calc(var(--p) * 45svh);
+}
+
+.landing-layer.forest {
+  translate: 0 calc(6svh + var(--p) * 24svh);
+}
+
+.landing-layer.foliage {
+  transform-origin: 50% 40%;
+  translate: 0 calc(var(--p) * 8svh);
+  scale: calc(1 + var(--p) * 0.3);
+}
+
+/* Only the sky shows at once; the rest fade in together once all of them have decoded. */
+.landing-hero :is(.forest, .foliage, .landing-magpie) {
+  opacity: 0;
+  transition: opacity var(--t-slow) var(--ease-out);
+}
+
+.landing-hero.ready :is(.forest, .foliage, .landing-magpie) {
+  opacity: 1;
+}
+
+/* Dusk over the scene: a little at the top for the bar, the sun left bright for the bird,
+   deeper behind the text, and into the page's ground at the bottom edge. */
+.landing-dusk {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(20, 17, 42, 0.5) 0%,
+    rgba(20, 17, 42, 0) 18%,
+    rgba(20, 17, 42, 0) 32%,
+    rgba(20, 17, 42, 0.55) 52%,
+    rgba(26, 23, 50, 0.82) 78%,
+    var(--canvas) 100%
+  );
+}
+
+.landing-intro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 84px var(--gutter) clamp(64px, 15svh, 160px);
+  text-align: center;
+  opacity: calc(1 - var(--p) * 1.4);
 
   h1 {
+    max-width: 15em;
     margin: 0;
-    font-family: var(--heading);
-    font-size: clamp(38px, 6vw, 60px);
-    font-weight: 780;
+    font-size: clamp(36px, min(5.4vw, 8svh), 74px);
+    font-weight: 800;
     line-height: 1;
-    letter-spacing: -0.04em;
-    color: var(--text-h);
-    text-wrap: balance;
+    letter-spacing: -0.045em;
+    color: #fff;
+  }
+}
 
-    em {
-      font-style: normal;
-      color: var(--accent);
+/* The bird flies above the headline, in front of the sun, and away faster than the page. */
+.landing-magpie {
+  width: min(42vw, 50svh);
+  height: auto;
+  margin-top: clamp(8px, 5svh, 56px);
+  margin-bottom: auto;
+  translate: 0 calc(var(--p) * -40svh);
+}
+
+.landing-lede {
+  max-width: 36em;
+  font-size: clamp(16px, 1.5vw, 18px);
+  font-weight: 500;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.landing-cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* ---------------- Sections ---------------- */
+
+.landing-section {
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--gutter), 1120px);
+  margin: 0 auto;
+  padding-top: clamp(72px, 9vw, 120px);
+}
+
+/* ---------------- Features: each one with a picture of it ---------------- */
+
+/* The first feature follows the hero closely: its faded bottom edge is gap enough */
+.landing-section.landing-features {
+  padding-top: 0;
+
+  > .landing-feature:first-child {
+    padding-top: clamp(8px, 2vw, 24px);
+  }
+}
+
+.landing-feature {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 32px clamp(32px, 5vw, 72px);
+  align-items: center;
+  padding-top: clamp(40px, 6vw, 72px);
+
+  h3 {
+    max-width: 14em;
+    font-size: clamp(26px, 3vw, 36px);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+  }
+
+  p {
+    max-width: 30em;
+    margin-top: 14px;
+    font-size: 17px;
+  }
+}
+
+/* The pictures alternate sides, so the page zig-zags instead of stacking the same row. */
+.landing-feature:nth-of-type(even) {
+  grid-template-columns: 1.15fr 1fr;
+
+  .landing-feature-copy {
+    order: 2;
+  }
+}
+
+.landing-feature-picture {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  padding: clamp(20px, 3vw, 40px);
+  border-radius: var(--r-lg);
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+}
+
+/* The parts the pictures are made of: the app's own cards, pills and tones, illustrative data. */
+.vg {
+  width: 100%;
+  max-width: 440px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  strong {
+    color: var(--text-h);
+    font-weight: 680;
+  }
+}
+
+.vg-meter {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--neutral-bg);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--data-teal-solid);
+  }
+}
+
+.vg-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+
+  &.sun {
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+  }
+  &.teal {
+    background: var(--data-teal-bg);
+    color: var(--data-teal-fg);
+  }
+  &.orchid {
+    background: var(--data-orchid-bg);
+    color: var(--data-orchid-fg);
+  }
+  &.coral {
+    background: var(--data-coral-bg);
+    color: var(--data-coral-fg);
+  }
+}
+
+/* Career: work-history rows in their timeline colours, and a month of the journal */
+.vg-history {
+  display: grid;
+  gap: 8px;
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+    padding: 11px 14px 11px 20px;
+    border-radius: 12px;
+    background: var(--surface);
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 5px;
+    }
+    &.teal::before {
+      background: var(--data-teal-solid);
+    }
+    &.orchid::before {
+      background: var(--data-orchid-solid);
+    }
+    &.coral::before {
+      background: var(--data-coral-solid);
+    }
+  }
+
+  span {
+    grid-row: 2;
+    font-size: 13px;
+  }
+
+  time {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    font-size: 13px;
+    color: var(--neutral-fg);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.vg-journal {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+
+  p {
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--sun-fg);
+  }
+
+  li {
+    position: relative;
+    padding-left: 16px;
+    font-size: 13.5px;
+
+    & + li {
+      margin-top: 4px;
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 2px;
+      top: 0.55em;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--data-teal-solid);
     }
   }
 }
 
-.landing-lede {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.6;
-  color: var(--text);
-  text-wrap: pretty;
+/* Jobs: the inbox's real swipe deck (SwipeDemo.tsx) with the app's own styles, as a still picture */
+.landing-swipe {
+  width: 100%;
+  padding: 0;
+  pointer-events: none;
 }
 
-/* The bird faces left, toward the copy, on its sky disc (design/mascot-brand-guide.md, level 3). */
-.landing-stage {
-  display: grid;
-  place-items: center;
-  width: 184px;
-  height: 184px;
-  margin: 24px;
-  border-radius: 50%;
-  background: var(--stage);
-  overflow: hidden;
-
-  .magpie {
-    margin-top: 10px;
+/* Phones: the app's 56px sides leave the title a few words a line in the picture's frame */
+@media (max-width: 600px) {
+  .landing-swipe .swipe-card.top {
+    padding-inline: 20px;
   }
 }
 
-/* ---------------- What it does ---------------- */
-
-.landing-points {
+/* CV: the whole record on the left, the picks on a sheet of paper on the right */
+.vg-cv {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  padding-bottom: 72px;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  max-width: 480px;
+}
 
-  article {
+.vg-record {
+  p {
+    margin-bottom: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--neutral-fg);
+  }
+
+  li {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 12.5px;
+    border: 1px solid transparent;
+
+    & + li {
+      margin-top: 6px;
+    }
+
+    &.pick {
+      background: var(--sun-bg);
+      border-color: rgba(248, 198, 74, 0.45);
+      color: var(--sun-fg);
+      font-weight: 600;
+    }
+  }
+}
+
+.vg-arrow {
+  color: var(--sun);
+}
+
+.vg-paper {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  min-height: 230px;
+  padding: 20px 16px 16px;
+  border-radius: 6px;
+  background: #fffdf9;
+  color: #4e4769;
+
+  strong {
+    font-family: var(--heading);
+    font-size: 16px;
+    font-weight: 760;
+    color: #1d1838;
+  }
+  small {
+    font-size: 11.5px;
+  }
+
+  .rule {
+    height: 2px;
+    margin: 6px 0 4px;
+    background: #1d1838;
+  }
+
+  li {
+    padding-left: 8px;
+    border-left: 3px solid var(--sun);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #1d1838;
+
+    & + li {
+      margin-top: 5px;
+    }
+  }
+
+  .line {
+    height: 6px;
+    margin-top: 4px;
+    border-radius: 3px;
+    background: #e9e4f1;
+
+    &.short {
+      width: 60%;
+    }
+  }
+}
+
+.vg-paper-tag {
+  position: absolute;
+  top: -10px;
+  right: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--data-coral-solid);
+  color: var(--on-data-solid);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+/* Applications: the interview rounds (held ones in sun), then two offers side by side */
+.vg-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+
+  li {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 12px;
+      right: 50%;
+      width: 100%;
+      height: 2px;
+      background: var(--border-strong);
+      z-index: 0;
+    }
+    &:first-child::before {
+      display: none;
+    }
+    &.done::before,
+    &.now::before {
+      background: var(--sun);
+    }
+  }
+
+  i {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid var(--border-strong);
+    background: var(--sidebar);
+  }
+  .done i {
+    border-color: var(--sun);
+    background: var(--sun);
+    color: var(--on-sun);
+  }
+  .now i {
+    border-color: var(--sun);
+    box-shadow: 0 0 0 4px var(--sun-bg);
+  }
+  .now {
+    color: var(--sun-fg);
+  }
+}
+
+.vg-offers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 26px;
+
+  > div {
+    display: grid;
+    gap: 2px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  small {
+    font-size: 12.5px;
+    color: var(--neutral-fg);
+  }
+  strong {
+    font-family: var(--heading);
+    font-size: 26px;
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  span {
+    font-size: 13px;
+  }
+  em {
+    justify-self: start;
+    margin-top: 8px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 650;
+
+    &.teal {
+      background: var(--data-teal-bg);
+      color: var(--data-teal-fg);
+    }
+  }
+}
+
+/* The smaller features: a strip of four, each with a little picture */
+.landing-extras {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: clamp(56px, 7vw, 88px) 0 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
     display: grid;
     align-content: start;
     gap: 8px;
-    padding: 22px;
+    padding: 16px 16px 20px;
     border-radius: var(--r-md);
     background: var(--surface);
-    border: 1px solid var(--border);
+  }
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+    font-size: 15.5px;
+    font-weight: 680;
+    color: var(--text-h);
 
     svg {
       color: var(--accent);
     }
   }
 
-  h2 {
-    margin: 6px 0 0;
+  p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
+.extra-picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--sidebar);
+  font-size: 12.5px;
+
+  > svg {
+    color: var(--sun);
+  }
+}
+
+.vg-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.vg-mail {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  strong {
+    color: var(--text-h);
+    margin-right: 4px;
+  }
+}
+
+.vg-cost {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+
+  strong {
     font-family: var(--heading);
-    font-size: 19px;
-    font-weight: 720;
-    letter-spacing: -0.02em;
+    font-size: 18px;
+    font-weight: 760;
     color: var(--text-h);
   }
 
+  .vg-meter i {
+    background: var(--info-solid);
+  }
+}
+
+/* ---------------- Your data ---------------- */
+
+.landing-data {
   p {
-    margin: 0;
-    line-height: 1.55;
+    max-width: 34em;
+    margin-top: 16px;
+    font-size: 17px;
+  }
+
+  .landing-self-host {
+    margin-top: 20px;
+    font-size: 15px;
+    color: var(--neutral-fg);
+  }
+}
+
+/* ---------------- The last call ---------------- */
+
+.landing-section.landing-closing {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: clamp(72px, 9vw, 120px);
+  margin-bottom: clamp(56px, 8vw, 96px);
+  padding: clamp(28px, 4vw, 48px);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+
+  p {
+    font-size: 17px;
+  }
+
+  .landing-cta {
+    justify-content: start;
+    margin-top: 12px;
   }
 }
 
 .landing-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  width: min(100%, 1080px);
+  gap: 12px 24px;
+  width: min(100% - 2 * var(--gutter), 1120px);
   margin: 0 auto;
-  padding: 20px 24px 28px;
-  font-size: 13px;
-  color: var(--neutral-fg);
+  padding: 24px 0 32px;
   border-top: 1px solid var(--border);
-}
+  font-size: 14px;
+  color: var(--neutral-fg);
 
-@keyframes landing-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+  nav {
+    display: flex;
+    gap: 20px;
+  }
+
+  a {
+    color: var(--text);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .landing-copy {
-    animation: none;
+/* ---------------- Sizes ---------------- */
+
+@media (max-width: 1000px) {
+  .landing-extras {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
-@media (max-width: 760px) {
-  .landing-hero {
+@media (max-width: 900px) {
+  .landing-feature,
+  .landing-data {
     grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 32px 0 40px;
   }
-  .landing-stage {
-    order: -1;
-    justify-self: center;
-    margin: 0 0 16px;
-  }
-  .landing-points {
+  .landing-feature:nth-of-type(even) {
     grid-template-columns: 1fr;
-    padding-bottom: 48px;
+
+    .landing-feature-copy {
+      order: 0;
+    }
   }
-  /* The hero's buttons are right there: the bar keeps only the brand. */
-  .landing-actions {
+}
+
+@media (max-width: 700px) {
+  /* The hero's own buttons are right there: the bar keeps the brand, GitHub and the community. */
+  .landing .landing-bar-account {
     display: none;
+  }
+  .landing-intro {
+    padding-bottom: clamp(40px, 9svh, 96px);
+  }
+  .landing-magpie {
+    width: min(72vw, 36svh);
+    margin-top: 0;
+  }
+  .vg-cv {
+    grid-template-columns: 1fr;
+    justify-items: stretch;
+
+    .vg-arrow {
+      justify-self: center;
+      rotate: 90deg;
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  .landing-extras {
+    grid-template-columns: 1fr;
+  }
+  .landing-cta {
+    width: 100%;
+
+    .button {
+      flex: 1 1 100%;
+    }
   }
 }
