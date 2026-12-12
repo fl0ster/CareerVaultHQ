@@ -23,7 +23,7 @@ from sqlalchemy import Select, select, update
 from sqlalchemy.orm import Session
 
 from careervault_job_repository.companies import company_for
-from careervault_job_repository.store import Posting, Source
+from careervault_job_repository.store import Posting, PostingHtml, Source
 
 log = logging.getLogger(__name__)
 
@@ -105,7 +105,7 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
     posting = Posting(
         source_key=key,
         link=link,
-        html=html,
+        page=PostingHtml(html=html),
         title=page.title or None,
         company_raw=page.company or None,
         company_key=company.key if company else None,

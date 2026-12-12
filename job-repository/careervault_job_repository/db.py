@@ -22,6 +22,9 @@ ADDED_INDEXES = {
     "ix_postings_source_company": ("postings", ("source_key", "company_key")),
 }
 """Indexes added after the tables were first created: ``name -> (table, columns)``."""
+MOVE_HTML_BATCH = 100
+"""Postings whose page moves to ``posting_html`` per transaction: the freed space is reused
+by the next batch, so the database file grows by about one batch, not by every page."""
 
 
 def make_engine(url: str) -> Engine:
@@ -65,15 +68,54 @@ def _add_missing_columns(engine: Engine) -> None:
                 conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({', '.join(columns)})"))
 
 
+def _move_html_out(engine: Engine) -> None:
+    """Move ``postings.html`` (databases from before ``posting_html``) into ``posting_html``,
+    ``MOVE_HTML_BATCH`` postings per commit, then drop the column. Resumable: a restart
+    mid-way carries on with the postings that still hold their page."""
+    with engine.connect() as conn:
+        if "html" not in {c["name"] for c in inspect(conn).get_columns("postings")}:
+            return
+    log.info("Moving stored pages to the posting_html table (once; may take minutes on a Raspberry Pi)")
+    last, moved = 0, 0
+    while True:
+        with engine.begin() as conn:
+            ids = list(
+                conn.execute(
+                    text("SELECT id FROM postings WHERE id > :last AND html IS NOT NULL ORDER BY id LIMIT :n"),
+                    {"last": last, "n": MOVE_HTML_BATCH},
+                ).scalars()
+            )
+            if not ids:
+                break
+            params = {f"id{n}": i for n, i in enumerate(ids)}
+            in_ids = ", ".join(f":{name}" for name in params)
+            conn.execute(
+                text(
+                    "INSERT OR IGNORE INTO posting_html (posting_id, html)"
+                    f" SELECT id, html FROM postings WHERE id IN ({in_ids})"
+                ),
+                params,
+            )
+            conn.execute(text(f"UPDATE postings SET html = NULL WHERE id IN ({in_ids})"), params)
+        last, moved = ids[-1], moved + len(ids)
+        if moved % (MOVE_HTML_BATCH * 10) == 0:
+            log.info("Moved %d stored pages", moved)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE postings DROP COLUMN html"))
+    log.info("Moved %d stored pages to posting_html", moved)
+
+
 def init_db(engine: Engine | None = None) -> None:
     """Create the schema and add columns that newer versions brought (``ADDED_COLUMNS``). A
     database from before the split (the scraper's) is used as is: its ``runs`` table and
-    ``postings.run_id`` column are simply ignored. Parsed postings stored before role
+    ``postings.run_id`` column are simply ignored. Stored pages move out of ``postings``
+    (``_move_html_out``). Parsed postings stored before role
     categories existed get ``"other"`` in one UPDATE: re-parsing every stored page on start
     takes too long and too much memory on a Raspberry Pi."""
     engine = engine or get_engine()
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
+    _move_html_out(engine)
     with engine.begin() as conn:
         done = conn.execute(
             text("UPDATE postings SET role_category = :other WHERE role_category IS NULL AND parse_error IS NULL"),
