@@ -334,7 +334,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         source: Annotated[list[str] | None, Query()] = None,
         include_html: bool = False,
     ) -> PostingPageOut:
-        page = postings_page(session, after=after, limit=limit, sources=source)
+        page = postings_page(session, after=after, limit=limit, sources=source, include_html=include_html)
         return PostingPageOut(
             items=[_posting_out(p, include_html) for p in page.items],
             next_cursor=page.next_cursor,
@@ -352,7 +352,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> PostingPageOut:
         """The feed of the given role categories (``category=`` repeated for several). The
         cursor works as in ``/v1/postings``: keep one per category set."""
-        page = postings_page(session, after=after, limit=limit, sources=source, categories=list(category))
+        page = postings_page(
+            session, after=after, limit=limit, sources=source, categories=list(category), include_html=include_html
+        )
         return PostingPageOut(
             items=[_posting_out(p, include_html) for p in page.items],
             next_cursor=page.next_cursor,

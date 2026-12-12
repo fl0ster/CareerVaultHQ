@@ -19,11 +19,11 @@ from careervault_jobparse.text.company import company_key
 from careervault_jobsources import generic
 from careervault_jobsources.parse import parse_page
 from careervault_jobsources.sources import load_source
-from sqlalchemy import select, update
+from sqlalchemy import Select, select, update
 from sqlalchemy.orm import Session
 
 from careervault_job_repository.companies import company_for
-from careervault_job_repository.store import Posting, Source
+from careervault_job_repository.store import Posting, PostingHtml, Source
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +75,12 @@ def seen(session: Session, key: str, links: list[str]) -> list[str]:
     return [link for link in links if link not in known]
 
 
+def same_company_offers(key: str, ckey: str) -> Select:
+    """Link and title of the stored postings of source ``key`` and company ``ckey`` (served
+    by ``ix_postings_source_company``)."""
+    return select(Posting.link, Posting.title).where(Posting.source_key == key, Posting.company_key == ckey)
+
+
 def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[str, int | None]:
     """Parse and store one raw job page: ``("new" | "known" | "duplicate", posting id)``.
     The source's own module parses it when this repository has it, else the generic parser.
@@ -89,9 +95,7 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
     ckey = company_key(page.company) if page.error is None else None
     title = normalize_title(page.title)
     if ckey is not None and title:
-        same_company = session.execute(
-            select(Posting.link, Posting.title).where(Posting.source_key == key, Posting.company_key == ckey)
-        )
+        same_company = session.execute(same_company_offers(key, ckey))
         if any(link_domain(other) == link_domain(link) and normalize_title(t) == title for other, t in same_company):
             log.info("Skipping duplicate offer %r: %s", (title, ckey), link)
             return "duplicate", None
@@ -101,7 +105,7 @@ def ingest_posting(session: Session, key: str, link: str, html: str) -> tuple[st
     posting = Posting(
         source_key=key,
         link=link,
-        html=html,
+        page=PostingHtml(html=html),
         title=page.title or None,
         company_raw=page.company or None,
         company_key=company.key if company else None,

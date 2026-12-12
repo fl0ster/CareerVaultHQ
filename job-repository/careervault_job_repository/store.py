@@ -4,6 +4,8 @@
   /v1/ingest/sources/{key}``): health bookkeeping and the scraper's plan.
 - ``postings``: the feed. ``id`` is the cursor: ``AUTOINCREMENT`` keeps it monotonic even
   after the newest rows are deleted, so a client cursor never skips a posting.
+- ``posting_html``: the raw page of each posting, kept apart so scans of ``postings`` stay
+  cheap (pages are ~0.1-1 MB each; on an SD card reading past them dominated every query).
 - ``companies``: hiring companies by their deterministic key (``company_key``).
 - ``llm_calls``: every OpenRouter call made for enrichment.
 - ``state``: small key/value facts (``pruned_through``).
@@ -14,7 +16,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -88,13 +90,17 @@ class Company(Base):
 
 class Posting(Base):
     __tablename__ = "postings"
-    __table_args__ = {"sqlite_autoincrement": True}
+    __table_args__ = (
+        # The duplicate-offer check of every ingested page filters on both; with only the
+        # single-column indexes SQLite walks all postings of the source.
+        Index("ix_postings_source_company", "source_key", "company_key"),
+        {"sqlite_autoincrement": True},
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     """The feed cursor (monotonic, never reused)."""
     source_key: Mapped[str] = mapped_column(ForeignKey("sources.key"), index=True)
     link: Mapped[str] = mapped_column(String(2048), unique=True, index=True)
-    html: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
     company_raw: Mapped[str | None] = mapped_column(Text)
     """The company string as parsed from the page."""
@@ -118,6 +124,22 @@ class Posting(Base):
     enriched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     company: Mapped[Company | None] = relationship()
+    page: Mapped[PostingHtml | None] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+    """The raw page (loaded on access: only ``include_html`` feeds need it)."""
+
+    @property
+    def html(self) -> str | None:
+        return self.page.html if self.page is not None else None
+
+
+class PostingHtml(Base):
+    """The raw job page of a posting, in its own table: a row of ``postings`` that held it
+    made every query reading a column stored after it walk the whole page."""
+
+    __tablename__ = "posting_html"
+
+    posting_id: Mapped[int] = mapped_column(ForeignKey("postings.id", ondelete="CASCADE"), primary_key=True)
+    html: Mapped[str] = mapped_column(Text)
 
 
 class LlmCall(Base):
