@@ -11,7 +11,7 @@ from app.api.auth import COOKIE, require_user
 from app.main import app
 from app.models import User, UserSession, utcnow
 from app.services import auth
-from tests.conftest import sign_up
+from tests.conftest import make_invite, sign_up
 
 ADMIN = {"username": "Admin", "password": "correct horse"}
 
@@ -27,7 +27,14 @@ def test_the_api_needs_a_sign_in(browser):
     assert browser.get("/api/work-history").status_code == 401
     assert browser.get("/api/nav/counts").status_code == 401
     assert browser.get("/api/health").status_code == 200
-    assert browser.get("/api/auth/state").json() == {"username": None, "setup": True, "signup": False, "onboarded": False}
+    assert browser.get("/api/auth/state").json() == {
+        "username": None,
+        "setup": True,
+        "signup": False,
+        "onboarded": False,
+        "invite_only": False,
+        "admin": False,
+    }
 
 
 def test_the_first_visit_creates_the_only_account(browser, db_session):
@@ -43,12 +50,21 @@ def test_the_first_visit_creates_the_only_account(browser, db_session):
         "setup": False,
         "signup": False,
         "onboarded": False,
+        "invite_only": False,
+        "admin": False,  # self-hosted has no admin console
     }
     assert db_session.scalar(select(User.tenant_id)) == "default"  # the existing data
 
     stranger = TestClient(app)
     assert stranger.post("/api/auth/register", json={**ADMIN, "username": "eve"}).status_code == 403
-    assert stranger.get("/api/auth/state").json() == {"username": None, "setup": False, "signup": False, "onboarded": False}
+    assert stranger.get("/api/auth/state").json() == {
+        "username": None,
+        "setup": False,
+        "signup": False,
+        "onboarded": False,
+        "invite_only": False,
+        "admin": False,
+    }
     assert stranger.get("/api/work-history").status_code == 401
 
 
@@ -99,13 +115,22 @@ def test_password_hashes_are_salted_scrypt():
 
 def test_managed_sign_ups_get_a_tenant_each(managed, db_session):
     alice = sign_up("alice")
-    assert alice.get("/api/auth/state").json() == {"username": "alice", "setup": False, "signup": True, "onboarded": False}
+    assert alice.get("/api/auth/state").json() == {
+        "username": "alice",
+        "setup": False,
+        "signup": True,
+        "onboarded": False,
+        "invite_only": True,
+        "admin": False,
+    }
     assert (
         "Secure"
         in alice.post("/api/auth/login", json={"username": "alice", "password": "correct horse"}).headers["set-cookie"]
     )
     sign_up("bob")
-    taken = TestClient(app, base_url="https://testserver").post("/api/auth/register", json={**ADMIN, "username": "bob"})
+    taken = TestClient(app, base_url="https://testserver").post(
+        "/api/auth/register", json={**ADMIN, "username": "bob", "invite_code": make_invite()}
+    )
     assert taken.status_code == 409
 
     tenants = list(db_session.scalars(select(User.tenant_id)))

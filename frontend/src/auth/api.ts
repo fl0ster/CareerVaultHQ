@@ -8,6 +8,10 @@ export type AuthState = {
   signup: boolean
   /** The signed-in user finished the setup wizard; until then the app opens on it. */
   onboarded: boolean
+  /** Signing up needs an invite code; without one, people can ask for early access. */
+  invite_only: boolean
+  /** The signed-in user may open the admin console (managed service only). */
+  admin: boolean
 }
 
 async function post(path: string, body?: unknown): Promise<Response> {
@@ -33,11 +37,20 @@ export const authApi = {
     if (!res.ok) throw await failure(res)
     return (await res.json()) as AuthState
   },
-  /** Sign in, or (register) create the account and sign it in. */
-  signIn: async (register: boolean, username: string, password: string): Promise<AuthState> => {
-    const res = await post(register ? 'register' : 'login', { username, password })
+  /** Sign in, or (register) create the account and sign it in; `inviteCode` while sign-up is invite only. */
+  signIn: async (register: boolean, username: string, password: string, inviteCode?: string): Promise<AuthState> => {
+    const body = register && inviteCode ? { username, password, invite_code: inviteCode } : { username, password }
+    const res = await post(register ? 'register' : 'login', body)
     if (!res.ok) throw await failure(res)
     return (await res.json()) as AuthState
+  },
+  /** Leave an e-mail address for an invite. The same answer whether or not it was on the list. */
+  requestEarlyAccess: async (email: string): Promise<void> => {
+    const res = await post('early-access', { email })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      throw new Error(typeof body?.detail === 'string' ? body.detail : 'Enter a valid e-mail address.')
+    }
   },
   /** The setup wizard is done: from now on the app opens on the dashboard. */
   finishOnboarding: async (): Promise<AuthState> => {

@@ -72,7 +72,7 @@ class OpenRouterNotConfigured(LlmUnavailable):
 
 
 class AllowanceExhausted(LlmUnavailable):
-    """The user's monthly LLM allowance is used up."""
+    """The user's LLM allowance (monthly, or managed their granted tokens) is used up."""
 
 
 @dataclass(slots=True)

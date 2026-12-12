@@ -1,0 +1,410 @@
+/*
+ * The admin console (/admin). Standalone: no menu, a slim top bar, the Settings tab row and plain
+ * tables on white cards. Chrome keeps to the three roles: feather for where you are and the
+ * meters, sun for what is new (unused codes, waiting requests) and the one button to press.
+ */
+.admin {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--canvas);
+}
+
+.admin-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px clamp(16px, 4vw, 40px);
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+
+  img {
+    border-radius: 8px;
+  }
+}
+
+.admin-brand-tag {
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--on-accent-fill);
+  background: var(--accent-fill);
+}
+
+.admin-top-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.admin-main {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: 28px clamp(16px, 4vw, 40px) 64px;
+  box-sizing: border-box;
+
+  h1 {
+    margin: 0 0 14px;
+    font-family: var(--heading);
+    font-size: 30px;
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    color: var(--text-h);
+  }
+}
+
+/* The Settings tabs are links; here they are buttons, so drop the button chrome. */
+.admin-tabs .settings-tab {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-weight: 600;
+
+  &:active:not(:disabled) {
+    transform: none;
+  }
+  &.active::after {
+    transform: scaleX(1);
+    background: var(--accent);
+  }
+}
+
+.admin-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: var(--on-sun);
+  background: var(--sun);
+
+  &.quiet {
+    color: var(--neutral-fg);
+    background: var(--neutral-bg);
+  }
+}
+
+.admin-panel {
+  display: grid;
+  gap: 16px;
+  padding-top: 22px;
+}
+
+.admin-status {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.admin-summary {
+  margin: 0;
+}
+
+/* ---------------- Tables ---------------- */
+
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th,
+  td {
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  thead th {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr + tr > * {
+    border-top: 1px solid var(--border);
+  }
+  tbody th {
+    font-weight: 650;
+    color: var(--text-h);
+  }
+  .num {
+    text-align: right;
+  }
+  .badge {
+    margin-left: 6px;
+  }
+  tbody td .badge:first-child {
+    margin-left: 0;
+  }
+}
+
+.admin-user {
+  margin-right: 2px;
+}
+
+.admin-badge {
+  color: var(--on-accent-fill);
+  background: var(--accent-fill);
+}
+
+.admin-unused {
+  color: var(--sun-fg);
+  background: var(--sun-bg);
+}
+
+.admin-note,
+.admin-email {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-code {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-h);
+}
+
+.admin-invited {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A code just generated: a sun wash that fades, so it is easy to find in the list. */
+.admin-fresh > * {
+  animation: admin-fresh 2.4s var(--ease-out) both;
+}
+
+@keyframes admin-fresh {
+  from {
+    background: var(--sun-bg);
+  }
+}
+
+.admin-actions {
+  text-align: right;
+
+  > * + * {
+    margin-left: 6px;
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.admin-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  vertical-align: middle;
+
+  &:hover:not(:disabled) {
+    color: var(--danger-fg);
+    border-color: var(--danger-solid);
+  }
+}
+
+/* ---------------- Token meter ---------------- */
+
+.admin-meter {
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.admin-meter-figures {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+
+  strong {
+    color: var(--text-h);
+  }
+}
+
+.admin-meter-bar {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--neutral-bg);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+}
+
+.admin-meter.out .admin-meter-bar span {
+  background: var(--danger-solid);
+}
+
+.admin-out {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--danger-fg);
+}
+
+/* ---------------- Generate form ---------------- */
+
+.admin-generate {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    color: var(--text-h);
+  }
+  > p {
+    margin: -8px 0 0;
+  }
+}
+
+.admin-generate-fields {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.3fr) 90px minmax(180px, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  @media (max-width: 760px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--text-h);
+
+  label {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--text-h);
+  }
+  input {
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .muted {
+    font-weight: 500;
+  }
+}
+
+.admin-presets {
+  display: flex;
+  gap: 6px;
+
+  .active {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+  }
+}
+
+/* ---------------- Dialogs ---------------- */
+
+.admin-form {
+  display: grid;
+  gap: 14px;
+
+  p {
+    margin: 0;
+  }
+  .error {
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: var(--r-sm);
+    background: var(--danger-bg);
+  }
+}
+
+.admin-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.admin-created-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+
+  .admin-code {
+    font-size: 18px;
+  }
+}
+
+button.admin-danger {
+  color: var(--danger-fg);
+  border-color: var(--danger-solid);
+
+  &:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: var(--danger-fg);
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-top-end .muted {
+    display: none;
+  }
+}
