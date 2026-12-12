@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { LlmStatus } from '../llm/api.ts'
 import { saveAllowance, useLlmStatus } from '../llm/store.ts'
-import { formatUsd } from './format.ts'
+import { formatCount, formatUsd } from './format.ts'
 
 type Draft = { enabled: boolean; amount: string }
 
@@ -19,6 +19,64 @@ const resetDate = (iso: string) =>
  * next month (UTC) or until the allowance is raised; the rest of the app keeps working.
  */
 export default function AllowanceCard() {
+  const status = useLlmStatus()
+  if (status?.mode === 'tokens') return <TokenAllowanceCard status={status} />
+  return <MonthlyAllowanceCard />
+}
+
+/**
+ * Managed service: the tokens an administrator granted against every token used so far. They
+ * never renew; once used up, AI features pause until the administrator grants more.
+ */
+function TokenAllowanceCard({ status }: { status: LlmStatus }) {
+  const granted = status.tokens_granted ?? 0
+  const used = status.tokens_used
+  const share = granted > 0 ? Math.min(1, used / granted) : 1
+  const exhausted = status.reason === 'allowance_exhausted'
+  return (
+    <section className={`cost-allowance${exhausted ? ' exhausted' : ''}`} aria-labelledby="cost-allowance-title">
+      <header className="cost-allowance-head">
+        <h2 id="cost-allowance-title">Token allowance</h2>
+        <span className={`cost-allowance-state ${exhausted ? 'used' : 'on'}`}>{exhausted ? 'Used up' : 'On'}</span>
+      </header>
+      <div className="cost-allowance-body">
+        <div className="cost-allowance-usage">
+          <span className="cost-tile-label">Tokens used</span>
+          <p className="cost-allowance-figure">
+            <span className="cost-tile-value">{formatCount(used)}</span>
+            <span className="muted">of {formatCount(granted)}</span>
+          </p>
+          <div
+            className="cost-allowance-meter"
+            role="meter"
+            aria-label="Share of your token allowance used"
+            aria-valuemin={0}
+            aria-valuemax={granted}
+            aria-valuenow={Math.min(used, granted)}
+          >
+            <span style={{ width: `${share * 100}%` }} />
+          </div>
+          <p className="muted cost-allowance-meta">
+            {formatCount(Math.max(0, granted - used))} tokens left · they don&apos;t renew
+          </p>
+        </div>
+        <p className="muted cost-allowance-help">
+          Your tokens are granted by the administrator. When they run out, AI features pause until more are granted.
+          Your journal, work history and applications keep working.
+        </p>
+      </div>
+      {exhausted && (
+        <p className="cost-allowance-note" role="status">
+          Your tokens are used up: CV generation, job scoring and journal summaries are paused until the administrator
+          grants more.
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** Self-hosted: this month's spend against the monthly USD allowance, with its switch and amount. */
+function MonthlyAllowanceCard() {
   const status = useLlmStatus()
   // Null while nothing is edited: the form then shows the saved allowance.
   const [draft, setDraft] = useState<Draft | null>(null)

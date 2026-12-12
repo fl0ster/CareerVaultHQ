@@ -135,6 +135,8 @@ def test_scheduler_ticks_every_registered_tenant(engine, monkeypatch):
     get_settings.cache_clear()
     with session_factory(engine)() as session:
         session.add_all([Tenant(id="a"), Tenant(id="b")])
+        # Managed accounts need tokens, else their evaluations are paused too.
+        session.add_all([User(username=t, password_hash="-", tenant_id=t, llm_tokens_granted=1000) for t in ("a", "b")])
         session.commit()
     queue = TenantQueue("jobs", connection=FakeStrictRedis())
     schedulers: dict[str, list] = {}

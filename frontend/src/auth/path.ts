@@ -9,6 +9,8 @@ export const ABOUT = '/about'
 export const LOGIN = '/login'
 export const SIGNUP = '/signup'
 export const APP = '/app'
+/** The admin console of the managed service (administrators only). */
+export const ADMIN = '/admin'
 
 const CHANGE = 'pica:pathchange'
 

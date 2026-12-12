@@ -66,6 +66,8 @@ export type LlmAccess = {
 
 /** One short line saying why AI features are off. */
 export function shortReason(status: LlmStatus): string {
+  if (status.reason === 'allowance_exhausted' && status.mode === 'tokens')
+    return 'AI features are paused: your LLM tokens are used up until the administrator grants more (Settings → Cost)'
   return status.reason === 'allowance_exhausted'
     ? "AI features are paused: this month's LLM allowance is used up (Settings → Cost)"
     : 'AI features are off: no OpenRouter API key is configured'

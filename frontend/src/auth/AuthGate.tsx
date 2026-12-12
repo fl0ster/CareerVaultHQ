@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import OnboardingWizard from '../onboarding/OnboardingWizard.tsx'
 import WizardFrame from '../onboarding/WizardFrame.tsx'
@@ -6,10 +6,14 @@ import ErrorState from '../mascot/ErrorState.tsx'
 import Landing from '../landing/Landing.tsx'
 import { type AuthState, authApi } from './api.ts'
 import { STRENGTH_LABEL, passwordStrength } from './passwordStrength.ts'
-import { ABOUT, APP, LANDING, LOGIN, SIGNUP, go, usePath } from './path.ts'
+import { ABOUT, ADMIN, APP, LANDING, LOGIN, SIGNUP, go, usePath } from './path.ts'
 import { PathLink, Redirect } from './PathLink.tsx'
+import { AuthContext } from './session.ts'
 import '../updates/updates.css'
 import './auth.css'
+
+// Only administrators of the managed service open it: kept out of everyone else's bundle.
+const AdminConsole = lazy(() => import('../admin/AdminConsole.tsx'))
 
 /**
  * Picks what each top-level path shows from the sign-in state:
@@ -19,6 +23,7 @@ import './auth.css'
  * - `/app#…`: the app, for a signed-in user. A new account goes through the setup wizard first:
  *   creating the account is its first step, the rest (CV, details, work history) follow until
  *   the user finishes it.
+ * - `/admin`: the admin console, for administrators of the managed service only.
  * A self-hosted install has no pitch page: `/` goes straight to sign-in, then the app.
  */
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -51,7 +56,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (state === null) return null
-  return route(path, state, setState, children)
+  return <AuthContext value={state}>{route(path, state, setState, children)}</AuthContext>
 }
 
 function route(path: string, state: AuthState, setState: (s: AuthState) => void, children: ReactNode): ReactNode {
@@ -76,6 +81,14 @@ function route(path: string, state: AuthState, setState: (s: AuthState) => void,
       }
       return <SignIn state={state} register={path === SIGNUP || state.setup} onSignedIn={signedInNow} />
     }
+    case ADMIN:
+      if (!signedIn) return <Redirect to={LOGIN} />
+      if (!state.admin) return <Redirect to={APP} />
+      return (
+        <Suspense fallback={null}>
+          <AdminConsole />
+        </Suspense>
+      )
     case APP:
       if (!signedIn) return <Redirect to={LOGIN} />
       if (!state.onboarded) return <OnboardingWizard onDone={() => setState({ ...state, onboarded: true })} />
@@ -95,6 +108,9 @@ function SignIn({
   register: boolean
   onSignedIn: (s: AuthState) => void
 }) {
+  // An invite link (`/signup?invite=CODE`) fills the code in.
+  const [inviteCode, setInviteCode] = useState(() => new URLSearchParams(window.location.search).get('invite') ?? '')
+  const [earlyAccess, setEarlyAccess] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -106,6 +122,7 @@ function SignIn({
   // A new account on the managed service: typed twice, with a strength meter. (Self-hosted setup
   // keeps the single field; its owner can reset the password from the server.)
   const careful = register && state.signup
+  const needsInvite = register && state.signup && state.invite_only
   const strength = passwordStrength(password)
   // Only once the second entry is as long as the first, so it doesn't nag mid-typing.
   const mismatch = careful && repeat.length > 0 && repeat.length >= password.length && repeat !== password
@@ -119,7 +136,7 @@ function SignIn({
     setBusy(true)
     setError(null)
     try {
-      onSignedIn(await authApi.signIn(register, username, password))
+      onSignedIn(await authApi.signIn(register, username, password, needsInvite ? inviteCode.trim() : undefined))
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setBusy(false)
@@ -129,9 +146,11 @@ function SignIn({
   const title = state.setup ? 'Create your account' : register ? 'Create an account' : 'Welcome back'
   const lede = state.setup
     ? 'This install has no account yet. The one you create now is the only one, and it keeps everyone else on your network out.'
-    : register
-      ? 'Set up your account to start organising your search.'
-      : null
+    : needsInvite
+      ? 'Pica is invite-only for now. Enter the invite code you received to set up your account.'
+      : register
+        ? 'Set up your account to start organising your search.'
+        : null
 
   const form = (
     <form className="auth-card" onSubmit={submit}>
@@ -139,6 +158,26 @@ function SignIn({
         <h1>{title}</h1>
         {lede && <p className="auth-note">{lede}</p>}
       </header>
+      {needsInvite && (
+        <label>
+          Invite code
+          <input
+            className="auth-code"
+            value={inviteCode}
+            onChange={(e) => {
+              setInviteCode(e.target.value)
+              setError(null)
+            }}
+            placeholder="XXXX-XXXX-XXXX"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={64}
+            required
+            autoFocus={!inviteCode}
+          />
+        </label>
+      )}
       <label>
         Username
         <input
@@ -147,7 +186,7 @@ function SignIn({
           onChange={(e) => setUsername(e.target.value)}
           maxLength={64}
           required
-          autoFocus
+          autoFocus={!needsInvite || inviteCode !== ''}
         />
       </label>
       <label>
@@ -225,6 +264,14 @@ function SignIn({
         </p>
       )}
       {forgot && <ForgotPassword managed={state.signup} onClose={() => setForgot(false)} />}
+      {needsInvite && (
+        <div className="auth-early">
+          <p>No invite code yet?</p>
+          <button type="button" className="secondary" onClick={() => setEarlyAccess(true)}>
+            Sign me up for early access
+          </button>
+        </div>
+      )}
       {state.signup && (
         <p className="auth-switch">
           {register ? 'Already have an account?' : 'New to Pica?'}{' '}
@@ -237,7 +284,96 @@ function SignIn({
   )
 
   // Creating the account is the setup wizard's first step; signing in shares its frame.
-  return <WizardFrame step={register ? 'account' : 'sign-in'}>{form}</WizardFrame>
+  return (
+    <WizardFrame step={register ? 'account' : 'sign-in'}>
+      {form}
+      {/* Outside the sign-up form: it has a form of its own. */}
+      {earlyAccess && <EarlyAccessDialog onClose={() => setEarlyAccess(false)} />}
+    </WizardFrame>
+  )
+}
+
+/** Leave an e-mail address for an invite; it lands in the admin console's early-access list. */
+function EarlyAccessDialog({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await authApi.requestEarlyAccess(email.trim())
+      setDone(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      className="update-dialog early-access-dialog"
+      aria-labelledby="early-access-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
+    >
+      <h2 id="early-access-title">{done ? "You're on the list" : 'Get early access'}</h2>
+      {done ? (
+        <>
+          <p>Thanks! We&rsquo;ll send an invite code to {email.trim()} as soon as a spot opens up.</p>
+          <div className="update-buttons">
+            <button type="button" className="primary" autoFocus onClick={onClose}>
+              Done
+            </button>
+          </div>
+        </>
+      ) : (
+        <form onSubmit={(e) => void submit(e)}>
+          <p>Leave your e-mail and we&rsquo;ll send you an invite code when there&rsquo;s room for you.</p>
+          <label className="early-access-field">
+            E-mail
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setError(null)
+              }}
+              maxLength={254}
+              required
+              autoFocus
+            />
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="update-buttons">
+            <button type="button" className="secondary" onClick={onClose} disabled={busy}>
+              Cancel
+            </button>
+            <button type="submit" disabled={busy}>
+              {busy ? 'One moment…' : 'Sign me up'}
+            </button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  )
 }
 
 /**

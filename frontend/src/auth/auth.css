@@ -242,3 +242,59 @@
   text-align: center;
   font-size: 13px;
 }
+
+/* Invite codes are read out and typed by hand: monospaced, upper case. */
+.auth-card input.auth-code {
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* "No invite code yet?" under the sign-up form: the way in for everyone else. */
+.auth-early {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text);
+  }
+}
+
+.early-access-dialog {
+  form {
+    display: grid;
+    gap: 14px;
+  }
+
+  .early-access-field {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--text-h);
+
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 11px 14px;
+      font-size: 15px;
+    }
+  }
+
+  .error {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: var(--r-sm);
+    background: var(--danger-bg);
+  }
+
+  .update-buttons {
+    gap: 8px;
+    margin-top: 6px;
+  }
+}
