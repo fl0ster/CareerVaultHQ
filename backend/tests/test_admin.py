@@ -5,7 +5,7 @@ from itertools import count
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.config import get_settings
 from app.db import session_factory
@@ -178,7 +178,7 @@ def test_generating_and_revoking_invite_codes(managed, db_session):
     # Sign up with one: its account starts with that allowance, and the code shows who used it.
     assert _register("alice", codes[0]["code"])[0] == 201
     assert _user(db_session, "alice").llm_tokens_granted == 20000
-    listed = root.get(f"{ADMIN}/invites").json()
+    listed = root.get(f"{ADMIN}/invites").json()["items"]
     assert [c["used_by_username"] for c in listed] == [None, None, "alice"]  # unused first
 
     # Unused codes can be revoked; used ones stay on record.
@@ -192,19 +192,19 @@ def test_inviting_an_early_access_request(managed, db_session):
     root = _admin(db_session)
     managed.post("/api/auth/early-access", json={"email": "alice@example.com"})
     managed.post("/api/auth/early-access", json={"email": "bob@example.com"})
-    requests = root.get(f"{ADMIN}/early-access").json()
+    requests = root.get(f"{ADMIN}/early-access").json()["items"]
     assert [r["email"] for r in requests] == ["bob@example.com", "alice@example.com"]
     assert all(r["invite"] is None for r in requests)
 
     alice_id = next(r["id"] for r in requests if r["email"] == "alice@example.com")
     res = root.post(f"{ADMIN}/invites", json={"token_allowance": 100, "early_access_id": alice_id})
     assert res.status_code == 201 and res.json()[0]["note"] == "alice@example.com"
-    invited = next(r for r in root.get(f"{ADMIN}/early-access").json() if r["id"] == alice_id)
+    invited = next(r for r in root.get(f"{ADMIN}/early-access").json()["items"] if r["id"] == alice_id)
     assert invited["invite"]["code"] == res.json()[0]["code"]
 
     assert root.post(f"{ADMIN}/invites", json={"token_allowance": 1, "early_access_id": 999}).status_code == 404
     assert root.delete(f"{ADMIN}/early-access/{alice_id}").status_code == 204
-    assert [r["email"] for r in root.get(f"{ADMIN}/early-access").json()] == ["bob@example.com"]
+    assert [r["email"] for r in root.get(f"{ADMIN}/early-access").json()["items"]] == ["bob@example.com"]
 
 
 # --------------------------------------------------------------------------- accounts
@@ -217,7 +217,7 @@ def test_accounts_show_their_usage_and_get_more_tokens_only_from_a_grant(managed
     _use_tokens(_user(db_session, "alice").tenant_id, 700, cost=0.25)
     _use_tokens(_user(db_session, "alice").tenant_id, 100, cost=0.05)
 
-    users = {u["username"]: u for u in root.get(f"{ADMIN}/users").json()}
+    users = {u["username"]: u for u in root.get(f"{ADMIN}/users").json()["items"]}
     assert set(users) == {"root", "alice", "bob"}
     alice = users["alice"]
     assert alice["tokens_granted"] == 1000 and alice["tokens_used"] == 800
@@ -246,7 +246,7 @@ def test_deleting_an_account_removes_its_data(managed, db_session, engine, cv_ro
     folder.mkdir(parents=True)
     (folder / "cv.pdf").write_bytes(b"%PDF")
 
-    users = {u["username"]: u["id"] for u in root.get(f"{ADMIN}/users").json()}
+    users = {u["username"]: u["id"] for u in root.get(f"{ADMIN}/users").json()["items"]}
     assert root.delete(f"{ADMIN}/users/{users['root']}").status_code == 409  # not yourself
     assert root.delete(f"{ADMIN}/users/{users['alice']}").status_code == 204
     assert root.delete(f"{ADMIN}/users/{users['alice']}").status_code == 404
@@ -259,8 +259,54 @@ def test_deleting_an_account_removes_its_data(managed, db_session, engine, cv_ro
         assert session.scalars(select(OpenRouterUsage)).all() == []
     assert len(bob.get("/api/work-history").json()) == 1  # nobody else's
     # The code alice signed up with still says who used it.
-    assert "alice" in [c["used_by_username"] for c in root.get(f"{ADMIN}/invites").json()]
+    assert "alice" in [c["used_by_username"] for c in root.get(f"{ADMIN}/invites").json()["items"]]
     assert not folder.exists()
     with tenant_context(tenant), session_factory()() as session:
         assert session.scalars(select(GeneratedCV)).all() == []
         assert session.scalars(select(Job)).all() == []
+
+
+# --------------------------------------------------------------------------- paging
+
+
+def test_the_lists_are_paged(managed, db_session):
+    root = _admin(db_session)
+    for i in range(5):
+        managed.post("/api/auth/early-access", json={"email": f"person{i}@example.com"})
+    first = root.get(f"{ADMIN}/early-access", params={"limit": 2}).json()
+    assert [r["email"] for r in first["items"]] == ["person4@example.com", "person3@example.com"]
+    assert first["total"] == 5 and first["has_more"] is True and first["waiting"] == 5
+    last = root.get(f"{ADMIN}/early-access", params={"offset": 4, "limit": 2}).json()
+    assert [r["email"] for r in last["items"]] == ["person0@example.com"] and last["has_more"] is False
+    assert root.get(f"{ADMIN}/early-access", params={"limit": 201}).status_code == 422
+
+    root.post(f"{ADMIN}/invites", json={"token_allowance": 1, "count": 3})
+    sign_up("alice")  # uses a code of its own: 4 codes, 3 unused
+    invites = root.get(f"{ADMIN}/invites", params={"limit": 3}).json()
+    assert invites["total"] == 4 and invites["unused"] == 3 and invites["has_more"] is True
+    assert all(c["used_at"] is None for c in invites["items"])  # unused first
+
+    accounts = root.get(f"{ADMIN}/users", params={"limit": 1}).json()
+    assert accounts["total"] == 2 and [u["username"] for u in accounts["items"]] == ["alice"]
+    assert root.get(f"{ADMIN}/users", params={"limit": 101}).status_code == 422
+
+
+def test_listing_accounts_reads_usage_in_one_query(managed, db_session, engine):
+    """No query per account (SQLite; on Postgres row-level security needs one per account)."""
+    root = _admin(db_session)
+    for name in ("alice", "bob", "carol"):
+        sign_up(name)
+        _use_tokens(_user(db_session, name).tenant_id, 10)
+    statements = []
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        users = root.get(f"{ADMIN}/users").json()["items"]
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert {u["username"]: u["tokens_used"] for u in users} == {"carol": 10, "bob": 10, "alice": 10, "root": 0}
+    usage_reads = [st for st in statements if "openrouter_usage" in st]
+    assert len(usage_reads) == (len(users) if engine.dialect.name == "postgresql" else 1)

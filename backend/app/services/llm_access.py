@@ -60,11 +60,6 @@ def tokens_used(session: Session) -> int:
     return int(session.scalar(select(func.coalesce(func.sum(OpenRouterUsage.total_tokens), 0))) or 0)
 
 
-def total_cost(session: Session) -> float:
-    """The current tenant's OpenRouter spend (USD), all time."""
-    return float(session.scalar(select(func.coalesce(func.sum(OpenRouterUsage.cost), 0.0))) or 0.0)
-
-
 def current_user(session: Session) -> User | None:
     """The account owning the current tenant (none before the first sign-up)."""
     return session.scalar(select(User).where(User.tenant_id == current_tenant.get()))

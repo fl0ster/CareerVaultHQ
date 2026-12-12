@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,19 @@ def require_admin(
 router = APIRouter(dependencies=[Depends(require_admin)])
 
 SessionDep = Annotated[Session, Depends(get_session)]
+Offset = Annotated[int, Query(ge=0)]
+Limit = Annotated[int, Query(ge=1, le=admin.MAX_PAGE)]
+
+
+class PageInfo(BaseModel):
+    total: int
+    offset: int
+    limit: int
+    has_more: bool
+
+
+def _page_info(total: int, offset: int, limit: int, shown: int) -> dict:
+    return {"total": total, "offset": offset, "limit": limit, "has_more": offset + shown < total}
 
 
 def _not_found(exc: LookupError) -> HTTPException:
@@ -76,10 +89,21 @@ def _invite_out(invite: InviteCode) -> InviteOut:
     )
 
 
-@router.get("/invites", response_model=list[InviteOut])
-def list_invites(session: SessionDep) -> list[InviteOut]:
-    """Unused codes first, newest first."""
-    return [_invite_out(invite) for invite in admin.list_invites(session)]
+class InvitePage(PageInfo):
+    items: list[InviteOut]
+    unused: int
+    """Unused codes in all, not only on this page."""
+
+
+@router.get("/invites", response_model=InvitePage)
+def list_invites(session: SessionDep, offset: Offset = 0, limit: Limit = 50) -> InvitePage:
+    """A page of codes: unused first, newest first."""
+    page = admin.list_invites(session, offset=offset, limit=limit)
+    return InvitePage(
+        items=[_invite_out(invite) for invite in page.items],
+        unused=admin.count_unused_invites(session),
+        **_page_info(page.total, offset, limit, len(page.items)),
+    )
 
 
 @router.post("/invites", response_model=list[InviteOut], status_code=status.HTTP_201_CREATED)
@@ -130,10 +154,21 @@ def _request_out(request: EarlyAccessRequest, invite: InviteCode | None) -> Earl
     )
 
 
-@router.get("/early-access", response_model=list[EarlyAccessOut])
-def list_early_access(session: SessionDep) -> list[EarlyAccessOut]:
-    """Newest first."""
-    return [_request_out(request, invite) for request, invite in admin.list_early_access(session)]
+class EarlyAccessPage(PageInfo):
+    items: list[EarlyAccessOut]
+    waiting: int
+    """Requests without a code yet, in all."""
+
+
+@router.get("/early-access", response_model=EarlyAccessPage)
+def list_early_access(session: SessionDep, offset: Offset = 0, limit: Limit = 50) -> EarlyAccessPage:
+    """A page of requests, newest first."""
+    page = admin.list_early_access(session, offset=offset, limit=limit)
+    return EarlyAccessPage(
+        items=[_request_out(request, invite) for request, invite in page.items],
+        waiting=admin.count_waiting_early_access(session),
+        **_page_info(page.total, offset, limit, len(page.items)),
+    )
 
 
 @router.delete("/early-access/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -182,10 +217,21 @@ def _account_out(account: admin.Account) -> AccountOut:
     )
 
 
-@router.get("/users", response_model=list[AccountOut])
-def list_users(session: SessionDep) -> list[AccountOut]:
-    """Every account, newest first, with its token allowance and what it has used."""
-    return [_account_out(account) for account in admin.list_accounts(session)]
+class AccountPage(PageInfo):
+    items: list[AccountOut]
+
+
+@router.get("/users", response_model=AccountPage)
+def list_users(
+    session: SessionDep,
+    offset: Offset = 0,
+    limit: Annotated[int, Query(ge=1, le=admin.MAX_ACCOUNTS_PAGE)] = 50,
+) -> AccountPage:
+    """A page of accounts, newest first, with each one's token allowance and what it has used."""
+    page = admin.list_accounts(session, offset=offset, limit=limit)
+    return AccountPage(
+        items=[_account_out(account) for account in page.items], **_page_info(page.total, offset, limit, len(page.items))
+    )
 
 
 @router.post("/users/{user_id}/grant", response_model=AccountOut)

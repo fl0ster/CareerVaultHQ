@@ -2,9 +2,14 @@
 codes, and the accounts with their LLM token allowances.
 
 Accounts, invite codes and early-access requests are not tenant-scoped, so one session sees them
-all. What each account has used is tenant data (``openrouter_usage``), protected on Postgres
-by row-level security, so it is read one tenant at a time, each in a session of its own
-(``app.tenancy``: the tenant is set when a transaction begins).
+all. Every list is paged (``offset``/``limit``): early-access requests come from an open form,
+and accounts grow with every sign-up.
+
+What each account has used is tenant data (``openrouter_usage``), read for one page of accounts
+at a time (``usage_by_tenant``). On SQLite that is one grouped query. On Postgres row-level
+security shows a transaction only its own tenant's rows (``app.tenancy`` sets the tenant when a
+transaction begins), so it is one short transaction per account of the page, bounded by
+``MAX_ACCOUNTS_PAGE``.
 
 Tokens never renew: an account starts with its invite code's allowance and only grows when an
 administrator grants more (``grant_tokens``); ``app.services.llm_access`` stops its LLM
@@ -24,13 +29,15 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import Base, session_factory
-from app.models import EarlyAccessRequest, GeneratedCV, InviteCode, Tenant, User, UserSession
-from app.services import llm_access
+from app.models import EarlyAccessRequest, GeneratedCV, InviteCode, OpenRouterUsage, Tenant, User, UserSession
 from app.tenancy import tenant_context
 
 # No 0/O, 1/I/L: codes are read out and typed by hand.
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 MAX_CODES_AT_ONCE = 50
+MAX_PAGE = 200
+MAX_ACCOUNTS_PAGE = 100
+"""Smaller than the other lists: on Postgres each account costs a query of its own."""
 
 
 class CannotDeleteSelf(Exception):
@@ -45,6 +52,12 @@ class InviteAlreadyUsed(Exception):
 class AccountUsage:
     tokens_used: int
     cost_usd: float
+
+
+@dataclass(frozen=True, slots=True)
+class Page[T]:
+    items: list[T]
+    total: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,9 +77,16 @@ def new_code() -> str:
 # --------------------------------------------------------------------------- invite codes
 
 
-def list_invites(session: Session) -> list[InviteCode]:
-    """Unused codes first, newest first within each."""
-    return list(session.scalars(select(InviteCode).order_by(InviteCode.used_at.is_not(None), InviteCode.id.desc())).all())
+def list_invites(session: Session, *, offset: int = 0, limit: int = 50) -> Page[InviteCode]:
+    """A page of codes: unused first, newest first within each."""
+    items = session.scalars(
+        select(InviteCode).order_by(InviteCode.used_at.is_not(None), InviteCode.id.desc()).offset(offset).limit(limit)
+    ).all()
+    return Page(list(items), session.scalar(select(func.count(InviteCode.id))) or 0)
+
+
+def count_unused_invites(session: Session) -> int:
+    return session.scalar(select(func.count(InviteCode.id)).where(InviteCode.used_at.is_(None))) or 0
 
 
 def create_invites(
@@ -121,14 +141,24 @@ def delete_invite(session: Session, invite_id: int) -> None:
 # --------------------------------------------------------------------------- early access
 
 
-def list_early_access(session: Session) -> list[tuple[EarlyAccessRequest, InviteCode | None]]:
-    """Every request, newest first, with the code generated for it (if any)."""
+def list_early_access(
+    session: Session, *, offset: int = 0, limit: int = 50
+) -> Page[tuple[EarlyAccessRequest, InviteCode | None]]:
+    """A page of requests, newest first (by id, the primary key), with the code generated for each."""
     rows = session.execute(
         select(EarlyAccessRequest, InviteCode)
         .outerjoin(InviteCode, InviteCode.id == EarlyAccessRequest.invite_code_id)
-        .order_by(EarlyAccessRequest.created_at.desc(), EarlyAccessRequest.id.desc())
+        .order_by(EarlyAccessRequest.id.desc())
+        .offset(offset)
+        .limit(limit)
     ).all()
-    return [(request, invite) for request, invite in rows]
+    total = session.scalar(select(func.count(EarlyAccessRequest.id))) or 0
+    return Page([(request, invite) for request, invite in rows], total)
+
+
+def count_waiting_early_access(session: Session) -> int:
+    """Requests no code has been generated for yet."""
+    return session.scalar(select(func.count(EarlyAccessRequest.id)).where(EarlyAccessRequest.invite_code_id.is_(None))) or 0
 
 
 def delete_early_access(session: Session, request_id: int) -> None:
@@ -143,27 +173,64 @@ def delete_early_access(session: Session, request_id: int) -> None:
 # --------------------------------------------------------------------------- accounts
 
 
-def account_usage(session: Session, tenant_id: str) -> AccountUsage:
-    """Every token and dollar ``tenant_id`` has used, read as that tenant."""
-    with tenant_context(tenant_id), session_factory(session.get_bind())() as tenant_session:
-        return AccountUsage(llm_access.tokens_used(tenant_session), llm_access.total_cost(tenant_session))
+_USAGE = OpenRouterUsage.__table__
+_USAGE_TOTALS = (func.coalesce(func.sum(_USAGE.c.total_tokens), 0), func.coalesce(func.sum(_USAGE.c.cost), 0.0))
 
 
-def list_accounts(session: Session) -> list[Account]:
-    """Every account, newest first, with what it has used and when it last signed in."""
-    users = session.scalars(select(User).order_by(User.created_at.desc(), User.id.desc())).all()
-    last_seen = dict(
-        session.execute(select(UserSession.user_id, func.max(UserSession.created_at)).group_by(UserSession.user_id)).all()
+def usage_by_tenant(session: Session, tenant_ids: list[str]) -> dict[str, AccountUsage]:
+    """Every token and dollar each of ``tenant_ids`` has used (all time)."""
+    if not tenant_ids:
+        return {}
+    usage = dict.fromkeys(tenant_ids, AccountUsage(0, 0.0))
+    if session.get_bind().dialect.name != "postgresql":
+        # No row-level security: one grouped query. Selected from the table, not the mapped class,
+        # so the ORM's current-tenant filter (app.tenancy) does not narrow it to the admin's own.
+        rows = session.execute(
+            select(_USAGE.c.tenant_id, *_USAGE_TOTALS).where(_USAGE.c.tenant_id.in_(tenant_ids)).group_by(_USAGE.c.tenant_id)
+        )
+        for tenant_id, tokens, cost in rows:
+            usage[tenant_id] = AccountUsage(int(tokens), float(cost))
+        return usage
+    # Row-level security shows a transaction only its own tenant's rows: one short transaction per
+    # tenant, all in one session (the tenant is set when each transaction begins).
+    with session_factory(session.get_bind())() as tenant_session:
+        for tenant_id in tenant_ids:
+            with tenant_context(tenant_id):
+                tokens, cost = tenant_session.execute(select(*_USAGE_TOTALS)).one()
+                tenant_session.rollback()
+            usage[tenant_id] = AccountUsage(int(tokens), float(cost))
+    return usage
+
+
+def _last_seen(session: Session, user_ids: list[int]) -> dict[int, datetime]:
+    if not user_ids:
+        return {}
+    rows = session.execute(
+        select(UserSession.user_id, func.max(UserSession.created_at))
+        .where(UserSession.user_id.in_(user_ids))
+        .group_by(UserSession.user_id)
     )
-    return [Account(user, account_usage(session, user.tenant_id), last_seen.get(user.id)) for user in users]
+    return {user_id: seen for user_id, seen in rows}
+
+
+def _accounts(session: Session, users: list[User]) -> list[Account]:
+    usage = usage_by_tenant(session, [user.tenant_id for user in users])
+    seen = _last_seen(session, [user.id for user in users])
+    return [Account(user, usage[user.tenant_id], seen.get(user.id)) for user in users]
+
+
+def list_accounts(session: Session, *, offset: int = 0, limit: int = 50) -> Page[Account]:
+    """A page of accounts, newest first (by id), with what each has used and when it last signed in."""
+    limit = min(limit, MAX_ACCOUNTS_PAGE)
+    users = list(session.scalars(select(User).order_by(User.id.desc()).offset(offset).limit(limit)).all())
+    return Page(_accounts(session, users), session.scalar(select(func.count(User.id))) or 0)
 
 
 def get_account(session: Session, user_id: int) -> Account:
     user = session.get(User, user_id)
     if user is None:
         raise LookupError(f"no user with id {user_id}")
-    last_seen = session.scalar(select(func.max(UserSession.created_at)).where(UserSession.user_id == user_id))
-    return Account(user, account_usage(session, user.tenant_id), last_seen)
+    return _accounts(session, [user])[0]
 
 
 def grant_tokens(session: Session, user_id: int, tokens: int) -> User:

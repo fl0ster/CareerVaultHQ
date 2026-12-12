@@ -36,6 +36,27 @@ export type Account = {
   cost_usd: number
 }
 
+/** One page of a list (`offset`/`limit`), with how many there are in all. */
+export type Page<T> = {
+  items: T[]
+  total: number
+  offset: number
+  limit: number
+  has_more: boolean
+}
+
+export type InvitePage = Page<Invite> & {
+  /** Unused codes in all, not only on this page. */
+  unused: number
+}
+
+export type EarlyAccessPage = Page<EarlyAccessRequest> & {
+  /** Requests without a code yet, in all. */
+  waiting: number
+}
+
+export const PAGE_SIZE = 50
+
 export type NewInvites = {
   token_allowance: number
   count?: number
@@ -64,22 +85,24 @@ const send = <T>(method: string, path: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   }).then((res) => parse<T>(res))
 
+const paged = (path: string, offset: number) => `${path}?offset=${offset}&limit=${PAGE_SIZE}`
+
 export const adminApi = {
-  accounts: () => send<Account[]>('GET', '/users'),
+  accounts: (offset = 0) => send<Page<Account>>('GET', paged('/users', offset)),
   grantTokens: (userId: number, tokens: number) => send<Account>('POST', `/users/${userId}/grant`, { tokens }),
   deleteAccount: (userId: number) => send<void>('DELETE', `/users/${userId}`),
-  invites: () => send<Invite[]>('GET', '/invites'),
+  invites: (offset = 0) => send<InvitePage>('GET', paged('/invites', offset)),
   createInvites: (invites: NewInvites) => send<Invite[]>('POST', '/invites', invites),
   revokeInvite: (id: number) => send<void>('DELETE', `/invites/${id}`),
-  earlyAccess: () => send<EarlyAccessRequest[]>('GET', '/early-access'),
+  earlyAccess: (offset = 0) => send<EarlyAccessPage>('GET', paged('/early-access', offset)),
   dismissEarlyAccess: (id: number) => send<void>('DELETE', `/early-access/${id}`),
 }
 
 export const adminKeys = {
   all: ['admin'] as const,
-  accounts: ['admin', 'accounts'] as const,
-  invites: ['admin', 'invites'] as const,
-  earlyAccess: ['admin', 'early-access'] as const,
+  accounts: (offset: number) => ['admin', 'accounts', offset] as const,
+  invites: (offset: number) => ['admin', 'invites', offset] as const,
+  earlyAccess: (offset: number) => ['admin', 'early-access', offset] as const,
 }
 
 /** The sign-up page with the code filled in, to send to the invitee. */

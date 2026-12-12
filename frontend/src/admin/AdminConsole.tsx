@@ -1,12 +1,22 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, Copy, Inbox, KeyRound, Mail, Trash2, UsersRound } from 'lucide-react'
 import logo from '../assets/brand/logo.png'
 import { APP } from '../auth/path.ts'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
 import { formatCount, formatUsd } from '../cost/format.ts'
-import { type Account, type EarlyAccessRequest, type Invite, adminApi, adminKeys, signupLink } from './api.ts'
+import {
+  type Account,
+  type EarlyAccessPage,
+  type EarlyAccessRequest,
+  type InvitePage,
+  PAGE_SIZE,
+  type Page,
+  adminApi,
+  adminKeys,
+  signupLink,
+} from './api.ts'
 import './admin.css'
 
 type Tab = 'accounts' | 'invites' | 'early-access'
@@ -27,15 +37,30 @@ const day = (iso: string | null) =>
 export default function AdminConsole() {
   const auth = useAuth()
   const [tab, setTab] = useState<Tab>('accounts')
-  const accounts = useQuery({ queryKey: adminKeys.accounts, queryFn: adminApi.accounts })
-  const invites = useQuery({ queryKey: adminKeys.invites, queryFn: adminApi.invites })
-  const requests = useQuery({ queryKey: adminKeys.earlyAccess, queryFn: adminApi.earlyAccess })
+  // Each list is paged; the previous page stays on screen while the next one loads.
+  const [offsets, setOffsets] = useState<Record<Tab, number>>({ accounts: 0, invites: 0, 'early-access': 0 })
+  const goTo = (id: Tab) => (offset: number) => setOffsets((all) => ({ ...all, [id]: offset }))
+  const accounts = useQuery({
+    queryKey: adminKeys.accounts(offsets.accounts),
+    queryFn: () => adminApi.accounts(offsets.accounts),
+    placeholderData: keepPreviousData,
+  })
+  const invites = useQuery({
+    queryKey: adminKeys.invites(offsets.invites),
+    queryFn: () => adminApi.invites(offsets.invites),
+    placeholderData: keepPreviousData,
+  })
+  const requests = useQuery({
+    queryKey: adminKeys.earlyAccess(offsets['early-access']),
+    queryFn: () => adminApi.earlyAccess(offsets['early-access']),
+    placeholderData: keepPreviousData,
+  })
 
-  const unused = invites.data?.filter((i) => !i.used_at).length
-  const waiting = requests.data?.filter((r) => !r.invite).length
+  const unused = invites.data?.unused
+  const waiting = requests.data?.waiting
   // Sun counts what needs doing (unused codes, waiting requests); the accounts total is just a number.
   const tabs: { id: Tab; label: string; icon: typeof UsersRound; count?: number; quiet?: boolean }[] = [
-    { id: 'accounts', label: 'Accounts', icon: UsersRound, count: accounts.data?.length, quiet: true },
+    { id: 'accounts', label: 'Accounts', icon: UsersRound, count: accounts.data?.total, quiet: true },
     { id: 'invites', label: 'Invite codes', icon: KeyRound, count: unused },
     { id: 'early-access', label: 'Early access', icon: Inbox, count: waiting },
   ]
@@ -79,17 +104,17 @@ export default function AdminConsole() {
         <section id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`} className="admin-panel">
           {tab === 'accounts' && (
             <Loaded query={accounts} what="accounts">
-              {(rows) => <AccountsTab accounts={rows} me={auth?.username ?? null} />}
+              {(page) => <AccountsTab page={page} me={auth?.username ?? null} onPage={goTo('accounts')} />}
             </Loaded>
           )}
           {tab === 'invites' && (
             <Loaded query={invites} what="invite codes">
-              {(rows) => <InvitesTab invites={rows} />}
+              {(page) => <InvitesTab page={page} onPage={goTo('invites')} />}
             </Loaded>
           )}
           {tab === 'early-access' && (
             <Loaded query={requests} what="early-access requests">
-              {(rows) => <EarlyAccessTab requests={rows} />}
+              {(page) => <EarlyAccessTab page={page} onPage={goTo('early-access')} />}
             </Loaded>
           )}
         </section>
@@ -127,19 +152,54 @@ function useRefresh() {
   return () => client.invalidateQueries({ queryKey: adminKeys.all })
 }
 
+/** "1–50 of 120" with Previous / Next, under a paged table; nothing when it all fits on one page. */
+function Pager({ page, onPage }: { page: Page<unknown>; onPage: (offset: number) => void }) {
+  if (page.offset === 0 && !page.has_more) return null
+  const first = page.items.length ? page.offset + 1 : page.offset
+  return (
+    <nav className="admin-pager" aria-label="Pages">
+      <span className="muted">
+        {formatCount(first)}–{formatCount(page.offset + page.items.length)} of {formatCount(page.total)}
+      </span>
+      <button
+        type="button"
+        className="small secondary"
+        disabled={page.offset === 0}
+        onClick={() => onPage(Math.max(0, page.offset - PAGE_SIZE))}
+      >
+        Previous
+      </button>
+      <button
+        type="button"
+        className="small secondary"
+        disabled={!page.has_more}
+        onClick={() => onPage(page.offset + PAGE_SIZE)}
+      >
+        Next
+      </button>
+    </nav>
+  )
+}
+
 // --------------------------------------------------------------------------- accounts
 
-function AccountsTab({ accounts, me }: { accounts: Account[]; me: string | null }) {
+function AccountsTab({
+  page,
+  me,
+  onPage,
+}: {
+  page: Page<Account>
+  me: string | null
+  onPage: (offset: number) => void
+}) {
   const [granting, setGranting] = useState<Account | null>(null)
   const [deleting, setDeleting] = useState<Account | null>(null)
-  if (accounts.length === 0) return <p className="muted admin-status">No accounts yet.</p>
-  const used = accounts.reduce((sum, a) => sum + a.tokens_used, 0)
-  const cost = accounts.reduce((sum, a) => sum + a.cost_usd, 0)
+  const accounts = page.items
+  if (page.total === 0) return <p className="muted admin-status">No accounts yet.</p>
   return (
     <>
       <p className="admin-summary muted">
-        {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} · {formatCount(used)} tokens used in all ·{' '}
-        {formatUsd(cost)}
+        {formatCount(page.total)} {page.total === 1 ? 'account' : 'accounts'}
       </p>
       <div className="admin-table-wrap card">
         <table className="admin-table">
@@ -191,6 +251,7 @@ function AccountsTab({ accounts, me }: { accounts: Account[]; me: string | null 
           </tbody>
         </table>
       </div>
+      <Pager page={page} onPage={onPage} />
       {granting && <GrantDialog account={granting} onClose={() => setGranting(null)} />}
       {deleting && <DeleteDialog account={deleting} onClose={() => setDeleting(null)} />}
     </>
@@ -313,7 +374,8 @@ function DeleteDialog({ account, onClose }: { account: Account; onClose: () => v
 
 // --------------------------------------------------------------------------- invite codes
 
-function InvitesTab({ invites }: { invites: Invite[] }) {
+function InvitesTab({ page, onPage }: { page: InvitePage; onPage: (offset: number) => void }) {
+  const invites = page.items
   const refresh = useRefresh()
   const [allowance, setAllowance] = useState(String(DEFAULT_ALLOWANCE))
   const [count, setCount] = useState('1')
@@ -327,6 +389,7 @@ function InvitesTab({ invites }: { invites: Invite[] }) {
     onSuccess: async (codes) => {
       setFresh(codes.map((c) => c.id))
       setNote('')
+      onPage(0) // new codes are unused and newest: they lead the first page
       await refresh()
     },
   })
@@ -381,7 +444,7 @@ function InvitesTab({ invites }: { invites: Invite[] }) {
       </form>
 
       {revoke.error && <p className="error">{message(revoke.error)}</p>}
-      {invites.length === 0 ? (
+      {page.total === 0 ? (
         <p className="muted admin-status">No invite codes yet.</p>
       ) : (
         <div className="admin-table-wrap card">
@@ -441,17 +504,19 @@ function InvitesTab({ invites }: { invites: Invite[] }) {
           </table>
         </div>
       )}
+      <Pager page={page} onPage={onPage} />
     </>
   )
 }
 
 // --------------------------------------------------------------------------- early access
 
-function EarlyAccessTab({ requests }: { requests: EarlyAccessRequest[] }) {
+function EarlyAccessTab({ page, onPage }: { page: EarlyAccessPage; onPage: (offset: number) => void }) {
   const refresh = useRefresh()
   const [inviting, setInviting] = useState<EarlyAccessRequest | null>(null)
   const dismiss = useMutation({ mutationFn: adminApi.dismissEarlyAccess, onSuccess: refresh })
-  if (requests.length === 0)
+  const requests = page.items
+  if (page.total === 0)
     return (
       <p className="muted admin-status">
         No early-access requests yet. People without an invite code can leave their e-mail on the sign-up page.
@@ -515,6 +580,7 @@ function EarlyAccessTab({ requests }: { requests: EarlyAccessRequest[] }) {
           </tbody>
         </table>
       </div>
+      <Pager page={page} onPage={onPage} />
       {inviting && <InviteRequestDialog request={inviting} onClose={() => setInviting(null)} />}
     </>
   )

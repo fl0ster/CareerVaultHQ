@@ -127,6 +127,17 @@
   margin: 0;
 }
 
+.admin-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+
+  .muted {
+    margin-right: 6px;
+  }
+}
+
 /* ---------------- Tables ---------------- */
 
 .admin-table-wrap {
