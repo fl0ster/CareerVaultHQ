@@ -17,7 +17,11 @@ log = logging.getLogger(__name__)
 ADDED_COLUMNS = {"postings": {"role_category": "VARCHAR(32)", "role_category_raw": "TEXT"}}
 """Columns added to tables after they were first created. ``create_all`` creates missing
 tables only, so a database from before the column gets it here (nullable, no data lost)."""
-ADDED_INDEXES = {"ix_postings_role_category": ("postings", "role_category")}
+ADDED_INDEXES = {
+    "ix_postings_role_category": ("postings", ("role_category",)),
+    "ix_postings_source_company": ("postings", ("source_key", "company_key")),
+}
+"""Indexes added after the tables were first created: ``name -> (table, columns)``."""
 
 
 def make_engine(url: str) -> Engine:
@@ -54,8 +58,11 @@ def _add_missing_columns(engine: Engine) -> None:
                 if name not in present:
                     log.info("Adding column %s.%s", table, name)
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
-        for index, (table, column) in ADDED_INDEXES.items():
-            conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({column})"))
+        present = {index["name"] for table in {t for t, _ in ADDED_INDEXES.values()} for index in tables.get_indexes(table)}
+        for index, (table, columns) in ADDED_INDEXES.items():
+            if index not in present:
+                log.info("Creating index %s (one table scan; may take a while on a large database)", index)
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({', '.join(columns)})"))
 
 
 def init_db(engine: Engine | None = None) -> None:

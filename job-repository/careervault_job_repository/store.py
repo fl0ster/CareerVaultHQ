@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -88,7 +88,13 @@ class Company(Base):
 
 class Posting(Base):
     __tablename__ = "postings"
-    __table_args__ = {"sqlite_autoincrement": True}
+    __table_args__ = (
+        # The duplicate-offer check of every ingested page filters on both. With only the
+        # single-column indexes SQLite walks all postings of the source, and reading their
+        # company_key means reading past the stored page (``html``): gigabytes per page on a Pi.
+        Index("ix_postings_source_company", "source_key", "company_key"),
+        {"sqlite_autoincrement": True},
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     """The feed cursor (monotonic, never reused)."""

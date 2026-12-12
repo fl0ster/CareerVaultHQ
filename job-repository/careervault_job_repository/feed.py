@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from threading import Event
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session, selectinload, sessionmaker
+from sqlalchemy.orm import Session, defer, selectinload, sessionmaker
 
 from careervault_job_repository.store import Posting, State
 
@@ -35,10 +35,12 @@ def postings_page(
     limit: int,
     sources: list[str] | None = None,
     categories: list[str] | None = None,
+    include_html: bool = False,
 ) -> PostingPage:
     """Parsed postings with ``id > after`` (oldest first), optionally only of some sources
     and/or role categories. ``next_cursor`` is the last id returned (or ``after`` when
-    nothing is new), so passing it back resumes the feed."""
+    nothing is new), so passing it back resumes the feed. The stored pages (``html``, the bulk
+    of the table) are loaded only with ``include_html``."""
     query = (
         select(Posting)
         .where(Posting.id > after, Posting.parse_error.is_(None))
@@ -46,6 +48,8 @@ def postings_page(
         .order_by(Posting.id)
         .limit(limit)
     )
+    if not include_html:
+        query = query.options(defer(Posting.html, raiseload=True))
     if sources:
         query = query.where(Posting.source_key.in_(sources))
     if categories:

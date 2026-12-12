@@ -36,7 +36,8 @@ def test_init_db_adds_role_categories_and_marks_old_postings_other(tmp_path):
 
     columns = {c["name"] for c in inspect(engine).get_columns("postings")}
     assert {"role_category", "role_category_raw"} <= columns
-    assert "ix_postings_role_category" in {i["name"] for i in inspect(engine).get_indexes("postings")}
+    indexes = {i["name"] for i in inspect(engine).get_indexes("postings")}
+    assert {"ix_postings_role_category", "ix_postings_source_company"} <= indexes
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT title, role_category FROM postings ORDER BY id")).all()
     assert rows == [("QA Engineer", "other"), ("Ślusarz", "other"), (None, None)]  # unparsed postings are not served
