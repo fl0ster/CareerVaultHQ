@@ -5,7 +5,7 @@ import WizardFrame from '../onboarding/WizardFrame.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
 import Landing from '../landing/Landing.tsx'
 import { type AuthState, authApi } from './api.ts'
-import { ManagedContext } from './managed.ts'
+import { STRENGTH_LABEL, passwordStrength } from './passwordStrength.ts'
 import { ABOUT, APP, LANDING, LOGIN, SIGNUP, go, usePath } from './path.ts'
 import { PathLink, Redirect } from './PathLink.tsx'
 import '../updates/updates.css'
@@ -51,7 +51,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (state === null) return null
-  return <ManagedContext value={state.signup}>{route(path, state, setState, children)}</ManagedContext>
+  return route(path, state, setState, children)
 }
 
 function route(path: string, state: AuthState, setState: (s: AuthState) => void, children: ReactNode): ReactNode {
@@ -97,13 +97,25 @@ function SignIn({
 }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [forgot, setForgot] = useState(false)
 
+  // A new account on the managed service: typed twice, with a strength meter. (Self-hosted setup
+  // keeps the single field; its owner can reset the password from the server.)
+  const careful = register && state.signup
+  const strength = passwordStrength(password)
+  // Only once the second entry is as long as the first, so it doesn't nag mid-typing.
+  const mismatch = careful && repeat.length > 0 && repeat.length >= password.length && repeat !== password
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (careful && repeat !== password) {
+      setError("The passwords don't match.")
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -160,8 +172,43 @@ function SignIn({
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </span>
-        {register && <span className="auth-hint">At least 8 characters.</span>}
+        {careful && password ? (
+          <span className={`auth-strength strength-${strength}`} id="password-strength">
+            <span className="auth-strength-bar" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            {STRENGTH_LABEL[strength]}
+            {strength === 0 && ': at least 8 characters'}
+          </span>
+        ) : (
+          register && <span className="auth-hint">At least 8 characters.</span>
+        )}
       </label>
+      {careful && (
+        <label>
+          Repeat password
+          <input
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={repeat}
+            onChange={(e) => {
+              setRepeat(e.target.value)
+              setError(null)
+            }}
+            maxLength={256}
+            required
+            aria-invalid={mismatch || undefined}
+            aria-describedby={mismatch ? 'password-mismatch' : undefined}
+          />
+          {mismatch && (
+            <span className="auth-hint auth-mismatch" id="password-mismatch">
+              Doesn&rsquo;t match the password above.
+            </span>
+          )}
+        </label>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

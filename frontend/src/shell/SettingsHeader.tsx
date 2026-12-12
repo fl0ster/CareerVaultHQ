@@ -1,9 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Info, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { authApi } from '../auth/api.ts'
-import { useManaged } from '../auth/managed.ts'
-import { ABOUT, LANDING } from '../auth/path.ts'
-import { PathLink } from '../auth/PathLink.tsx'
+import { LANDING } from '../auth/path.ts'
 import { type PageId, SETTINGS, SETTINGS_PAGES, pageHref } from './nav.ts'
 
 type Props = {
@@ -21,7 +19,6 @@ type Overflow = { start: boolean; end: boolean }
 export default function SettingsHeader({ active, onNavigate }: Props) {
   const navRef = useRef<HTMLElement>(null)
   const indicatorRef = useRef<HTMLSpanElement>(null)
-  const managed = useManaged()
   const [overflow, setOverflow] = useState<Overflow>({ start: false, end: false })
 
   // Put the underline under the current tab, and keep it there as fonts load or the row resizes.
@@ -106,13 +103,6 @@ export default function SettingsHeader({ active, onNavigate }: Props) {
             </a>
           )
         })}
-        {/* The managed service's public page, still reachable once signed in (to reread or pass on). */}
-        {managed && (
-          <PathLink to={ABOUT} className="settings-tab settings-about">
-            <Info size={16} strokeWidth={1.9} aria-hidden="true" />
-            About Pica
-          </PathLink>
-        )}
         <button
           type="button"
           className="settings-tab settings-signout"
