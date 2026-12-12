@@ -137,6 +137,7 @@
   width: auto;
   padding: 2px 4px;
   font-size: inherit;
+  font-weight: 650;
   color: var(--accent);
   background: transparent;
   text-decoration: underline;

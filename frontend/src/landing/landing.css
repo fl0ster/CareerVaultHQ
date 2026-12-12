@@ -1,0 +1,209 @@
+/*
+ * The public landing page (managed service only). Buttons are the shared ones (App.css): the sun
+ * pill for the one thing to press, the outlined secondary beside it. Flat by rule: no shadows.
+ */
+.landing {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--canvas);
+
+  main,
+  .landing-bar,
+  .landing-foot {
+    box-sizing: border-box;
+  }
+
+  main {
+    width: min(100%, 1080px);
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+}
+
+.landing-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 20px 24px;
+}
+
+.landing-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+
+  /* The white silhouette on a feather-blue tile, like the favicon: it reads in both themes. */
+  img {
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    padding: 5px;
+    border-radius: var(--r-sm);
+    background: var(--accent-fill);
+  }
+}
+
+.landing-actions,
+.landing-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.landing-cta .button {
+  padding: 12px 22px;
+  font-size: 15px;
+}
+
+/* ---------------- Hero ---------------- */
+
+.landing-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 48px;
+  padding: 72px 0 64px;
+}
+
+.landing-copy {
+  display: grid;
+  gap: 20px;
+  max-width: 600px;
+  animation: landing-rise var(--t-slow) var(--ease-out) both;
+
+  h1 {
+    margin: 0;
+    font-family: var(--heading);
+    font-size: clamp(38px, 6vw, 60px);
+    font-weight: 780;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--text-h);
+    text-wrap: balance;
+
+    em {
+      font-style: normal;
+      color: var(--accent);
+    }
+  }
+}
+
+.landing-lede {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+/* The bird faces left, toward the copy, on its sky disc (design/mascot-brand-guide.md, level 3). */
+.landing-stage {
+  display: grid;
+  place-items: center;
+  width: 184px;
+  height: 184px;
+  margin: 24px;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
+
+  .magpie {
+    margin-top: 10px;
+  }
+}
+
+/* ---------------- What it does ---------------- */
+
+.landing-points {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding-bottom: 72px;
+
+  article {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 22px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border: 1px solid var(--border);
+
+    svg {
+      color: var(--accent);
+    }
+  }
+
+  h2 {
+    margin: 6px 0 0;
+    font-family: var(--heading);
+    font-size: 19px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    color: var(--text-h);
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.55;
+  }
+}
+
+.landing-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 20px 24px 28px;
+  font-size: 13px;
+  color: var(--neutral-fg);
+  border-top: 1px solid var(--border);
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-copy {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 32px 0 40px;
+  }
+  .landing-stage {
+    order: -1;
+    justify-self: center;
+    margin: 0 0 16px;
+  }
+  .landing-points {
+    grid-template-columns: 1fr;
+    padding-bottom: 48px;
+  }
+  /* The hero's buttons are right there: the bar keeps only the brand. */
+  .landing-actions {
+    display: none;
+  }
+}

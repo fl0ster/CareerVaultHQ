@@ -791,7 +791,10 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 }
 
-/* Sign out sits at the far end of the tab row, looking like a tab. */
+/* Sign out (and, managed, About Pica before it) sit at the far end of the tab row, looking like tabs. */
+.settings-about {
+  margin-left: auto;
+}
 .settings-signout {
   margin-left: auto;
   width: auto;
@@ -801,6 +804,9 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+}
+.settings-about + .settings-signout {
+  margin-left: 0;
 }
 
 .settings-tab-indicator {
