@@ -1,5 +1,5 @@
 import { type CSSProperties, type SyntheticEvent, useEffect, useId, useRef, useState } from 'react'
-import { MapPin } from 'lucide-react'
+import { type LucideIcon, MapPin } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { type EvaluatedJobDetail, jobsApi } from './api.ts'
 import { describeError } from '../cv/api.ts'
@@ -148,6 +148,49 @@ type Tip = { style: CSSProperties; pinned: boolean }
  * needs a new one. */
 type Explanation = { relevance: number; text: string }
 
+/**
+ * The gauge drawing alone: segments lit on the score's side up to `value` (-1 to 1) and the
+ * needle, or `excludedIcon` in the needle's place. No data or behaviour of its own, so it can
+ * also draw a still picture of a score (the landing page). Goes inside a `.relevance` span.
+ */
+export function RelevanceGauge({ value, excludedIcon: ExcludedIcon = null }: { value: number; excludedIcon?: LucideIcon | null }) {
+  /** Segments lit on the score's side: at least one, even at the threshold (above side). */
+  const lit = Math.max(1, Math.ceil(Math.abs(value) * SEGMENTS - 1e-9))
+  const litSide = value >= 0 ? 1 : 0
+  return (
+    <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
+      {SEGMENT_PATHS.map((side, sideIndex) =>
+        side.map((d, i) => {
+          const on = sideIndex === litSide && i < lit
+          return (
+            <path
+              key={`${sideIndex}-${i}`}
+              d={d}
+              className={on ? 'relevance-seg on' : 'relevance-seg'}
+              style={on ? ({ '--seg': i } as CSSProperties) : undefined}
+            />
+          )
+        }),
+      )}
+      {ExcludedIcon ? (
+        <ExcludedIcon
+          className="relevance-excluded-icon"
+          x={EXCLUDED_ICON.x}
+          y={EXCLUDED_ICON.y}
+          width={EXCLUDED_ICON.size}
+          height={EXCLUDED_ICON.size}
+        />
+      ) : (
+        <path
+          className="relevance-needle"
+          d={NEEDLE_PATH}
+          style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
+        />
+      )}
+    </svg>
+  )
+}
+
 /** Small segmented half-gauge for a relevance in [-1, 1]: the threshold is the top of the
  * arc, segments light up from it rightwards above the threshold and leftwards below, and a
  * needle points at the exact value. Every score lights at least one segment (a score
@@ -210,9 +253,6 @@ export default function RelevanceMeter({
 
   const value = Math.max(-1, Math.min(1, relevance))
   const above = value > 0
-  /** Segments lit on the score's side: at least one, even at the threshold (above side). */
-  const lit = Math.max(1, Math.ceil(Math.abs(value) * SEGMENTS - 1e-9))
-  const litSide = value >= 0 ? 1 : 0
   const isFilteredOut = useCompanyFilteredOut(companyId, filteredOut)
   const threshold = above ? 'Above the relevance threshold' : value < 0 ? 'Below the relevance threshold' : 'At the relevance threshold'
   /** Kept out of the inbox by the job-matching settings, whatever the score. */
@@ -268,36 +308,7 @@ export default function RelevanceMeter({
           : withBasis(outdated ? `${score}, scored against an earlier work history` : score)
       }
     >
-      <svg className="relevance-gauge" viewBox="0 0 44 23" aria-hidden="true">
-        {SEGMENT_PATHS.map((side, sideIndex) =>
-          side.map((d, i) => {
-            const on = sideIndex === litSide && i < lit
-            return (
-              <path
-                key={`${sideIndex}-${i}`}
-                d={d}
-                className={on ? 'relevance-seg on' : 'relevance-seg'}
-                style={on ? ({ '--seg': i } as CSSProperties) : undefined}
-              />
-            )
-          }),
-        )}
-        {ExcludedIcon ? (
-          <ExcludedIcon
-            className="relevance-excluded-icon"
-            x={EXCLUDED_ICON.x}
-            y={EXCLUDED_ICON.y}
-            width={EXCLUDED_ICON.size}
-            height={EXCLUDED_ICON.size}
-          />
-        ) : (
-          <path
-            className="relevance-needle"
-            d={NEEDLE_PATH}
-            style={{ transform: `rotate(${(value * 90).toFixed(1)}deg)` }}
-          />
-        )}
-      </svg>
+      <RelevanceGauge value={value} excludedIcon={ExcludedIcon} />
     </span>
   )
   if (jobId === undefined || !(rescoreMode || explainMode)) return meter

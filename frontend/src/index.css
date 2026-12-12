@@ -190,7 +190,9 @@
   }
 }
 
-:root[data-theme='dark'] {
+/* `.sunset` forces it whatever the theme: the landing page is dark only (landing/Landing.tsx). */
+:root[data-theme='dark'],
+:root.sunset {
   /* Sunset: ink violet ground, plum surfaces, lavender text */
   --canvas: #24213f;
   --surface: #2e2a52;
