@@ -3,20 +3,30 @@ import { Eye, EyeOff } from 'lucide-react'
 import OnboardingWizard from '../onboarding/OnboardingWizard.tsx'
 import WizardFrame from '../onboarding/WizardFrame.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import Landing from '../landing/Landing.tsx'
 import { type AuthState, authApi } from './api.ts'
+import { STRENGTH_LABEL, passwordStrength } from './passwordStrength.ts'
+import { ABOUT, APP, LANDING, LOGIN, SIGNUP, go, usePath } from './path.ts'
+import { PathLink, Redirect } from './PathLink.tsx'
 import '../updates/updates.css'
 import './auth.css'
 
 /**
- * Shows the app to a signed-in user, the sign-in screen otherwise. A new account goes through
- * the setup wizard first: creating the account is its first step, the rest (CV, details,
- * work history) follow until the user finishes it.
+ * Picks what each top-level path shows from the sign-in state:
+ * - `/`: the landing page (managed service, signed out); otherwise on to the app or sign-in.
+ * - `/about`: the landing page for anyone, signed in or not (managed only).
+ * - `/login`, `/signup` (managed only): the sign-in form, creating an account on the latter.
+ * - `/app#…`: the app, for a signed-in user. A new account goes through the setup wizard first:
+ *   creating the account is its first step, the rest (CV, details, work history) follow until
+ *   the user finishes it.
+ * A self-hosted install has no pitch page: `/` goes straight to sign-in, then the app.
  */
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null)
   const [failed, setFailed] = useState(false)
   // Bumped by Try again; the state is (re)loaded on every change.
   const [attempt, setAttempt] = useState(0)
+  const path = usePath()
 
   useEffect(() => {
     authApi.state().then(
@@ -41,30 +51,71 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (state === null) return null
-  if (state.username === null) {
-    // A fresh sign-in always lands on the dashboard, not on whatever page the URL last held.
-    const signedIn = (s: AuthState) => {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search)
-      setState(s)
-    }
-    return <SignIn state={state} onSignedIn={signedIn} />
-  }
-  if (!state.onboarded) return <OnboardingWizard onDone={() => setState({ ...state, onboarded: true })} />
-  return children
+  return route(path, state, setState, children)
 }
 
-function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthState) => void }) {
-  // Self-hosted with no account yet, only creating it makes sense; managed, either.
-  const [register, setRegister] = useState(state.setup)
+function route(path: string, state: AuthState, setState: (s: AuthState) => void, children: ReactNode): ReactNode {
+  const managed = state.signup
+  const signedIn = state.username !== null
+  switch (path) {
+    case LANDING:
+      // An old bookmark from before the app moved to /app (`/#/jobs`).
+      if (window.location.hash.startsWith('#/')) return <Redirect to={APP + window.location.hash} />
+      if (signedIn) return <Redirect to={APP} />
+      return managed ? <Landing signedIn={false} /> : <Redirect to={LOGIN} />
+    case ABOUT:
+      return managed ? <Landing signedIn={signedIn} /> : <Redirect to={LANDING} />
+    case LOGIN:
+    case SIGNUP: {
+      if (signedIn) return <Redirect to={APP} />
+      if (path === SIGNUP && !managed) return <Redirect to={LOGIN} />
+      // A fresh sign-in always lands on the dashboard, not on whatever page the URL last held.
+      const signedInNow = (s: AuthState) => {
+        setState(s)
+        go(APP, { replace: true })
+      }
+      return <SignIn state={state} register={path === SIGNUP || state.setup} onSignedIn={signedInNow} />
+    }
+    case APP:
+      if (!signedIn) return <Redirect to={LOGIN} />
+      if (!state.onboarded) return <OnboardingWizard onDone={() => setState({ ...state, onboarded: true })} />
+      return children
+    default:
+      return <Redirect to={LANDING} />
+  }
+}
+
+function SignIn({
+  state,
+  register,
+  onSignedIn,
+}: {
+  state: AuthState
+  /** Create an account: on /signup, or self-hosted with no account yet. */
+  register: boolean
+  onSignedIn: (s: AuthState) => void
+}) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [forgot, setForgot] = useState(false)
 
+  // A new account on the managed service: typed twice, with a strength meter. (Self-hosted setup
+  // keeps the single field; its owner can reset the password from the server.)
+  const careful = register && state.signup
+  const strength = passwordStrength(password)
+  // Only once the second entry is as long as the first, so it doesn't nag mid-typing.
+  const mismatch = careful && repeat.length > 0 && repeat.length >= password.length && repeat !== password
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (careful && repeat !== password) {
+      setError("The passwords don't match.")
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -121,8 +172,43 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </span>
-        {register && <span className="auth-hint">At least 8 characters.</span>}
+        {careful && password ? (
+          <span className={`auth-strength strength-${strength}`} id="password-strength">
+            <span className="auth-strength-bar" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            {STRENGTH_LABEL[strength]}
+            {strength === 0 && ': at least 8 characters'}
+          </span>
+        ) : (
+          register && <span className="auth-hint">At least 8 characters.</span>
+        )}
       </label>
+      {careful && (
+        <label>
+          Repeat password
+          <input
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={repeat}
+            onChange={(e) => {
+              setRepeat(e.target.value)
+              setError(null)
+            }}
+            maxLength={256}
+            required
+            aria-invalid={mismatch || undefined}
+            aria-describedby={mismatch ? 'password-mismatch' : undefined}
+          />
+          {mismatch && (
+            <span className="auth-hint auth-mismatch" id="password-mismatch">
+              Doesn&rsquo;t match the password above.
+            </span>
+          )}
+        </label>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -142,9 +228,9 @@ function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthS
       {state.signup && (
         <p className="auth-switch">
           {register ? 'Already have an account?' : 'New to Pica?'}{' '}
-          <button type="button" className="auth-link" onClick={() => setRegister(!register)}>
+          <PathLink to={register ? LOGIN : SIGNUP} className="auth-link">
             {register ? 'Sign in' : 'Create an account'}
-          </button>
+          </PathLink>
         </p>
       )}
     </form>
