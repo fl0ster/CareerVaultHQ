@@ -411,9 +411,15 @@ As the page scrolls, each layer moves at its own speed against it: the sky lags 
 
 Text on the landing page is white, and sun yellow (`mark`) picks out the words that matter. The top bar is white too: the bare white magpie and the wordmark, the GitHub mark, a white-glass "Join community" pill for Discord, and Sign in.
 
-Below the hero the page uses the app's own vocabulary:
-- **Features:** four rows, alternating sides, starting right under the hero. Each has a selling headline and a small picture of the app with illustrative data. The jobs row shows the real swipe deck (`SwipeDemo.tsx`, with the Jobs inbox's own markup, `jobs.css` and the shared `RelevanceGauge`); the others are built from the app's cards, pills and tones. All of them are still pictures, not controls. A strip of four smaller features follows, each with its own little picture.
-- **Your data:** one plain promise (private by design, export at any time), with self-hosting a single quiet line linking to the README's install guide.
+Below the hero the page uses the app's own vocabulary, in big Bricolage headings (up to 88px, 800, -0.04em) over 17px body copy on a 1200px column:
+- **Manifesto:** one large statement right under the hero, in `neutral-fg` with the key phrase in `text-h` and one sun `mark`.
+- **Two parts, named for the two times Pica is for:** "Between searches" and "When you start looking". Each opens with a heading drawn out to the edge by a `border-strong` hairline, the way the side menu draws its section labels.
+- **Stages:** every picture of the app sits on a `sidebar`-ink stage (24px radius, an inset hairline ring) with a caption under it naming where in Pica it lives, led by a feather dot. The pictures are still, built from the app's own cards, pills and tones with illustrative data; the jobs one is the real swipe deck (`SwipeDemo.tsx`, with the Jobs inbox's own markup, `jobs.css` and the shared `RelevanceGauge`).
+- **Between searches:** two stages side by side (7 : 5), the career timeline and journal, and the CV upload read into history, each with its headline and copy beneath.
+- **When you start looking:** three steps (find, tailor, follow to an offer) on a track down the middle: the application stepper's line through numbered sun discs, the pictures on alternate sides. Below 900px the track gives way to the discs beside each heading.
+- **The details:** companies, Gmail and AI cost in three columns ruled off by hairlines, not cards.
+- **Your data:** the heading on the left; three promises down a ruled list on the right, each behind a feather-mist disc (private by design, export all of it, host it yourself, linking to the README's install guide).
+- **Footer:** the page ends under the hero's forest again, now at nightfall: the forest and foliage layers darkened, rising a little as the footer arrives (no motion with reduced motion), fading into the `sidebar` ink. In the night sky sit the large white magpie, the last call and every way in (the account actions, GitHub and the community as white-glass pills, one sun pill). Below, on the ink: the white magpie and wordmark with the tagline, link columns labelled like the side menu's sections, and the GPL-3.0 line.
 
 ## Do's and Don'ts
 
@@ -434,7 +440,7 @@ Below the hero the page uses the app's own vocabulary:
 - **Don't** colour the current page or active tab yellow, or a primary action blue.
 - **Don't** put white text on sun.
 - **Don't** put more than one sun pill in a page header or toolbar.
-- **Don't** use forest, tree, landscape or other scenery motifs, outside the setup wizard's parallax and the landing hero.
+- **Don't** use forest, tree, landscape or other scenery motifs, outside the setup wizard's parallax, the landing hero and its nightfall reprise under the landing footer.
 - **Don't** set body text, labels or controls in Bricolage Grotesque.
 - **Don't** recolour or restyle the magpie per surface, put the full bird anywhere but a stage disc, or animate it with CSS. Its motion lives in the Spine rig.
 - **Don't** use peach (`peach-bg` / `peach-fg`) outside the work-history certificate tone, or add a fourth chrome colour for warmth.
