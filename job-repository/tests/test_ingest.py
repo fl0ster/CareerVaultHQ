@@ -2,9 +2,10 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from careervault_job_repository.config import Settings
+from careervault_job_repository.ingest import same_company_offers
 from careervault_job_repository.store import Posting, Source
 from tests.conftest import INGEST, page, write_source
 
@@ -102,3 +103,11 @@ def test_a_board_category_hook_is_translated_and_kept_raw(client, session, sourc
     _push(client, A, page("Java Developer", "ACME"))
     posting = session.scalar(select(Posting))
     assert (posting.role_category, posting.role_category_raw) == ("creative", "Grafika i animacja")
+
+
+def test_duplicate_check_uses_the_source_company_index(session):
+    """Not the source index alone: that walks every stored page of the source (minutes per
+    pushed page on a Raspberry Pi once a board has thousands of postings)."""
+    query = same_company_offers("justjoin", "acme").compile(session.get_bind(), compile_kwargs={"literal_binds": True})
+    plan = " ".join(row[-1] for row in session.execute(text(f"EXPLAIN QUERY PLAN {query}")))
+    assert "ix_postings_source_company (source_key=? AND company_key=?)" in plan
