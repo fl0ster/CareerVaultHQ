@@ -78,17 +78,30 @@ html:has(.landing) {
 }
 
 /*
- * Fixed over the page, so it stays in reach the whole way down: a blurred band of the Sunset
- * ground keeps it grounded over the painted scenes, and its contents keep to the content width.
+ * Fixed over the page, so it stays in reach the whole way down, its contents at the content width.
+ * Clear over the top of the hero; once the page scrolls (`scrolled`, see Landing.tsx) a blurred
+ * band of the Sunset ground fades in to keep it grounded over whatever passes beneath.
  */
 .landing-bar {
   position: fixed;
   inset: 0 0 auto;
   z-index: 10;
-  background: color-mix(in srgb, var(--canvas) 55%, transparent);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  backdrop-filter: blur(18px) saturate(1.4);
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  -webkit-backdrop-filter: blur(0) saturate(1);
+  backdrop-filter: blur(0) saturate(1);
+  transition:
+    background-color var(--t-med) ease,
+    border-color var(--t-med) ease,
+    -webkit-backdrop-filter var(--t-med) ease,
+    backdrop-filter var(--t-med) ease;
+
+  &.scrolled {
+    background: color-mix(in srgb, var(--canvas) 55%, transparent);
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+  }
 }
 
 .landing-bar-inner {
@@ -251,6 +264,16 @@ html:has(.landing) {
   padding: 84px var(--gutter) clamp(64px, 15svh, 160px);
   text-align: center;
   opacity: calc(1 - var(--p) * 1.4);
+
+  /* The small line over the headline: what Pica is, in three words */
+  .landing-eyebrow {
+    margin-bottom: -6px;
+    font-size: 13px;
+    font-weight: 750;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.78);
+  }
 
   h1 {
     max-width: 15em;

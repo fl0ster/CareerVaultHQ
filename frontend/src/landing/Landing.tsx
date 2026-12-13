@@ -80,6 +80,17 @@ function useLayersReady() {
   return ready
 }
 
+/** True once the page has scrolled away from the very top: the bar then takes its blurred ground. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 4)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 4)
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  return scrolled
+}
+
 /** The Sunset tokens on the whole document while the page shows: it is dark only. */
 function useSunset() {
   useEffect(() => {
@@ -118,8 +129,8 @@ function AccountActions({ signedIn }: { signedIn: boolean }) {
     <PathLink key="create" to={SIGNUP} className="button primary">
       Create account
     </PathLink>,
-    <PathLink key="sign-in" to={LOGIN} className="button secondary">
-      Sign in
+    <PathLink key="log-in" to={LOGIN} className="button secondary">
+      Log in
     </PathLink>,
   ]
 }
@@ -350,10 +361,11 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   useScrollProgress(hero, leaving)
   useScrollProgress(night, arriving)
   const ready = useLayersReady()
+  const scrolled = useScrolled()
 
   return (
     <div className="landing">
-      <header className="landing-bar">
+      <header className={`landing-bar${scrolled ? ' scrolled' : ''}`}>
         <div className="landing-bar-inner">
           <a href="#" className="landing-brand" aria-label="Pica, back to the top">
             <img src={logo} alt="" />
@@ -419,6 +431,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               alt=""
               aria-hidden="true"
             />
+            <p className="landing-eyebrow">Your career CRM</p>
             <h1 id="landing-title">
               Organize. Track. <mark>Land.</mark>
             </h1>
@@ -677,7 +690,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                       <PathLink to={SIGNUP}>Create account</PathLink>
                     </li>
                     <li>
-                      <PathLink to={LOGIN}>Sign in</PathLink>
+                      <PathLink to={LOGIN}>Log in</PathLink>
                     </li>
                   </>
                 )}
