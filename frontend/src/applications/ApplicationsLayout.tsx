@@ -12,7 +12,7 @@ import Confetti from './Confetti.tsx'
 import type { ApplicationList } from './useApplicationList.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 
 type Props = {
   list: ApplicationList

@@ -20,7 +20,7 @@ import './gmail.css'
 import EmptyState from '../mascot/EmptyState.tsx'
 import { useLlm } from '../llm/store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 
 function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : '—'

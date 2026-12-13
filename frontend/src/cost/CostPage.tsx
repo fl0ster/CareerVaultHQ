@@ -6,7 +6,7 @@ import AllowanceCard from './AllowanceCard.tsx'
 import { BreakdownChart, TimeChart } from './charts.tsx'
 import { formatBucket, formatCompact, formatCount, formatUsd } from './format.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 import { qk } from '../shell/queryClient.ts'
 
 const RANGES = [

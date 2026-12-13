@@ -1,0 +1,81 @@
+/* Skeleton loaders: placeholder blocks on `--surface-2` with a slow, soft shimmer sweeping
+ * across them. Shared by the dashboard's skeleton tiles and the page loading state. */
+.skeleton {
+  display: block;
+  background-color: var(--surface-2);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, var(--surface) 65%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+/* The page loading state: held back a moment, so a quick load never flashes it. */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: loading-in 200ms ease-out 250ms both;
+
+  .skeleton--bar {
+    width: min(360px, 60%);
+    height: 40px;
+    border-radius: var(--r-md);
+    margin-bottom: 4px;
+  }
+
+  .skeleton--row {
+    height: 72px;
+    border-radius: var(--r-lg);
+  }
+
+  .skeleton--title {
+    width: min(420px, 70%);
+    height: 32px;
+    border-radius: var(--r-sm);
+  }
+
+  .skeleton--line {
+    width: min(240px, 45%);
+    height: 16px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+
+  .skeleton--panel {
+    height: 200px;
+    border-radius: var(--r-lg);
+  }
+
+  .skeleton--short {
+    height: 120px;
+  }
+}
+
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  .loading-state {
+    animation-duration: 1ms;
+  }
+}

@@ -16,7 +16,6 @@ import { createRoot } from 'react-dom/client'
 import '../index.css'
 import Magpie, { type Mood } from './Magpie.tsx'
 import EmptyState from './EmptyState.tsx'
-import LoadingState from './LoadingState.tsx'
 import rigJson from './rig/magpie.json?raw'
 import rigAtlas from './rig/magpie.atlas?raw'
 import rigImage from './rig/magpie.png'
@@ -168,8 +167,6 @@ function Usage() {
         </span>
         <EmptyState>Page empty state: the weekend bird on an 84px stage.</EmptyState>
         <EmptyState variant="inline">Inline empty state: a still weekend bust on a 28px stage.</EmptyState>
-        {/* Page loading state: the waiting bird on an 84px stage-warn disc, no text. */}
-        <LoadingState />
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">
         <span style={{ background: 'var(--surface)', borderRadius: 24, padding: 24, display: 'grid', justifyItems: 'center', gap: 8 }}>
