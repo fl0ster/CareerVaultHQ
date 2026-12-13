@@ -80,6 +80,20 @@ function useLayersReady() {
   return ready
 }
 
+/** How far down, in pixels, the page scrolls before the bar takes its blurred ground. */
+const SCROLLED_AT = 120
+
+/** True once the page has scrolled a little way down, not at the first nudge. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(() => window.scrollY > SCROLLED_AT)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > SCROLLED_AT)
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  return scrolled
+}
+
 /** The Sunset tokens on the whole document while the page shows: it is dark only. */
 function useSunset() {
   useEffect(() => {
@@ -350,27 +364,38 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   useScrollProgress(hero, leaving)
   useScrollProgress(night, arriving)
   const ready = useLayersReady()
+  const scrolled = useScrolled()
 
   return (
     <div className="landing">
-      <header className="landing-bar">
-        <p className="landing-brand">
-          <img src={logo} alt="" />
-          <span>Pica</span>
-        </p>
-        <nav aria-label="Pica elsewhere and your account">
-          <OutLink href={GITHUB_URL} className="landing-icon-link">
-            <GithubMark />
-            <span className="sr-only">Pica on GitHub</span>
-          </OutLink>
-          <OutLink href={DISCORD_URL} className="button landing-glass">
-            <DiscordMark />
-            Join community
-          </OutLink>
-          <PathLink to={signedIn ? APP : LOGIN} className="button secondary landing-bar-account">
-            {signedIn ? 'Open Pica' : 'Sign in'}
-          </PathLink>
-        </nav>
+      <header className={`landing-bar${scrolled ? ' scrolled' : ''}`}>
+        <div className="landing-bar-inner">
+          <a href="#" className="landing-brand" aria-label="Pica, back to the top">
+            <img src={logo} alt="" />
+            <span>Pica</span>
+          </a>
+          <nav className="landing-bar-sections" aria-label="On this page">
+            <a href="#features">Features</a>
+            <a href="#data">Privacy</a>
+            <OutLink href={GITHUB_URL}>Resources</OutLink>
+          </nav>
+          <div className="landing-bar-account">
+            {signedIn ? (
+              <PathLink to={APP} className="button primary">
+                Open Pica
+              </PathLink>
+            ) : (
+              <>
+                <PathLink to={LOGIN} className="button secondary">
+                  Sign in
+                </PathLink>
+                <PathLink to={SIGNUP} className="button primary">
+                  Create account
+                </PathLink>
+              </>
+            )}
+          </div>
+        </div>
       </header>
 
       <main>
@@ -409,6 +434,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               alt=""
               aria-hidden="true"
             />
+            <p className="landing-eyebrow">Your career CRM</p>
             <h1 id="landing-title">
               Organize. Track. <mark>Land.</mark>
             </h1>

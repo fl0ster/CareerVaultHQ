@@ -72,20 +72,85 @@
 
 /* ---------------- Top bar ---------------- */
 
+/* The section links glide rather than jump (the reduced-motion rule in index.css turns it off) */
+html:has(.landing) {
+  scroll-behavior: smooth;
+}
+
+/*
+ * Fixed over the page, so it stays in reach the whole way down, its contents at the content width.
+ * Clear over the top of the hero; once the page scrolls (`scrolled`, see Landing.tsx) a blurred
+ * band of the Sunset ground fades in to keep it grounded over whatever passes beneath.
+ */
 .landing-bar {
-  position: absolute;
+  position: fixed;
   inset: 0 0 auto;
-  z-index: 3;
+  z-index: 10;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  -webkit-backdrop-filter: blur(0) saturate(1);
+  backdrop-filter: blur(0) saturate(1);
+  transition:
+    background-color var(--t-slow) ease,
+    border-color var(--t-slow) ease,
+    -webkit-backdrop-filter var(--t-slow) ease,
+    backdrop-filter var(--t-slow) ease;
+
+  &.scrolled {
+    background: color-mix(in srgb, var(--canvas) 55%, transparent);
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+  }
+}
+
+.landing-bar-inner {
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--gutter), 1200px);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding-block: 12px;
+}
+
+.landing-bar .landing-brand {
+  justify-self: start;
+  text-decoration: none;
+}
+
+.landing-bar-sections {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px var(--gutter);
+  gap: 4px;
 
-  nav {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  a {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 14.5px;
+    font-weight: 620;
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      background-color var(--t-fast) ease,
+      color var(--t-fast) ease;
+
+    &:hover {
+      color: #fff;
+      background: var(--hover-tint);
+    }
+  }
+}
+
+.landing-bar-account {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .button {
+    white-space: nowrap;
   }
 }
 
@@ -103,20 +168,6 @@
   img {
     height: 34px;
     width: auto;
-  }
-}
-
-.landing-icon-link {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: #fff;
-  transition: background-color var(--t-fast) ease;
-
-  &:hover {
-    background: var(--hover-tint);
   }
 }
 
@@ -212,7 +263,23 @@
   gap: 16px;
   padding: 84px var(--gutter) clamp(64px, 15svh, 160px);
   text-align: center;
-  opacity: calc(1 - var(--p) * 1.4);
+
+  /* The words fade as the hero leaves; the bird stays whole and flies off instead */
+  > :not(.landing-magpie) {
+    opacity: calc(1 - var(--p) * 1.4);
+  }
+
+  /* The small line over the headline: what Pica is, in three words */
+  .landing-eyebrow {
+    margin-bottom: -6px;
+    font-size: 13px;
+    font-weight: 750;
+    letter-spacing: 0.3em;
+    /* The tracking trails the last letter: pulled back so the line stays centred */
+    margin-right: -0.3em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.78);
+  }
 
   h1 {
     max-width: 15em;
@@ -1323,6 +1390,16 @@
   }
 }
 
+@media (max-width: 860px) {
+  /* The bar keeps the brand and the account; the footer lists the sections */
+  .landing-bar-inner {
+    grid-template-columns: 1fr auto;
+  }
+  .landing-bar-sections {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   /* One column: each step's words, then its picture; the track gives way to the discs alone */
   .landing-step,
@@ -1381,10 +1458,6 @@
 }
 
 @media (max-width: 700px) {
-  /* The hero's own buttons are right there: the bar keeps the brand, GitHub and the community. */
-  .landing .landing-bar-account {
-    display: none;
-  }
   .landing-intro {
     padding-bottom: clamp(40px, 9svh, 96px);
   }
@@ -1418,6 +1491,9 @@
 }
 
 @media (max-width: 600px) {
+  .landing-bar-account .button {
+    padding: 7px 12px;
+  }
   .landing-cta {
     width: 100%;
 
@@ -1431,5 +1507,12 @@
   }
   .landing-foot-links {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 359px) {
+  /* The magpie alone, so both account buttons still fit */
+  .landing-bar .landing-brand span {
+    display: none;
   }
 }
