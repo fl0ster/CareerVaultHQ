@@ -91,10 +91,10 @@ html:has(.landing) {
   -webkit-backdrop-filter: blur(0) saturate(1);
   backdrop-filter: blur(0) saturate(1);
   transition:
-    background-color var(--t-med) ease,
-    border-color var(--t-med) ease,
-    -webkit-backdrop-filter var(--t-med) ease,
-    backdrop-filter var(--t-med) ease;
+    background-color var(--t-slow) ease,
+    border-color var(--t-slow) ease,
+    -webkit-backdrop-filter var(--t-slow) ease,
+    backdrop-filter var(--t-slow) ease;
 
   &.scrolled {
     background: color-mix(in srgb, var(--canvas) 55%, transparent);
@@ -270,7 +270,9 @@ html:has(.landing) {
     margin-bottom: -6px;
     font-size: 13px;
     font-weight: 750;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.3em;
+    /* The tracking trails the last letter: pulled back so the line stays centred */
+    margin-right: -0.3em;
     text-transform: uppercase;
     color: rgba(255, 255, 255, 0.78);
   }

@@ -80,11 +80,14 @@ function useLayersReady() {
   return ready
 }
 
-/** True once the page has scrolled away from the very top: the bar then takes its blurred ground. */
+/** How far down, in pixels, the page scrolls before the bar takes its blurred ground. */
+const SCROLLED_AT = 120
+
+/** True once the page has scrolled a little way down, not at the first nudge. */
 function useScrolled() {
-  const [scrolled, setScrolled] = useState(() => window.scrollY > 4)
+  const [scrolled, setScrolled] = useState(() => window.scrollY > SCROLLED_AT)
   useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 4)
+    const update = () => setScrolled(window.scrollY > SCROLLED_AT)
     window.addEventListener('scroll', update, { passive: true })
     return () => window.removeEventListener('scroll', update)
   }, [])
@@ -129,8 +132,8 @@ function AccountActions({ signedIn }: { signedIn: boolean }) {
     <PathLink key="create" to={SIGNUP} className="button primary">
       Create account
     </PathLink>,
-    <PathLink key="log-in" to={LOGIN} className="button secondary">
-      Log in
+    <PathLink key="sign-in" to={LOGIN} className="button secondary">
+      Sign in
     </PathLink>,
   ]
 }
@@ -384,7 +387,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             ) : (
               <>
                 <PathLink to={LOGIN} className="button secondary">
-                  Log in
+                  Sign in
                 </PathLink>
                 <PathLink to={SIGNUP} className="button primary">
                   Create account
@@ -690,7 +693,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                       <PathLink to={SIGNUP}>Create account</PathLink>
                     </li>
                     <li>
-                      <PathLink to={LOGIN}>Log in</PathLink>
+                      <PathLink to={LOGIN}>Sign in</PathLink>
                     </li>
                   </>
                 )}
