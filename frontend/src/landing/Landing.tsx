@@ -410,11 +410,11 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               aria-hidden="true"
             />
             <h1 id="landing-title">
-              A home for your <mark>whole career</mark>, not just the job hunt.
+              Organize. Track. <mark>Land.</mark>
             </h1>
             <p className="landing-lede">
-              Write down your work as it happens. When you start looking, Pica finds jobs that fit, builds{' '}
-              <mark>a CV for each one</mark> from your record, and follows every application to an offer.
+              A personal career portal built to work for you. Turn your complete work history into custom-tailored CVs
+              for each role, track every application to an offer, and keep logging your wins as you grow.
             </p>
             <div className="landing-cta">
               <AccountActions signedIn={signedIn} />
