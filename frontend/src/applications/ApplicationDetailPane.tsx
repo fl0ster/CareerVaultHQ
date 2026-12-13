@@ -1,5 +1,5 @@
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 import ApplicationView from './ApplicationView.tsx'
 import type { ApplicationList } from './useApplicationList.ts'
 
@@ -42,7 +42,7 @@ export default function ApplicationDetailPane({ list, onOpenCompany, onBack }: P
           </button>
         </ErrorState>
       ) : (
-        <LoadingState />
+        <LoadingState variant="detail" />
       )}
     </div>
   )

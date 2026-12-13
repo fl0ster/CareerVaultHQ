@@ -6,7 +6,7 @@ import './cv-settings.css'
 import { type CvSettings, type CvSettingsInput, type RuleKey, type TimelineRules, cvSettingsApi } from './api.ts'
 import { DualSlider, Slider } from './RangeSlider.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
 const RULE_KEYS: RuleKey[] = ['max_entries', 'min_entries', 'high_relevance', 'irrelevant_relevance', 'min_months']
@@ -97,7 +97,7 @@ export default function CvSettingsPage() {
       <ErrorState errors={`Could not load CV settings: ${query.error.message}`} onRetry={() => query.refetch()} />
     )
   }
-  if (!saved || !draft) return <LoadingState />
+  if (!saved || !draft) return <LoadingState variant="detail" />
 
   const { defaults } = saved
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(saved))

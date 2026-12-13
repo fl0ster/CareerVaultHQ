@@ -10,7 +10,7 @@
 .widget {
   min-width: 0;
   padding: 20px 22px;
-  background: var(--surface);
+  background-color: var(--surface);
   border-radius: var(--r-lg);
 }
 
@@ -28,9 +28,11 @@
   }
 }
 
+/* The shimmer comes from the shared `.skeleton` class; only the colour is set here, so the
+ * shorthand doesn't wipe its gradient. */
 .widget--skeleton {
   min-height: 160px;
-  background: var(--surface-2);
+  background-color: var(--surface-2);
 }
 
 .widget--skeleton.widget--flow {

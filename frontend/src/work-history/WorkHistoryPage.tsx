@@ -19,7 +19,7 @@ import { useLlm } from '../llm/store.ts'
 import { isPdf, mergeDetails, parseCv } from './cvImport.ts'
 import { countLabel, entryTitle, KIND_ORDER, KINDS } from './kinds.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 
 /** "3 positions, 1 education entry and 2 certificates". */
 function importedSummary(entries: { kind?: WorkHistoryEntry['kind'] }[]): string {
