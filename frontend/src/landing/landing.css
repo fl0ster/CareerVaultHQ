@@ -263,7 +263,11 @@ html:has(.landing) {
   gap: 16px;
   padding: 84px var(--gutter) clamp(64px, 15svh, 160px);
   text-align: center;
-  opacity: calc(1 - var(--p) * 1.4);
+
+  /* The words fade as the hero leaves; the bird stays whole and flies off instead */
+  > :not(.landing-magpie) {
+    opacity: calc(1 - var(--p) * 1.4);
+  }
 
   /* The small line over the headline: what Pica is, in three words */
   .landing-eyebrow {
