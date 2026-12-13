@@ -16,7 +16,7 @@ import JournalView from './JournalView.tsx'
 import '../dashboard/dashboard.css'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
-import LoadingState from '../mascot/LoadingState.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 
 
 type Props = {
@@ -48,7 +48,7 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
     if (query.error && !query.isFetching) {
       return <ErrorState errors={`Could not load your employment: ${query.error.message}`} onRetry={() => query.refetch()} />
     }
-    return <LoadingState />
+    return <LoadingState variant="detail" />
   }
 
   if (openId != null) {

@@ -1,17 +1,19 @@
-"""Whether the LLM (OpenRouter) may be called right now, and the per-user monthly allowance.
+"""Whether the LLM (OpenRouter) may be called right now, and the per-user allowance.
 
 The LLM is unavailable when ``OPENROUTER_API_KEY`` is empty, or when the user's allowance is
-on and this calendar month's (UTC) spend has reached it. Spend is the ``cost`` summed from
-``openrouter_usage``, which is kept per tenant, and each user owns one tenant. While it is
-unavailable every LLM feature is off (``OpenRouterService`` refuses the call, routes answer
-503, background jobs are not queued) but the rest of the app works as usual.
+used up. Usage comes from ``openrouter_usage``, which is kept per tenant, and each user owns
+one tenant. While it is unavailable every LLM feature is off (``OpenRouterService`` refuses
+the call, routes answer 503, background jobs are not queued) but the rest of the app works as
+usual. There are two kinds of allowance:
 
-The check runs before each call, so calls already in flight when the cap is reached (CV
-generation runs a few at once) may overshoot it by their own cost.
+* self-hosted, a monthly cap in USD, which the user sets (off by default) and which starts
+  again from zero each calendar month (UTC);
+* managed (``MULTITENANT``), a token allowance (``User.llm_tokens_granted``) against every
+  token the account has used. It never renews: the invite code sets the starting amount and
+  only an administrator adds to it (``app.services.admin``).
 
-Who may change an allowance: self-hosted, the user themself (off by default). Managed
-(``MULTITENANT``), nobody yet: an administrator will grant or change allowances, and
-``can_edit_allowance`` is the single place that grows that rule.
+The check runs before each call, so calls already in flight when the allowance runs out (CV
+generation runs a few at once) may overshoot it by their own usage.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from app.models import OpenRouterUsage, User, utcnow
 from app.tenancy import current_tenant
 
 Reason = Literal["no_key", "allowance_exhausted"]
+Mode = Literal["monthly_usd", "tokens"]
 
 NO_KEY_MESSAGE = "OPENROUTER_API_KEY is not set"
 
@@ -52,14 +55,19 @@ def month_spend(session: Session, now: datetime | None = None) -> float:
     return float(total or 0.0)
 
 
+def tokens_used(session: Session) -> int:
+    """Every LLM token the current tenant has used."""
+    return int(session.scalar(select(func.coalesce(func.sum(OpenRouterUsage.total_tokens), 0))) or 0)
+
+
 def current_user(session: Session) -> User | None:
     """The account owning the current tenant (none before the first sign-up)."""
     return session.scalar(select(User).where(User.tenant_id == current_tenant.get()))
 
 
 def can_edit_allowance(settings: Settings, user: User | None) -> bool:
-    """Self-hosted, the user sets their own allowance. Managed, only an administrator will
-    (not built yet), so nobody can from the app."""
+    """Self-hosted, the user sets their own allowance. Managed, only an administrator grants
+    tokens, from the admin console, never the user from their own settings."""
     return user is not None and not settings.multitenant
 
 
@@ -72,12 +80,22 @@ class LlmStatus:
     spent_usd: float
     resets_at: datetime
     editable: bool
+    mode: Mode = "monthly_usd"
+    tokens_granted: int | None = None
+    """Managed (``mode == "tokens"``): every token the account may use."""
+    tokens_used: int = 0
+    """Managed: every token the account has used."""
 
     @property
     def message(self) -> str | None:
         """Why the LLM is unavailable, for the user; ``None`` when it is available."""
         if self.reason == "no_key":
             return NO_KEY_MESSAGE
+        if self.reason == "allowance_exhausted" and self.mode == "tokens":
+            return (
+                f"Your LLM token allowance ({self.tokens_granted or 0:,} tokens) is used up: AI features are paused "
+                "until the administrator grants more"
+            )
         if self.reason == "allowance_exhausted":
             resets = self.resets_at
             return (
@@ -91,6 +109,8 @@ def llm_status(session: Session, settings: Settings, now: datetime | None = None
     """The LLM's availability for the current tenant. A missing key wins over the allowance."""
     now = now or utcnow()
     user = current_user(session)
+    if settings.multitenant:
+        return _token_status(session, settings, user, now)
     enabled = bool(user and user.llm_allowance_enabled and user.llm_allowance_usd is not None)
     limit = user.llm_allowance_usd if user else None
     spent = month_spend(session, now)
@@ -107,6 +127,29 @@ def llm_status(session: Session, settings: Settings, now: datetime | None = None
         spent_usd=spent,
         resets_at=next_month_start(now),
         editable=can_edit_allowance(settings, user),
+    )
+
+
+def _token_status(session: Session, settings: Settings, user: User | None, now: datetime) -> LlmStatus:
+    """Managed: the account's token allowance, which never renews."""
+    granted = user.llm_tokens_granted if user else 0
+    used = tokens_used(session)
+    reason: Reason | None = None
+    if not settings.openrouter_api_key:
+        reason = "no_key"
+    elif used >= granted:
+        reason = "allowance_exhausted"
+    return LlmStatus(
+        available=reason is None,
+        reason=reason,
+        allowance_enabled=True,
+        limit_usd=None,
+        spent_usd=month_spend(session, now),
+        resets_at=next_month_start(now),
+        editable=False,
+        mode="tokens",
+        tokens_granted=granted,
+        tokens_used=used,
     )
 
 

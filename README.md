@@ -167,6 +167,29 @@ docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
 - Upgrading a self-hosted database moves all existing data to the `default` tenant, which is
   what a single-tenant install uses.
 
+### Invites, early access and the admin console
+
+Sign-up is invite only (`INVITE_ONLY=true`, the default with `MULTITENANT=true`). A new account
+needs a single-use invite code. People without one can leave their e-mail on the sign-up page
+("Sign me up for early access"). The admin console at `/admin` lists those requests. It also
+generates invite codes and manages accounts: it shows each account's token use and cost, grants
+more tokens and deletes an account with all its data.
+
+Each account has an LLM token allowance. Its invite code sets the starting amount, and only an
+administrator adds to it. The allowance never renews. When it runs out, AI features pause, and
+the rest of the app keeps working. Accounts from before this change start with no tokens, so
+grant them some from the console.
+
+Make the first administrator from the server. If the account doesn't exist yet, the command
+creates it and prints its password:
+
+```sh
+docker compose exec careervaulthq python -m app.services.auth create-admin <username>
+```
+
+The console link then appears in the app's menu. Set `INVITE_ONLY=false` to open sign-up to
+everyone. Accounts created that way start with no tokens.
+
 ## Development
 
 - Backend: `backend/README.md`

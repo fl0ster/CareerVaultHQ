@@ -28,7 +28,7 @@ def test_missing_asset_is_not_found(tmp_path: Path) -> None:
 
 def test_index_is_always_revalidated(tmp_path: Path) -> None:
     client = _client(tmp_path)
-    for path in ("/", "/index.html", "/applications/12"):
+    for path in ("/", "/index.html", "/applications/12", "/login", "/signup", "/about", "/app"):
         response = client.get(path)
         assert response.status_code == 200
         assert "<title>app</title>" in response.text

@@ -171,11 +171,22 @@ def managed(client, monkeypatch):
     return client
 
 
-def sign_up(username: str) -> TestClient:
-    """A browser of its own (cookie jar), signed up as ``username``. HTTPS: the managed
-    service's session cookie is Secure."""
+def make_invite(tokens: int = 0) -> str:
+    """A fresh invite code (``app.services.admin``) whose account starts with ``tokens``."""
+    from app.services import admin
+
+    with session_factory()() as session:
+        return admin.create_invites(session, token_allowance=tokens)[0].code
+
+
+def sign_up(username: str, *, tokens: int = 0) -> TestClient:
+    """A browser of its own (cookie jar), signed up as ``username`` with a fresh invite code
+    worth ``tokens``. HTTPS: the managed service's session cookie is Secure."""
     browser = TestClient(app, base_url="https://testserver")
-    res = browser.post("/api/auth/register", json={"username": username, "password": "correct horse"})
+    res = browser.post(
+        "/api/auth/register",
+        json={"username": username, "password": "correct horse", "invite_code": make_invite(tokens)},
+    )
     assert res.status_code == 201, res.text
     return browser
 

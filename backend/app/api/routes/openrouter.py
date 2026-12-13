@@ -212,6 +212,13 @@ class LlmStatusOut(BaseModel):
     """When the month's spend starts again from zero."""
     editable: bool
     """The user may change the allowance (self-hosted); managed, an administrator sets it."""
+    mode: llm_access.Mode
+    """``monthly_usd`` (self-hosted: a monthly cap the user sets) or ``tokens`` (managed: tokens
+    granted by an administrator, which never renew)."""
+    tokens_granted: int | None
+    """Managed: every LLM token the account may use."""
+    tokens_used: int
+    """Managed: every LLM token the account has used."""
 
 
 def _status_out(current: llm_access.LlmStatus) -> LlmStatusOut:
@@ -224,6 +231,9 @@ def _status_out(current: llm_access.LlmStatus) -> LlmStatusOut:
         spent_usd=current.spent_usd,
         resets_at=current.resets_at,
         editable=current.editable,
+        mode=current.mode,
+        tokens_granted=current.tokens_granted,
+        tokens_used=current.tokens_used,
     )
 
 

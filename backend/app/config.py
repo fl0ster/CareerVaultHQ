@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # Managed service: anyone can sign up, and each account gets a tenant of its own (see
     # app.tenancy). Off (self-hosted): one account, created on the first visit.
     multitenant: bool = False
+    # Managed service only: signing up needs an invite code from the admin console, and people
+    # without one can leave their e-mail for early access instead. Off: anyone can sign up.
+    invite_only: bool = True
     # How long a sign-in lasts (days).
     session_days: int = 30
 

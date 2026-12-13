@@ -494,41 +494,6 @@
   }
 }
 
-/* Loading states: just the `waiting` bird on its yellow `--stage-warn` sky, centred, no text or card.
- * Held back a moment, so a load that finishes quickly never flashes the bird. */
-.loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 32px 0;
-  animation: loading-in 200ms ease-out 250ms both;
-
-  .loading-stage {
-    display: grid;
-    place-items: center;
-    width: 84px;
-    height: 84px;
-    border-radius: 50%;
-    background: var(--stage-warn);
-    overflow: hidden;
-
-    .magpie {
-      margin-top: 10px;
-    }
-  }
-}
-
-@keyframes loading-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loading-state {
-    animation-duration: 1ms;
-  }
-}
-
 /*
  * Error states: something failed to load. The stunned `error` bird on its rose `stage-danger` sky,
  * one per area however many loads failed. A retry is a "Try again" button under the messages; the bird itself isn't clickable.

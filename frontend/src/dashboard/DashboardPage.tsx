@@ -1,4 +1,5 @@
 import { type ComponentType, Fragment } from 'react'
+import '../shell/skeleton.css'
 import './dashboard.css'
 import ErrorState from '../mascot/ErrorState.tsx'
 import type { DashboardStats } from './api.ts'
@@ -28,7 +29,7 @@ export default function DashboardPage() {
     ) : (
       <div className="dashboard" aria-busy="true">
         {WIDGETS.map((w) => (
-          <div key={w.id} className={`widget widget--skeleton widget--${w.id}`} />
+          <div key={w.id} className={`widget widget--skeleton skeleton widget--${w.id}`} />
         ))}
       </div>
     )
