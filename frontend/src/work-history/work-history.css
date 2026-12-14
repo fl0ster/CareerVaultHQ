@@ -1367,6 +1367,10 @@ a.wh-origin {
     min-height: 96px;
   }
 }
+/* A roomier Log it on the cards. */
+.employment-card .journal-composer-row button[type='submit'] {
+  padding: 7px 16px;
+}
 /* Long suggestions wrap inside their pill rather than stretching the card. */
 .employment-card .quick-log-pill {
   max-width: 100%;
