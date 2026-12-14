@@ -103,10 +103,10 @@
   }
 }
 
-/* A clickable row (shell/clickable.css): hover tints it in the position's colour; the right
-   padding keeps room for the open chevron. */
+/* A clickable row (shell/clickable.css). Hover adds no tint: a tone wash behind the accent
+   title made rows unreadable. The right padding keeps room for the open chevron. */
 .wh-item {
-  --item-hover: color-mix(in srgb, var(--tone-fg, var(--accent)) 10%, transparent);
+  --item-hover: transparent;
   padding: 14px 44px 14px 18px;
   border-bottom: 1px solid var(--border);
   scroll-margin-top: calc(var(--topbar-h) + var(--wh-head-h, 0px) + var(--wh-tl-h, 0px) + 8px);
