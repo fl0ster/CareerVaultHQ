@@ -208,29 +208,30 @@ export default function WorkerMascot() {
               </div>
             )}
 
-            <h3>Running now</h3>
-            {current ? (
-              <ul className="queue-list">
-                <JobRow job={current} running now={fetchedAt} />
-              </ul>
-            ) : (
-              <p className="queue-empty">Nothing is running.</p>
+            {/* Sections only when they hold something: the header already says when the queue is empty. */}
+            {current && (
+              <>
+                <h3>Running now</h3>
+                <ul className="queue-list">
+                  <JobRow job={current} running now={fetchedAt} />
+                </ul>
+              </>
             )}
 
-            <h3>
-              Waiting {pendingCount > 0 && <span className="badge">{pendingCount}</span>}
-            </h3>
-            {pending.length > 0 ? (
-              <ul className="queue-list">
-                {pending.map((job) => (
-                  <JobRow key={job.job_id} job={job} now={fetchedAt} />
-                ))}
-                {pendingCount > pending.length && (
-                  <li className="queue-empty">And {pendingCount - pending.length} more</li>
-                )}
-              </ul>
-            ) : (
-              <p className="queue-empty">No jobs are waiting.</p>
+            {pending.length > 0 && (
+              <>
+                <h3>
+                  Waiting <span className="badge">{pendingCount}</span>
+                </h3>
+                <ul className="queue-list">
+                  {pending.map((job) => (
+                    <JobRow key={job.job_id} job={job} now={fetchedAt} />
+                  ))}
+                  {pendingCount > pending.length && (
+                    <li className="queue-empty">And {pendingCount - pending.length} more</li>
+                  )}
+                </ul>
+              </>
             )}
           </div>
         </div>
