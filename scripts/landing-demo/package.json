@@ -1,0 +1,12 @@
+{
+  "name": "pica-landing-demo",
+  "private": true,
+  "type": "module",
+  "description": "Records the landing page's feature clips from the demo portal (see README.md).",
+  "scripts": {
+    "record": "node record.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

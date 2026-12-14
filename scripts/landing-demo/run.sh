@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Re-record the landing page's feature clips in one go: build the frontend, seed the demo
+# databases, serve them (with the fake LLM), record every clip (or the ones named) and encode
+# them into frontend/src/landing/clips/. Needs uv, Node, Redis on localhost:6379, Google
+# Chrome, pdflatex and ffmpeg (FFMPEG=/path/to/ffmpeg for another build).
+# Usage: ./run.sh [clip...]
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT="$(cd ../.. && pwd)"
+demo() { uv run --quiet --project "$ROOT/backend" python demo.py "$@"; }
+
+(cd "$ROOT/frontend" && npm run build >/dev/null)
+[[ -d node_modules ]] || PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --silent
+
+demo seed
+demo seed --empty --db fresh
+mkdir -p .state
+pids=()
+# uv does not pass SIGTERM on to the Python it runs: stop the children, then uv itself.
+stop() { for pid in "${pids[@]}"; do pkill -TERM -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; done; true; }
+trap stop EXIT
+demo api > .state/api-full.log 2>&1 & pids+=($!)
+demo worker > .state/worker-full.log 2>&1 & pids+=($!)
+demo api --db fresh --port 8011 > .state/api-fresh.log 2>&1 & pids+=($!)
+demo worker --db fresh > .state/worker-fresh.log 2>&1 & pids+=($!)
+for port in 8010 8011; do
+  for _ in $(seq 60); do curl -sf "http://localhost:$port/api/auth/state" >/dev/null && break; sleep 0.5; done
+done
+
+node record.mjs "$@"
+./encode.sh "$@"

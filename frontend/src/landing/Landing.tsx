@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Coins, Download, FileUp, House, LockKeyhole, Mail, Tags } from 'lucide-react'
+import { Coins, Download, House, LockKeyhole, Mail, Pause, Play, Tags } from 'lucide-react'
 import logo from '../assets/brand/logo.png'
 import { APP, LOGIN, SIGNUP } from '../auth/path.ts'
 import { PathLink } from '../auth/PathLink.tsx'
@@ -11,7 +11,7 @@ import magpie720 from './art/magpie-720.webp'
 import magpie1440 from './art/magpie-1440.webp'
 import foliage1280 from './art/foliage-1280.webp'
 import foliage2560 from './art/foliage-2560.webp'
-import SwipeDemo from './SwipeDemo.tsx'
+import { CLIPS, type ClipFiles } from './clips/index.ts'
 import './landing.css'
 
 export const GITHUB_URL = 'https://github.com/fl0ster/CareerVaultHQ'
@@ -146,197 +146,95 @@ function OutLink({ href, children, className }: { href: string; children: ReactN
   )
 }
 
-/* ---------------- Pictures of the app, made of its own parts (illustrative data) ---------------- */
+/* ---------------- The app in action ---------------- */
 
-/** The work-history timeline as a strip, 2015 to now: a degree, two positions and a certificate. */
-const SPAN = { from: 2015, to: 2026 }
-const at = (year: number) => `${((year - SPAN.from) / (SPAN.to - SPAN.from)) * 100}%`
+/** Clips start a little before they scroll into view, so they are playing once they are seen. */
+const CLIP_MARGIN = '25% 0px'
 
-function CareerPicture() {
+/**
+ * A recording of the real app (on demo data) that plays while it is on screen, muted and on a
+ * loop, like a GIF. A button pauses it; with reduced motion it starts paused on its poster.
+ * Nothing loads until it comes near the screen.
+ */
+function Clip({ clip, label }: { clip: ClipFiles; label: string }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [stopped, setStopped] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [near, setNear] = useState(false)
+
+  useEffect(() => {
+    const el = video.current
+    if (!el) return
+    const watch = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: CLIP_MARGIN })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const el = video.current
+    if (!el) return
+    if (near && !stopped) el.play().catch(() => setStopped(true))
+    else el.pause()
+  }, [near, stopped])
+
   return (
-    <div className="vg vg-career">
-      <div className="vg-timeline">
-        <div className="vg-track">
-          <i className="sun" style={{ left: at(2015), width: `calc(${at(2019)} - 3px)` }} />
-          <i className="orchid" style={{ left: at(2019), width: `calc(${at(2022)} - ${at(2019)} - 3px)` }} />
-          <i className="teal" style={{ left: at(2022), right: 0 }} />
-          <b className="coral" style={{ left: at(2021) }} />
-        </div>
-        <ol className="vg-years">
-          {[2015, 2019, 2022].map((year) => (
-            <li key={year} style={{ left: at(year) }}>
-              {year}
-            </li>
-          ))}
-          <li style={{ right: 0 }}>now</li>
-        </ol>
-      </div>
-      <ul className="vg-history">
-        <li className="teal">
-          <strong>Senior developer</strong>
-          <span>Fjord Systems</span>
-          <time>2022 – now</time>
-        </li>
-        <li className="orchid">
-          <strong>Developer</strong>
-          <span>Lumen Labs</span>
-          <time>2019 – 2022</time>
-        </li>
-      </ul>
-      <div className="vg-journal">
-        <p>March, summed up</p>
-        <ul>
-          <li>Led the move to event-driven billing</li>
-          <li>Cut CI time from 18 to 6 minutes</li>
-          <li>Mentored two new developers</li>
-        </ul>
-      </div>
+    <div className="landing-clip">
+      <video ref={video} muted loop playsInline preload="none" poster={clip.poster} aria-label={label}>
+        <source src={clip.webm} type='video/webm; codecs="vp9"' />
+        <source src={clip.mp4} type="video/mp4" />
+      </video>
+      <button
+        type="button"
+        className="landing-clip-toggle"
+        onClick={() => setStopped((s) => !s)}
+        aria-label={stopped ? 'Play the clip' : 'Pause the clip'}
+        title={stopped ? 'Play' : 'Pause'}
+      >
+        {stopped ? <Play size={16} fill="currentColor" /> : <Pause size={16} fill="currentColor" />}
+      </button>
     </div>
   )
 }
 
-/** The CV someone already has, read into the history it holds. */
-function ImportPicture() {
-  return (
-    <div className="vg vg-import">
-      <div className="vg-sheet">
-        <FileUp size={20} />
-        <strong>my-cv.pdf</strong>
-        <small>2 pages</small>
-      </div>
-      <ArrowRight className="vg-arrow" size={22} />
-      <ul className="vg-found">
-        <li className="teal">
-          <strong>Senior developer</strong> Fjord Systems
-        </li>
-        <li className="orchid">
-          <strong>Developer</strong> Lumen Labs
-        </li>
-        <li className="sun">
-          <strong>BSc Computer Science</strong> Warsaw
-        </li>
-      </ul>
-    </div>
-  )
-}
-
-const RECORD = [
-  { text: 'Event-driven billing', pick: true },
-  { text: 'Design system in React', pick: false },
-  { text: 'CI from 18 to 6 minutes', pick: true },
-  { text: 'On-call rota lead', pick: false },
-  { text: 'PostgreSQL partitioning', pick: true },
-  { text: 'Mentored two developers', pick: false },
-]
-
-function CvPicture() {
-  return (
-    <div className="vg vg-cv">
-      <div className="vg-record">
-        <p>Your record</p>
-        <ul>
-          {RECORD.map(({ text, pick }) => (
-            <li key={text} className={pick ? 'pick' : undefined}>
-              {text}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <ArrowRight className="vg-arrow" size={22} />
-      <div className="vg-paper">
-        <span className="vg-paper-tag">PDF</span>
-        <strong>Alex Kowalski</strong>
-        <small>Backend engineer</small>
-        <i className="rule" />
-        <ul>
-          {RECORD.filter((r) => r.pick).map(({ text }) => (
-            <li key={text}>{text}</li>
-          ))}
-        </ul>
-        <i className="line" />
-        <i className="line short" />
-        <i className="line" />
-      </div>
-    </div>
-  )
-}
-
-const STEPS: { label: string; state: 'done' | 'now' | 'next' }[] = [
-  { label: 'Applied', state: 'done' },
-  { label: 'Screen', state: 'done' },
-  { label: 'Technical', state: 'done' },
-  { label: 'Final', state: 'now' },
-  { label: 'Offer', state: 'next' },
-]
-
-function PipelinePicture() {
-  return (
-    <div className="vg vg-pipeline">
-      <ol className="vg-stepper">
-        {STEPS.map(({ label, state }) => (
-          <li key={label} className={state}>
-            <i>{state === 'done' && <Check size={13} strokeWidth={3} />}</i>
-            {label}
-          </li>
-        ))}
-      </ol>
-      <div className="vg-offers">
-        <div>
-          <small>Northwind</small>
-          <strong>€6,400</strong>
-          <span>a month, remote</span>
-          <em>Higher pay</em>
-        </div>
-        <div>
-          <small>Fjord Systems</small>
-          <strong>€5,900</strong>
-          <span>a month, hybrid</span>
-          <em className="teal">Lead role</em>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** A picture of the app on its dark stage, with a caption naming where in Pica it lives. */
+/** The app in a clip on its dark stage, with a caption naming where in Pica it lives. */
 function Stage({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <figure className="landing-stage">
-      <div className="landing-stage-ground" aria-hidden="true">
-        {children}
-      </div>
+      <div className="landing-stage-ground">{children}</div>
       <figcaption>{caption}</figcaption>
     </figure>
   )
 }
 
 /**
- * One step of the search, on the track that runs down the middle of the page: a sentence that
- * sells it, a line that explains it, and its picture. The steps alternate sides.
+ * One feature, on the track that runs down the middle of the page: a sentence that sells it, a
+ * paragraph that explains it, and the clip that shows it. The features alternate sides.
  */
 function Step({
   n,
+  eyebrow,
   title,
   children,
   caption,
-  picture,
+  clip,
 }: {
   n: number
+  eyebrow?: string
   title: ReactNode
   children: ReactNode
   caption: string
-  picture: ReactNode
+  clip: ReactNode
 }) {
   return (
     <li className="landing-step">
       <div className="landing-step-copy">
+        {eyebrow && <p className="landing-step-eyebrow">{eyebrow}</p>}
         <h3>{title}</h3>
         <p>{children}</p>
       </div>
       <span className="landing-step-mark" aria-hidden="true">
         <i>{n}</i>
       </span>
-      <Stage caption={caption}>{picture}</Stage>
+      <Stage caption={caption}>{clip}</Stage>
     </li>
   )
 }
@@ -439,8 +337,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               Organize. Track. <mark>Land.</mark>
             </h1>
             <p className="landing-lede">
-              A personal career portal built to work for you. Turn your complete work history into custom-tailored CVs
-              for each role, track every application to an offer, and keep logging your wins as you grow.
+              A personal career portal that runs your job search. It reads in the CV you already have, scores every
+              listing against your goals, tailors a CV to each role from your real history, and follows every
+              application to an offer.
             </p>
             <div className="landing-cta">
               <AccountActions signedIn={signedIn} />
@@ -450,86 +349,86 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
 
         <section className="landing-section landing-manifesto" aria-labelledby="manifesto-title">
           <h2 id="manifesto-title">
-            Job trackers only exist while you’re applying. <strong>Pica keeps your whole working life</strong>, every
-            role, every win, every month, and trims it to <mark>the right CV</mark> when the time comes.
+            A job search sprawls over job boards, CV drafts and a spreadsheet. <strong>Pica keeps all of it in one
+            place</strong>, from the first listing to <mark>the offer</mark>, and keeps your record growing once
+            you’ve landed.
           </h2>
         </section>
 
-        <section id="features" className="landing-section landing-act" aria-labelledby="act-keep">
-          <ActHead id="act-keep" title="Between searches">
-            Your work is easiest to remember the week you do it. Pica makes writing it down a minute’s job.
-          </ActHead>
-          <div className="landing-pair">
-            <article className="landing-tile wide">
-              <Stage caption="My Career: the timeline and the journal">
-                <CareerPicture />
-              </Stage>
-              <div className="landing-tile-copy">
-                <h3>
-                  Your whole career, written down <mark>as it happens</mark>.
-                </h3>
-                <p>
-                  Positions, education and certificates on one timeline. While you’re in a job, jot down what you did,
-                  and Pica sums up each month so nothing slips away before you need it.
-                </p>
-              </div>
-            </article>
-            <article className="landing-tile">
-              <Stage caption="Setup: reading the CV you upload">
-                <ImportPicture />
-              </Stage>
-              <div className="landing-tile-copy">
-                <h3>
-                  Start from the CV <mark>you already have</mark>.
-                </h3>
-                <p>Upload it and Pica fills in your history, so day one isn’t a blank page.</p>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section className="landing-section landing-act" aria-labelledby="act-search">
-          <ActHead id="act-search" title="When you start looking">
-            The record is already there, so the search mostly runs itself. Three steps, from a listing to an offer.
+        <section id="features" className="landing-section landing-act" aria-labelledby="act-features">
+          <ActHead id="act-features" title="See it work">
+            Five parts of Pica, recorded in the real app with a made-up career. From the CV you have to the job you
+            land.
           </ActHead>
           <ol className="landing-steps">
             <Step
               n={1}
               title={
                 <>
-                  Jobs come to you, <mark>already scored</mark>.
+                  Start from the CV <mark>you already have</mark>.
                 </>
               }
-              caption="Jobs: the inbox, one listing at a time"
-              picture={<SwipeDemo />}
+              caption="Setup: your CV, read into My Career"
+              clip={<Clip clip={CLIPS.import} label="A CV is uploaded and read into a career timeline of positions, education and a certificate." />}
             >
-              Pica gathers listings from job boards and scores each one against your record, with the reasons. Swipe
-              through them: keep what’s worth a look, pass on the rest.
+              Drop in your CV and Pica reads it into your work history: every position and what you did there, your
+              education and certificates. You check it once, and day one isn’t a blank page.
             </Step>
             <Step
               n={2}
               title={
                 <>
-                  A CV written <mark>for this job</mark>, from your real record.
+                  Jobs come to you, <mark>already scored</mark>.
                 </>
               }
-              caption="Applications: the CV picked for one listing"
-              picture={<CvPicture />}
+              caption="Jobs: scored listings, and the goals behind the scores"
+              clip={<Clip clip={CLIPS.jobs} label="The jobs inbox: a score's reasons, the job-matching settings, then swiping through listings." />}
             >
-              Pica picks the achievements that fit the listing and builds a clean PDF. It only uses what you’ve written
-              down, so nothing is made up.
+              Pica gathers listings from job boards and scores each one against your history and your goals: how far
+              you want to stretch, how you like to work, where you live. Every score comes with its reasons. Keep what’s
+              worth a look and pass on the rest.
             </Step>
             <Step
               n={3}
               title={
                 <>
+                  A CV for every role, <mark>never made up</mark>.
+                </>
+              }
+              caption="Applications: the CV picked for one listing"
+              clip={<Clip clip={CLIPS.cv} label="An application's CV: the positions picked for the job, the tailored text beside the work history it came from, and a position moved to condensed." />}
+            >
+              For each application Pica picks the positions that fit the listing, tailors their wording and condenses
+              the rest. Move any of them, rewrite any line, and see each one next to the work history it came from.
+              Nothing is invented: if it isn’t in your history, it isn’t in your CV.
+            </Step>
+            <Step
+              n={4}
+              title={
+                <>
                   Every application, <mark>followed to an offer</mark>.
                 </>
               }
-              caption="Interviews and offers, side by side"
-              picture={<PipelinePicture />}
+              caption="Applications, their rounds, and the Gmail monitor"
+              clip={<Clip clip={CLIPS.tracking} label="Applications by status, an interview round marked as held, and a rejection the Gmail monitor recorded." />}
             >
-              Track each application through its interview rounds, then compare offers side by side when they come in.
+              The interview stages a listing describes become your application’s rounds, so you always know what’s
+              next. Connect Gmail if you like: Pica spots rejection mails and marks their applications for you.
+            </Step>
+            <Step
+              n={5}
+              eyebrow="Once you land it"
+              title={
+                <>
+                  Keep your record <mark>growing</mark>.
+                </>
+              }
+              caption="Journal: notes, summed up month by month"
+              clip={<Clip clip={CLIPS.journal} label="A journal note is logged and appears in that month's summary and the role's description." />}
+            >
+              In the new job, log what you did in a line or two. Pica sums up each month and keeps the position’s
+              description in your work history current, so your next search starts with everything already written
+              down.
             </Step>
           </ol>
 
@@ -629,9 +528,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
           <section className="landing-closing" aria-labelledby="closing-title">
             <img className="landing-closing-mark" src={logo} alt="" />
             <h2 id="closing-title">
-              Start your record <mark>today</mark>.
+              Get your search <mark>organised</mark>.
             </h2>
-            <p>It’ll be ready the next time you need a CV.</p>
+            <p>Start with the CV you already have.</p>
             <div className="landing-cta">
               <AccountActions signedIn={signedIn} />
               <OutLink href={GITHUB_URL} className="button landing-glass">

@@ -1,0 +1,68 @@
+% The CV uploaded in the landing page's import clip. Fictional person, fictional employers.
+% Build: pdflatex alex-kowalski-cv.tex
+\documentclass[10pt]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.2em}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand{\job}[3]{\par\medskip\textbf{#1} \hfill #3\\\emph{#2}\par}
+
+\begin{document}
+{\LARGE\textbf{Alex Kowalski}}\\[2pt]
+Backend engineer \textbullet{} Warsaw, Poland\\
+alex.kowalski@example.com \textbullet{} +48 600 100 200
+
+\section*{Profile}
+Backend engineer with ten years of building payment and data platforms in Python.
+I like event-driven systems, fast pipelines and teams that write things down.
+
+\section*{Experience}
+\job{Senior Backend Engineer}{Fjord Systems, Warsaw}{03/2022 -- present}
+Promoted from Backend Engineer.
+\begin{itemize}
+  \item Led the move of billing to an event-driven architecture on Kafka, retiring the nightly batch.
+  \item Cut CI time from 18 to 6 minutes by splitting the test suite and caching Docker layers.
+  \item Partitioned the 400M-row ledger table in PostgreSQL; month-end reports went from hours to minutes.
+  \item Mentored two developers through their first on-call rotations.
+\end{itemize}
+Python, FastAPI, PostgreSQL, Kafka, AWS, Terraform
+
+\job{Backend Engineer}{Fjord Systems, Warsaw}{06/2020 -- 02/2022}
+\begin{itemize}
+  \item Built the invoicing service in Django that bills 3,000 business customers each month.
+  \item Replaced cron scripts with Celery workers and retries, ending missed invoice runs.
+  \item Wrote the internal API style guide the backend team still follows.
+\end{itemize}
+Python, Django, PostgreSQL, Celery, Redis
+
+\job{Software Developer}{Lumen Labs, Krak\'ow}{09/2017 -- 05/2020}
+\begin{itemize}
+  \item Developed a booking platform for 120 clinics in Django and React.
+  \item Introduced Docker for local development, cutting onboarding from a week to a day.
+  \item Ran the weekly release and its rollback plan.
+\end{itemize}
+Python, Django, React, PostgreSQL, Docker
+
+\job{Junior Web Developer}{Pixelforge Studio, Krak\'ow}{07/2015 -- 08/2017}
+\begin{itemize}
+  \item Built marketing sites and small shops for agency clients in Laravel.
+  \item Maintained the studio's shared component library.
+\end{itemize}
+PHP, Laravel, jQuery, MySQL
+
+\section*{Education}
+\job{BSc Computer Science}{Vistula Institute of Technology}{10/2011 -- 06/2015}
+Thesis on consistency in distributed queues.
+
+\section*{Certificates}
+AWS Certified Developer -- Associate, Amazon Web Services, 05/2021
+
+\section*{Skills}
+Python, FastAPI, Django, PostgreSQL, Kafka, AWS, Docker, Terraform
+
+\section*{Languages}
+Polish (native), English (C1)
+\end{document}

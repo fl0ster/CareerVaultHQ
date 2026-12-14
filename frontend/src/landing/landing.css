@@ -381,8 +381,7 @@ html:has(.landing) {
   }
 }
 
-/* A picture of the app on its stage: the darkest ground, so the app's own surfaces sit on it as
-   they do in the app, and a caption with a feather dot naming where in Pica it lives. */
+/* A clip of the app on its stage, and a caption with a feather dot naming where in Pica it lives. */
 .landing-stage {
   display: grid;
   grid-template-rows: 1fr auto;
@@ -410,19 +409,64 @@ html:has(.landing) {
   }
 }
 
+/* The app's own window: its ink ground, a hairline edge and a shadow that lifts it off the page */
 .landing-stage-ground {
-  display: grid;
-  place-items: center;
-  min-height: 340px;
-  padding: clamp(24px, 3.6vw, 52px);
-  box-sizing: border-box;
   border-radius: var(--r-lg);
   background: var(--sidebar);
-  box-shadow: inset 0 0 0 1px rgba(151, 140, 220, 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgba(151, 140, 220, 0.12),
+    0 24px 60px -24px rgba(8, 5, 24, 0.8);
   overflow: hidden;
 }
 
-.landing :where(.landing-tile-copy, .landing-step-copy) {
+/* A recording, 16:10 like the window it was recorded in, with a pause button in its corner that
+   shows on hover and on keyboard focus (and stays while paused). */
+.landing-clip {
+  position: relative;
+
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    background: var(--sidebar);
+  }
+}
+
+.landing-clip-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 15, 44, 0.78);
+  color: #fff;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+
+  .landing-clip:hover &,
+  &:focus-visible,
+  &[aria-label^='Play'] {
+    opacity: 1;
+  }
+}
+
+.landing .landing-step-copy {
+  .landing-step-eyebrow {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sun);
+  }
+
   h3 {
     max-width: 15em;
     font-size: clamp(25px, 2.6vw, 36px);
@@ -432,7 +476,7 @@ html:has(.landing) {
     text-wrap: balance;
   }
 
-  p {
+  h3 + p {
     max-width: 32em;
     margin-top: 14px;
     font-size: 17px;
@@ -441,31 +485,8 @@ html:has(.landing) {
   }
 }
 
-/* Between searches: the record and the way into it, side by side, the record the bigger one */
-.landing-pair {
-  display: grid;
-  grid-template-columns: 7fr 5fr;
-  grid-template-rows: auto auto;
-  gap: 32px clamp(16px, 2.4vw, 32px);
-}
-
-.landing-tile {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  gap: 28px;
-
-  .landing-stage-ground {
-    min-height: 400px;
-  }
-}
-
-.landing-tile-copy {
-  padding-inline: 4px;
-}
-
-/* When you start looking: three steps down a track in the middle, the pictures on alternate sides.
-   The track is the application stepper: a line through sun discs, one for each step. */
+/* The features: five steps down a track in the middle, the clips on alternate sides and wider
+   than the words beside them. The track is the application stepper: a line through sun discs. */
 .landing-steps {
   margin: 0;
   padding: 0;
@@ -475,7 +496,7 @@ html:has(.landing) {
 .landing-step {
   --track: 96px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--track) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 5fr) var(--track) minmax(0, 7fr);
   align-items: center;
   padding-block: clamp(24px, 3.5vw, 48px);
 
@@ -493,6 +514,8 @@ html:has(.landing) {
   }
 
   &:nth-child(even) {
+    grid-template-columns: minmax(0, 7fr) var(--track) minmax(0, 5fr);
+
     .landing-step-copy {
       grid-column: 3;
     }
@@ -614,27 +637,7 @@ html:has(.landing) {
   font-size: 13px;
 }
 
-/* ---------------- The pictures ---------------- */
-
-.vg {
-  width: 100%;
-  max-width: 440px;
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--text);
-
-  ul,
-  ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  strong {
-    color: var(--text-h);
-    font-weight: 680;
-  }
-}
+/* ---------------- The detail cards' little pictures ---------------- */
 
 .vg-meter {
   display: block;
@@ -676,439 +679,6 @@ html:has(.landing) {
   }
 }
 
-/* Career: work-history rows in their timeline colours, and a month of the journal */
-.vg-history {
-  display: grid;
-  gap: 8px;
-
-  li {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: 12px;
-    padding: 11px 14px 11px 20px;
-    border-radius: 12px;
-    background: var(--surface);
-    overflow: hidden;
-
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 5px;
-    }
-    &.teal::before {
-      background: var(--data-teal-solid);
-    }
-    &.orchid::before {
-      background: var(--data-orchid-solid);
-    }
-    &.coral::before {
-      background: var(--data-coral-solid);
-    }
-  }
-
-  span {
-    grid-row: 2;
-    font-size: 13px;
-  }
-
-  time {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: center;
-    font-size: 13px;
-    color: var(--neutral-fg);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.vg-journal {
-  margin-top: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--surface);
-
-  p {
-    margin-bottom: 8px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--sun-fg);
-  }
-
-  li {
-    position: relative;
-    padding-left: 16px;
-    font-size: 13.5px;
-
-    & + li {
-      margin-top: 4px;
-    }
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 2px;
-      top: 0.55em;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--data-teal-solid);
-    }
-  }
-}
-
-/* Jobs: the inbox's real swipe deck (SwipeDemo.tsx) with the app's own styles, as a still picture */
-.landing-swipe {
-  width: 100%;
-  padding: 0;
-  pointer-events: none;
-}
-
-/* Phones: the app's 56px sides leave the title a few words a line in the picture's frame */
-@media (max-width: 600px) {
-  .landing-swipe .swipe-card.top {
-    padding-inline: 20px;
-  }
-}
-
-/* CV: the whole record on the left, the picks on a sheet of paper on the right */
-.vg-cv {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 14px;
-  max-width: 480px;
-}
-
-.vg-record {
-  p {
-    margin-bottom: 8px;
-    font-size: 12.5px;
-    font-weight: 650;
-    color: var(--neutral-fg);
-  }
-
-  li {
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: var(--surface);
-    font-size: 12.5px;
-    border: 1px solid transparent;
-
-    & + li {
-      margin-top: 6px;
-    }
-
-    &.pick {
-      background: var(--sun-bg);
-      border-color: rgba(248, 198, 74, 0.45);
-      color: var(--sun-fg);
-      font-weight: 600;
-    }
-  }
-}
-
-.vg-arrow {
-  color: var(--sun);
-}
-
-.vg-paper {
-  position: relative;
-  display: grid;
-  gap: 5px;
-  align-content: start;
-  min-height: 230px;
-  padding: 20px 16px 16px;
-  border-radius: 6px;
-  background: #fffdf9;
-  color: #4e4769;
-
-  strong {
-    font-family: var(--heading);
-    font-size: 16px;
-    font-weight: 760;
-    color: #1d1838;
-  }
-  small {
-    font-size: 11.5px;
-  }
-
-  .rule {
-    height: 2px;
-    margin: 6px 0 4px;
-    background: #1d1838;
-  }
-
-  li {
-    padding-left: 8px;
-    border-left: 3px solid var(--sun);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #1d1838;
-
-    & + li {
-      margin-top: 5px;
-    }
-  }
-
-  .line {
-    height: 6px;
-    margin-top: 4px;
-    border-radius: 3px;
-    background: #e9e4f1;
-
-    &.short {
-      width: 60%;
-    }
-  }
-}
-
-.vg-paper-tag {
-  position: absolute;
-  top: -10px;
-  right: 12px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--data-coral-solid);
-  color: var(--on-data-solid);
-  font-size: 11px;
-  font-weight: 750;
-}
-
-/* Applications: the interview rounds (held ones in sun), then two offers side by side */
-.vg-stepper {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-
-  li {
-    position: relative;
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    font-size: 12.5px;
-    font-weight: 600;
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: 12px;
-      right: 50%;
-      width: 100%;
-      height: 2px;
-      background: var(--border-strong);
-      z-index: 0;
-    }
-    &:first-child::before {
-      display: none;
-    }
-    &.done::before,
-    &.now::before {
-      background: var(--sun);
-    }
-  }
-
-  i {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    box-sizing: border-box;
-    border-radius: 50%;
-    border: 2px solid var(--border-strong);
-    background: var(--sidebar);
-  }
-  .done i {
-    border-color: var(--sun);
-    background: var(--sun);
-    color: var(--on-sun);
-  }
-  .now i {
-    border-color: var(--sun);
-    box-shadow: 0 0 0 4px var(--sun-bg);
-  }
-  .now {
-    color: var(--sun-fg);
-  }
-}
-
-.vg-offers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 26px;
-
-  > div {
-    display: grid;
-    gap: 2px;
-    padding: 14px 16px;
-    border-radius: 14px;
-    background: var(--surface);
-  }
-
-  small {
-    font-size: 12.5px;
-    color: var(--neutral-fg);
-  }
-  strong {
-    font-family: var(--heading);
-    font-size: 26px;
-    font-weight: 760;
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
-  }
-  span {
-    font-size: 13px;
-  }
-  em {
-    justify-self: start;
-    margin-top: 8px;
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: var(--sun-bg);
-    color: var(--sun-fg);
-    font-size: 12px;
-    font-style: normal;
-    font-weight: 650;
-
-    &.teal {
-      background: var(--data-teal-bg);
-      color: var(--data-teal-fg);
-    }
-  }
-}
-
-/* Career: the timeline strip on top, as the work-history page draws it: the degree in hatched
-   sun, positions in teal and orchid, a certificate as a coral pin, the years under it */
-.vg-career {
-  max-width: 480px;
-}
-
-.vg-timeline {
-  margin-bottom: 18px;
-  padding: 16px 16px 10px;
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.vg-track {
-  position: relative;
-  height: 14px;
-
-  i {
-    position: absolute;
-    inset-block: 0;
-    border-radius: 999px;
-  }
-  .sun {
-    background: repeating-linear-gradient(-45deg, var(--sun) 0 4px, rgba(248, 198, 74, 0.55) 4px 8px);
-  }
-  .orchid {
-    background: var(--data-orchid-solid);
-  }
-  .teal {
-    background: var(--data-teal-solid);
-  }
-
-  b {
-    position: absolute;
-    top: 50%;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    translate: -50% -50%;
-    background: var(--data-coral-solid);
-    box-shadow: 0 0 0 3px var(--surface);
-  }
-}
-
-.vg-years {
-  position: relative;
-  height: 18px;
-  margin-top: 8px !important;
-  font-size: 11.5px;
-  color: var(--neutral-fg);
-  font-variant-numeric: tabular-nums;
-
-  li {
-    position: absolute;
-    top: 0;
-  }
-}
-
-/* Setup: the CV someone uploads, and the history Pica reads out of it */
-.vg-import {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  align-items: center;
-  gap: 16px;
-  max-width: 440px;
-}
-
-.vg-sheet {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  width: 112px;
-  padding: 30px 10px 22px;
-  box-sizing: border-box;
-  border-radius: 8px;
-  background: #fffdf9;
-  color: #4e4769;
-  text-align: center;
-
-  svg {
-    margin-bottom: 6px;
-    color: #865a00;
-  }
-  strong {
-    font-size: 12.5px;
-    color: #1d1838;
-  }
-  small {
-    font-size: 11px;
-  }
-}
-
-.vg-found {
-  display: grid;
-  gap: 7px;
-
-  li {
-    position: relative;
-    padding: 11px 14px 11px 30px;
-    border-radius: 12px;
-    background: var(--surface);
-    font-size: 13px;
-    white-space: nowrap;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 12px;
-      top: calc(50% - 4px);
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--tone);
-    }
-  }
-  strong {
-    font-size: 14px;
-  }
-  .teal {
-    --tone: var(--data-teal-solid);
-  }
-  .orchid {
-    --tone: var(--data-orchid-solid);
-  }
-  .sun {
-    --tone: var(--sun);
-  }
-}
-
 .vg-mail {
   display: block;
   width: 100%;
@@ -1138,7 +708,6 @@ html:has(.landing) {
     background: var(--info-solid);
   }
 }
-
 
 /* ---------------- Your data ---------------- */
 
@@ -1374,22 +943,6 @@ html:has(.landing) {
 
 /* ---------------- Sizes ---------------- */
 
-@media (max-width: 1000px) {
-  .landing-pair {
-    grid-template-columns: 1fr;
-    grid-template-rows: none;
-  }
-  .landing-tile {
-    grid-row: auto;
-    grid-template-rows: auto auto;
-    gap: 24px;
-
-    & + & {
-      margin-top: 40px;
-    }
-  }
-}
-
 @media (max-width: 860px) {
   /* The bar keeps the brand and the account; the footer lists the sections */
   .landing-bar-inner {
@@ -1467,23 +1020,6 @@ html:has(.landing) {
   }
   .landing-act-head h2::after {
     display: none;
-  }
-  .landing-stage-ground,
-  .landing-tile .landing-stage-ground {
-    min-height: 0;
-  }
-  .vg-cv,
-  .vg-import {
-    grid-template-columns: 1fr;
-    justify-items: stretch;
-
-    .vg-arrow,
-    .vg-sheet {
-      justify-self: center;
-    }
-    .vg-arrow {
-      rotate: 90deg;
-    }
   }
   .landing-night {
     padding-bottom: 240px;
