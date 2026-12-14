@@ -156,6 +156,17 @@ RUMBLE_SPAN = (148.0, 212.0)  # degrees, y down: 180 points straight at the beak
 RUMBLE_W = 14
 
 
+# The tail hinges at its root and the wing at its shoulder, and the wing tip lies on the
+# tail. Flicked up, the tail slides under the wing. Dipped, it would drop away from the
+# wing tip and open a gap there, so the wing turns down WING_FOLLOW as far: that moves
+# the wing tip as far as the tail under it. (Lifting the wing with an upward flick would
+# bare the body under it.)
+TAIL_ROOT = (600.0, 597.0)
+SHOULDER = (410.0, 372.0)
+WING_TIP = (775.0, 629.0)
+WING_FOLLOW = math.dist(TAIL_ROOT, WING_TIP) / math.dist(SHOULDER, WING_TIP)
+
+
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
     return (round((sx - ORIGIN[0]) * S, 2), round((ORIGIN[1] - sy) * S, 2))
@@ -172,10 +183,10 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "eye": ("head", (348, 256)),
     "pupil": ("eye", (345, 255)),
     "jaw": ("head", (268, 274)),  # lower beak, hinged at its base
-    "wing": ("body", (410, 372)),  # shoulder
-    # Hinged at the wing tip, where the tail's outer edge meets the wing, so a
-    # flick never shows a step there; the root's other end swings under the body.
-    "tail": ("body", (770, 628)),
+    "wing": ("body", SHOULDER),
+    # Hinged at its root, where the tail's axis leaves the body under the wing, so a
+    # flick swings the tip and the base stays put. See wing_follow() for the wing tip.
+    "tail": ("body", TAIL_ROOT),
     "leg-front": ("bird", tuple(parts["leg-front"]["hip"])),
     "leg-back": ("bird", tuple(parts["leg-back"]["hip"])),
     "shadow": ("root", (470, 800)),
@@ -687,6 +698,11 @@ def keys1(frames: list[tuple], field: str = "value") -> list[dict]:
     return out
 
 
+def wing_follow(tail: list[tuple]) -> list[tuple]:
+    """Wing rotation frames that keep the wing tip on a dipping tail (see WING_FOLLOW)."""
+    return [(f[0], round(min(f[1], 0) * WING_FOLLOW, 2), *f[2:]) for f in tail]
+
+
 def keys2(frames: list[tuple], fx: str = "x", fy: str = "y") -> list[dict]:
     """[(time, x, y, ease?), ...] -> a two-value timeline (translate, scale)."""
     out = []
@@ -792,6 +808,7 @@ def show(slot_att: dict[str, str | None], t: float = 0.0) -> dict:
 def anim_idle() -> dict:
     """Slow breath, a glance up, an occasional tail flick."""
     d = 4.0
+    flick = [(0, 0), (2.8, 0, "out"), (2.95, 9, "inout"), (3.15, -3), (3.45, 0), (d, 0)]
     return {
         "bones": {
             "body": {
@@ -805,11 +822,8 @@ def anim_idle() -> dict:
                     [(0, 0, 0), (0.9, 0, 0), (1.3, 1, 1.5), (2.0, 1, 1.5), (2.4, 0, 0), (d, 0, 0)]
                 ),
             },
-            "tail": {
-                "rotate": keys1(
-                    [(0, 0), (2.8, 0, "out"), (2.95, 9, "inout"), (3.15, -3), (3.45, 0), (d, 0)]
-                ),
-            },
+            "tail": {"rotate": keys1(flick)},
+            "wing": {"rotate": keys1(wing_follow(flick))},
         }
     }
 
@@ -1028,6 +1042,7 @@ def anim_waiting() -> dict:
     taps a foot impatiently, once a crossing."""
     d = 2 * WAITING_CROSS
     n = round(WAITING_CROSS * 30)  # samples per crossing
+    flick = [(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (WAITING_CROSS, 0)]
     top = ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)
 
     def on_arc(u: float) -> tuple[float, float]:
@@ -1111,11 +1126,8 @@ def anim_waiting() -> dict:
                 ),
                 "scale": keys2(twice([(0, 1, 1), (1.2, 0.99, 1.02), (WAITING_CROSS, 1, 1)])),
             },
-            "tail": {
-                "rotate": keys1(
-                    twice([(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (WAITING_CROSS, 0)])
-                )
-            },
+            "tail": {"rotate": keys1(twice(flick))},
+            "wing": {"rotate": keys1(twice(wing_follow(flick)))},
             # Tap, tap: the front foot swings forward twice.
             "leg-front": {
                 "rotate": keys1(
@@ -1513,6 +1525,8 @@ def anim_hungry() -> dict:
         return f
 
     body, head, crouch = pose(0), pose(1), pose(2)
+    # The tail rides up with the bend: drop it a little so it stays in the canvas.
+    tail = [(0, -10), (1.2, -10), (1.5, 0), (2.95, -3), (d, -10)]
     jaw = [(0, 12)]
     for t in HUNGRY_HITS:
         jaw += [(t - 0.06, 12, "in"), (t, 0), (t + 0.04, 0), (t + 0.16, 12)]
@@ -1549,8 +1563,8 @@ def anim_hungry() -> dict:
             "head": {"rotate": keys1(head)},
             "jaw": {"rotate": keys1(jaw)},
             "pupil": {"translate": keys2(pupil)},
-            # The tail rides up with the bend: drop it a little so it stays in the canvas.
-            "tail": {"rotate": keys1([(0, -10), (1.2, -10), (1.5, 0), (2.95, -3), (d, -10)])},
+            "tail": {"rotate": keys1(tail)},
+            "wing": {"rotate": keys1(wing_follow(tail))},
             "rumble": {"scale": keys2(marks), "rotate": keys1(jitter)},
         },
     }

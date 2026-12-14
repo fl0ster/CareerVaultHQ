@@ -58,6 +58,7 @@ HEAD_C = (372.0, 292.0)  # least-squares fit of the crown arc
 HEAD_R = 120.0
 HEAD_YMAX = 388.0  # the head piece stops above the chest
 BEAK_X = 268.0  # vertical cut between beak and head
+BEAK_TUCK = 6.0  # how far each beak half runs on under its neighbour (two output px and more)
 SEAM = ((585.0, 616.0), (775.0, 629.0))  # wing above, tail below
 TAIL_EXTEND = 90.0  # tail is swept this far back under the body
 LEG_EXTEND = 26.0  # leg tops are swept up under the belly
@@ -270,9 +271,14 @@ def cut_magpie(parts: dict) -> None:
     base = (BEAK_X, (base_ys.min() + base_ys.max()) / 2)
     length = float(np.hypot(base[0] - tip[0], base[1] - tip[1]))
     side = ((sx - tip[0]) * (base[1] - tip[1]) - (sy - tip[1]) * (base[0] - tip[0])) / length
-    # The upper half overlaps the lower by 1.5px so the closed beak shows no seam.
-    render([(beak & (side >= -1.5), BLACK)], "beak-upper", parts)
-    render([(beak & (side < 0), BLACK)], "beak-lower", parts)
+    # Two soft edges laid over each other let the background through as a hairline,
+    # so every edge inside the closed beak sits on solid black. Both halves run
+    # BEAK_TUCK past the cut into the head they are drawn over, and the lower half
+    # (drawn first) runs BEAK_TUCK up under the upper one.
+    tuck = (sx >= BEAK_X) & (sx < BEAK_X + BEAK_TUCK) & (sy >= base_ys.min()) & (sy <= base_ys.max())
+    tucked = beak | (main & tuck)
+    render([(tucked & (side >= 0), BLACK)], "beak-upper", parts)
+    render([(tucked & (side < BEAK_TUCK), BLACK)], "beak-lower", parts)
     parts["_beak"] = {"tip": tip, "base": base}
 
     for (m, _), name in zip(legs, ("leg-front", "leg-back"), strict=True):
