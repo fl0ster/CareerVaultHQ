@@ -14,9 +14,8 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin: 4px 0 8px;
-  padding: 0 18px 8px;
-  border-bottom: 1px solid var(--border);
+  margin: 4px 0 4px;
+  padding: 0 18px;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-h);
