@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { BriefcaseBusiness, Check, CircleCheck, Plus, Send } from 'lucide-react'
-import { addDays, isCurrentPosition, journalApi, today, type WorkHistoryEntry } from '../../work-history/api.ts'
+import { addDays, composeNote, isCurrentPosition, journalApi, today, type WorkHistoryEntry } from '../../work-history/api.ts'
 import { useWorkHistory } from '../../work-history/queries.ts'
 import { pageHref } from '../../shell/nav.ts'
 import Magpie from '../../mascot/Magpie.tsx'
@@ -8,12 +8,6 @@ import { useLlmStatus } from '../../llm/store.ts'
 import Widget from '../Widget.tsx'
 
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6
-
-/** The note a quick log saves: the picked pills as sentences, then the free text. */
-function composeNote(picked: string[], extra: string): string {
-  const sentences = picked.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`))
-  return [...sentences, extra.trim()].filter(Boolean).join(' ')
-}
 
 /**
  * Quick daily check-in for the work journal of each position held now: the LLM's suggested
