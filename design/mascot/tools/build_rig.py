@@ -161,7 +161,7 @@ RUMBLE_W = 14
 # wing tip and open a gap there, so the wing turns down WING_FOLLOW as far: that moves
 # the wing tip as far as the tail under it. (Lifting the wing with an upward flick would
 # bare the body under it.)
-TAIL_ROOT = (600.0, 597.0)
+TAIL_ROOT = tuple(parts["_tail"]["root"])  # set by cut_parts.py
 SHOULDER = (410.0, 372.0)
 WING_TIP = (775.0, 629.0)
 WING_FOLLOW = math.dist(TAIL_ROOT, WING_TIP) / math.dist(SHOULDER, WING_TIP)
@@ -698,6 +698,12 @@ def keys1(frames: list[tuple], field: str = "value") -> list[dict]:
     return out
 
 
+def tail_follow(wing: list[tuple]) -> list[tuple]:
+    """Tail rotation frames that keep the tail under a flapping wing's tip: the wing
+    lifted, the tail rises as far at the wing tip (see WING_FOLLOW)."""
+    return [(f[0], round(max(f[1], 0) / WING_FOLLOW, 2), *f[2:]) for f in wing]
+
+
 def wing_follow(tail: list[tuple]) -> list[tuple]:
     """Wing rotation frames that keep the wing tip on a dipping tail (see WING_FOLLOW)."""
     return [(f[0], round(min(f[1], 0) * WING_FOLLOW, 2), *f[2:]) for f in tail]
@@ -856,6 +862,16 @@ def anim_working() -> dict:
     dips back down for a new grip. The worm is keyed from the beak, so it always
     stays in it."""
     d = 2.2
+    flare = [
+        (0, 0),
+        (0.36, 0),
+        (0.62, 6, "out"),
+        (0.95, 2),
+        (1.25, 1),
+        (1.5, 7, "out"),
+        (1.85, 2),
+        (d, 0),
+    ]
     # Bend down (0), bite (0.3), yank (0.7), hold, give (1.1), yank harder (1.55), hold, dip.
     body = [
         (0, 18),
@@ -900,34 +916,9 @@ def anim_working() -> dict:
             "rotate": keys1([(0, 14), (0.22, 14), (0.3, 0, "out"), (1.9, 0), (2.1, 14), (d, 14)])
         },
         "pupil": {"translate": keys2([(0, -2.5, -2.5), (d, -2.5, -2.5)])},
-        # Wings flare and the tail flicks with each yank: effort.
-        "wing": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (0.36, 0),
-                    (0.62, 6, "out"),
-                    (0.95, 2),
-                    (1.25, 1),
-                    (1.5, 7, "out"),
-                    (1.85, 2),
-                    (d, 0),
-                ]
-            )
-        },
-        "tail": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (0.36, 0),
-                    (0.7, -3, "out"),
-                    (1.1, 0),
-                    (1.55, -3, "out"),
-                    (1.85, 0),
-                    (d, 0),
-                ]
-            )
-        },
+        # Wings flare and the tail flicks up with them at each yank: effort.
+        "wing": {"rotate": keys1(flare)},
+        "tail": {"rotate": keys1(tail_follow(flare))},
         # The mound heaves as the worm is dragged up through it.
         "dirt": {
             "scale": keys2(
@@ -1225,6 +1216,19 @@ def anim_celebrate() -> dict:
     inhale = 0.8
     reroll = 1.6  # rolls back up after the big toot
     toot2 = 2.0  # a second, little toot
+    flick = [(0, 0), (land, 0, "out"), (land + 0.12, 8), (land + 0.3, -2), (land + 0.45, 0)]
+    # A happy flap with each toot, from the big toot on.
+    flaps = [
+        (blow, 0, "out"),
+        (blow + 0.12, 8),
+        (blow + 0.28, 2),
+        (blow + 0.4, 7),
+        (blow + 0.6, 0),
+        (toot2, 0, "out"),
+        (toot2 + 0.12, 6),
+        (toot2 + 0.36, 0),
+        (d, 0),
+    ]
     pop_out = 2.4  # hat and blowout pop away
     happy = land + 0.1  # the eye swaps while shut, so it opens happy
     unhappy = 2.5 + 0.06
@@ -1332,40 +1336,10 @@ def anim_celebrate() -> dict:
                 ]
             )
         },
-        # A happy flap with each toot. Wing and tail move together, so their seam stays shut.
-        "wing": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (blow, 0, "out"),
-                    (blow + 0.12, 8),
-                    (blow + 0.28, 2),
-                    (blow + 0.4, 7),
-                    (blow + 0.6, 0),
-                    (toot2, 0, "out"),
-                    (toot2 + 0.12, 6),
-                    (toot2 + 0.36, 0),
-                    (d, 0),
-                ]
-            )
-        },
-        "tail": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (land, 0, "out"),
-                    (land + 0.12, 8),
-                    (land + 0.3, -2),
-                    (land + 0.45, 0),
-                    (blow, 0, "out"),
-                    (blow + 0.12, -3),
-                    (blow + 0.28, -1),
-                    (blow + 0.4, -3),
-                    (blow + 0.6, 0),
-                    (d, 0),
-                ]
-            )
-        },
+        # The tail flicks as the hat lands, then rises with each flap of the wing, so
+        # their seam stays shut.
+        "wing": {"rotate": keys1(wing_follow(flick) + flaps)},
+        "tail": {"rotate": keys1(flick + tail_follow(flaps))},
         # The blowout pops into the beak rolled up, lifts as it unrolls and droops as
         # it rolls back up.
         "blow": {
