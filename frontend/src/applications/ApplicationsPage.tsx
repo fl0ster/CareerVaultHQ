@@ -3,10 +3,15 @@ import { type Application, INITIAL_ONLY_STATUS } from './api.ts'
 import ApplicationRow from './ApplicationRow.tsx'
 import ApplicationsLayout from './ApplicationsLayout.tsx'
 import ApplicationStatusControl from './ApplicationStatusControl.tsx'
+import { groupByAppliedDay } from './appliedDays.ts'
+import { formatShortDay, relativeDay } from '../interviews/interviewRounds.ts'
 import { type ApplicationPageProps, useApplicationList } from './useApplicationList.ts'
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 /** Every application, filterable by status. Without a filter, the shortlisted ones (not
- * applied to yet) get their own section on top, like the Jobs inbox. */
+ * applied to yet) get their own section on top, like the Jobs inbox. The rest are grouped by
+ * the day they were sent ("6 days ago"), newest first. */
 export default function ApplicationsPage({ detailId, onOpen, onBack, onCrumbsChange }: ApplicationPageProps) {
   const [filter, setFilter] = useState('')
   const list = useApplicationList({ status: filter || undefined, detailId, onBack, onCrumbsChange })
@@ -29,6 +34,17 @@ export default function ApplicationsPage({ detailId, onOpen, onBack, onCrumbsCha
     </ul>
   )
 
+  const renderByDay = (applications: Application[], onOpenCompany: (id: string) => void) =>
+    groupByAppliedDay(applications).map(({ day, applications: sameDay }) => (
+      <section key={day.getTime()} className="app-day-group" aria-label={`Sent ${relativeDay(day)}`}>
+        <h2 className="app-day-title">
+          {capitalize(relativeDay(day))} <span className="app-day-date">{formatShortDay(day)}</span>
+          <span className="app-day-count">{sameDay.length}</span>
+        </h2>
+        {renderRows(sameDay, onOpenCompany)}
+      </section>
+    ))
+
   const renderSplit = (applications: Application[], onOpenCompany: (id: string) => void) => {
     const toApply = applications.filter((a) => a.status?.key === INITIAL_ONLY_STATUS)
     const rest = applications.filter((a) => a.status?.key !== INITIAL_ONLY_STATUS)
@@ -44,7 +60,7 @@ export default function ApplicationsPage({ detailId, onOpen, onBack, onCrumbsCha
             {renderRows(toApply, onOpenCompany)}
           </section>
         )}
-        {rest.length > 0 && renderRows(rest, onOpenCompany)}
+        {rest.length > 0 && renderByDay(rest, onOpenCompany)}
       </>
     )
   }
@@ -75,7 +91,7 @@ export default function ApplicationsPage({ detailId, onOpen, onBack, onCrumbsCha
           ? 'No applications with this status.'
           : 'No applications yet. Open a job on the Jobs tab and choose "Create application".'
       }
-      renderList={filter ? renderRows : renderSplit}
+      renderList={!filter ? renderSplit : filter === INITIAL_ONLY_STATUS ? renderRows : renderByDay}
     />
   )
 }
