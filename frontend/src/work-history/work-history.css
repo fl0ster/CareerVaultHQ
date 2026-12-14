@@ -1361,6 +1361,25 @@ a.wh-origin {
 }
 .employment-card .journal-composer textarea {
   min-height: 140px;
+
+  /* Suggestion pills above take some of the height. */
+  &.with-pills {
+    min-height: 96px;
+  }
+}
+/* Long suggestions wrap inside their pill rather than stretching the card. */
+.employment-card .quick-log-pill {
+  max-width: 100%;
+  text-align: left;
+  line-height: 1.35;
+}
+@media (max-width: 640px) {
+  .employment-card .quick-log-pills {
+    gap: 6px;
+  }
+  .employment-card .quick-log-pill {
+    padding: 5px 10px 5px 8px;
+  }
 }
 
 /* Left column: the latest notes as a timeline, cut off at the composer's height. */

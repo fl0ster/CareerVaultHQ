@@ -253,3 +253,9 @@ export function daysAgo(isoDate: string, now: Date = new Date()): string {
   if (days < 365) return rtf.format(-Math.floor(days / 30), 'month')
   return rtf.format(-Math.floor(days / 365), 'year')
 }
+
+/** A note from picked suggestion pills (as sentences) and free text. */
+export function composeNote(picked: string[], extra: string): string {
+  const sentences = picked.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`))
+  return [...sentences, extra.trim()].filter(Boolean).join(' ')
+}
