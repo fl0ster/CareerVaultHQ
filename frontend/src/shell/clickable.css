@@ -1,9 +1,9 @@
 /* Clickable cards and list rows share one design language: a chevron at a row's far right or
    in a card's top right means a click anywhere on the item opens it (see openOnClick.ts).
    On hover the chevron turns accent and nudges right. A row's title (`.item-title`) also turns
-   accent, with no background tint (a tint behind the accent title made rows unreadable); a card stays as it is, apart from its chevron button
-   lighting up. Regions with a job of their own (`[data-no-open]`, forms) neither open the
-   item nor show the hover. */
+   accent, with no background tint (a tint behind the accent title made rows unreadable); a
+   card stays as it is, apart from its chevron button lighting up. Regions with a job of their
+   own (`[data-no-open]`, forms) neither open the item nor show the hover. */
 .clickable-row,
 .clickable-card {
   cursor: pointer;
@@ -69,7 +69,6 @@ button.card-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .clickable-row,
   .open-chevron {
     transition: none;
   }
