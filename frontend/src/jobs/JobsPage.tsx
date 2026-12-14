@@ -946,7 +946,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         </div>
       </div>
 
-      {!detailOpen && !choosingCategories && (
+      {/* Only once everything is in: not over the loading skeleton, nor before the categories decide
+          whether the first-run picker takes over the page. */}
+      {!detailOpen && !choosingCategories && !firstLoad && (categories != null || categoriesError !== null) && (
         <AddJobComposer
           onAdded={(status, input) =>
             setProcessing((prev) => [
