@@ -29,6 +29,7 @@ parts overlap.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -58,8 +59,18 @@ HEAD_C = (372.0, 292.0)  # least-squares fit of the crown arc
 HEAD_R = 120.0
 HEAD_YMAX = 388.0  # the head piece stops above the chest
 BEAK_X = 268.0  # vertical cut between beak and head
+BEAK_TUCK = 6.0  # how far each beak half runs on under its neighbour (two output px and more)
 SEAM = ((585.0, 616.0), (775.0, 629.0))  # wing above, tail below
 TAIL_EXTEND = 90.0  # tail is swept this far back under the body
+# The tail's hinge in the rig: where its axis leaves the body, under the wing.
+TAIL_ROOT = (600.0, 597.0)
+# Under the wing the tail is filled this far above the seam, so a lifted wing shows
+# tail rather than sky; but only where the fill stays under the wing in every pose the
+# rig puts them in that does not lift the wing, so it never pokes out past the wing.
+TAIL_UNDER = 60.0
+# (tail, wing) rotations in degrees, Spine style (positive turns the tip up): a tail
+# flick under a resting wing, and the dips of `hungry` and `error`.
+TAIL_POSES = [(10.0, 0.0), (-10.0, -4.0), (-5.5, -4.0), (-2.5, -4.0)]
 LEG_EXTEND = 26.0  # leg tops are swept up under the belly
 EYE_HAPPY = {"r": 15.0, "w": 6.0}  # procedural happy-eye arc
 EYE_X = {"r": 22.0, "w": 15.0}  # procedural stunned eye: X half-size and stroke
@@ -107,6 +118,14 @@ def load_labels() -> tuple[np.ndarray, int, int]:
         valid |= np.isin(lab_k, 1 + np.flatnonzero(sizes >= 100 * SS * SS))
     iy, ix = ndi.distance_transform_edt(~valid, return_distances=False, return_indices=True)
     return lab[iy, ix], im.width, im.height
+
+
+def turn(x: np.ndarray, y: np.ndarray, c: tuple[float, float], deg: float) -> tuple[np.ndarray, np.ndarray]:
+    """Turn source points (y down) about c by a Spine rotation: positive turns a point
+    to the right of c upward."""
+    a = math.radians(deg)
+    dx, dy = x - c[0], y - c[1]
+    return c[0] + dx * math.cos(a) + dy * math.sin(a), c[1] - dx * math.sin(a) + dy * math.cos(a)
 
 
 def largest(mask: np.ndarray) -> np.ndarray:
@@ -255,6 +274,16 @@ def cut_magpie(parts: dict) -> None:
     # Clip to what hides it at rest (body, wing) plus the gap between the body's
     # back edge and the wing that only opens when the wing lifts.
     tail = tail_vis | (strip & (hull_mask | covered))
+    under = covered & (sy <= seam_y) & (sy > seam_y - TAIL_UNDER) & (sx > ax)
+    for tail_deg, wing_deg in TAIL_POSES:
+        # Where each pixel goes on the posed tail, seen from the posed wing's frame.
+        px, py = turn(sx, sy, TAIL_ROOT, tail_deg)
+        px, py = turn(px, py, WING_AXIS[0], -wing_deg)
+        ix = np.clip(np.rint(px * SS), 0, shape[1] - 1).astype(int)
+        iy = np.clip(np.rint(py * SS), 0, shape[0] - 1).astype(int)
+        under &= covered[iy, ix]
+    tail |= under
+    parts["_tail"] = {"root": TAIL_ROOT}
 
     render([(body_white, WHITE), (body_black, BLACK)], "body", parts)
     render([(head, BLACK)], "head", parts)
@@ -270,9 +299,14 @@ def cut_magpie(parts: dict) -> None:
     base = (BEAK_X, (base_ys.min() + base_ys.max()) / 2)
     length = float(np.hypot(base[0] - tip[0], base[1] - tip[1]))
     side = ((sx - tip[0]) * (base[1] - tip[1]) - (sy - tip[1]) * (base[0] - tip[0])) / length
-    # The upper half overlaps the lower by 1.5px so the closed beak shows no seam.
-    render([(beak & (side >= -1.5), BLACK)], "beak-upper", parts)
-    render([(beak & (side < 0), BLACK)], "beak-lower", parts)
+    # Two soft edges laid over each other let the background through as a hairline,
+    # so every edge inside the closed beak sits on solid black. Both halves run
+    # BEAK_TUCK past the cut into the head they are drawn over, and the lower half
+    # (drawn first) runs BEAK_TUCK up under the upper one.
+    tuck = (sx >= BEAK_X) & (sx < BEAK_X + BEAK_TUCK) & (sy >= base_ys.min()) & (sy <= base_ys.max())
+    tucked = beak | (main & tuck)
+    render([(tucked & (side >= 0), BLACK)], "beak-upper", parts)
+    render([(tucked & (side < BEAK_TUCK), BLACK)], "beak-lower", parts)
     parts["_beak"] = {"tip": tip, "base": base}
 
     for (m, _), name in zip(legs, ("leg-front", "leg-back"), strict=True):

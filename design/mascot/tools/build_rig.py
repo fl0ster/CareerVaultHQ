@@ -156,6 +156,17 @@ RUMBLE_SPAN = (148.0, 212.0)  # degrees, y down: 180 points straight at the beak
 RUMBLE_W = 14
 
 
+# The tail hinges at its root and the wing at its shoulder, and the wing tip lies on the
+# tail. Flicked up, the tail slides under the wing. Dipped, it would drop away from the
+# wing tip and open a gap there, so the wing turns down WING_FOLLOW as far: that moves
+# the wing tip as far as the tail under it. (Lifting the wing with an upward flick would
+# bare the body under it.)
+TAIL_ROOT = tuple(parts["_tail"]["root"])  # set by cut_parts.py
+SHOULDER = (410.0, 372.0)
+WING_TIP = (775.0, 629.0)
+WING_FOLLOW = math.dist(TAIL_ROOT, WING_TIP) / math.dist(SHOULDER, WING_TIP)
+
+
 def P(sx: float, sy: float) -> tuple[float, float]:
     """Source pixel -> skeleton coordinates (y up)."""
     return (round((sx - ORIGIN[0]) * S, 2), round((ORIGIN[1] - sy) * S, 2))
@@ -172,10 +183,10 @@ BONES: dict[str, tuple[str | None, tuple[float, float]]] = {
     "eye": ("head", (348, 256)),
     "pupil": ("eye", (345, 255)),
     "jaw": ("head", (268, 274)),  # lower beak, hinged at its base
-    "wing": ("body", (410, 372)),  # shoulder
-    # Hinged at the wing tip, where the tail's outer edge meets the wing, so a
-    # flick never shows a step there; the root's other end swings under the body.
-    "tail": ("body", (770, 628)),
+    "wing": ("body", SHOULDER),
+    # Hinged at its root, where the tail's axis leaves the body under the wing, so a
+    # flick swings the tip and the base stays put. See wing_follow() for the wing tip.
+    "tail": ("body", TAIL_ROOT),
     "leg-front": ("bird", tuple(parts["leg-front"]["hip"])),
     "leg-back": ("bird", tuple(parts["leg-back"]["hip"])),
     "shadow": ("root", (470, 800)),
@@ -257,6 +268,10 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
         for i, (_, _, c) in enumerate(CONFETTI)
     ],
 ]
+
+# Setup colours (RGBA hex) of slots that are not opaque white. The rays are clear until
+# `celebrate` fades them in, so a crossfade into or out of it never flashes them.
+SLOT_COLOR = {f"ray{i + 1}": "ffffff00" for i in range(RAYS)}
 
 # Props are centred on their bone; their setup rotation (degrees) gives them a
 # hand-placed tilt.
@@ -687,6 +702,17 @@ def keys1(frames: list[tuple], field: str = "value") -> list[dict]:
     return out
 
 
+def tail_follow(wing: list[tuple]) -> list[tuple]:
+    """Tail rotation frames that keep the tail under a flapping wing's tip: the wing
+    lifted, the tail rises as far at the wing tip (see WING_FOLLOW)."""
+    return [(f[0], round(max(f[1], 0) / WING_FOLLOW, 2), *f[2:]) for f in wing]
+
+
+def wing_follow(tail: list[tuple]) -> list[tuple]:
+    """Wing rotation frames that keep the wing tip on a dipping tail (see WING_FOLLOW)."""
+    return [(f[0], round(min(f[1], 0) * WING_FOLLOW, 2), *f[2:]) for f in tail]
+
+
 def keys2(frames: list[tuple], fx: str = "x", fy: str = "y") -> list[dict]:
     """[(time, x, y, ease?), ...] -> a two-value timeline (translate, scale)."""
     out = []
@@ -788,10 +814,18 @@ def show(slot_att: dict[str, str | None], t: float = 0.0) -> dict:
     return {s: {"attachment": [{"time": t, "name": a}]} for s, a in slot_att.items()}
 
 
+def on_stage(name: str, start: float, end: float) -> dict:
+    """An attachment timeline showing `name` from `start` until `end` only."""
+    keys = [{"time": 0, "name": None}] * (start > 0)
+    keys += [{"time": round(start, 4), "name": name}, {"time": round(end, 4), "name": None}]
+    return {"attachment": keys}
+
+
 # --------------------------------------------------------------------------- animations
 def anim_idle() -> dict:
     """Slow breath, a glance up, an occasional tail flick."""
     d = 4.0
+    flick = [(0, 0), (2.8, 0, "out"), (2.95, 9, "inout"), (3.15, -3), (3.45, 0), (d, 0)]
     return {
         "bones": {
             "body": {
@@ -805,11 +839,8 @@ def anim_idle() -> dict:
                     [(0, 0, 0), (0.9, 0, 0), (1.3, 1, 1.5), (2.0, 1, 1.5), (2.4, 0, 0), (d, 0, 0)]
                 ),
             },
-            "tail": {
-                "rotate": keys1(
-                    [(0, 0), (2.8, 0, "out"), (2.95, 9, "inout"), (3.15, -3), (3.45, 0), (d, 0)]
-                ),
-            },
+            "tail": {"rotate": keys1(flick)},
+            "wing": {"rotate": keys1(wing_follow(flick))},
         }
     }
 
@@ -842,6 +873,16 @@ def anim_working() -> dict:
     dips back down for a new grip. The worm is keyed from the beak, so it always
     stays in it."""
     d = 2.2
+    flare = [
+        (0, 0),
+        (0.36, 0),
+        (0.62, 6, "out"),
+        (0.95, 2),
+        (1.25, 1),
+        (1.5, 7, "out"),
+        (1.85, 2),
+        (d, 0),
+    ]
     # Bend down (0), bite (0.3), yank (0.7), hold, give (1.1), yank harder (1.55), hold, dip.
     body = [
         (0, 18),
@@ -886,34 +927,9 @@ def anim_working() -> dict:
             "rotate": keys1([(0, 14), (0.22, 14), (0.3, 0, "out"), (1.9, 0), (2.1, 14), (d, 14)])
         },
         "pupil": {"translate": keys2([(0, -2.5, -2.5), (d, -2.5, -2.5)])},
-        # Wings flare and the tail flicks with each yank: effort.
-        "wing": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (0.36, 0),
-                    (0.62, 6, "out"),
-                    (0.95, 2),
-                    (1.25, 1),
-                    (1.5, 7, "out"),
-                    (1.85, 2),
-                    (d, 0),
-                ]
-            )
-        },
-        "tail": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (0.36, 0),
-                    (0.7, -3, "out"),
-                    (1.1, 0),
-                    (1.55, -3, "out"),
-                    (1.85, 0),
-                    (d, 0),
-                ]
-            )
-        },
+        # Wings flare and the tail flicks up with them at each yank: effort.
+        "wing": {"rotate": keys1(flare)},
+        "tail": {"rotate": keys1(tail_follow(flare))},
         # The mound heaves as the worm is dragged up through it.
         "dirt": {
             "scale": keys2(
@@ -1028,6 +1044,7 @@ def anim_waiting() -> dict:
     taps a foot impatiently, once a crossing."""
     d = 2 * WAITING_CROSS
     n = round(WAITING_CROSS * 30)  # samples per crossing
+    flick = [(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (WAITING_CROSS, 0)]
     top = ((SKY_RISE[0] + SKY_SET[0]) / 2, SKY_TOP_Y)
 
     def on_arc(u: float) -> tuple[float, float]:
@@ -1111,11 +1128,8 @@ def anim_waiting() -> dict:
                 ),
                 "scale": keys2(twice([(0, 1, 1), (1.2, 0.99, 1.02), (WAITING_CROSS, 1, 1)])),
             },
-            "tail": {
-                "rotate": keys1(
-                    twice([(0, 0), (0.45, 0, "out"), (0.6, 8), (0.8, -2), (1.0, 0), (WAITING_CROSS, 0)])
-                )
-            },
+            "tail": {"rotate": keys1(twice(flick))},
+            "wing": {"rotate": keys1(twice(wing_follow(flick)))},
             # Tap, tap: the front foot swings forward twice.
             "leg-front": {
                 "rotate": keys1(
@@ -1213,7 +1227,21 @@ def anim_celebrate() -> dict:
     inhale = 0.8
     reroll = 1.6  # rolls back up after the big toot
     toot2 = 2.0  # a second, little toot
+    flick = [(0, 0), (land, 0, "out"), (land + 0.12, 8), (land + 0.3, -2), (land + 0.45, 0)]
+    # A happy flap with each toot, from the big toot on.
+    flaps = [
+        (blow, 0, "out"),
+        (blow + 0.12, 8),
+        (blow + 0.28, 2),
+        (blow + 0.4, 7),
+        (blow + 0.6, 0),
+        (toot2, 0, "out"),
+        (toot2 + 0.12, 6),
+        (toot2 + 0.36, 0),
+        (d, 0),
+    ]
     pop_out = 2.4  # hat and blowout pop away
+    gone = pop_out + 0.25  # ... and are gone (see pop)
     happy = land + 0.1  # the eye swaps while shut, so it opens happy
     unhappy = 2.5 + 0.06
     happy_eye = 1.5  # the happy arc is a thin line, so the eye opens bigger to show it
@@ -1320,40 +1348,10 @@ def anim_celebrate() -> dict:
                 ]
             )
         },
-        # A happy flap with each toot. Wing and tail move together, so their seam stays shut.
-        "wing": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (blow, 0, "out"),
-                    (blow + 0.12, 8),
-                    (blow + 0.28, 2),
-                    (blow + 0.4, 7),
-                    (blow + 0.6, 0),
-                    (toot2, 0, "out"),
-                    (toot2 + 0.12, 6),
-                    (toot2 + 0.36, 0),
-                    (d, 0),
-                ]
-            )
-        },
-        "tail": {
-            "rotate": keys1(
-                [
-                    (0, 0),
-                    (land, 0, "out"),
-                    (land + 0.12, 8),
-                    (land + 0.3, -2),
-                    (land + 0.45, 0),
-                    (blow, 0, "out"),
-                    (blow + 0.12, -3),
-                    (blow + 0.28, -1),
-                    (blow + 0.4, -3),
-                    (blow + 0.6, 0),
-                    (d, 0),
-                ]
-            )
-        },
+        # The tail flicks as the hat lands, then rises with each flap of the wing, so
+        # their seam stays shut.
+        "wing": {"rotate": keys1(wing_follow(flick) + flaps)},
+        "tail": {"rotate": keys1(flick + tail_follow(flaps))},
         # The blowout pops into the beak rolled up, lifts as it unrolls and droops as
         # it rolls back up.
         "blow": {
@@ -1436,7 +1434,7 @@ def anim_celebrate() -> dict:
     ray_alpha = [(0, "00"), (0.45, a), (2.45, a), (2.95, "00")]
     rays = {
         f"ray{i + 1}": {
-            "attachment": [{"time": 0, "name": "ray"}],
+            "attachment": [{"time": 0, "name": "ray"}, {"time": ray_alpha[-1][0], "name": None}],
             "rgba": [{"time": t, "color": f"ffffff{v}"} for t, v in ray_alpha],
         }
         for i in range(RAYS)
@@ -1459,14 +1457,24 @@ def anim_celebrate() -> dict:
                     {"time": unhappy, "name": "pupil"},
                 ]
             },
-            **show(
-                {
-                    "hat": "hat",
-                    "blow": "blow-mouth",
-                    **{f"blow{j + 1}": "blow-tip" if j == BLOW_SEGS - 1 else "blow-seg" for j in range(BLOW_SEGS)},
-                    **{f"confetti{i + 1}": CONFETTI_NAME[c] for i, (_, _, c) in enumerate(CONFETTI)},
-                }
-            ),
+            # Each prop is shown only while it is on stage, so it is already hidden when
+            # the player crossfades back to a mood: the crossfade would otherwise carry
+            # the confetti back up the canvas and grow the hat and blowout back.
+            **{
+                slot: on_stage(name, *when)
+                for slot, (name, *when) in {
+                    "hat": ("hat", 0, gone),
+                    "blow": ("blow-mouth", pop_in, gone),
+                    **{
+                        f"blow{j + 1}": ("blow-tip" if j == BLOW_SEGS - 1 else "blow-seg", pop_in, gone)
+                        for j in range(BLOW_SEGS)
+                    },
+                    **{
+                        f"confetti{i + 1}": (CONFETTI_NAME[c], t0, t0 + CONFETTI_FALL)
+                        for i, (_, t0, c) in enumerate(CONFETTI)
+                    },
+                }.items()
+            },
         },
         "bones": bones,
     }
@@ -1513,6 +1521,8 @@ def anim_hungry() -> dict:
         return f
 
     body, head, crouch = pose(0), pose(1), pose(2)
+    # The tail rides up with the bend: drop it a little so it stays in the canvas.
+    tail = [(0, -10), (1.2, -10), (1.5, 0), (2.95, -3), (d, -10)]
     jaw = [(0, 12)]
     for t in HUNGRY_HITS:
         jaw += [(t - 0.06, 12, "in"), (t, 0), (t + 0.04, 0), (t + 0.16, 12)]
@@ -1549,8 +1559,8 @@ def anim_hungry() -> dict:
             "head": {"rotate": keys1(head)},
             "jaw": {"rotate": keys1(jaw)},
             "pupil": {"translate": keys2(pupil)},
-            # The tail rides up with the bend: drop it a little so it stays in the canvas.
-            "tail": {"rotate": keys1([(0, -10), (1.2, -10), (1.5, 0), (2.95, -3), (d, -10)])},
+            "tail": {"rotate": keys1(tail)},
+            "wing": {"rotate": keys1(wing_follow(tail))},
             "rumble": {"scale": keys2(marks), "rotate": keys1(jitter)},
         },
     }
@@ -1645,7 +1655,13 @@ def main() -> None:
         },
         "bones": bone_json(),
         "slots": [
-            {"name": s, "bone": b, **({"attachment": a} if a else {})} for s, b, a, _ in SLOTS
+            {
+                "name": s,
+                "bone": b,
+                **({"attachment": a} if a else {}),
+                **({"color": SLOT_COLOR[s]} if s in SLOT_COLOR else {}),
+            }
+            for s, b, a, _ in SLOTS
         ],
         "skins": [{"name": "default", "attachments": skin}],
         "animations": {name: fn() for name, fn in ANIMATIONS.items()},
