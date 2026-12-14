@@ -869,13 +869,13 @@ button.detail-back {
     border-radius: 0 999px 999px 0;
   }
   .accept {
-    background: var(--success-strong);
-    border-color: var(--success-strong);
-    color: var(--on-strong);
+    background: var(--data-teal-solid);
+    border-color: var(--data-teal-solid);
+    color: var(--on-data-solid);
   }
   .accept:hover:not(:disabled) {
-    background: var(--success-strong-hover);
-    border-color: var(--success-strong-hover);
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
   }
   .reject:hover:not(:disabled) {
     color: var(--danger-fg);
@@ -1424,13 +1424,13 @@ button.detail-back {
     height: 40px;
   }
   &.accept {
-    background: var(--success-strong);
-    border-color: var(--success-strong);
-    color: var(--on-strong);
+    background: var(--data-teal-solid);
+    border-color: var(--data-teal-solid);
+    color: var(--on-data-solid);
   }
   &.accept:hover:not(:disabled) {
-    background: var(--success-strong-hover);
-    border-color: var(--success-strong-hover);
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
   }
   &.reject:hover:not(:disabled) {
     color: var(--danger-fg);
