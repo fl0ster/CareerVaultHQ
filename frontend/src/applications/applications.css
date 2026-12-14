@@ -5,6 +5,35 @@
   padding: 0;
 }
 
+/* The applications sent on one day, under how long ago that was. */
+.app-day-group + .app-day-group {
+  margin-top: 24px;
+}
+
+.app-day-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 0 18px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.app-day-date {
+  font-weight: 400;
+  color: var(--text);
+}
+
+.app-day-count {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 /* A clickable row (shell/clickable.css), with room for the open chevron at its far right. */
 .app-item {
   padding: 0 44px 0 18px;
