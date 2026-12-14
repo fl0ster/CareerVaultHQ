@@ -265,7 +265,9 @@
 /* Dropdown panel */
 .worker-panel {
   position: absolute;
-  top: calc(100% + 10px);
+  /* The pill sits centred in the top bar, so one bar height below its top leaves the same gap
+   * under the divider as between the pill and the divider. */
+  top: var(--topbar-h);
   right: 0;
   z-index: 60;
   width: 380px;
