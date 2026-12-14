@@ -269,6 +269,10 @@ SLOTS: list[tuple[str, str, str | None, list[str]]] = [
     ],
 ]
 
+# Setup colours (RGBA hex) of slots that are not opaque white. The rays are clear until
+# `celebrate` fades them in, so a crossfade into or out of it never flashes them.
+SLOT_COLOR = {f"ray{i + 1}": "ffffff00" for i in range(RAYS)}
+
 # Props are centred on their bone; their setup rotation (degrees) gives them a
 # hand-placed tilt.
 PROP_ROTATION = {"paper": 6.0}
@@ -810,6 +814,13 @@ def show(slot_att: dict[str, str | None], t: float = 0.0) -> dict:
     return {s: {"attachment": [{"time": t, "name": a}]} for s, a in slot_att.items()}
 
 
+def on_stage(name: str, start: float, end: float) -> dict:
+    """An attachment timeline showing `name` from `start` until `end` only."""
+    keys = [{"time": 0, "name": None}] * (start > 0)
+    keys += [{"time": round(start, 4), "name": name}, {"time": round(end, 4), "name": None}]
+    return {"attachment": keys}
+
+
 # --------------------------------------------------------------------------- animations
 def anim_idle() -> dict:
     """Slow breath, a glance up, an occasional tail flick."""
@@ -1230,6 +1241,7 @@ def anim_celebrate() -> dict:
         (d, 0),
     ]
     pop_out = 2.4  # hat and blowout pop away
+    gone = pop_out + 0.25  # ... and are gone (see pop)
     happy = land + 0.1  # the eye swaps while shut, so it opens happy
     unhappy = 2.5 + 0.06
     happy_eye = 1.5  # the happy arc is a thin line, so the eye opens bigger to show it
@@ -1422,7 +1434,7 @@ def anim_celebrate() -> dict:
     ray_alpha = [(0, "00"), (0.45, a), (2.45, a), (2.95, "00")]
     rays = {
         f"ray{i + 1}": {
-            "attachment": [{"time": 0, "name": "ray"}],
+            "attachment": [{"time": 0, "name": "ray"}, {"time": ray_alpha[-1][0], "name": None}],
             "rgba": [{"time": t, "color": f"ffffff{v}"} for t, v in ray_alpha],
         }
         for i in range(RAYS)
@@ -1445,14 +1457,24 @@ def anim_celebrate() -> dict:
                     {"time": unhappy, "name": "pupil"},
                 ]
             },
-            **show(
-                {
-                    "hat": "hat",
-                    "blow": "blow-mouth",
-                    **{f"blow{j + 1}": "blow-tip" if j == BLOW_SEGS - 1 else "blow-seg" for j in range(BLOW_SEGS)},
-                    **{f"confetti{i + 1}": CONFETTI_NAME[c] for i, (_, _, c) in enumerate(CONFETTI)},
-                }
-            ),
+            # Each prop is shown only while it is on stage, so it is already hidden when
+            # the player crossfades back to a mood: the crossfade would otherwise carry
+            # the confetti back up the canvas and grow the hat and blowout back.
+            **{
+                slot: on_stage(name, *when)
+                for slot, (name, *when) in {
+                    "hat": ("hat", 0, gone),
+                    "blow": ("blow-mouth", pop_in, gone),
+                    **{
+                        f"blow{j + 1}": ("blow-tip" if j == BLOW_SEGS - 1 else "blow-seg", pop_in, gone)
+                        for j in range(BLOW_SEGS)
+                    },
+                    **{
+                        f"confetti{i + 1}": (CONFETTI_NAME[c], t0, t0 + CONFETTI_FALL)
+                        for i, (_, t0, c) in enumerate(CONFETTI)
+                    },
+                }.items()
+            },
         },
         "bones": bones,
     }
@@ -1633,7 +1655,13 @@ def main() -> None:
         },
         "bones": bone_json(),
         "slots": [
-            {"name": s, "bone": b, **({"attachment": a} if a else {})} for s, b, a, _ in SLOTS
+            {
+                "name": s,
+                "bone": b,
+                **({"attachment": a} if a else {}),
+                **({"color": SLOT_COLOR[s]} if s in SLOT_COLOR else {}),
+            }
+            for s, b, a, _ in SLOTS
         ],
         "skins": [{"name": "default", "attachments": skin}],
         "animations": {name: fn() for name, fn in ANIMATIONS.items()},
