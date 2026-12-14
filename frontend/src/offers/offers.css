@@ -9,8 +9,21 @@
   grid-template-columns: 1fr;
 }
 
-/* The decision pills, as tall as the interview cards' status control in the same spot. */
-.offer-card .iv-card-head-actions {
+/* The decision pills, centred at the foot of the card; full-width halves on phones. */
+.offer-decision {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+
+  @media (max-width: 480px) {
+    > * {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+
+
   .accept-offer {
     padding: 8px 16px;
     font-size: 14px;

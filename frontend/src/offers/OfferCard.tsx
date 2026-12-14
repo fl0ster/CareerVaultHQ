@@ -96,14 +96,8 @@ export default function OfferCard({
             )}
           </div>
         </div>
-        {/* The decision sits top right, left of the open chevron, like the interview cards' status. */}
         <div className="iv-card-head-actions" data-no-open>
-          {isOffer ? (
-            <>
-              <DeclineOfferButton application={a} onDeclined={onDeclined} />
-              <AcceptOfferButton application={a} onAccepted={onAccepted} onError={onError} />
-            </>
-          ) : (
+          {!isOffer && (
             <ApplicationStatusControl application={a} statuses={statuses} onChange={onChange} onError={onError} />
           )}
           <CardOpenButton label="Open application" onOpen={() => onOpen(a.id)} />
@@ -149,6 +143,14 @@ export default function OfferCard({
         )}
         {showGrowth && <CareerGrowth application={a} leads={leads.has('growth')} onChange={onChange} />}
       </dl>
+
+      {/* The decision closes the card, centred under the facts it weighs. */}
+      {isOffer && (
+        <footer className="offer-decision" data-no-open>
+          <DeclineOfferButton application={a} onDeclined={onDeclined} />
+          <AcceptOfferButton application={a} onAccepted={onAccepted} onError={onError} />
+        </footer>
+      )}
     </article>
   )
 }
