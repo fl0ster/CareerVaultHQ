@@ -271,10 +271,10 @@ html:has(.landing) {
 
   /* The small line over the headline: what Pica is, in three words */
   .landing-eyebrow {
-    margin-bottom: -6px;
+    margin-bottom: -3px;
     font-size: 13px;
     font-weight: 750;
-    letter-spacing: 0.3em;
+    letter-spacing: 0.8em;
     /* The tracking trails the last letter: pulled back so the line stays centred */
     margin-right: -0.3em;
     text-transform: uppercase;

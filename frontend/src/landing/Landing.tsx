@@ -337,9 +337,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               Organize. Track. <mark>Land.</mark>
             </h1>
             <p className="landing-lede">
-              A personal career portal that runs your job search. It reads in the CV you already have, scores every
-              listing against your goals, tailors a CV to each role from your real history, and follows every
-              application to an offer.
+              A private home for your career. It scores every listing against your goals, tailors a CV to each role from your real history, and tracks every application to an offer.
             </p>
             <div className="landing-cta">
               <AccountActions signedIn={signedIn} />
