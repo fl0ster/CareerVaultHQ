@@ -140,11 +140,11 @@ function AccountActions({ signedIn }: { signedIn: boolean }) {
   }
   return [
     <PathLink key="create" to={SIGNUP} className="button primary">
-      Create account
+      Start for Free
     </PathLink>,
-    <PathLink key="sign-in" to={LOGIN} className="button secondary">
-      Sign in
-    </PathLink>,
+    <a key="look-inside" href="#how-it-works" className="button secondary">
+      Look inside
+    </a>,
   ]
 }
 
@@ -276,7 +276,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               />
               <p className="landing-eyebrow">Your career CRM</p>
               <h1 id="landing-title">
-                Organize. Track. <mark>Land.</mark>
+                Collect. Track. <mark>Land.</mark>
               </h1>
               <p className="landing-lede">
                 A private home for your career. It scores every listing against your goals, tailors a CV to each role
@@ -286,8 +286,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                 <AccountActions signedIn={signedIn} />
               </div>
             </section>
-            <a href="#how-it-works" className="landing-scroll-hint">
-              Scroll to see it work
+            <a href="#how-it-works" className="landing-scroll-hint" aria-label="Scroll to see it work">
               <ChevronDown size={18} aria-hidden="true" />
             </a>
           </div>
