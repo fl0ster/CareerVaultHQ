@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { CLIPS, type ClipFiles } from './clips/index.ts'
 
@@ -193,6 +193,41 @@ function Clip({ clip, label, active }: { clip: ClipFiles; label: string; active:
   )
 }
 
+/** How far, at most, a clip turns toward the pointer, in degrees. */
+const TILT = 4
+
+/**
+ * Turns the clips a little in 3D toward a mouse over them, and back flat once it leaves. Written
+ * straight to CSS variables on the screens, a frame at a time; skipped on touch and with reduced motion.
+ */
+function useTilt(screens: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = screens.current
+    if (!el || reducedMotion() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    let frame = 0
+    const set = (x: number, y: number) => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        el.style.setProperty('--tilt-x', `${(-y * TILT).toFixed(2)}deg`)
+        el.style.setProperty('--tilt-y', `${(x * TILT).toFixed(2)}deg`)
+      })
+    }
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const r = el.getBoundingClientRect()
+      set(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1)
+    }
+    const leave = () => set(0, 0)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerleave', leave)
+    return () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerleave', leave)
+      cancelAnimationFrame(frame)
+    }
+  }, [screens])
+}
+
 /** The pinned tour's scroll: the page offset where its stage pins, and how far it scrolls pinned. */
 function span(track: HTMLElement | null, stage: HTMLElement | null) {
   if (!track || !stage) return null
@@ -215,8 +250,10 @@ export function Tour() {
   const [arrived, setArrived] = useState(false)
   const track = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const screens = useRef<HTMLDivElement>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const count = FEATURES.length
+  useTilt(screens)
 
   useEffect(() => {
     const el = track.current
@@ -304,7 +341,7 @@ export function Tour() {
           ))}
         </div>
 
-        <div className="landing-tour-screens">
+        <div ref={screens} className="landing-tour-screens">
           {FEATURES.map((f, i) => (
             <figure
               key={f.key}
