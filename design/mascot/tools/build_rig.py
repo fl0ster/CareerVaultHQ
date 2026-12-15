@@ -1592,17 +1592,40 @@ def brand_images() -> None:
         f"export const MARK_RATIO = {m.width} / {m.height}\n"
     )
 
-    # Home-screen icon: full-bleed sun square (iOS rounds the corners itself), the round head
-    # sitting low, its chin sinking below the bottom edge.
+    # Home-screen icon: full-bleed sun square (iOS rounds the corners itself), the head sitting
+    # low and right as in the badge mark, with the rest of the bird (body, shoulder, wing, tail)
+    # behind it running off the bottom and right edges. The bird is drawn from the rig parts
+    # in their setup pose and draw order, at the scale and place that puts the head where the
+    # mark would sit.
+    parts = json.loads((PARTS / "parts.json").read_text())
+    out_scale = parts["_meta"]["out_scale"]
+    bird = Image.new("RGBA", tuple(parts["_meta"]["source_size"]), (0, 0, 0, 0))
+    for name in ("tail", "leg-back", "leg-front", "body", "head", "eye", "pupil",
+                 "beak-lower", "beak-upper", "wing"):
+        part = Image.open(PARTS / f"{name}.png")
+        part = part.resize(
+            (round(part.width / out_scale), round(part.height / out_scale)),
+            Image.Resampling.LANCZOS,
+        )
+        bird.alpha_composite(part, (round(parts[name]["x"]), round(parts[name]["y"])))
+    # Source position and width of the trimmed mark `m`, to line the bird's head up with it.
+    bx0, by0, bx1, _ = mark.getbbox()
+    mark_x0, mark_y0, mark_w = parts["mark"]["x"] + bx0, parts["mark"]["y"] + by0, bx1 - bx0
+
     def touch_icon(size: int) -> Image.Image:
         ss = 4
         big = size * ss
         art = Image.new("RGBA", (big, big), (*SUN, 255))
+        # Head width and placement as the mark's: 80% of the icon, nudged right and down.
         k = big * 0.8 / m.width
-        head = m.resize((round(m.width * k), round(m.height * k)), Image.Resampling.LANCZOS)
-        art.alpha_composite(
-            head, ((big - head.width) // 2 + big // 40, (big - head.height) // 2 + big // 10)
+        head_w, head_h = round(m.width * k), round(m.height * k)
+        hx = (big - head_w) // 2 + big // 40
+        hy = (big - head_h) // 2 + big // 10
+        scale = head_w / mark_w
+        drawn = bird.resize(
+            (round(bird.width * scale), round(bird.height * scale)), Image.Resampling.LANCZOS
         )
+        art.alpha_composite(drawn, (hx - round(mark_x0 * scale), hy - round(mark_y0 * scale)))
         return art.resize((size, size), Image.Resampling.LANCZOS)
 
     # Browser favicon: the whole head mark (as in the sidebar badges) on a blue rounded square.

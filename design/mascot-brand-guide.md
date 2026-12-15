@@ -2,6 +2,8 @@
 
 This guide covers how the magpie is drawn, where it may appear, how big it may be, what it may stand on and how it moves. It is binding for the app UI, docs, the README and anything else that carries the Pica brand. DESIGN.md defines the wider design system, and this document is the detailed reference for the mascot.
 
+> The magpie, its art and this guide are © Filip Loster, all rights reserved, and not under the code’s AGPL. See [`BRAND.md`](../BRAND.md) for what you may do with them.
+
 ![Character sheet](mascot/sheets/character.png)
 
 ## 1. The character
@@ -42,7 +44,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 | Full bird (rig) | `frontend/src/mascot/rig/magpie.json`, `.atlas` and `.png` | Spine 4.2 cutout rig, animated |
 | Head mark | `frontend/src/mascot/rig/magpie-mark.png` | static PNG, round head plus beak |
 | Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark on a round stage, with a flat sun lightbulb centred over it that rises above the stage |
-| Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: head on a full-bleed sun square |
+| Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: full-bleed sun square, the head sitting low and right with the rest of the bird (breast, shoulder, wing) cropped by the bottom and right edges |
 | Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
 | Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
 | Setup wizard scenes | `frontend/src/onboarding/art/{password,cv,details,career}.webp` | still scenes, transparent, 640px; originals in `design/mascot/source/scenes/` |
@@ -248,7 +250,7 @@ prompts.md ──(image model)──▶ source/magpie-master.png, source/props-s
 - **Player:** `frontend/src/mascot/spine/` is a small in-house Canvas2D player with no dependencies.
   - It supports bones, region attachments, and rotate/translate/scale/attachment/rgba (alpha) timelines with linear, stepped and bezier curves.
   - It throws on anything else (meshes, IK, shear, rotated atlas regions), so an unsupported rig fails loudly.
-  - The official Spine runtimes are not used. Their licence requires a Spine Editor licence and doesn't fit this repo's GPLv3.
+  - The official Spine runtimes are not used. Their licence requires a Spine Editor licence and doesn't fit this repo's AGPL-3.0.
 - **Spine Editor:** in the Editor, use *Import Data* on `design/mascot/spine/magpie.json`. Images resolve from `./images/`.
   - If you edit the rig in the Editor, export JSON 4.2 plus the atlas, with no rotation, no whitespace stripping and no meshes, into `frontend/src/mascot/rig/`.
   - Then stop running `build_rig.py`, or port your changes back into it, because it overwrites those files.

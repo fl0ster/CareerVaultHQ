@@ -199,3 +199,12 @@ everyone. Accounts created that way start with no tokens.
 - Shared source modules: `packages/jobsources/README.md`
 - AWS deployment of the job repository: `deploy/aws/job-repository/README.md`
 - Frontend: `frontend/` (`npm run dev`)
+
+## Licence
+
+The code is free software under the [GNU Affero General Public License v3.0 or later](LICENSE).
+If you host a modified version for other people, you must offer them its source.
+
+The Pica name, the magpie and the brand art are not under the AGPL: they are © Filip Loster,
+all rights reserved. You may run Pica and self-host a modified copy for yourself with the brand in
+place. A fork you publish or host for others needs its own name and art. See [`BRAND.md`](BRAND.md).

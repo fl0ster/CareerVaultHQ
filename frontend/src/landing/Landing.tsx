@@ -403,7 +403,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             </Tile>
 
             <Tile size="sm" icon={Code} title="Open source, or at home">
-              Every line is public under the GPL-3.0. Run it on your own hardware: <a href="#install">here’s how</a>.
+              Every line is public under the AGPL-3.0. Run it on your own hardware: <a href="#install">here’s how</a>.
             </Tile>
           </ul>
         </section>
@@ -505,7 +505,8 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             </div>
           </nav>
           <p className="landing-foot-legal">
-            Pica is open source under the <OutLink href={`${GITHUB_URL}/blob/main/LICENSE`}>GPL-3.0 licence</OutLink>.
+            Pica’s code is open source under the <OutLink href={`${GITHUB_URL}/blob/main/LICENSE`}>AGPL-3.0 licence</OutLink>.
+            The Pica name and magpie are reserved: see the <OutLink href={`${GITHUB_URL}/blob/main/BRAND.md`}>brand terms</OutLink>.
           </p>
         </div>
       </footer>
