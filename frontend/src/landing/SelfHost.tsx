@@ -1,5 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { Check, Copy, Cpu, KeyRound, Server } from 'lucide-react'
+import { Check, Copy, KeyRound, Server } from 'lucide-react'
+import { SIGNUP } from '../auth/path.ts'
+import { PathLink } from '../auth/PathLink.tsx'
 import { RAW_URL, SELF_HOST_GUIDE_URL } from './links.ts'
 import { OutLink } from './OutLink.tsx'
 
@@ -24,24 +26,13 @@ const download = (curl: string) =>
     `${curl} -fsSL -o .env ${RAW_URL}/.env.example`,
   ].join('\n')
 
-/**
- * The install for each system, step by step. Each step is its own block to copy, because some of
- * them need something done in between (log in again, start Docker Desktop, edit the settings).
- */
-const SYSTEMS: Record<System, { label: string; prompt: string; steps: Step[]; update: string }> = {
+/** The install for each system: three steps, each its own block to copy, since the middle one is an editor. */
+const SYSTEMS: Record<System, { label: string; prompt: string; steps: Step[] }> = {
   linux: {
     label: 'Linux & Pi',
     prompt: '$',
     steps: [
-      {
-        title: 'Install Docker',
-        code: 'curl -fsSL https://get.docker.com | sudo sh\nsudo usermod -aG docker $USER',
-        note: 'Then log out and back in. Skip this if docker compose version already works.',
-      },
-      {
-        title: 'Download Pica',
-        code: `mkdir pica && cd pica\n${download('curl')}`,
-      },
+      { title: 'Download Pica', code: `mkdir pica && cd pica\n${download('curl')}` },
       {
         title: 'Add your OpenRouter key',
         code: 'nano .env',
@@ -61,26 +52,12 @@ const SYSTEMS: Record<System, { label: string; prompt: string; steps: Step[]; up
         ),
       },
     ],
-    update: 'docker compose pull && docker compose up -d',
   },
   mac: {
     label: 'macOS',
     prompt: '%',
     steps: [
-      {
-        title: 'Install Docker Desktop',
-        code: 'brew install --cask docker-desktop\nopen -a Docker',
-        note: (
-          <>
-            No Homebrew? <OutLink href="https://www.docker.com/products/docker-desktop/">Download Docker Desktop</OutLink>{' '}
-            instead. Wait until it says Docker is running.
-          </>
-        ),
-      },
-      {
-        title: 'Download Pica',
-        code: `mkdir pica && cd pica\n${download('curl')}`,
-      },
+      { title: 'Download Pica', code: `mkdir pica && cd pica\n${download('curl')}` },
       {
         title: 'Add your OpenRouter key',
         code: 'open -e .env',
@@ -92,17 +69,11 @@ const SYSTEMS: Record<System, { label: string; prompt: string; steps: Step[]; up
       },
       { title: 'Start it', code: 'docker compose up -d', note: startNote(<>{LOCAL}</>) },
     ],
-    update: 'docker compose pull && docker compose up -d',
   },
   windows: {
     label: 'Windows',
     prompt: 'PS>',
     steps: [
-      {
-        title: 'Install Docker Desktop',
-        code: 'winget install -e --id Docker.DockerDesktop',
-        note: 'Then start Docker Desktop once and let it finish setting up WSL 2. It may ask you to restart.',
-      },
       {
         title: 'Download Pica',
         code: `mkdir pica; cd pica\n${download('curl.exe')}`,
@@ -119,7 +90,6 @@ const SYSTEMS: Record<System, { label: string; prompt: string; steps: Step[]; up
       },
       { title: 'Start it', code: 'docker compose up -d', note: startNote(<>{LOCAL}</>) },
     ],
-    update: 'docker compose pull; docker compose up -d',
   },
 }
 
@@ -168,8 +138,9 @@ function Commands({ code, prompt }: { code: string; prompt: string }) {
 }
 
 /**
- * Self-hosting, set apart from the rest of the page on the app's ink ground: what it takes, then
- * the exact commands for the visitor's system, each step ready to copy.
+ * Self-hosting, set apart from the rest of the page on the app's ink ground: offered as the
+ * alternative to the managed version, with what it takes and the exact commands for the
+ * visitor's system, each step ready to copy.
  */
 export function SelfHost() {
   const [system, setSystem] = useState<System>(guessSystem)
@@ -191,23 +162,20 @@ export function SelfHost() {
         <header className="landing-selfhost-head">
           <p className="landing-kicker">Install</p>
           <h2 id="selfhost-title">
-            Run it on <mark>your own machine</mark>.
+            Or run it <mark>yourself</mark>.
           </h2>
           <p>
-            Pica is open source. The same app runs at home for one person, on anything that runs Docker, down to a
-            Raspberry Pi, and your record is stored on your own hardware.
+            The easy way to use Pica is the managed version: <PathLink to={SIGNUP}>create an account</PathLink> and
+            start, with nothing to install. If you would rather keep your record on your own hardware, Pica is open
+            source, and you can host it on a server or run it on your own computer. And it is light: a
+            Raspberry Pi 2 runs it comfortably.
           </p>
           <ul className="landing-needs" aria-label="What you need">
             <li>
               <Server size={18} aria-hidden="true" />
               <span>
-                <strong>A computer with Docker.</strong> Linux, macOS or Windows; images for amd64, arm64 and armv7.
-              </span>
-            </li>
-            <li>
-              <Cpu size={18} aria-hidden="true" />
-              <span>
-                <strong>Small is fine.</strong> It is built to run on a Raspberry Pi 2.
+                <strong>A computer with <OutLink href="https://docs.docker.com/get-started/get-docker/">Docker</OutLink>.</strong>{' '}
+                Linux, macOS or Windows; images for amd64, arm64 and armv7.
               </span>
             </li>
             <li>
@@ -253,10 +221,6 @@ export function SelfHost() {
               </li>
             ))}
           </ol>
-          <div className="landing-update">
-            <h3>Updating later</h3>
-            <Commands code={current.update} prompt={current.prompt} />
-          </div>
         </div>
       </div>
     </section>

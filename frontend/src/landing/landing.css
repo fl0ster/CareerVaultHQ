@@ -1061,19 +1061,6 @@ html:has(.landing) {
   }
 }
 
-.landing-update {
-  display: grid;
-  gap: 10px;
-  margin-top: 36px;
-  padding-top: 26px;
-  border-top: 1px solid var(--border);
-
-  h3 {
-    font-size: 15px;
-    color: var(--neutral-fg);
-  }
-}
-
 /* The details: three columns ruled off by hairlines, not three more cards */
 .landing-details {
   display: grid;
