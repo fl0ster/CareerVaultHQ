@@ -592,6 +592,12 @@ html:has(.landing) {
   }
 }
 
+/* The shown clip turns a little toward the mouse (Tour's useTilt sets the angles), easing back flat */
+.landing-tour-screen .landing-stage-ground {
+  transform: perspective(1400px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.5s var(--ease-out);
+}
+
 /* Pinned, the clip is as large as the screen's height allows, under the tabs */
 .landing-tour.pinned .landing-tour-screen {
   width: min(100%, (var(--stage-h) - 146px - var(--tabs-h) - clamp(24px, 4svh, 40px)) * 1.6);
