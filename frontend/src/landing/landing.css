@@ -7,6 +7,8 @@
  */
 .landing {
   --gutter: clamp(16px, 4vw, 40px);
+  /* The features' scene runs the full width of the window, past the scrollbar where there is one */
+  overflow-x: clip;
   min-height: 100svh;
   font-size: 16px;
   line-height: 1.6;
@@ -429,6 +431,70 @@ html:has(.landing) {
   box-sizing: border-box;
   height: var(--stage-h);
   padding-block: clamp(8px, 2svh, 24px);
+}
+
+/*
+ * The city stays on behind the features: the hero's sky and skyline again, at dusk, run the full
+ * width behind the section and held on screen while the tour scrolls (sticky in a track as tall as
+ * the section, which clips it to the section). It fades into the ground at the top and bottom, is
+ * darker behind the steps on the left, and the skyline drifts up a little through the section
+ * (Landing.tsx writes --p, 0 to 1 through it).
+ */
+.landing-act {
+  --p: 0;
+  position: relative;
+}
+
+.landing-act-scene {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  overflow: clip;
+  pointer-events: none;
+
+  > div {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    mask-image: linear-gradient(180deg, transparent 0%, #000 26%, #000 74%, transparent 100%);
+  }
+
+  .landing-layer {
+    object-position: 50% 70%;
+  }
+
+  .sky {
+    filter: brightness(0.55) saturate(0.8);
+    opacity: 0.7;
+  }
+
+  .forest {
+    filter: brightness(0.55) saturate(0.85);
+    opacity: 0.8;
+    translate: 0 calc(8svh - var(--p) * 10svh);
+  }
+
+  /* Dusk over it: deepest behind the steps' words, lighter behind the clip */
+  > div::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(36, 33, 63, 0.8) 0%,
+      rgba(36, 33, 63, 0.55) 38%,
+      rgba(36, 33, 63, 0.22) 70%,
+      rgba(36, 33, 63, 0.35) 100%
+    );
+  }
+}
+
+.landing-act > :not(.landing-act-scene) {
+  position: relative;
 }
 
 /* Pinned, the stage already keeps a little room around its content: less of the section's own */
@@ -1427,6 +1493,11 @@ html:has(.landing) {
   .landing-selfhost-head,
   .landing-data-head {
     position: static;
+  }
+
+  /* The words run the full width, so the dusk is even across the city */
+  .landing-act-scene > div::after {
+    background: rgba(36, 33, 63, 0.62);
   }
 
   /* One feature at a time still: its clip, then the stepper under it */

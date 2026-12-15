@@ -42,6 +42,8 @@ const LAYERS = [sky1280, forest1280, magpie720, foliage1280]
 const leaving = (box: DOMRect) => -box.top / box.height
 /** How far a scene has come into view from the bottom: 0 while below the fold, 1 once whole. */
 const arriving = (box: DOMRect) => (window.innerHeight - box.top) / box.height
+/** How far the page has scrolled through a section taller than the screen: 0 at its top, 1 at its end. */
+const through = (box: DOMRect) => -box.top / Math.max(1, box.height - window.innerHeight)
 
 /**
  * A scene's scroll progress, 0 to 1, as `--p` on `ref`: its layers move at their own speeds
@@ -258,7 +260,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   useSunset()
   const hero = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLDivElement>(null)
+  const features = useRef<HTMLElement>(null)
   useScrollProgress(hero, leaving)
+  useScrollProgress(features, through)
   useScrollProgress(night, arriving)
   const ready = useLayersReady()
   const scrolled = useScrolled()
@@ -349,7 +353,25 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
           </a>
         </div>
 
-        <section id="features" className="landing-section landing-act" aria-labelledby="act-features">
+        <section ref={features} id="features" className="landing-section landing-act" aria-labelledby="act-features">
+          <div className="landing-act-scene" aria-hidden="true">
+            <div>
+              <img
+                className="landing-layer sky"
+                src={sky1280}
+                srcSet={`${sky1280} 1280w, ${sky2560} 2560w`}
+                sizes="100vw"
+                alt=""
+              />
+              <img
+                className="landing-layer forest"
+                src={forest1280}
+                srcSet={`${forest1280} 1280w, ${forest2560} 2560w`}
+                sizes="100vw"
+                alt=""
+              />
+            </div>
+          </div>
           <h2 id="act-features" className="sr-only">
             See it work
           </h2>
