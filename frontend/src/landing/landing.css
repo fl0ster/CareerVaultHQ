@@ -473,15 +473,41 @@ html:has(.landing) {
     display: none;
   }
 
-  /* Pinned, hidden until the page has scrolled to the tour (unless a keyboard reaches them) */
-  .landing-tour.pinned:not(.arrived) &:not(:focus-within) {
+  /* No edge round the switch: its ground is enough */
+  box-shadow: none;
+
+  /* Pinned, hidden until the page has scrolled to the tour, unless a keyboard has moved into them
+     (a click leaves its tab focused too, but that mustn't keep them showing) */
+  .landing-tour.pinned:not(.arrived) &:not(:has(:focus-visible)) {
     opacity: 0;
     translate: 0 -10px;
     pointer-events: none;
   }
 
+  /* The chosen feature outlined in white, like the hero's Look inside: no feather blue */
   button {
     flex: none;
+    border: 1px solid transparent;
+    transition:
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
+      color var(--t-fast) ease,
+      transform var(--t-fast) var(--ease-out);
+
+    &[aria-selected='true'] {
+      background: transparent;
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.6);
+      box-shadow: none;
+    }
+
+    &[aria-selected='true']:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+    &:focus-visible {
+      box-shadow: var(--focus-ring);
+    }
   }
 }
 

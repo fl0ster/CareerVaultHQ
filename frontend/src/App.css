@@ -52,7 +52,9 @@ button,
   background: var(--sun);
   border-color: var(--sun);
 
+  /* Only the ground lightens: the text keeps its colour (a link's own hover colour would win) */
   &:hover:not(:disabled) {
+    color: var(--on-sun);
     background: var(--sun-hover);
     border-color: var(--sun-hover);
   }
