@@ -130,7 +130,7 @@ function DiscordMark() {
 }
 
 /** The account actions: a way back into the app when signed in, otherwise sign-up and sign-in. */
-function AccountActions({ signedIn }: { signedIn: boolean }) {
+function AccountActions({ signedIn, hero = false }: { signedIn: boolean; hero?: boolean }) {
   if (signedIn) {
     return (
       <PathLink to={APP} className="button primary">
@@ -142,9 +142,15 @@ function AccountActions({ signedIn }: { signedIn: boolean }) {
     <PathLink key="create" to={SIGNUP} className="button primary">
       Start for Free
     </PathLink>,
-    <a key="look-inside" href="#how-it-works" className="button secondary">
-      Look inside
-    </a>,
+    hero ? (
+      <a key="look-inside" href="#how-it-works" className="button secondary">
+        Look inside
+      </a>
+    ) : (
+      <PathLink key="sign-in" to={LOGIN} className="button secondary">
+        Sign In
+      </PathLink>
+    ),
   ]
 }
 
@@ -283,7 +289,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                 from your real history, and tracks every application to an offer.
               </p>
               <div className="landing-cta">
-                <AccountActions signedIn={signedIn} />
+                <AccountActions signedIn={signedIn} hero />
               </div>
             </section>
             <a href="#how-it-works" className="landing-scroll-hint" aria-label="Scroll to see it work">
