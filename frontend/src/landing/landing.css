@@ -1841,3 +1841,47 @@ html:has(.landing) {
       rgba(241, 236, 247, 0.8);
   }
 }
+
+/* ---------------- The theme reveal ---------------- */
+
+/*
+ * A theme switch on the page (Landing.tsx's changeTheme) is a view transition: the old theme
+ * stays as a still while the new one shows through a soft-edged circle that grows from the
+ * bottom centre until it covers the screen. The new page is shown as it will settle, with no
+ * fades of its own inside the circle. Where view transitions aren't supported, or motion is
+ * reduced, the scenes cross-fade instead (or the switch is instant).
+ */
+@property --landing-reveal {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root.landing-revealing::view-transition-old(root) {
+  animation: none;
+}
+
+:root.landing-revealing::view-transition-new(root) {
+  animation: landing-reveal 1.1s cubic-bezier(0.55, 0, 0.25, 1) both;
+  mask-image: radial-gradient(
+    circle at 50% 100%,
+    #000 calc(var(--landing-reveal) - 160px),
+    transparent var(--landing-reveal)
+  );
+}
+
+@keyframes landing-reveal {
+  from {
+    --landing-reveal: 0px;
+  }
+  to {
+    /* Past the farthest corner from the bottom centre, edge and all */
+    --landing-reveal: calc(125vmax + 160px);
+  }
+}
+
+/* Inside the circle the new theme is already settled: the app's colour fade doesn't run */
+:root.landing-revealing.theme-switching,
+:root.landing-revealing.theme-switching * {
+  transition: none !important;
+}

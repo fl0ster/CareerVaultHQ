@@ -1,4 +1,5 @@
 import { type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import {
   Check,
   ChevronDown,
@@ -320,11 +321,20 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   useScrollProgress(scenery, leaving)
   useScrollProgress(night, arriving)
   const ready = useLayersReady(mode)
-  // Set on the first switch: from then the scenes cross-fade as they change (not on the first paint)
+  // Set on the first switch without the reveal below: from then the scenes cross-fade as they change
   const [switched, setSwitched] = useState(false)
   const changeTheme = (next: typeof theme) => {
-    setSwitched(true)
-    setTheme(next)
+    const root = document.documentElement
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSwitched(true)
+      setTheme(next)
+      return
+    }
+    // The new theme is revealed over a still of the old one, through a circle that grows from the
+    // bottom centre (landing.css, `landing-revealing`): the whole page at once, words and scenes.
+    root.classList.add('landing-revealing')
+    const reveal = document.startViewTransition(() => flushSync(() => setTheme(next)))
+    void reveal.finished.finally(() => root.classList.remove('landing-revealing'))
   }
   const scrolled = useScrolled()
   const current = useCurrentSection()
