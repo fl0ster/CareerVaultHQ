@@ -198,6 +198,8 @@ html:has(.landing) {
   height: 100svh;
   min-height: 600px;
   overflow: hidden;
+  /* cq units below: where the sky's painted sun lands on screen */
+  container-type: size;
   /* The sky's own colour, while its image loads */
   background: #a19dbd;
 }
@@ -261,7 +263,7 @@ html:has(.landing) {
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
-  padding: 84px var(--gutter) clamp(64px, 15svh, 160px);
+  padding: 84px var(--gutter) clamp(96px, 21svh, 230px);
   text-align: center;
 
   /* The words fade as the hero leaves; the bird stays whole and flies off instead */
@@ -292,13 +294,19 @@ html:has(.landing) {
   }
 }
 
-/* The bird flies above the headline, in front of the sun, and away faster than the page. */
+/*
+ * The bird flies in front of the sun, centred on it, and away faster than the page. The sky is
+ * `object-fit: cover` at 50% 62%, so it is drawn max(100cqh, 100cqw * 1512/2688) tall, shifted up
+ * by 62% of the overflow; the sun's centre is painted at 50% across and 31% down.
+ */
 .landing-magpie {
+  --sky-h: max(100cqh, 100cqw * 0.5625);
+  position: absolute;
+  left: 50%;
+  top: calc((100cqh - var(--sky-h)) * 0.62 + var(--sky-h) * 0.31);
   width: min(42vw, 50svh);
   height: auto;
-  margin-top: clamp(8px, 5svh, 56px);
-  margin-bottom: auto;
-  translate: 0 calc(var(--p) * -40svh);
+  translate: -50% calc(-50% + var(--p) * -40svh);
 }
 
 .landing-lede {
@@ -1012,11 +1020,10 @@ html:has(.landing) {
 
 @media (max-width: 700px) {
   .landing-intro {
-    padding-bottom: clamp(40px, 9svh, 96px);
+    padding-bottom: clamp(56px, 12svh, 120px);
   }
   .landing-magpie {
     width: min(72vw, 36svh);
-    margin-top: 0;
   }
   .landing-act-head h2::after {
     display: none;
