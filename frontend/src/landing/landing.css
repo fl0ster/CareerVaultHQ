@@ -475,9 +475,6 @@ html:has(.landing) {
     display: none;
   }
 
-  /* No edge round the switch: its ground is enough */
-  box-shadow: none;
-
   /* Pinned, hidden until the page has scrolled to the tour, unless a keyboard has moved into them
      (a click leaves its tab focused too, but that mustn't keep them showing) */
   .landing-tour.pinned:not(.arrived) &:not(:has(:focus-visible)) {
@@ -486,30 +483,8 @@ html:has(.landing) {
     pointer-events: none;
   }
 
-  /* The chosen feature outlined in white, like the hero's Look inside: no feather blue */
   button {
     flex: none;
-    border: 1px solid transparent;
-    transition:
-      background-color var(--t-fast) ease,
-      border-color var(--t-fast) ease,
-      color var(--t-fast) ease,
-      transform var(--t-fast) var(--ease-out);
-
-    &[aria-selected='true'] {
-      background: transparent;
-      color: #fff;
-      border-color: rgba(255, 255, 255, 0.6);
-      box-shadow: none;
-    }
-
-    &[aria-selected='true']:hover {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.85);
-    }
-    &:focus-visible {
-      box-shadow: var(--focus-ring);
-    }
   }
 }
 
@@ -857,8 +832,8 @@ html:has(.landing) {
   }
 }
 
-/* A segmented switch of tabs (the install's systems, the tour's features), the chosen one in
-   feather blue */
+/* A segmented switch of tabs (the install's systems, the tour's features) on a quiet ground with
+   no edge, the chosen one outlined in white like the hero's Look inside */
 .landing-tabs {
   display: inline-flex;
   flex-wrap: wrap;
@@ -866,11 +841,10 @@ html:has(.landing) {
   padding: 4px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.22);
-  box-shadow: inset 0 0 0 1px var(--border);
 
   button {
     padding: 8px 16px;
-    border: 0;
+    border: 1px solid transparent;
     border-radius: 999px;
     background: transparent;
     color: var(--text);
@@ -880,16 +854,22 @@ html:has(.landing) {
     cursor: pointer;
     transition:
       background-color var(--t-fast) ease,
-      color var(--t-fast) ease;
+      border-color var(--t-fast) ease,
+      color var(--t-fast) ease,
+      transform var(--t-fast) var(--ease-out);
 
     &:hover {
       color: var(--text-h);
     }
 
     &[aria-selected='true'] {
-      background: var(--accent-bg);
-      color: var(--text-h);
-      box-shadow: inset 0 0 0 1px var(--accent-border);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.6);
+    }
+
+    &[aria-selected='true']:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.85);
     }
   }
 }
