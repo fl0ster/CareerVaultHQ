@@ -130,7 +130,7 @@ function DiscordMark() {
 }
 
 /** The account actions: a way back into the app when signed in, otherwise sign-up and sign-in. */
-function AccountActions({ signedIn }: { signedIn: boolean }) {
+function AccountActions({ signedIn, hero = false }: { signedIn: boolean; hero?: boolean }) {
   if (signedIn) {
     return (
       <PathLink to={APP} className="button primary">
@@ -140,11 +140,17 @@ function AccountActions({ signedIn }: { signedIn: boolean }) {
   }
   return [
     <PathLink key="create" to={SIGNUP} className="button primary">
-      Create account
+      Start for Free
     </PathLink>,
-    <PathLink key="sign-in" to={LOGIN} className="button secondary">
-      Sign in
-    </PathLink>,
+    hero ? (
+      <a key="look-inside" href="#how-it-works" className="button secondary">
+        Look inside
+      </a>
+    ) : (
+      <PathLink key="sign-in" to={LOGIN} className="button secondary">
+        Sign In
+      </PathLink>
+    ),
   ]
 }
 
@@ -276,18 +282,17 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               />
               <p className="landing-eyebrow">Your career CRM</p>
               <h1 id="landing-title">
-                Organize. Track. <mark>Land.</mark>
+                Collect. Track. <mark>Land.</mark>
               </h1>
               <p className="landing-lede">
                 A private home for your career. It scores every listing against your goals, tailors a CV to each role
                 from your real history, and tracks every application to an offer.
               </p>
               <div className="landing-cta">
-                <AccountActions signedIn={signedIn} />
+                <AccountActions signedIn={signedIn} hero />
               </div>
             </section>
-            <a href="#how-it-works" className="landing-scroll-hint">
-              Scroll to see it work
+            <a href="#how-it-works" className="landing-scroll-hint" aria-label="Scroll to see it work">
               <ChevronDown size={18} aria-hidden="true" />
             </a>
           </div>
