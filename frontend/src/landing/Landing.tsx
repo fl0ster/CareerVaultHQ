@@ -1,5 +1,4 @@
 import { type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import {
   Check,
   ChevronDown,
@@ -30,7 +29,7 @@ import forestLight2560 from './art/forest-light-2560.webp'
 import foliageLight1280 from './art/foliage-light-1280.webp'
 import foliageLight2560 from './art/foliage-light-2560.webp'
 import ThemeSwitch from '../shell/ThemeSwitch.tsx'
-import { useTheme } from '../shell/useTheme.ts'
+import { canRevealTheme, useTheme } from '../shell/useTheme.ts'
 import { DISCORD_URL, GITHUB_URL } from './links.ts'
 import { OutLink } from './OutLink.tsx'
 import { SelfHost } from './SelfHost.tsx'
@@ -324,17 +323,8 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   // Set on the first switch without the reveal below: from then the scenes cross-fade as they change
   const [switched, setSwitched] = useState(false)
   const changeTheme = (next: typeof theme) => {
-    const root = document.documentElement
-    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setSwitched(true)
-      setTheme(next)
-      return
-    }
-    // The new theme is revealed over a still of the old one, through a circle that grows from the
-    // bottom centre (landing.css, `landing-revealing`): the whole page at once, words and scenes.
-    root.classList.add('landing-revealing')
-    const reveal = document.startViewTransition(() => flushSync(() => setTheme(next)))
-    void reveal.finished.finally(() => root.classList.remove('landing-revealing'))
+    if (!canRevealTheme()) setSwitched(true)
+    setTheme(next)
   }
   const scrolled = useScrolled()
   const current = useCurrentSection()

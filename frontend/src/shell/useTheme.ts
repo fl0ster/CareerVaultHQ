@@ -1,12 +1,18 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useStoredState } from './useStoredState.ts'
 
 export const THEMES = ['system', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]
 
+/** Whether a theme switch can be revealed with a view transition (index.css, `theme-revealing`). */
+export function canRevealTheme() {
+  return !!document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 /** Light, dark or follow the OS; applied as `data-theme` on <html>. */
 export function useTheme() {
-  const [theme, setTheme] = useStoredState<Theme>('cv-theme', THEMES, 'system')
+  const [theme, storeTheme] = useStoredState<Theme>('cv-theme', THEMES, 'system')
   const applied = useRef(theme)
 
   useEffect(() => {
@@ -26,6 +32,19 @@ export function useTheme() {
       root.classList.remove('theme-switching')
     }
   }, [theme])
+
+  // The new theme is revealed over a still of the old one, through a soft circle growing from
+  // the bottom centre; without view transitions (or with reduced motion) the colours cross-fade.
+  const setTheme = useCallback(
+    (next: Theme) => {
+      if (!canRevealTheme()) return storeTheme(next)
+      const root = document.documentElement
+      root.classList.add('theme-revealing')
+      const reveal = document.startViewTransition(() => flushSync(() => storeTheme(next)))
+      void reveal.finished.finally(() => root.classList.remove('theme-revealing'))
+    },
+    [storeTheme],
+  )
 
   return [theme, setTheme] as const
 }

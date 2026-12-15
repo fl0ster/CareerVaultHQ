@@ -368,3 +368,50 @@ time,
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------- The theme reveal ---------------- */
+
+/*
+ * A theme switch (useTheme's setTheme) is a view transition: the new theme
+ * cross-fades in over a still of the old one, a little ahead from the bottom centre, through a
+ * very soft circle (its edge most of the screen wide), so it reads as a fade with a hint of a
+ * sunrise rather than a wipe. The new page is shown as it will settle, with no fades of its own.
+ * Where view transitions aren't supported the colours (and landing scenes) cross-fade instead; with reduced motion the
+ * switch is instant.
+ */
+@property --theme-reveal {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root.theme-revealing::view-transition-old(root) {
+  animation: none;
+}
+
+:root.theme-revealing::view-transition-new(root) {
+  animation: theme-reveal 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+  mask-image: radial-gradient(
+    circle at 50% 100%,
+    #000 calc(var(--theme-reveal) - 80vmax),
+    transparent var(--theme-reveal)
+  );
+}
+
+@keyframes theme-reveal {
+  from {
+    opacity: 0;
+    --theme-reveal: 40vmax;
+  }
+  to {
+    opacity: 1;
+    /* Past the farthest corner from the bottom centre, soft edge and all */
+    --theme-reveal: calc(125vmax + 80vmax);
+  }
+}
+
+/* The new theme shows as it will settle: the app's colour fade doesn't run under the reveal */
+:root.theme-revealing.theme-switching,
+:root.theme-revealing.theme-switching * {
+  transition: none !important;
+}
