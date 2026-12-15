@@ -1592,17 +1592,47 @@ def brand_images() -> None:
         f"export const MARK_RATIO = {m.width} / {m.height}\n"
     )
 
-    # Home-screen icon: full-bleed sun square (iOS rounds the corners itself), the round head
-    # sitting low, its chin sinking below the bottom edge.
+    # Home-screen icon: full-bleed sun square (iOS rounds the corners itself), the head sitting
+    # low and right. The bird runs off the edges instead of ending in the round badge outline:
+    # its throat drops straight to the bottom edge and its back straight to the right edge.
     def touch_icon(size: int) -> Image.Image:
         ss = 4
         big = size * ss
         art = Image.new("RGBA", (big, big), (*SUN, 255))
         k = big * 0.8 / m.width
         head = m.resize((round(m.width * k), round(m.height * k)), Image.Resampling.LANCZOS)
-        art.alpha_composite(
-            head, ((big - head.width) // 2 + big // 40, (big - head.height) // 2 + big // 10)
+        hx = (big - head.width) // 2 + big // 40
+        hy = (big - head.height) // 2 + big // 10
+
+        # Per row of the head: leftmost and rightmost opaque pixel.
+        alpha = head.getchannel("A").load()
+        rows: dict[int, tuple[int, int]] = {}
+        for y in range(head.height):
+            xs = [x for x in range(head.width) if alpha[x, y] > 127]
+            if xs:
+                rows[y] = (xs[0], xs[-1])
+        # Back: from the head's widest row on the right, straight down the right side.
+        back_y = max(rows, key=lambda y: (rows[y][1], -y))
+        back_x = rows[back_y][1]
+        # Throat: below the beak tip, where the left outline stops sweeping right and turns down.
+        tip_y = min(rows, key=lambda y: rows[y][0])
+        throat_y = next(
+            y for y in range(tip_y + 1, head.height - 1)
+            if y + 1 in rows and rows[y + 1][0] - rows[y][0] < 1
+            and rows[y][0] - rows[tip_y][0] > head.width // 10
         )
+        throat_x = rows[throat_y][0]
+        # The head's fill: its most common opaque colour.
+        ink = max(
+            (c for c in head.getcolors(head.width * head.height) if c[1][3] == 255),
+            key=lambda c: c[0],
+        )[1]
+
+        art.alpha_composite(head, (hx, hy))
+        # Drawn over the head, so the round outline's anti-aliased chin doesn't show through.
+        draw = ImageDraw.Draw(art)
+        draw.rectangle((hx + throat_x, hy + throat_y, big, big), fill=ink)
+        draw.rectangle((hx + back_x - ss, hy + back_y, big, big), fill=ink)
         return art.resize((size, size), Image.Resampling.LANCZOS)
 
     # Browser favicon: the whole head mark (as in the sidebar badges) on a blue rounded square.
