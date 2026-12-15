@@ -664,7 +664,7 @@ html:has(.landing) {
 
 /* Pinned, the clip is as large as the screen's height allows */
 .landing-tour.pinned .landing-tour-screen {
-  width: min(100%, (var(--stage-h) - 110px) * 1.6);
+  width: min(100%, (var(--stage-h) - 146px) * 1.6);
 }
 
 /* A clip of the app on its stage, and a caption with a feather dot naming where in Pica it lives. */
@@ -703,6 +703,80 @@ html:has(.landing) {
     inset 0 0 0 1px rgba(151, 140, 220, 0.12),
     0 24px 60px -24px rgba(8, 5, 24, 0.8);
   overflow: hidden;
+}
+
+/* A browser's title bar over each clip, so it reads as a web app: three dots and the address
+   the clip was recorded at, on a ground a step lighter than the app's own. */
+.landing-browser {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  height: 36px;
+  padding: 0 14px;
+  background: #2f2b52;
+  border-bottom: 1px solid rgba(151, 140, 220, 0.14);
+
+  /* Balances the dots so the address sits in the middle */
+  &::after {
+    content: '';
+    width: 46px;
+  }
+}
+
+.landing-browser-dots {
+  display: flex;
+  gap: 7px;
+  width: 46px;
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(230, 226, 255, 0.22);
+  }
+}
+
+.landing-browser-url {
+  justify-self: center;
+  width: min(100%, 360px);
+  overflow: hidden;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(14, 11, 34, 0.45);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgba(230, 226, 255, 0.5);
+
+  span {
+    color: rgba(230, 226, 255, 0.85);
+  }
+}
+
+@media (max-width: 600px) {
+  .landing-browser {
+    height: 30px;
+    gap: 10px;
+    padding: 0 10px;
+    &::after {
+      width: 36px;
+    }
+  }
+  .landing-browser-dots {
+    gap: 5px;
+    width: 36px;
+    i {
+      width: 8px;
+      height: 8px;
+    }
+  }
+  .landing-browser-url {
+    font-size: 11px;
+    padding: 3px 10px;
+  }
 }
 
 /* A recording, 16:10 like the window it was recorded in, with a pause button in its corner that

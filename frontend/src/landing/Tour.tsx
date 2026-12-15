@@ -9,6 +9,8 @@ type Feature = {
   title: ReactNode
   body: ReactNode
   caption: string
+  /** Where the clip was recorded, shown in the window's address bar. */
+  path: string
   clip: ClipFiles
   /** What the clip shows, for screen readers. */
   label: string
@@ -29,6 +31,7 @@ const FEATURES: Feature[] = [
       </>
     ),
     caption: 'Setup: your CV, read into My Career',
+    path: 'work-history',
     clip: CLIPS.import,
     label: 'A CV is uploaded and read into a career timeline of positions, education and a certificate.',
   },
@@ -47,6 +50,7 @@ const FEATURES: Feature[] = [
       </>
     ),
     caption: 'Jobs: scored listings, and the goals behind the scores',
+    path: 'jobs',
     clip: CLIPS.jobs,
     label: 'The jobs inbox: a score’s reasons, the job-matching settings, then swiping through listings.',
   },
@@ -65,6 +69,7 @@ const FEATURES: Feature[] = [
       </>
     ),
     caption: 'Applications: the CV picked for one listing',
+    path: 'applications',
     clip: CLIPS.cv,
     label:
       'An application’s CV: the positions picked for the job, the tailored text beside the work history it came from, and a position moved to condensed.',
@@ -83,6 +88,7 @@ const FEATURES: Feature[] = [
       </>
     ),
     caption: 'Applications, their rounds, and the Gmail monitor',
+    path: 'applications',
     clip: CLIPS.tracking,
     label: 'Applications by status, an interview round marked as held, and a rejection the Gmail monitor recorded.',
   },
@@ -101,6 +107,7 @@ const FEATURES: Feature[] = [
       </>
     ),
     caption: 'Journal: notes, summed up month by month',
+    path: 'employment',
     clip: CLIPS.journal,
     label: 'A journal note is logged and appears in that month’s summary and the role’s description.',
   },
@@ -269,6 +276,16 @@ export function Tour() {
           {FEATURES.map((f, i) => (
             <figure key={f.key} className={`landing-stage landing-tour-screen${state(i)}`} inert={i !== active}>
               <div className="landing-stage-ground">
+                <div className="landing-browser" aria-hidden="true">
+                  <span className="landing-browser-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="landing-browser-url">
+                    <span>localhost:8000</span>/app#/{f.path}
+                  </span>
+                </div>
                 <Clip clip={f.clip} label={f.label} active={i === active} />
               </div>
               <figcaption>{f.caption}</figcaption>
