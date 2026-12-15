@@ -402,18 +402,22 @@ html:has(.landing) {
 }
 
 /*
- * See it work: one feature at a time. A stepper down the left (the application stepper's track
- * through discs: feather blue behind, sun for the step shown), the open step's words under its
- * title, and its clip on the right. Pinned (`pinned`, see Tour.tsx), the tour is tall and its stage
- * sticks under the bar while the page scrolls down the steps, a stretch of scrolling for each.
+ * See it work: one feature at a time. Tabs along the top (the install's segmented switch), the
+ * shown feature's words on the left, and its clip on the right in front of a deck of the next
+ * ones, which peek out behind it, smaller and dimmer the further back. Pinned (`pinned`, see
+ * Tour.tsx), the tour is tall and its stage sticks under the bar while the page scrolls through
+ * the features, a stretch of scrolling for each.
  */
 .landing-tour {
   --bar-h: 64px;
   /* No taller than its content needs, so it doesn't leave bands of empty ground above and below;
      centred in the screen under the bar by where it sticks */
-  --stage-h: min(100svh - var(--bar-h), 680px);
+  --stage-h: min(100svh - var(--bar-h), 720px);
   --pin-top: calc(var(--bar-h) + (100svh - var(--bar-h) - var(--stage-h)) / 2);
   --per: 70svh;
+  /* How far each card of the deck peeks out past the one in front of it */
+  --peek: 40px;
+  --tabs-h: 46px;
 }
 
 .landing-tour.pinned {
@@ -423,8 +427,9 @@ html:has(.landing) {
 .landing-tour-stage {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  grid-template-rows: auto minmax(0, 1fr);
   align-items: center;
-  gap: 32px clamp(32px, 5vw, 80px);
+  gap: clamp(24px, 4svh, 40px) clamp(32px, 5vw, 80px);
 }
 
 .landing-tour.pinned .landing-tour-stage {
@@ -449,74 +454,56 @@ html:has(.landing) {
   margin-top: 0;
 }
 
-.landing-tour-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+/* The features' tabs, across the top of the stage, on one row (scrolling sideways if they must) */
+.landing-tabs.landing-tour-tabs {
+  grid-column: 1 / -1;
+  justify-self: center;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: none;
 
-.landing-tour-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  column-gap: 20px;
-  padding-bottom: 22px;
-
-  /* The track down to the next disc, feather blue once passed */
-  &:not(:last-child)::before {
-    content: '';
-    position: absolute;
-    top: 42px;
-    bottom: 6px;
-    left: 17px;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--border);
-    transition: background-color var(--t-slow) ease;
-  }
-
-  &.seen::before {
-    background: var(--accent);
-  }
-
-  &:last-child {
-    padding-bottom: 0;
-  }
-
-  h3 {
-    grid-column: 2;
-    font-size: clamp(19px, 1.7vw, 23px);
-    line-height: 1.2;
-    letter-spacing: -0.02em;
+  &::-webkit-scrollbar {
+    display: none;
   }
 
   button {
-    display: grid;
-    gap: 6px;
-    width: 100%;
-    min-height: 36px;
-    padding: 6px 0 0;
-    border: 0;
-    background: none;
-    color: var(--neutral-fg);
-    font: inherit;
-    text-align: left;
-    text-wrap: balance;
-    cursor: pointer;
-    transition: color var(--t-fast) ease;
-
-    &:hover {
-      color: var(--text-h);
-    }
+    flex: none;
   }
+}
 
-  /* Only the open step's words light up */
-  mark {
-    color: inherit;
-    transition: color var(--t-slow) ease;
+/* The words of every feature share one place, so the column keeps its height; the shown one
+   fades in as the last fades out */
+.landing-tour-words {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.landing-tour-word {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 8px;
+  transition:
+    opacity 0.25s ease,
+    translate 0.25s ease,
+    visibility 0s linear 0.25s;
+
+  &.front {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+    transition:
+      opacity 0.45s var(--ease-out) 0.1s,
+      translate 0.6s var(--ease-out) 0.1s,
+      visibility 0s;
   }
 
   small {
+    display: block;
+    margin-bottom: 10px;
     font-family: var(--sans);
     font-size: 12px;
     font-weight: 700;
@@ -525,111 +512,81 @@ html:has(.landing) {
     color: var(--sun);
   }
 
-  &.active button {
+  h3 {
+    font-size: clamp(26px, 2.6vw, 36px);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
     color: var(--text-h);
+    text-wrap: balance;
   }
 
-  &.active mark {
+  mark {
     color: var(--sun);
-  }
-}
-
-.landing-tour-disc {
-  grid-row: 1 / span 2;
-  display: grid;
-  place-items: center;
-  align-self: start;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--heading);
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  transition:
-    background-color var(--t-slow) ease,
-    color var(--t-slow) ease,
-    box-shadow var(--t-slow) ease;
-
-  .seen > & {
-    background: var(--accent-bg);
-    color: var(--accent);
-  }
-
-  .active > & {
-    background: var(--sun);
-    color: var(--on-sun);
-    box-shadow: 0 0 0 6px var(--sun-bg);
-  }
-}
-
-/* The open step's paragraph unfolds under its title */
-.landing-tour-more {
-  grid-column: 2;
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 0.45s var(--ease-out),
-    opacity 0.3s ease;
-
-  > div {
-    min-height: 0;
-    overflow: hidden;
   }
 
   p {
     max-width: 30em;
-    padding-top: 10px;
-    font-size: 16px;
+    margin-top: 16px;
+    font-size: 16.5px;
     line-height: 1.6;
     text-wrap: pretty;
   }
-
-  .active > & {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    transition:
-      grid-template-rows 0.45s var(--ease-out),
-      opacity 0.4s ease 0.1s;
-  }
 }
 
-/* The clips share one place; the one shown fades in as the last fades out */
+/* The deck: every clip in one place, the shown one in front and the next ones behind it, each
+   pushed right and shrunk from its right edge so it peeks out past the one before. A card leaving
+   the front slides to the back and fades; the next steps forward. */
 .landing-tour-screens {
   display: grid;
   align-items: center;
   justify-items: end;
   min-width: 0;
+  padding-right: calc(2 * var(--peek));
 }
 
 .landing-tour-screen {
+  --d: 0;
   grid-area: 1 / 1;
+  z-index: calc(10 - var(--d));
   width: 100%;
   opacity: 0;
   visibility: hidden;
-  scale: 0.985;
+  transform-origin: right center;
+  translate: calc(var(--d) * var(--peek)) 0;
+  scale: calc(1 - var(--d) * 0.07);
+  filter: brightness(calc(1 - var(--d) * 0.18));
   transition:
-    opacity 0.25s ease,
-    scale 0.25s ease,
-    visibility 0s linear 0.25s;
+    translate 0.6s var(--ease-out),
+    scale 0.6s var(--ease-out),
+    filter 0.6s var(--ease-out),
+    opacity 0.3s ease,
+    visibility 0s linear 0.3s;
 
-  &.active {
+  &.front,
+  &.behind {
     opacity: 1;
     visibility: visible;
-    scale: 1;
     transition:
-      opacity 0.5s var(--ease-out) 0.1s,
-      scale 0.6s var(--ease-out) 0.1s,
+      translate 0.6s var(--ease-out),
+      scale 0.6s var(--ease-out),
+      filter 0.6s var(--ease-out),
+      opacity 0.4s ease,
       visibility 0s;
+  }
+
+  /* Behind, a card is only its window: no caption under it, no pause button */
+  &.behind :is(figcaption, .landing-clip-toggle) {
+    opacity: 0;
+  }
+
+  figcaption {
+    transition: opacity 0.3s ease;
   }
 }
 
-/* Pinned, the clip is as large as the screen's height allows */
+/* Pinned, the clip is as large as the screen's height allows, under the tabs */
 .landing-tour.pinned .landing-tour-screen {
-  width: min(100%, (var(--stage-h) - 146px) * 1.6);
+  width: min(100%, (var(--stage-h) - 146px - var(--tabs-h) - clamp(24px, 4svh, 40px)) * 1.6);
 }
 
 /* A clip of the app on its stage, and a caption with a feather dot naming where in Pica it lives. */
@@ -867,8 +824,9 @@ html:has(.landing) {
   }
 }
 
-/* The systems: a segmented switch, the chosen one in feather blue */
-.landing-systems {
+/* A segmented switch of tabs (the install's systems, the tour's features), the chosen one in
+   feather blue */
+.landing-tabs {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -1487,12 +1445,19 @@ html:has(.landing) {
       rgba(36, 33, 63, 0.8);
   }
 
-  /* One feature at a time still: its clip, then the stepper under it */
+  /* One feature at a time still: the tabs, its clip in front of the deck, then its words */
+  .landing-tour {
+    --peek: 16px;
+  }
   .landing-tour-stage {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
   }
-  .landing-tour-screens {
-    order: -1;
+  .landing-tour-tabs {
+    justify-self: start;
+  }
+  .landing-tour-words {
+    order: 1;
   }
 
   .bento {
@@ -1543,9 +1508,9 @@ html:has(.landing) {
   }
 
   /* The app's phone rule pads every button and sets it full width; these keep their own */
-  .landing-tour-step button {
-    padding: 6px 0 0;
-    text-align: left;
+  .landing-tour-tabs button {
+    width: auto;
+    padding: 8px 14px;
   }
   .landing-copy {
     width: auto;
@@ -1553,7 +1518,7 @@ html:has(.landing) {
   }
 
   /* The systems share the row in thirds */
-  .landing-systems {
+  .landing-systems.landing-tabs {
     display: flex;
     flex-wrap: nowrap;
 

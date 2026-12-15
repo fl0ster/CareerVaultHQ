@@ -193,7 +193,7 @@ export function SelfHost() {
         </header>
 
         <div className="landing-selfhost-steps">
-          <div className="landing-systems" role="tablist" aria-label="Your system" onKeyDown={onTabKey}>
+          <div className="landing-tabs landing-systems" role="tablist" aria-label="Your system" onKeyDown={onTabKey}>
             {ORDER.map((key) => (
               <button
                 key={key}

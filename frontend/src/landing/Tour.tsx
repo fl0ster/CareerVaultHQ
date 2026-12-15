@@ -1,10 +1,12 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { CLIPS, type ClipFiles } from './clips/index.ts'
 
 /** One part of Pica on the tour: a sentence that sells it, a paragraph that explains it, its clip. */
 type Feature = {
   key: string
+  /** Its tab: a word or two. */
+  tab: string
   eyebrow?: string
   title: ReactNode
   body: ReactNode
@@ -19,6 +21,7 @@ type Feature = {
 const FEATURES: Feature[] = [
   {
     key: 'import',
+    tab: 'Start',
     title: (
       <>
         Start from the CV <mark>you already have</mark>.
@@ -37,6 +40,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'jobs',
+    tab: 'Find',
     title: (
       <>
         Jobs come to you, <mark>already scored</mark>.
@@ -56,6 +60,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'cv',
+    tab: 'Apply',
     title: (
       <>
         A CV for every role, <mark>never made up</mark>.
@@ -76,6 +81,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'tracking',
+    tab: 'Track',
     title: (
       <>
         Every application, <mark>followed to an offer</mark>.
@@ -94,6 +100,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'journal',
+    tab: 'Grow',
     eyebrow: 'Once you land it',
     title: (
       <>
@@ -193,17 +200,23 @@ function span(track: HTMLElement | null, stage: HTMLElement | null) {
   return { start: window.scrollY + track.getBoundingClientRect().top - top, range: track.offsetHeight - stage.offsetHeight }
 }
 
+/** How many clips wait behind the one shown, peeking out to its right. */
+const BEHIND = 2
+
 /**
- * The five features, one at a time: a stepper down the left, the current step open on its words,
- * and its clip beside it. On a large screen the tour pins under the bar and the page's scroll
- * moves down the steps, each holding for a stretch of scrolling. Any step can be opened straight
- * away from the stepper, there and on small screens alike.
+ * The five features, one at a time: tabs along the top, the current feature's words on the left,
+ * and its clip on the right, in front of a deck of the next ones (wrapping round to the first)
+ * that peek out behind it. On a large screen the tour pins under the bar and the page's scroll
+ * moves through the features, each holding for a stretch of scrolling; a card steps forward as its
+ * feature comes up. Any feature can be opened straight away from the tabs, there and on small
+ * screens alike.
  */
 export function Tour() {
   const pinned = useMedia(PIN_QUERY)
   const [active, setActive] = useState(0)
   const track = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const count = FEATURES.length
 
   useEffect(() => {
@@ -230,14 +243,25 @@ export function Tour() {
     }
   }, [pinned, count])
 
-  /** Opens step `i`. Pinned, by scrolling to the middle of its stretch, so scroll and stepper agree. */
+  /** Opens feature `i`. Pinned, by scrolling to the middle of its stretch, so scroll and tabs agree. */
   const show = (i: number) => {
     const s = pinned ? span(track.current, stage.current) : null
     if (s && s.range > 0) window.scrollTo({ top: s.start + ((i + 0.5) / count) * s.range, behavior: 'instant' })
     setActive(i)
   }
 
-  const state = (i: number) => (i === active ? ' active' : i < active ? ' seen' : '')
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+    if (!step) return
+    e.preventDefault()
+    const next = (active + step + count) % count
+    show(next)
+    tabs.current[next]?.focus()
+  }
+
+  /** How far back in the deck feature `i` sits: 0 in front, then the ones after it, wrapping round. */
+  const depth = (i: number) => (i - active + count) % count
+  const place = (d: number) => (d === 0 ? ' front' : d <= BEHIND ? ' behind' : '')
 
   return (
     <div
@@ -246,35 +270,49 @@ export function Tour() {
       style={{ '--count': count } as CSSProperties}
     >
       <div ref={stage} className="landing-tour-stage">
-        <ol className="landing-tour-steps">
+        <div className="landing-tabs landing-tour-tabs" role="tablist" aria-label="How it works" onKeyDown={onTabKey}>
           {FEATURES.map((f, i) => (
-            <li key={f.key} className={`landing-tour-step${state(i)}`}>
-              <span className="landing-tour-disc" aria-hidden="true">
-                {i + 1}
-              </span>
-              <h3>
-                <button
-                  type="button"
-                  aria-expanded={i === active}
-                  aria-controls={`tour-more-${f.key}`}
-                  onClick={() => show(i)}
-                >
-                  {f.eyebrow && <small>{f.eyebrow}</small>}
-                  <span>{f.title}</span>
-                </button>
-              </h3>
-              <div id={`tour-more-${f.key}`} className="landing-tour-more" inert={i !== active}>
-                <div>
-                  <p>{f.body}</p>
-                </div>
-              </div>
-            </li>
+            <button
+              key={f.key}
+              ref={(b) => {
+                tabs.current[i] = b
+              }}
+              type="button"
+              role="tab"
+              id={`tour-tab-${f.key}`}
+              aria-controls="tour-panel"
+              aria-selected={i === active}
+              tabIndex={i === active ? 0 : -1}
+              onClick={() => show(i)}
+            >
+              {f.tab}
+            </button>
           ))}
-        </ol>
+        </div>
+
+        <div
+          id="tour-panel"
+          role="tabpanel"
+          aria-labelledby={`tour-tab-${FEATURES[active].key}`}
+          className="landing-tour-words"
+        >
+          {FEATURES.map((f, i) => (
+            <div key={f.key} className={`landing-tour-word${i === active ? ' front' : ''}`} inert={i !== active}>
+              {f.eyebrow && <small>{f.eyebrow}</small>}
+              <h3>{f.title}</h3>
+              <p>{f.body}</p>
+            </div>
+          ))}
+        </div>
 
         <div className="landing-tour-screens">
           {FEATURES.map((f, i) => (
-            <figure key={f.key} className={`landing-stage landing-tour-screen${state(i)}`} inert={i !== active}>
+            <figure
+              key={f.key}
+              className={`landing-stage landing-tour-screen${place(depth(i))}`}
+              style={{ '--d': Math.min(depth(i), BEHIND + 1) } as CSSProperties}
+              inert={i !== active}
+            >
               <div className="landing-stage-ground">
                 <div className="landing-browser" aria-hidden="true">
                   <span className="landing-browser-dots">
