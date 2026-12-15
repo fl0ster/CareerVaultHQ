@@ -1,0 +1,90 @@
+import { useEffect, useRef } from 'react'
+
+/** What falls: hex digits and the shell's punctuation, the alphabet of someone running their own server. */
+const GLYPHS = '0123456789ABCDEF$#/<>{}[]|;:=~*+-_'
+const CELL = 18
+const FRAME_MS = 70
+
+/**
+ * Columns of characters falling down the ink, faintly, behind the self-host section: a nod to
+ * the terminal for the people who will open one. Drawn on a transparent canvas that fades its own
+ * trails, so the band's ground shows through; still for anyone who asks for less motion, and
+ * paused while off screen.
+ */
+export function MatrixRain() {
+  const ref = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = ref.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    let drops: number[] = []
+    let raf = 0
+    let last = 0
+    let visible = false
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const { width, height } = canvas.getBoundingClientRect()
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.font = `600 ${CELL - 4}px ui-monospace, SFMono-Regular, Menlo, monospace`
+      ctx.textAlign = 'center'
+      const rows = height / CELL
+      drops = Array.from({ length: Math.ceil(width / CELL) }, () => -Math.random() * rows)
+    }
+
+    const draw = (now: number) => {
+      raf = requestAnimationFrame(draw)
+      if (now - last < FRAME_MS) return
+      last = now
+      const { width, height } = canvas.getBoundingClientRect()
+
+      // Fade what is there a little each frame, leaving a trail behind each head
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.09)'
+      ctx.fillRect(0, 0, width, height)
+      ctx.globalCompositeOperation = 'source-over'
+
+      drops.forEach((y, i) => {
+        if (y >= 0) {
+          const glyph = GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
+          ctx.fillStyle = Math.random() < 0.06 ? 'rgba(226, 222, 255, 0.9)' : 'rgba(151, 140, 220, 0.75)'
+          ctx.fillText(glyph, i * CELL + CELL / 2, y * CELL + CELL)
+        }
+        drops[i] = y * CELL > height && Math.random() > 0.97 ? -Math.random() * 20 : y + 1
+      })
+    }
+
+    const start = () => {
+      if (!raf) raf = requestAnimationFrame(draw)
+    }
+    const stop = () => {
+      cancelAnimationFrame(raf)
+      raf = 0
+    }
+
+    resize()
+    const sizer = new ResizeObserver(resize)
+    sizer.observe(canvas)
+    const watcher = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      if (visible) start()
+      else stop()
+    })
+    watcher.observe(canvas)
+    const onVisibility = () => (document.hidden ? stop() : visible && start())
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      stop()
+      sizer.disconnect()
+      watcher.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  return <canvas ref={ref} className="landing-rain" aria-hidden="true" />
+}

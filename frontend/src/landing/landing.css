@@ -766,6 +766,23 @@ html:has(.landing) {
   background: var(--sidebar);
   border-block: 1px solid rgba(151, 140, 220, 0.16);
   scroll-margin-top: 24px;
+  position: relative;
+  isolation: isolate;
+}
+
+/* Faint falling characters behind the band, thinning out toward the words on the left */
+.landing-rain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: 0.22;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35), #000 60%),
+    linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
 }
 
 .landing-selfhost-inner {
