@@ -22,11 +22,13 @@ import SupportDialog from './support/SupportDialog.tsx'
 import UpdateDialog from './updates/UpdateDialog.tsx'
 import {
   type Crumb,
+  type NavGroup,
   type PageId,
+  PROFILE,
   type Route,
-  SETTINGS_PAGE_IDS,
+  SETTINGS,
   findPage,
-  isSettingsPage,
+  groupPageIds,
   pageHref,
   routeFromHash,
 } from './shell/nav.ts'
@@ -41,9 +43,15 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [rail, setRail] = useStoredState('cv-sidebar', ['expanded', 'collapsed'] as const, 'expanded')
   const [theme, setTheme] = useTheme()
-  // The Settings entry in the menu reopens whichever settings tab was used last.
-  const [settingsTab, setSettingsTab] = useStoredState('cv-settings-tab', SETTINGS_PAGE_IDS, SETTINGS_PAGE_IDS[0])
-  if (isSettingsPage(page) && page !== settingsTab) setSettingsTab(page)
+  // The My Profile and Settings entries in the menu reopen whichever of their tabs was used last.
+  const group = findPage(page).group
+  const profileIds = groupPageIds(PROFILE)
+  const settingsIds = groupPageIds(SETTINGS)
+  const [profileTab, setProfileTab] = useStoredState('cv-profile-tab', profileIds, profileIds[0])
+  const [settingsTab, setSettingsTab] = useStoredState('cv-settings-tab', settingsIds, settingsIds[0])
+  if (group === PROFILE && page !== profileTab) setProfileTab(page)
+  if (group === SETTINGS && page !== settingsTab) setSettingsTab(page)
+  const openGroup = (id: NavGroup['id']) => navigate(id === 'profile' ? profileTab : settingsTab)
   // Breadcrumb entries each page adds after its own name (the open detail's title).
   const [crumbs, setCrumbs] = useState<Partial<Record<PageId, Crumb[]>>>({})
   const onApplicationCrumbs = useCallback((c: Crumb[]) => setCrumbs((all) => ({ ...all, applications: c })), [])
@@ -162,7 +170,9 @@ function App() {
           />
         )
       case 'candidate-profile':
-        return <CandidateProfilePage />
+        return <CandidateProfilePage section="details" />
+      case 'profile-languages':
+        return <CandidateProfilePage section="languages" />
       case 'cv-settings':
         return <CvSettingsPage />
       case 'work-history':
@@ -192,7 +202,6 @@ function App() {
     }
   }
   const item = findPage(page).item
-  const onSettings = isSettingsPage(page)
   // A page that crashes while rendering shows the error bird in its place; the menu still works.
   const pageContent = (
     <ErrorBoundary
@@ -213,7 +222,7 @@ function App() {
       <Sidebar
         active={page}
         onNavigate={navigate}
-        onOpenSettings={() => navigate(settingsTab)}
+        onOpenGroup={openGroup}
         badges={{
           jobs: { count: jobsInbox, title: `${jobsInbox} relevant jobs to review`, magpie: true },
           applications: { count: counts?.shortlisted ?? 0, title: 'Shortlisted, not applied yet' },
@@ -249,9 +258,9 @@ function App() {
               each entry refetches its data (shown from the query cache meanwhile); list <-> detail
               stays within one mount. State that has to outlive a page (running jobs) lives in
               module-level stores (shell/store.ts) or the query cache (shell/queryClient.ts). */}
-          {/* Settings keeps its heading and tabs mounted across its pages, so the tab underline slides. */}
-          {onSettings && <SettingsHeader active={page} onNavigate={navigate} />}
-          {onSettings ? (
+          {/* My Profile and Settings keep their heading and tabs mounted across their pages, so the tab underline slides. */}
+          {group && <SettingsHeader key={group.id} group={group} active={page} onNavigate={navigate} />}
+          {group ? (
             <section key={page} className="settings-panel" aria-label={item.title ?? item.label}>
               {item.description && <p className="settings-intro">{item.description}</p>}
               {pageContent}

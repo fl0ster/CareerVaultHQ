@@ -398,62 +398,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   padding-top: 12px;
 }
 
-/* Groups (My profile): the parent toggles its sub-pages */
-.nav-parent:disabled:hover {
-  --tab-fill: transparent;
-}
-
-.nav-chevron {
-  flex: none;
-  color: var(--text);
-  transition: transform var(--t-med) var(--ease-out);
-}
-
-.nav-group.expanded .nav-chevron {
-  transform: rotate(180deg);
-}
-
-/* Opens and closes by animating its row from 0fr to 1fr. */
-.nav-sub {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--t-med) var(--ease-out);
-}
-
-.nav-group.expanded .nav-sub {
-  grid-template-rows: 1fr;
-}
-
-.sidebar-nav ul.nav-sub-inner {
-  min-height: 0;
-  overflow: hidden;
-  margin-left: 25px;
-  padding-left: 10px;
-  border-left: 1px solid var(--border-strong);
-  opacity: 0;
-  transform: translateY(-4px);
-  transition:
-    opacity var(--t-fast) ease,
-    transform var(--t-med) var(--ease-out),
-    padding var(--t-med) var(--ease-out);
-}
-
-.nav-group.expanded ul.nav-sub-inner {
-  padding-top: 2px;
-  padding-bottom: 4px;
-  opacity: 1;
-  transform: none;
-  transition-delay: 40ms;
-}
-
-.nav-sub-item {
-  height: 36px;
-  gap: 11px;
-  padding: 0 12px;
-  font-size: 13.5px;
-}
-
 .nav-label {
   flex: 1;
   min-width: 0;
@@ -534,7 +478,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 .shell.rail .sidebar {
   .profile-text,
   .nav-label,
-  .nav-chevron,
   .brand-word {
     opacity: 0;
     pointer-events: none;
@@ -569,21 +512,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
   .nav-item {
     padding: 0 14px;
-  }
-  .nav-sub-item {
-    padding: 0 15px;
-  }
-  /* Sub-pages show as icons on a tinted tray under their group */
-  ul.nav-sub-inner {
-    margin: 0;
-    padding-left: 0;
-    border-left: 0;
-    border-radius: 20px;
-    background: var(--hover-tint);
-  }
-  .nav-group.expanded ul.nav-sub-inner {
-    margin-top: 2px;
-    padding: 2px 0;
   }
   .nav-pill {
     position: absolute;
@@ -921,8 +849,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   /* The rail only applies to wide screens. */
   .shell.rail .sidebar {
     .profile-text,
-    .nav-label,
-    .nav-chevron {
+    .nav-label {
       opacity: 1;
       pointer-events: auto;
     }
@@ -942,20 +869,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
       width: 52px;
       height: 52px;
       font-size: 19px;
-    }
-    .nav-sub-item {
-      padding: 0 12px;
-    }
-    ul.nav-sub-inner {
-      margin-left: 25px;
-      padding-left: 10px;
-      border-left: 1px solid var(--border-strong);
-      border-radius: 0;
-      background: transparent;
-    }
-    .nav-group.expanded ul.nav-sub-inner {
-      margin-top: 0;
-      padding: 2px 0 4px 10px;
     }
     .nav-pill {
       position: static;

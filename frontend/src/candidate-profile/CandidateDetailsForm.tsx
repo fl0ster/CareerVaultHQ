@@ -14,6 +14,15 @@ import LoadingState from '../shell/LoadingState.tsx'
 
 type Draft = CandidateDetailsInput
 
+/** Which part of the details a My Profile tab edits. */
+export type DetailsSection = 'details' | 'languages'
+
+/** The fields each tab edits; saving keeps every other field as last loaded. */
+const SECTION_FIELDS: Record<DetailsSection, (keyof Draft)[]> = {
+  details: ['first_name', 'last_name', 'email', 'phone', 'website', 'github', 'linkedin', 'location', 'photo'],
+  languages: ['languages'],
+}
+
 const EMPTY_LANGUAGE: LanguageEntry = { language: '', level: '' }
 
 function toDraft(details: CandidateDetails | null): Draft {
@@ -57,7 +66,7 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleString()
 }
 
-export default function CandidateDetailsForm() {
+export default function CandidateDetailsForm({ section }: { section: DetailsSection }) {
   // `undefined` until loaded; shown from the cache straight away and reloaded on entry.
   const query = useCandidateDetails(true)
   const details = query.data
@@ -108,7 +117,9 @@ export default function CandidateDetailsForm() {
     setSaving(true)
     setSaveError(null)
     try {
-      apply(await candidateDetailsApi.save(draft))
+      // Only this tab's fields come from the form: the rest stay as last loaded, never stale.
+      const ownFields = Object.fromEntries(SECTION_FIELDS[section].map((k) => [k, draft[k]]))
+      apply(await candidateDetailsApi.save({ ...toDraft(details ?? null), ...ownFields }))
     } catch (err) {
       setSaveError(String(err instanceof Error ? err.message : err))
     } finally {
@@ -132,107 +143,114 @@ export default function CandidateDetailsForm() {
 
   return (
     <form className="cp-form cd-form" onSubmit={submit}>
-      <h2>Personal details</h2>
+      <h2>{section === 'details' ? 'Personal details' : 'Languages'}</h2>
       <p className="cp-status">
         Printed on every generated CV.{' '}
         {details ? `Last updated ${formatDate(details.updated_at)}.` : 'Not saved yet.'}
       </p>
 
-      <div className="cd-photo">
-        <span className="cd-photo-preview" aria-hidden="true">
-          {draft.photo ? <img src={draft.photo} alt="" /> : <UserRound size={40} strokeWidth={1.5} />}
-        </span>
-        <div className="cd-photo-body">
-          <span className="cd-photo-label">Profile picture</span>
-          <span className="cd-photo-hint">Shown in the menu. Cropped to a square.</span>
-          <div className="cd-photo-actions">
-            <button type="button" className="secondary small" onClick={() => photoInput.current?.click()}>
-              <ImageUp size={15} strokeWidth={1.9} aria-hidden="true" />
-              {draft.photo ? 'Change picture' : 'Upload picture'}
-            </button>
-            {draft.photo && (
-              <button type="button" className="secondary small danger" onClick={() => set('photo', '')}>
-                <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
+      {section === 'details' && (
+        <>
+          <div className="cd-photo">
+            <span className="cd-photo-preview" aria-hidden="true">
+              {draft.photo ? <img src={draft.photo} alt="" /> : <UserRound size={40} strokeWidth={1.5} />}
+            </span>
+            <div className="cd-photo-body">
+              <span className="cd-photo-label">Profile picture</span>
+              <span className="cd-photo-hint">Shown in the menu. Cropped to a square.</span>
+              <div className="cd-photo-actions">
+                <button type="button" className="secondary small" onClick={() => photoInput.current?.click()}>
+                  <ImageUp size={15} strokeWidth={1.9} aria-hidden="true" />
+                  {draft.photo ? 'Change picture' : 'Upload picture'}
+                </button>
+                {draft.photo && (
+                  <button type="button" className="secondary small danger" onClick={() => set('photo', '')}>
+                    <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
+                    Remove
+                  </button>
+                )}
+              </div>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+                onChange={pickPhoto}
+                aria-label="Profile picture"
+              />
+              {photoError && <p className="error">{photoError}</p>}
+            </div>
+          </div>
+
+          <div className="cd-grid">
+            <label>
+              First name *
+              <input required value={draft.first_name} onChange={(e) => set('first_name', e.target.value)} />
+            </label>
+            <label>
+              Last name *
+              <input required value={draft.last_name} onChange={(e) => set('last_name', e.target.value)} />
+            </label>
+            <label>
+              Email
+              <input type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} />
+            </label>
+            <label>
+              Phone
+              <input value={draft.phone} onChange={(e) => set('phone', e.target.value)} />
+            </label>
+            <label>
+              Website
+              <input value={draft.website} onChange={(e) => set('website', e.target.value)} placeholder="example.com" />
+            </label>
+            <label>
+              GitHub
+              <input value={draft.github} onChange={(e) => set('github', e.target.value)} placeholder="github.com/you" />
+            </label>
+            <label>
+              LinkedIn
+              <input value={draft.linkedin} onChange={(e) => set('linkedin', e.target.value)} placeholder="linkedin.com/in/you" />
+            </label>
+            <label>
+              Location
+              <input value={draft.location} onChange={(e) => set('location', e.target.value)} />
+            </label>
+          </div>
+        </>
+      )}
+
+      {section === 'languages' && (
+        <fieldset className="cd-fieldset">
+          <legend className="sr-only">Languages</legend>
+          {draft.languages.length === 0 && <p className="cp-status">No languages yet.</p>}
+          {draft.languages.map((entry, i) => (
+            <div key={i} className="cd-row cd-row-inline">
+              <label>
+                Language
+                <input value={entry.language} onChange={(e) => setLanguage(i, { language: e.target.value })} />
+              </label>
+              <label>
+                Level
+                <input value={entry.level} onChange={(e) => setLanguage(i, { level: e.target.value })} placeholder="Native / C1 / B2" />
+              </label>
+              <button
+                type="button"
+                className="secondary small danger"
+                onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}
+              >
                 Remove
               </button>
-            )}
-          </div>
-          <input
-            ref={photoInput}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            hidden
-            onChange={pickPhoto}
-            aria-label="Profile picture"
-          />
-          {photoError && <p className="error">{photoError}</p>}
-        </div>
-      </div>
-
-      <div className="cd-grid">
-        <label>
-          First name *
-          <input required value={draft.first_name} onChange={(e) => set('first_name', e.target.value)} />
-        </label>
-        <label>
-          Last name *
-          <input required value={draft.last_name} onChange={(e) => set('last_name', e.target.value)} />
-        </label>
-        <label>
-          Email
-          <input type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} />
-        </label>
-        <label>
-          Phone
-          <input value={draft.phone} onChange={(e) => set('phone', e.target.value)} />
-        </label>
-        <label>
-          Website
-          <input value={draft.website} onChange={(e) => set('website', e.target.value)} placeholder="example.com" />
-        </label>
-        <label>
-          GitHub
-          <input value={draft.github} onChange={(e) => set('github', e.target.value)} placeholder="github.com/you" />
-        </label>
-        <label>
-          LinkedIn
-          <input value={draft.linkedin} onChange={(e) => set('linkedin', e.target.value)} placeholder="linkedin.com/in/you" />
-        </label>
-        <label>
-          Location
-          <input value={draft.location} onChange={(e) => set('location', e.target.value)} />
-        </label>
-      </div>
-
-      <fieldset className="cd-fieldset">
-        <legend>Languages</legend>
-        {draft.languages.map((entry, i) => (
-          <div key={i} className="cd-row cd-row-inline">
-            <label>
-              Language
-              <input value={entry.language} onChange={(e) => setLanguage(i, { language: e.target.value })} />
-            </label>
-            <label>
-              Level
-              <input value={entry.level} onChange={(e) => setLanguage(i, { level: e.target.value })} placeholder="Native / C1 / B2" />
-            </label>
-            <button
-              type="button"
-              className="secondary small danger"
-              onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}
-            >
-              Remove
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="secondary small"
-          onClick={() => set('languages', [...draft.languages, { ...EMPTY_LANGUAGE }])}
-        >
-          Add language
-        </button>
-      </fieldset>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => set('languages', [...draft.languages, { ...EMPTY_LANGUAGE }])}
+          >
+            Add language
+          </button>
+        </fieldset>
+      )}
 
       {saveError && <p className="error">{saveError}</p>}
 

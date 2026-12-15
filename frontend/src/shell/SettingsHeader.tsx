@@ -2,9 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { authApi } from '../auth/api.ts'
 import { LANDING } from '../auth/path.ts'
-import { type PageId, SETTINGS, SETTINGS_PAGES, pageHref } from './nav.ts'
+import { type NavGroup, type PageId, pageHref } from './nav.ts'
 
 type Props = {
+  /** My Profile or Settings: its label is the heading, its pages the tabs. */
+  group: NavGroup
   active: PageId
   onNavigate: (id: PageId) => void
 }
@@ -13,10 +15,10 @@ type Props = {
 type Overflow = { start: boolean; end: boolean }
 
 /**
- * Heading and tabs of the settings pages; the side menu only has the one Settings entry.
+ * Heading and tabs of a group's pages (My Profile, Settings); the side menu has one entry per group.
  * It stays mounted while switching tabs, so the underline slides from one tab to the next.
  */
-export default function SettingsHeader({ active, onNavigate }: Props) {
+export default function SettingsHeader({ group, active, onNavigate }: Props) {
   const navRef = useRef<HTMLElement>(null)
   const indicatorRef = useRef<HTMLSpanElement>(null)
   const [overflow, setOverflow] = useState<Overflow>({ start: false, end: false })
@@ -78,13 +80,13 @@ export default function SettingsHeader({ active, onNavigate }: Props) {
 
   return (
     <header className="settings-header">
-      <h1>{SETTINGS.label}</h1>
+      <h1>{group.label}</h1>
       <nav
         ref={navRef}
         className={fade ? `settings-tabs ${fade}` : 'settings-tabs'}
-        aria-label="Settings sections"
+        aria-label={`${group.label} sections`}
       >
-        {SETTINGS_PAGES.map((item) => {
+        {group.items.map((item) => {
           const Icon = item.icon
           const current = item.id === active
           return (
@@ -103,14 +105,16 @@ export default function SettingsHeader({ active, onNavigate }: Props) {
             </a>
           )
         })}
-        <button
-          type="button"
-          className="settings-tab settings-signout"
-          onClick={() => authApi.logout().finally(() => window.location.assign(LANDING))}
-        >
-          <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
-          Sign out
-        </button>
+        {group.id === 'settings' && (
+          <button
+            type="button"
+            className="settings-tab settings-signout"
+            onClick={() => authApi.logout().finally(() => window.location.assign(LANDING))}
+          >
+            <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
+            Sign out
+          </button>
+        )}
         <span className="settings-tab-indicator" aria-hidden="true" ref={indicatorRef} />
       </nav>
     </header>

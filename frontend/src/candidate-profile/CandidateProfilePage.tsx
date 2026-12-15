@@ -1,11 +1,6 @@
 import './candidate-profile.css'
-import CandidateDetailsForm from './CandidateDetailsForm.tsx'
+import CandidateDetailsForm, { type DetailsSection } from './CandidateDetailsForm.tsx'
 
-export default function CandidateProfilePage() {
-
-  return (
-    <>
-      <CandidateDetailsForm />
-    </>
-  )
+export default function CandidateProfilePage({ section }: { section: DetailsSection }) {
+  return <CandidateDetailsForm section={section} />
 }
