@@ -7,6 +7,7 @@ import {
   FileText,
   Trophy,
   Inbox,
+  Languages,
   LayoutDashboard,
   type LucideIcon,
   Mail,
@@ -22,6 +23,7 @@ export type PageId =
   | 'applications'
   | 'jobs'
   | 'candidate-profile'
+  | 'profile-languages'
   | 'cv-settings'
   | 'work-history'
   | 'employment'
@@ -39,7 +41,7 @@ export type NavItem = {
   description?: string
 }
 
-/** A set of related pages: My profile opens in the menu, Settings switches with tabs inside the page. */
+/** A set of related pages: one menu entry, then tabs inside the page (see SettingsHeader). */
 export type NavGroup = {
   id: 'profile' | 'settings'
   label: string
@@ -53,13 +55,22 @@ export function isGroup(node: NavNode): node is NavGroup {
   return 'items' in node
 }
 
+export const PROFILE: NavGroup = {
+  id: 'profile',
+  label: 'My Profile',
+  icon: UserRound,
+  items: [
+    { id: 'candidate-profile', label: 'Personal details', icon: UserRound },
+    { id: 'profile-languages', label: 'Languages', icon: Languages },
+  ],
+}
+
 export const SETTINGS: NavGroup = {
   id: 'settings',
   label: 'Settings',
   icon: Settings,
   // A tab with a description opens with it as a one-line introduction (see SettingsHeader).
   items: [
-    { id: 'candidate-profile', label: 'Personal details', icon: UserRound },
     { id: 'cv-settings', label: 'CV Settings', icon: FileText },
     {
       id: 'gmail',
@@ -73,11 +84,8 @@ export const SETTINGS: NavGroup = {
   ],
 }
 
-/** Its pages are reached from the Settings entry at the bottom of the menu, then by tabs. */
-export const SETTINGS_PAGES: NavItem[] = SETTINGS.items
-export const SETTINGS_PAGE_IDS: PageId[] = SETTINGS_PAGES.map((i) => i.id)
-
-export const isSettingsPage = (id: PageId) => SETTINGS_PAGE_IDS.includes(id)
+/** The ids of a group's pages, in tab order. */
+export const groupPageIds = (group: NavGroup): PageId[] => group.items.map((i) => i.id)
 
 /** A labelled block of the menu. */
 export type NavSection = { label: string; nodes: NavNode[] }
@@ -92,6 +100,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Journal',
         icon: BadgeCheck,
       },
+      PROFILE,
       { id: 'work-history', label: 'My Career', icon: BriefcaseBusiness },
     ],
   },

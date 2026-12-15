@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { ChevronDown, Coffee, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react'
+import { Coffee, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react'
 import { ADMIN } from '../auth/path.ts'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
@@ -14,10 +13,8 @@ import {
   type NavItem,
   type PageId,
   SETTINGS,
-  SETTINGS_PAGE_IDS,
   findPage,
   isGroup,
-  isSettingsPage,
 } from './nav.ts'
 import type { Theme } from './useTheme.ts'
 
@@ -36,8 +33,8 @@ type Badges = Partial<
 type Props = {
   active: PageId
   onNavigate: (id: PageId) => void
-  /** Opens the settings page on its last-used tab. */
-  onOpenSettings: () => void
+  /** Opens a group (My Profile, Settings) on its last-used tab. */
+  onOpenGroup: (id: NavGroup['id']) => void
   badges: Badges
   collapsed: boolean
   onToggleCollapsed: () => void
@@ -47,15 +44,12 @@ type Props = {
   onThemeChange: (theme: Theme) => void
 }
 
-type GroupId = NavGroup['id']
-
 function PageLink({
   item,
   active,
   badge,
   collapsed,
   marked,
-  sub = false,
   onNavigate,
 }: {
   item: NavItem
@@ -64,14 +58,13 @@ function PageLink({
   collapsed: boolean
   /** Carries the bookmark: the tab in the page's colour that runs into the page. */
   marked: boolean
-  sub?: boolean
   onNavigate: (id: PageId) => void
 }) {
   const Icon = item.icon
   return (
     <a
       href={`#/${item.id}`}
-      className={`nav-item${sub ? ' nav-sub-item' : ''}${active ? ' active' : ''}${marked ? ' bookmark' : ''}`}
+      className={`nav-item${active ? ' active' : ''}${marked ? ' bookmark' : ''}`}
       aria-current={active ? 'page' : undefined}
       title={collapsed ? item.label : undefined}
       onClick={(e) => {
@@ -79,7 +72,7 @@ function PageLink({
         onNavigate(item.id)
       }}
     >
-      <Icon className="nav-icon" size={sub ? 17 : 19} strokeWidth={1.8} aria-hidden="true" />
+      <Icon className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
       <span className="nav-label">{item.label}</span>
       {badge && badge.count > 0 && (
         <span
@@ -99,7 +92,7 @@ function PageLink({
 export default function Sidebar({
   active,
   onNavigate,
-  onOpenSettings,
+  onOpenGroup,
   badges,
   collapsed,
   onToggleCollapsed,
@@ -107,25 +100,32 @@ export default function Sidebar({
   theme,
   onThemeChange,
 }: Props) {
-  // Only menu groups (My profile) open in place; Settings is a single entry with tabs in the page.
-  const pageGroup = findPage(active).group?.id ?? null
-  const activeGroup = pageGroup === 'settings' ? null : pageGroup
-  const onSettings = isSettingsPage(active)
-  const SettingsIcon = SETTINGS.icon
+  // A group (My Profile, Settings) is one entry that opens its last-used tab; the tabs are in the page.
+  const activeGroup = findPage(active).group?.id ?? null
   // Administrators of the managed service get a way into the admin console.
   const admin = useAuth()?.admin ?? false
   // "Buy me a coffee" joins the menu once the first offer has been accepted.
   const { unlocked: supportUnlocked } = useSupport()
 
-  // My profile opens on click, and by itself when it holds the current page.
-  const [open, setOpen] = useState<GroupId[]>(activeGroup ? [activeGroup] : [])
-  const [prevGroup, setPrevGroup] = useState(activeGroup)
-  if (activeGroup !== prevGroup) {
-    setPrevGroup(activeGroup)
-    if (activeGroup && !open.includes(activeGroup)) setOpen([...open, activeGroup])
+  const groupLink = (group: NavGroup) => {
+    const current = group.id === activeGroup
+    const Icon = group.icon
+    return (
+      <a
+        href={`#/${group.items[0].id}`}
+        className={`nav-item${current ? ' active bookmark' : ''}`}
+        aria-current={current ? 'page' : undefined}
+        title={collapsed ? group.label : undefined}
+        onClick={(e) => {
+          e.preventDefault()
+          onOpenGroup(group.id)
+        }}
+      >
+        <Icon className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
+        <span className="nav-label">{group.label}</span>
+      </a>
+    )
   }
-
-  const toggle = (id: GroupId) => setOpen((o) => (o.includes(id) ? o.filter((g) => g !== id) : [...o, id]))
 
   return (
     <aside className={`sidebar${collapsed ? ' collapsed' : ''}${mobileOpen ? ' open' : ''}`} aria-label="Main menu">
@@ -159,63 +159,14 @@ export default function Sidebar({
                     </li>
                   )
                 }
-                const expanded = open.includes(node.id)
-                const holdsActive = node.id === activeGroup
-                const Icon = node.icon
-                return (
-                  <li key={node.id} className={`nav-group${expanded ? ' expanded' : ''}`}>
-                    <button
-                      type="button"
-                      className={`nav-item nav-parent${holdsActive ? ' active' : ''}${holdsActive && !expanded ? ' bookmark' : ''}`}
-                      aria-expanded={expanded}
-                      aria-controls={`nav-sub-${node.id}`}
-                      title={collapsed ? node.label : undefined}
-                      onClick={() => toggle(node.id)}
-                    >
-                      <Icon className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
-                      <span className="nav-label">{node.label}</span>
-                      <ChevronDown className="nav-chevron" size={16} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                    <div className="nav-sub" id={`nav-sub-${node.id}`} inert={!expanded}>
-                      <ul className="nav-sub-inner">
-                        {node.items.map((item) => (
-                          <li key={item.id}>
-                            <PageLink
-                              item={item}
-                              sub
-                              active={item.id === active}
-                              marked={item.id === active && expanded}
-                              badge={badges[item.id]}
-                              collapsed={collapsed}
-                              onNavigate={onNavigate}
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </li>
-                )
+                return <li key={node.id}>{groupLink(node)}</li>
               })}
             </ul>
           </section>
         ))}
 
         <ul className="nav-list nav-bottom">
-          <li>
-            <a
-              href={`#/${SETTINGS_PAGE_IDS[0]}`}
-              className={`nav-item${onSettings ? ' active bookmark' : ''}`}
-              aria-current={onSettings ? 'page' : undefined}
-              title={collapsed ? SETTINGS.label : undefined}
-              onClick={(e) => {
-                e.preventDefault()
-                onOpenSettings()
-              }}
-            >
-              <SettingsIcon className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
-              <span className="nav-label">{SETTINGS.label}</span>
-            </a>
-          </li>
+          <li>{groupLink(SETTINGS)}</li>
           {admin && (
             <li>
               <PathLink to={ADMIN} className="nav-item" title={collapsed ? 'Admin console' : undefined}>
