@@ -350,10 +350,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         </div>
 
         <section id="features" className="landing-section landing-act" aria-labelledby="act-features">
-          <ActHead id="act-features" title="See it work">
-            Five parts of Pica, recorded in the real app with a made-up career. Scroll through them in order, or pick
-            one from the tabs.
-          </ActHead>
+          <h2 id="act-features" className="sr-only">
+            See it work
+          </h2>
           <Tour />
         </section>
 

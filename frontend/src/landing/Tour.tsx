@@ -1,12 +1,10 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { CLIPS, type ClipFiles } from './clips/index.ts'
 
 /** One part of Pica on the tour: a sentence that sells it, a paragraph that explains it, its clip. */
 type Feature = {
   key: string
-  /** The tab's name for it: a few words. */
-  tab: string
   eyebrow?: string
   title: ReactNode
   body: ReactNode
@@ -19,7 +17,6 @@ type Feature = {
 const FEATURES: Feature[] = [
   {
     key: 'import',
-    tab: 'Your CV, read in',
     title: (
       <>
         Start from the CV <mark>you already have</mark>.
@@ -37,7 +34,6 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'jobs',
-    tab: 'Scored jobs',
     title: (
       <>
         Jobs come to you, <mark>already scored</mark>.
@@ -56,7 +52,6 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'cv',
-    tab: 'Tailored CVs',
     title: (
       <>
         A CV for every role, <mark>never made up</mark>.
@@ -76,7 +71,6 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'tracking',
-    tab: 'Applications',
     title: (
       <>
         Every application, <mark>followed to an offer</mark>.
@@ -94,7 +88,6 @@ const FEATURES: Feature[] = [
   },
   {
     key: 'journal',
-    tab: 'Journal',
     eyebrow: 'Once you land it',
     title: (
       <>
@@ -193,20 +186,17 @@ function span(track: HTMLElement | null, stage: HTMLElement | null) {
   return { start: window.scrollY + track.getBoundingClientRect().top - top, range: track.offsetHeight - stage.offsetHeight }
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 /**
- * The five features, one at a time. On a large screen the tour pins under the bar and the page's
- * scroll moves through it: each feature holds for a stretch of scrolling, then gives way to the
- * next (Tour writes `--tour-p`, 0 to 1 through the whole tour, for the progress line). The tabs
- * show every feature at once and jump straight to any of them, there and on small screens alike.
+ * The five features, one at a time: a stepper down the left, the current step open on its words,
+ * and its clip beside it. On a large screen the tour pins under the bar and the page's scroll
+ * moves down the steps, each holding for a stretch of scrolling. Any step can be opened straight
+ * away from the stepper, there and on small screens alike.
  */
 export function Tour() {
   const pinned = useMedia(PIN_QUERY)
   const [active, setActive] = useState(0)
   const track = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
-  const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const count = FEATURES.length
 
   useEffect(() => {
@@ -218,7 +208,6 @@ export function Tour() {
       const s = span(el, stage.current)
       if (!s || s.range <= 0) return
       const p = Math.min(1, Math.max(0, (window.scrollY - s.start) / s.range))
-      el.style.setProperty('--tour-p', p.toFixed(4))
       setActive(Math.min(count - 1, Math.floor(p * count)))
     }
     const schedule = () => {
@@ -234,21 +223,14 @@ export function Tour() {
     }
   }, [pinned, count])
 
-  /** Shows feature `i`. Pinned, by scrolling to the middle of its stretch, so scroll and tabs agree. */
+  /** Opens step `i`. Pinned, by scrolling to the middle of its stretch, so scroll and stepper agree. */
   const show = (i: number) => {
     const s = pinned ? span(track.current, stage.current) : null
     if (s && s.range > 0) window.scrollTo({ top: s.start + ((i + 0.5) / count) * s.range, behavior: 'instant' })
     setActive(i)
   }
 
-  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
-    const to = e.key === 'Home' ? 0 : e.key === 'End' ? count - 1 : step ? (active + step + count) % count : null
-    if (to === null) return
-    e.preventDefault()
-    show(to)
-    tabs.current[to]?.focus()
-  }
+  const state = (i: number) => (i === active ? ' active' : i < active ? ' seen' : '')
 
   return (
     <div
@@ -257,54 +239,40 @@ export function Tour() {
       style={{ '--count': count } as CSSProperties}
     >
       <div ref={stage} className="landing-tour-stage">
-        <div className="landing-tour-tabs" role="tablist" aria-label="Features" onKeyDown={onTabKey}>
+        <ol className="landing-tour-steps">
           {FEATURES.map((f, i) => (
-            <button
-              key={f.key}
-              ref={(b) => {
-                tabs.current[i] = b
-              }}
-              type="button"
-              role="tab"
-              id={`tour-tab-${f.key}`}
-              aria-controls={`tour-panel-${f.key}`}
-              aria-selected={i === active}
-              tabIndex={i === active ? 0 : -1}
-              className={i < active ? 'seen' : undefined}
-              onClick={() => show(i)}
-            >
-              <i>{i + 1}</i>
-              {f.tab}
-            </button>
-          ))}
-        </div>
-        <span className="landing-tour-progress" aria-hidden="true" />
-
-        <div className="landing-tour-panels">
-          {FEATURES.map((f, i) => (
-            <div
-              key={f.key}
-              role="tabpanel"
-              id={`tour-panel-${f.key}`}
-              aria-labelledby={`tour-tab-${f.key}`}
-              className={`landing-tour-panel${i === active ? ' active' : ''}`}
-              inert={i !== active}
-            >
-              <div className="landing-tour-copy">
-                <p className="landing-tour-count">
-                  {pad(i + 1)} <span>/ {pad(count)}</span>
-                  {f.eyebrow && <b>{f.eyebrow}</b>}
-                </p>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
-              </div>
-              <figure className="landing-stage">
-                <div className="landing-stage-ground">
-                  <Clip clip={f.clip} label={f.label} active={i === active} />
+            <li key={f.key} className={`landing-tour-step${state(i)}`}>
+              <span className="landing-tour-disc" aria-hidden="true">
+                {i + 1}
+              </span>
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={i === active}
+                  aria-controls={`tour-more-${f.key}`}
+                  onClick={() => show(i)}
+                >
+                  {f.eyebrow && <small>{f.eyebrow}</small>}
+                  <span>{f.title}</span>
+                </button>
+              </h3>
+              <div id={`tour-more-${f.key}`} className="landing-tour-more" inert={i !== active}>
+                <div>
+                  <p>{f.body}</p>
                 </div>
-                <figcaption>{f.caption}</figcaption>
-              </figure>
-            </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="landing-tour-screens">
+          {FEATURES.map((f, i) => (
+            <figure key={f.key} className={`landing-stage landing-tour-screen${state(i)}`} inert={i !== active}>
+              <div className="landing-stage-ground">
+                <Clip clip={f.clip} label={f.label} active={i === active} />
+              </div>
+              <figcaption>{f.caption}</figcaption>
+            </figure>
           ))}
         </div>
       </div>
