@@ -1,5 +1,17 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
-import { Coins, Download, House, LockKeyhole, Mail, Pause, Play, Tags } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  Coins,
+  Code,
+  FileJson,
+  Link2,
+  LockKeyhole,
+  Mail,
+  Rss,
+  Scale,
+  Tags,
+} from 'lucide-react'
 import logo from '../assets/brand/logo.png'
 import { APP, LOGIN, SIGNUP } from '../auth/path.ts'
 import { PathLink } from '../auth/PathLink.tsx'
@@ -11,18 +23,16 @@ import magpie720 from './art/magpie-720.webp'
 import magpie1440 from './art/magpie-1440.webp'
 import foliage1280 from './art/foliage-1280.webp'
 import foliage2560 from './art/foliage-2560.webp'
-import { CLIPS, type ClipFiles } from './clips/index.ts'
+import { DISCORD_URL, GITHUB_URL } from './links.ts'
+import { OutLink } from './OutLink.tsx'
+import { SelfHost } from './SelfHost.tsx'
+import { Tour } from './Tour.tsx'
 import './landing.css'
-
-export const GITHUB_URL = 'https://github.com/fl0ster/CareerVaultHQ'
-// TODO: the real invite link once the server is up.
-export const DISCORD_URL = 'https://discord.gg/REPLACE_ME'
-const SELF_HOST_URL = `${GITHUB_URL}#run-it-raspberry-pi--docker-compose`
 
 const LAYERS = [sky1280, forest1280, magpie720, foliage1280]
 
-/** How far a scene has scrolled out of view at the top: 0 while whole, 1 once gone. */
-const leaving = (box: DOMRect) => -box.top / box.height
+/** How far the page has scrolled past the hero (a screen tall, at least 600px): 0 at the top, 1 once past. */
+const leaving = (box: DOMRect) => -box.top / Math.max(window.innerHeight, 600)
 /** How far a scene has come into view from the bottom: 0 while below the fold, 1 once whole. */
 const arriving = (box: DOMRect) => (window.innerHeight - box.top) / box.height
 
@@ -138,116 +148,41 @@ function AccountActions({ signedIn }: { signedIn: boolean }) {
   ]
 }
 
-function OutLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
-  return (
-    <a href={href} className={className} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  )
-}
-
-/* ---------------- The app in action ---------------- */
-
-/** Clips start a little before they scroll into view, so they are playing once they are seen. */
-const CLIP_MARGIN = '25% 0px'
-
-/**
- * A recording of the real app (on demo data) that plays while it is on screen, muted and on a
- * loop, like a GIF. A button pauses it; with reduced motion it starts paused on its poster.
- * Nothing loads until it comes near the screen.
- */
-function Clip({ clip, label }: { clip: ClipFiles; label: string }) {
-  const video = useRef<HTMLVideoElement>(null)
-  const [stopped, setStopped] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [near, setNear] = useState(false)
-
-  useEffect(() => {
-    const el = video.current
-    if (!el) return
-    const watch = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: CLIP_MARGIN })
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const el = video.current
-    if (!el) return
-    if (near && !stopped) el.play().catch(() => setStopped(true))
-    else el.pause()
-  }, [near, stopped])
-
-  return (
-    <div className="landing-clip">
-      <video ref={video} muted loop playsInline preload="none" poster={clip.poster} aria-label={label}>
-        <source src={clip.webm} type='video/webm; codecs="vp9"' />
-        <source src={clip.mp4} type="video/mp4" />
-      </video>
-      <button
-        type="button"
-        className="landing-clip-toggle"
-        onClick={() => setStopped((s) => !s)}
-        aria-label={stopped ? 'Play the clip' : 'Pause the clip'}
-        title={stopped ? 'Play' : 'Pause'}
-      >
-        {stopped ? <Play size={16} fill="currentColor" /> : <Pause size={16} fill="currentColor" />}
-      </button>
-    </div>
-  )
-}
-
-/** The app in a clip on its dark stage, with a caption naming where in Pica it lives. */
-function Stage({ caption, children }: { caption: string; children: ReactNode }) {
-  return (
-    <figure className="landing-stage">
-      <div className="landing-stage-ground">{children}</div>
-      <figcaption>{caption}</figcaption>
-    </figure>
-  )
-}
-
-/**
- * One feature, on the track that runs down the middle of the page: a sentence that sells it, a
- * paragraph that explains it, and the clip that shows it. The features alternate sides.
- */
-function Step({
-  n,
-  eyebrow,
+/** One box of the features bento: an optional little picture, then its title and a line or two. */
+function Tile({
+  size,
+  icon: Icon,
   title,
+  picture,
   children,
-  caption,
-  clip,
 }: {
-  n: number
-  eyebrow?: string
-  title: ReactNode
+  size: 'md' | 'sm'
+  icon: typeof Tags
+  title: string
+  picture?: ReactNode
   children: ReactNode
-  caption: string
-  clip: ReactNode
 }) {
   return (
-    <li className="landing-step">
-      <div className="landing-step-copy">
-        {eyebrow && <p className="landing-step-eyebrow">{eyebrow}</p>}
-        <h3>{title}</h3>
-        <p>{children}</p>
-      </div>
-      <span className="landing-step-mark" aria-hidden="true">
-        <i>{n}</i>
-      </span>
-      <Stage caption={caption}>{clip}</Stage>
+    <li className={`bento-tile ${size}`}>
+      {picture && (
+        <div className="bento-picture" aria-hidden="true">
+          {picture}
+        </div>
+      )}
+      <h3>
+        <Icon size={18} aria-hidden="true" /> {title}
+      </h3>
+      <p>{children}</p>
     </li>
   )
 }
 
-/** A heading that opens one part of the page, drawn out to the edge by a hairline. */
-function ActHead({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
-  return (
-    <header className="landing-act-head">
-      <h2 id={id}>{title}</h2>
-      <p>{children}</p>
-    </header>
-  )
-}
+/** What the privacy box promises, one line each. */
+const PROMISES = [
+  'Every account is walled off in the database itself.',
+  'No ads, no trackers, and your record is never sold.',
+  'The job feed only brings public listings in.',
+]
 
 /**
  * The public page of the managed service: what Pica is, for people deciding whether to use it.
@@ -257,9 +192,9 @@ function ActHead({ id, title, children }: { id: string; title: ReactNode; childr
  */
 export default function Landing({ signedIn }: { signedIn: boolean }) {
   useSunset()
-  const hero = useRef<HTMLDivElement>(null)
+  const scenery = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLDivElement>(null)
-  useScrollProgress(hero, leaving)
+  useScrollProgress(scenery, leaving)
   useScrollProgress(night, arriving)
   const ready = useLayersReady()
   const scrolled = useScrolled()
@@ -273,9 +208,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             <span>Pica</span>
           </a>
           <nav className="landing-bar-sections" aria-label="On this page">
+            <a href="#how-it-works">How it works</a>
+            <a href="#install">Install</a>
             <a href="#features">Features</a>
-            <a href="#data">Privacy</a>
-            <OutLink href={GITHUB_URL}>Resources</OutLink>
           </nav>
           <div className="landing-bar-account">
             {signedIn ? (
@@ -297,166 +232,117 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       </header>
 
       <main>
-        <div ref={hero} className={`landing-hero${ready ? ' ready' : ''}`}>
-          <img
-            className="landing-layer sky"
-            src={sky1280}
-            srcSet={`${sky1280} 1280w, ${sky2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            fetchPriority="high"
-          />
-          <img
-            className="landing-layer forest"
-            src={forest1280}
-            srcSet={`${forest1280} 1280w, ${forest2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            aria-hidden="true"
-          />
-          <img
-            className="landing-layer foliage"
-            src={foliage1280}
-            srcSet={`${foliage1280} 1280w, ${foliage2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            aria-hidden="true"
-          />
-          <div className="landing-dusk" aria-hidden="true" />
-          <section className="landing-intro" aria-labelledby="landing-title">
-            <img
-              className="landing-magpie"
-              src={magpie720}
-              srcSet={`${magpie720} 720w, ${magpie1440} 1440w`}
-              sizes="(max-width: 700px) 70vw, 34vw"
-              alt=""
-              aria-hidden="true"
-            />
-            <p className="landing-eyebrow">Your career CRM</p>
-            <h1 id="landing-title">
-              Organize. Track. <mark>Land.</mark>
-            </h1>
-            <p className="landing-lede">
-              A private home for your career. It scores every listing against your goals, tailors a CV to each role from your real history, and tracks every application to an offer.
-            </p>
-            <div className="landing-cta">
-              <AccountActions signedIn={signedIn} />
+        {/* The hero's painted scene stays put behind the hero and the features: the words and the
+            magpie scroll away over it, the near leaves fall away, and dusk deepens for the tour */}
+        <div ref={scenery} className={`landing-scenery${ready ? ' ready' : ''}`}>
+          <div className="landing-backdrop" aria-hidden="true">
+            <div>
+              <img
+                className="landing-layer sky"
+                src={sky1280}
+                srcSet={`${sky1280} 1280w, ${sky2560} 2560w`}
+                sizes="100vw"
+                alt=""
+                fetchPriority="high"
+              />
+              <img
+                className="landing-layer forest"
+                src={forest1280}
+                srcSet={`${forest1280} 1280w, ${forest2560} 2560w`}
+                sizes="100vw"
+                alt=""
+              />
+              <img
+                className="landing-layer foliage"
+                src={foliage1280}
+                srcSet={`${foliage1280} 1280w, ${foliage2560} 2560w`}
+                sizes="100vw"
+                alt=""
+              />
+              <div className="landing-dusk" />
+              <div className="landing-shade" />
             </div>
+          </div>
+
+          <div className="landing-hero">
+            <section className="landing-intro" aria-labelledby="landing-title">
+              <img
+                className="landing-magpie"
+                src={magpie720}
+                srcSet={`${magpie720} 720w, ${magpie1440} 1440w`}
+                sizes="(max-width: 700px) 70vw, 34vw"
+                alt=""
+                aria-hidden="true"
+              />
+              <p className="landing-eyebrow">Your career CRM</p>
+              <h1 id="landing-title">
+                Organize. Track. <mark>Land.</mark>
+              </h1>
+              <p className="landing-lede">
+                A private home for your career. It scores every listing against your goals, tailors a CV to each role
+                from your real history, and tracks every application to an offer.
+              </p>
+              <div className="landing-cta">
+                <AccountActions signedIn={signedIn} />
+              </div>
+            </section>
+            <a href="#how-it-works" className="landing-scroll-hint">
+              Scroll to see it work
+              <ChevronDown size={18} aria-hidden="true" />
+            </a>
+          </div>
+
+          <section id="how-it-works" className="landing-section landing-act" aria-labelledby="act-how">
+            <h2 id="act-how" className="sr-only">
+              How it works
+            </h2>
+            <Tour />
           </section>
         </div>
 
-        <section className="landing-section landing-manifesto" aria-labelledby="manifesto-title">
-          <h2 id="manifesto-title">
-            A job search sprawls over job boards, CV drafts and a spreadsheet. <strong>Pica keeps all of it in one
-            place</strong>, from the first listing to <mark>the offer</mark>, and keeps your record growing once
-            you’ve landed.
-          </h2>
-        </section>
+        <SelfHost />
 
-        <section id="features" className="landing-section landing-act" aria-labelledby="act-features">
-          <ActHead id="act-features" title="See it work">
-            Five parts of Pica, recorded in the real app with a made-up career. From the CV you have to the job you
-            land.
-          </ActHead>
-          <ol className="landing-steps">
-            <Step
-              n={1}
-              title={
-                <>
-                  Start from the CV <mark>you already have</mark>.
-                </>
-              }
-              caption="Setup: your CV, read into My Career"
-              clip={<Clip clip={CLIPS.import} label="A CV is uploaded and read into a career timeline of positions, education and a certificate." />}
-            >
-              Drop in your CV and Pica reads it into your work history: every position and what you did there, your
-              education and certificates. You check it once, and day one isn’t a blank page.
-            </Step>
-            <Step
-              n={2}
-              title={
-                <>
-                  Jobs come to you, <mark>already scored</mark>.
-                </>
-              }
-              caption="Jobs: scored listings, and the goals behind the scores"
-              clip={<Clip clip={CLIPS.jobs} label="The jobs inbox: a score's reasons, the job-matching settings, then swiping through listings." />}
-            >
-              Pica gathers listings from job boards and scores each one against your history and your goals: how far
-              you want to stretch, how you like to work, where you live. Every score comes with its reasons. Keep what’s
-              worth a look and pass on the rest.
-            </Step>
-            <Step
-              n={3}
-              title={
-                <>
-                  A CV for every role, <mark>never made up</mark>.
-                </>
-              }
-              caption="Applications: the CV picked for one listing"
-              clip={<Clip clip={CLIPS.cv} label="An application's CV: the positions picked for the job, the tailored text beside the work history it came from, and a position moved to condensed." />}
-            >
-              For each application Pica picks the positions that fit the listing, tailors their wording and condenses
-              the rest. Move any of them, rewrite any line, and see each one next to the work history it came from.
-              Nothing is invented: if it isn’t in your history, it isn’t in your CV.
-            </Step>
-            <Step
-              n={4}
-              title={
-                <>
-                  Every application, <mark>followed to an offer</mark>.
-                </>
-              }
-              caption="Applications, their rounds, and the Gmail monitor"
-              clip={<Clip clip={CLIPS.tracking} label="Applications by status, an interview round marked as held, and a rejection the Gmail monitor recorded." />}
-            >
-              The interview stages a listing describes become your application’s rounds, so you always know what’s
-              next. Connect Gmail if you like: Pica spots rejection mails and marks their applications for you.
-            </Step>
-            <Step
-              n={5}
-              eyebrow="Once you land it"
-              title={
-                <>
-                  Keep your record <mark>growing</mark>.
-                </>
-              }
-              caption="Journal: notes, summed up month by month"
-              clip={<Clip clip={CLIPS.journal} label="A journal note is logged and appears in that month's summary and the role's description." />}
-            >
-              In the new job, log what you did in a line or two. Pica sums up each month and keeps the position’s
-              description in your work history current, so your next search starts with everything already written
-              down.
-            </Step>
-          </ol>
+        <section id="features" className="landing-section landing-features" aria-labelledby="features-title">
+          <h2 id="features-title">Everything you need to manage your career.</h2>
 
-          <ul className="landing-details" aria-label="And the details">
-            <li>
-              <div className="detail-picture" aria-hidden="true">
-                <span className="vg-tag sun">Favourite</span>
-                <span className="vg-tag teal">Interested</span>
-                <span className="vg-tag orchid">Ghosted</span>
-                <span className="vg-tag coral">Avoid</span>
-              </div>
-              <h4>
-                <Tags size={17} aria-hidden="true" /> Companies you remember
-              </h4>
-              <p>Tag companies and keep notes on them, so you never apply blind twice.</p>
+          <ul className="bento">
+            <li className="bento-tile lg">
+              <LockKeyhole className="bento-disc" size={22} aria-hidden="true" />
+              <h3>
+                Your data <mark>stays yours</mark>.
+              </h3>
+              <p>Your search and your whole career record live in one place, and Pica is built so they stay private.</p>
+              <ul className="bento-checks">
+                {PROMISES.map((line) => (
+                  <li key={line}>
+                    <Check size={16} aria-hidden="true" />
+                    {line}
+                  </li>
+                ))}
+              </ul>
             </li>
-            <li>
-              <div className="detail-picture" aria-hidden="true">
-                <span className="vg-mail">
-                  <strong>Lumen Labs</strong> Unfortunately, we’ve decided…
-                </span>
-                <span className="vg-tag coral">Rejected</span>
-              </div>
-              <h4>
-                <Mail size={17} aria-hidden="true" /> Gmail, if you want it
-              </h4>
-              <p>Rejection emails mark the application for you, and interview steps get picked up.</p>
-            </li>
-            <li>
-              <div className="detail-picture" aria-hidden="true">
+
+            <Tile
+              size="md"
+              icon={Mail}
+              title="Gmail, if you want it"
+              picture={
+                <>
+                  <span className="vg-mail">
+                    <strong>Lumen Labs</strong> Unfortunately, we’ve decided…
+                  </span>
+                  <span className="vg-tag coral">Rejected</span>
+                </>
+              }
+            >
+              Rejection emails mark the application for you, through a script in your own Google account.
+            </Tile>
+
+            <Tile
+              size="md"
+              icon={Coins}
+              title="AI costs in plain sight"
+              picture={
                 <span className="vg-cost">
                   <span>
                     <strong>$1.84</strong> of $5.00 this month
@@ -465,41 +351,60 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                     <i style={{ width: '37%' }} />
                   </span>
                 </span>
-              </div>
-              <h4>
-                <Coins size={17} aria-hidden="true" /> AI costs in plain sight
-              </h4>
-              <p>Every AI call is logged with what it cost, under a monthly limit you set.</p>
-            </li>
-          </ul>
-        </section>
+              }
+            >
+              Every AI call goes through OpenRouter and is logged with what it cost, under a monthly limit you set.
+            </Tile>
 
-        <section id="data" className="landing-section landing-data" aria-labelledby="data-title">
-          <div className="landing-data-head">
-            <h2 id="data-title">
-              Your data <mark>stays yours</mark>.
-            </h2>
-            <p>A record of your whole working life is worth keeping safe. Pica treats it that way.</p>
-          </div>
-          <ul className="landing-promises">
-            <li>
-              <LockKeyhole size={22} aria-hidden="true" />
-              <h3>Private by design</h3>
-              <p>Your record is yours alone, and nobody else’s business.</p>
-            </li>
-            <li>
-              <Download size={22} aria-hidden="true" />
-              <h3>Export all of it</h3>
-              <p>Take your whole record with you whenever you like.</p>
-            </li>
-            <li>
-              <House size={22} aria-hidden="true" />
-              <h3>Or keep it at home</h3>
-              <p>
-                Pica is open source and small enough for a Raspberry Pi.{' '}
-                <OutLink href={SELF_HOST_URL}>Here’s how to host it yourself.</OutLink>
-              </p>
-            </li>
+            <Tile
+              size="md"
+              icon={Tags}
+              title="Companies you remember"
+              picture={
+                <>
+                  <span className="vg-tag sun">Favourite</span>
+                  <span className="vg-tag teal">Interested</span>
+                  <span className="vg-tag orchid">Ghosted</span>
+                  <span className="vg-tag coral">Avoid</span>
+                </>
+              }
+            >
+              Tag companies and keep notes on them, so you never apply blind twice.
+            </Tile>
+
+            <Tile
+              size="md"
+              icon={Scale}
+              title="Offers side by side"
+              picture={
+                <span className="vg-offers">
+                  <span>
+                    <strong>Northwind</strong> €5,200 / mo <span className="vg-tag sun">8 / 10</span>
+                  </span>
+                  <span>
+                    <strong>Brightline</strong> €5,600 / mo <span className="vg-tag teal">6 / 10</span>
+                  </span>
+                </span>
+              }
+            >
+              Pay on one monthly scale, the stack, and a 1 to 10 score for each as a career move.
+            </Tile>
+
+            <Tile size="sm" icon={Link2} title="Add any job by link">
+              Paste a listing’s link from any site and Pica reads it in.
+            </Tile>
+
+            <Tile size="sm" icon={Rss} title="Only the roles you want">
+              Pick role categories, each rated by how well it fits your history. Only those are pulled in.
+            </Tile>
+
+            <Tile size="sm" icon={FileJson} title="Take it with you">
+              Export your work history to a plain JSON file whenever you like.
+            </Tile>
+
+            <Tile size="sm" icon={Code} title="Open source, or at home">
+              Every line is public under the GPL-3.0. Run it on your own hardware: <a href="#install">here’s how</a>.
+            </Tile>
           </ul>
         </section>
       </main>
@@ -531,15 +436,17 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             <p>Start with the CV you already have.</p>
             <div className="landing-cta">
               <AccountActions signedIn={signedIn} />
-              <OutLink href={GITHUB_URL} className="button landing-glass">
+            </div>
+            <p className="landing-closing-links">
+              <OutLink href={GITHUB_URL}>
                 <GithubMark />
                 GitHub
               </OutLink>
-              <OutLink href={DISCORD_URL} className="button landing-glass">
+              <OutLink href={DISCORD_URL}>
                 <DiscordMark />
-                Join community
+                Join the community
               </OutLink>
-            </div>
+            </p>
           </section>
         </div>
 
@@ -556,13 +463,13 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               <h3>Pica</h3>
               <ul>
                 <li>
-                  <a href="#features">What it does</a>
+                  <a href="#how-it-works">How it works</a>
                 </li>
                 <li>
-                  <a href="#data">Your data</a>
+                  <a href="#install">Install</a>
                 </li>
                 <li>
-                  <OutLink href={SELF_HOST_URL}>Host it yourself</OutLink>
+                  <a href="#features">Features</a>
                 </li>
               </ul>
             </div>
