@@ -272,12 +272,12 @@ html:has(.landing) {
   background:
     linear-gradient(
       90deg,
-      rgba(36, 33, 63, 0.6) 0%,
-      rgba(36, 33, 63, 0.35) 38%,
-      rgba(36, 33, 63, 0) 70%
+      rgba(36, 33, 63, 0.72) 0%,
+      rgba(36, 33, 63, 0.5) 40%,
+      rgba(36, 33, 63, 0) 72%
     ),
     linear-gradient(180deg, rgba(36, 33, 63, 0.35) 0%, rgba(36, 33, 63, 0) 25%, rgba(36, 33, 63, 0) 70%, rgba(36, 33, 63, 0.7) 100%),
-    rgba(36, 33, 63, 0.5);
+    rgba(36, 33, 63, 0.66);
 }
 
 .landing-intro {
@@ -1174,37 +1174,27 @@ html:has(.landing) {
   }
 }
 
-/* ---------------- Your data ---------------- */
+/* ---------------- Your data (in Features) ---------------- */
 
-.landing-section.landing-data {
+/* The promises close the features: a heading beside four of them in two ruled columns */
+.landing-data {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: 40px clamp(40px, 6vw, 96px);
+  gap: 24px clamp(40px, 6vw, 96px);
   align-items: start;
-}
+  margin-top: clamp(48px, 6vw, 80px);
 
-.landing-data-head {
-  position: sticky;
-  top: 112px;
-
-  h2 {
-    font-size: clamp(40px, 5.4vw, 76px);
+  > h3 {
+    font-size: clamp(32px, 3.6vw, 52px);
     font-weight: 800;
-    line-height: 0.98;
+    line-height: 1;
     letter-spacing: -0.04em;
     color: var(--text-h);
     text-wrap: balance;
   }
-
-  h2 + p {
-    max-width: 22em;
-    margin-top: 22px;
-    font-size: 18px;
-    text-wrap: pretty;
-  }
 }
 
-/* The promises in two ruled columns, each behind a feather-mist disc like the profile avatar */
+/* Each promise behind a feather-mist disc like the profile avatar */
 .landing-promises {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1217,24 +1207,27 @@ html:has(.landing) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-content: start;
-    column-gap: 18px;
-    row-gap: 6px;
-    padding: 26px 0;
+    column-gap: 16px;
+    row-gap: 4px;
+    padding: 22px 0;
     border-top: 1px solid var(--border);
   }
 
   svg {
     grid-row: span 2;
     box-sizing: content-box;
-    padding: 12px;
+    padding: 11px;
     border-radius: 50%;
     background: var(--accent-bg);
     color: var(--accent);
   }
 
-  h3 {
+  h4 {
     align-self: center;
-    font-size: 18px;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--text-h);
   }
 
@@ -1261,7 +1254,7 @@ html:has(.landing) {
   position: relative;
   display: grid;
   justify-items: center;
-  padding: 0 var(--gutter) max(30vw, 300px);
+  padding: 0 var(--gutter) clamp(56px, 5vw, 88px);
   overflow: hidden;
   background: var(--canvas);
 
@@ -1463,13 +1456,12 @@ html:has(.landing) {
     }
   }
 
-  .landing-section.landing-data,
+  .landing-data,
   .landing-selfhost-inner,
   .landing-foot-base {
     grid-template-columns: minmax(0, 1fr);
   }
-  .landing-selfhost-head,
-  .landing-data-head {
+  .landing-selfhost-head {
     position: static;
   }
 
@@ -1477,7 +1469,7 @@ html:has(.landing) {
   .landing-shade {
     background:
       linear-gradient(180deg, rgba(36, 33, 63, 0.3) 0%, rgba(36, 33, 63, 0) 30%, rgba(36, 33, 63, 0) 70%, rgba(36, 33, 63, 0.6) 100%),
-      rgba(36, 33, 63, 0.66);
+      rgba(36, 33, 63, 0.8);
   }
 
   /* One feature at a time still: its clip, then the stepper under it */
@@ -1504,7 +1496,7 @@ html:has(.landing) {
     display: none;
   }
   .landing-night {
-    padding-bottom: 240px;
+    padding-bottom: 56px;
   }
 }
 

@@ -186,10 +186,10 @@ export function SelfHost() {
   }
 
   return (
-    <section id="self-host" className="landing-selfhost" aria-labelledby="selfhost-title">
+    <section id="install" className="landing-selfhost" aria-labelledby="selfhost-title">
       <div className="landing-selfhost-inner">
         <header className="landing-selfhost-head">
-          <p className="landing-kicker">Self-host</p>
+          <p className="landing-kicker">Install</p>
           <h2 id="selfhost-title">
             Run it on <mark>your own machine</mark>.
           </h2>

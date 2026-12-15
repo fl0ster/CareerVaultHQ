@@ -1,23 +1,15 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import {
-  Bird,
   ChevronDown,
   Coins,
   Code,
   FileJson,
-  FileText,
-  House,
-  LayoutDashboard,
   Link2,
-  ListChecks,
   LockKeyhole,
   Mail,
-  Plug,
   Rss,
   Scale,
-  ShieldCheck,
   Tags,
-  TrendingUp,
 } from 'lucide-react'
 import logo from '../assets/brand/logo.png'
 import { APP, LOGIN, SIGNUP } from '../auth/path.ts'
@@ -167,7 +159,7 @@ function ActHead({ id, title, children }: { id: string; title: ReactNode; childr
 
 type Point = { icon: typeof Tags; title: string; text: ReactNode }
 
-/** The smaller features, one line each, under the three with pictures. */
+/** Three more features, one line each, under the three with pictures. */
 const GLANCE: Point[] = [
   { icon: Link2, title: 'Add any job by link', text: 'Paste a listing’s link from any site and Pica reads it in.' },
   {
@@ -175,28 +167,10 @@ const GLANCE: Point[] = [
     title: 'Only the roles you want',
     text: 'Pick role categories, each rated by how well it fits your history. Only those are pulled in.',
   },
-  { icon: ListChecks, title: 'Every interview round', text: 'Each round on a stepper, and the next one on your dashboard.' },
-  { icon: Scale, title: 'Offers side by side', text: 'Pay on one monthly scale, with the stack and the growth, compared.' },
   {
-    icon: TrendingUp,
-    title: 'Is it a step up?',
-    text: 'Each offer is scored 1 to 10 as a career move, with a short recommendation.',
-  },
-  {
-    icon: LayoutDashboard,
-    title: 'Your search on one page',
-    text: 'Where your applications went, new jobs per day and the interviews coming up.',
-  },
-  { icon: FileText, title: 'PDFs ready to send', text: 'Every tailored CV is typeset in LaTeX into a clean PDF.' },
-  {
-    icon: Bird,
-    title: 'Work you can see',
-    text: 'The magpie shows what runs in the background: scoring, tailoring, checking mail.',
-  },
-  {
-    icon: Plug,
-    title: 'Your own job boards',
-    text: 'Self-hosting? Drop a source module into a folder and one more board is scraped.',
+    icon: Scale,
+    title: 'Offers side by side',
+    text: 'Pay on one monthly scale, the stack, and a 1 to 10 score for each as a career move.',
   },
 ]
 
@@ -205,44 +179,24 @@ const PROMISES: Point[] = [
   {
     icon: LockKeyhole,
     title: 'Yours alone',
-    text: 'Every account is walled off in the database itself, not just in the app. Nobody browses your record.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'No ads, no trackers',
-    text: 'The page and the app carry no analytics or ad scripts. Your record is never sold or shared.',
+    text: 'Every account is walled off in the database itself. No ads, no trackers, and your record is never sold.',
   },
   {
     icon: Rss,
-    title: 'The job feed knows nothing about you',
-    text: 'Only public listings come in from it, and nothing about you is ever sent to it.',
-  },
-  {
-    icon: Mail,
-    title: 'Gmail on your terms',
-    text: 'Off until you connect it, through a script in your own Google account that you can remove any time.',
-  },
-  {
-    icon: Coins,
-    title: 'AI you can see',
-    text: 'The AI parts send your text to the model through OpenRouter, and every call is logged with what it cost.',
+    title: 'You see what leaves',
+    text: 'The job feed only sends public listings in. AI calls go through OpenRouter, and every one is logged.',
   },
   {
     icon: FileJson,
     title: 'Take it with you',
-    text: 'Export your work history to a plain JSON file whenever you like, and import it anywhere Pica runs.',
+    text: 'Export your work history to a plain JSON file whenever you like.',
   },
   {
     icon: Code,
-    title: 'Open source',
-    text: 'Every line is public under the GPL-3.0, so anyone can check what Pica does with your data.',
-  },
-  {
-    icon: House,
-    title: 'Or keep it at home',
+    title: 'Open source, or at home',
     text: (
       <>
-        Run Pica on your own hardware, down to a Raspberry Pi. <a href="#self-host">Here’s how.</a>
+        Every line is public under the GPL-3.0. Run it on your own hardware: <a href="#install">here’s how</a>.
       </>
     ),
   },
@@ -272,10 +226,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             <span>Pica</span>
           </a>
           <nav className="landing-bar-sections" aria-label="On this page">
+            <a href="#how-it-works">How it works</a>
+            <a href="#install">Install</a>
             <a href="#features">Features</a>
-            <a href="#self-host">Self-host</a>
-            <a href="#data">Privacy</a>
-            <OutLink href={GITHUB_URL}>Resources</OutLink>
           </nav>
           <div className="landing-bar-account">
             {signedIn ? (
@@ -351,15 +304,15 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                 <AccountActions signedIn={signedIn} />
               </div>
             </section>
-            <a href="#features" className="landing-scroll-hint">
+            <a href="#how-it-works" className="landing-scroll-hint">
               Scroll to see it work
               <ChevronDown size={18} aria-hidden="true" />
             </a>
           </div>
 
-          <section id="features" className="landing-section landing-act" aria-labelledby="act-features">
-            <h2 id="act-features" className="sr-only">
-              See it work
+          <section id="how-it-works" className="landing-section landing-act" aria-labelledby="act-how">
+            <h2 id="act-how" className="sr-only">
+              How it works
             </h2>
             <Tour />
           </section>
@@ -367,9 +320,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
 
         <SelfHost />
 
-        <section id="details" className="landing-section" aria-labelledby="act-details">
-          <ActHead id="act-details" title="The details">
-            The smaller things worth knowing about, at a glance.
+        <section id="features" className="landing-section" aria-labelledby="act-features">
+          <ActHead id="act-features" title="Features">
+            The rest of what Pica does, and how it treats your data.
           </ActHead>
 
           <ul className="landing-details">
@@ -395,7 +348,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               <h3>
                 <Mail size={17} aria-hidden="true" /> Gmail, if you want it
               </h3>
-              <p>Rejection emails mark the application for you, and interview steps get picked up.</p>
+              <p>Rejection emails mark the application for you, through a script in your own Google account.</p>
             </li>
             <li>
               <div className="detail-picture" aria-hidden="true">
@@ -424,28 +377,21 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               </li>
             ))}
           </ul>
-        </section>
 
-        <section id="data" className="landing-section landing-data" aria-labelledby="data-title">
-          <div className="landing-data-head">
-            <p className="landing-kicker">Privacy</p>
-            <h2 id="data-title">
+          <div className="landing-data" aria-labelledby="data-title">
+            <h3 id="data-title">
               Your data <mark>stays yours</mark>.
-            </h2>
-            <p>
-              A record of your whole working life is worth keeping safe. Pica is built around one rule: it works for
-              you, and nobody else.
-            </p>
+            </h3>
+            <ul className="landing-promises">
+              {PROMISES.map(({ icon: Icon, title, text }) => (
+                <li key={title}>
+                  <Icon size={20} aria-hidden="true" />
+                  <h4>{title}</h4>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="landing-promises">
-            {PROMISES.map(({ icon: Icon, title, text }) => (
-              <li key={title}>
-                <Icon size={22} aria-hidden="true" />
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ul>
         </section>
       </main>
 
@@ -503,13 +449,13 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               <h3>Pica</h3>
               <ul>
                 <li>
-                  <a href="#features">What it does</a>
+                  <a href="#how-it-works">How it works</a>
                 </li>
                 <li>
-                  <a href="#data">Your data</a>
+                  <a href="#install">Install</a>
                 </li>
                 <li>
-                  <a href="#self-host">Host it yourself</a>
+                  <a href="#features">Features</a>
                 </li>
               </ul>
             </div>
