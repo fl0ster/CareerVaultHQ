@@ -8,11 +8,12 @@ import {
   Link2,
   LockKeyhole,
   Mail,
+  Moon,
   Rss,
   Scale,
+  Sun,
   Tags,
 } from 'lucide-react'
-import logo from '../assets/brand/logo.png'
 import { APP, LOGIN, SIGNUP } from '../auth/path.ts'
 import { PathLink } from '../auth/PathLink.tsx'
 import sky1280 from './art/sky-1280.webp'
@@ -23,13 +24,43 @@ import magpie720 from './art/magpie-720.webp'
 import magpie1440 from './art/magpie-1440.webp'
 import foliage1280 from './art/foliage-1280.webp'
 import foliage2560 from './art/foliage-2560.webp'
+import skyLight1280 from './art/sky-light-1280.webp'
+import skyLight2560 from './art/sky-light-2560.webp'
+import forestLight1280 from './art/forest-light-1280.webp'
+import forestLight2560 from './art/forest-light-2560.webp'
+import foliageLight1280 from './art/foliage-light-1280.webp'
+import foliageLight2560 from './art/foliage-light-2560.webp'
+import { useTheme } from '../shell/useTheme.ts'
 import { DISCORD_URL, GITHUB_URL } from './links.ts'
 import { OutLink } from './OutLink.tsx'
 import { SelfHost } from './SelfHost.tsx'
 import { Tour } from './Tour.tsx'
 import './landing.css'
 
-const LAYERS = [sky1280, forest1280, magpie720, foliage1280]
+/** The painted scene for each theme: Sunset's golden hour, Sunrise's bright morning. The magpie is the same in both. */
+const SCENES = {
+  dark: {
+    sky: [sky1280, sky2560],
+    forest: [forest1280, forest2560],
+    foliage: [foliage1280, foliage2560],
+  },
+  light: {
+    sky: [skyLight1280, skyLight2560],
+    forest: [forestLight1280, forestLight2560],
+    foliage: [foliageLight1280, foliageLight2560],
+  },
+} as const
+type Mode = keyof typeof SCENES
+
+/** The small size of each of a scene's layers: what has to decode before it shows. */
+const layersOf = (mode: Mode) => [SCENES[mode].sky[0], SCENES[mode].forest[0], magpie720, SCENES[mode].foliage[0]]
+
+/** A layer's `src` and `srcSet`, both widths, at full screen width. */
+const layer = ([small, large]: readonly [string, string]) => ({
+  src: small,
+  srcSet: `${small} 1280w, ${large} 2560w`,
+  sizes: '100vw',
+})
 
 /** How far the page has scrolled past the hero (a screen tall, at least 600px): 0 at the top, 1 once past. */
 const leaving = (box: DOMRect) => -box.top / Math.max(window.innerHeight, 600)
@@ -71,18 +102,31 @@ function useScrollProgress(ref: RefObject<HTMLElement | null>, progress: (box: D
   }, [ref, progress])
 }
 
-/** True once every layer has decoded, so the scene fades in whole instead of layer by layer. */
-function useLayersReady() {
+/** Whether a list of images has decoded (every one tried, loaded or not). */
+const decode = (srcs: string[]) =>
+  Promise.allSettled(
+    srcs.map((src) => {
+      const img = new Image()
+      img.src = src
+      return img.decode()
+    }),
+  )
+
+/**
+ * True once every layer of the first scene has decoded, so it fades in whole instead of layer
+ * by layer. The other theme's scene is fetched once that is in, so the switch is quick.
+ */
+function useLayersReady(mode: Mode) {
   const [ready, setReady] = useState(false)
+  const first = useRef(mode)
   useEffect(() => {
     let live = true
-    Promise.allSettled(
-      LAYERS.map((src) => {
-        const img = new Image()
-        img.src = src
-        return img.decode()
-      }),
-    ).then(() => live && setReady(true))
+    const shown = first.current
+    decode(layersOf(shown)).then(() => {
+      if (!live) return
+      setReady(true)
+      void decode(layersOf(shown === 'dark' ? 'light' : 'dark'))
+    })
     return () => {
       live = false
     }
@@ -137,13 +181,51 @@ function useCurrentSection() {
   return current
 }
 
-/** The Sunset tokens on the whole document while the page shows: it is dark only. */
-function useSunset() {
+/** True while the OS asks for dark colours, following it as it changes. */
+function usePrefersDark() {
+  const query = '(prefers-color-scheme: dark)'
+  const [dark, setDark] = useState(() => window.matchMedia(query).matches)
   useEffect(() => {
-    const root = document.documentElement
-    root.classList.add('sunset')
-    return () => root.classList.remove('sunset')
+    const media = window.matchMedia(query)
+    const update = () => setDark(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
   }, [])
+  return dark
+}
+
+/**
+ * The page's theme: the app's own setting (`cv-theme`, shared with the app's switch), so the
+ * page shows as the app will. Match system resolves to the OS's; the toggle picks the other
+ * one outright.
+ */
+function useLandingTheme() {
+  const [theme, setTheme] = useTheme()
+  const prefersDark = usePrefersDark()
+  const mode: Mode = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme
+  const toggle = () => setTheme(mode === 'dark' ? 'light' : 'dark')
+  return [mode, toggle] as const
+}
+
+/** The white magpie, drawn in the text's colour so it reads on either theme. */
+function Logo({ className = 'landing-logo' }: { className?: string }) {
+  return <span className={className} aria-hidden="true" />
+}
+
+/** Sun to go light, moon to go dark: the theme it switches to. */
+function ThemeToggle({ mode, onToggle }: { mode: Mode; onToggle: () => void }) {
+  const next = mode === 'dark' ? 'light' : 'dark'
+  return (
+    <button
+      type="button"
+      className="landing-theme"
+      onClick={onToggle}
+      aria-label={`Switch to the ${next} theme`}
+      title={`Switch to the ${next} theme`}
+    >
+      {mode === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+    </button>
+  )
 }
 
 function GithubMark() {
@@ -239,25 +321,27 @@ const PROMISES = [
 /**
  * The public page of the managed service: what Pica is, for people deciding whether to use it.
  * Makes no calls of its own. Signed in (on /about) it offers the way back into the app instead
- * of sign-in. Dark only: a painted golden-hour hero, the Sunset ground, and the same forest
- * again at nightfall under the footer.
+ * of sign-in. Follows the app's theme, with a toggle in the bar. Dark: a painted golden-hour
+ * hero, the Sunset ground, and the same forest again at nightfall under the footer. Light: the
+ * same scene on a bright morning, the Sunrise ground, and the forest in daylight under the footer.
  */
 export default function Landing({ signedIn }: { signedIn: boolean }) {
-  useSunset()
+  const [mode, toggleMode] = useLandingTheme()
+  const scene = SCENES[mode]
   const scenery = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLDivElement>(null)
   useScrollProgress(scenery, leaving)
   useScrollProgress(night, arriving)
-  const ready = useLayersReady()
+  const ready = useLayersReady(mode)
   const scrolled = useScrolled()
   const current = useCurrentSection()
 
   return (
-    <div className="landing">
+    <div className={`landing ${mode}`}>
       <header className={`landing-bar${scrolled ? ' scrolled' : ''}`}>
         <div className="landing-bar-inner">
           <a href="#" className="landing-brand" aria-label="Pica, back to the top">
-            <img src={logo} alt="" />
+            <Logo />
             <span>Pica</span>
           </a>
           <nav className="landing-bar-sections" aria-label="On this page">
@@ -268,6 +352,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             ))}
           </nav>
           <div className="landing-bar-account">
+            <ThemeToggle mode={mode} onToggle={toggleMode} />
             {signedIn ? (
               <PathLink to={APP} className="button primary">
                 Open Pica
@@ -292,28 +377,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         <div ref={scenery} className={`landing-scenery${ready ? ' ready' : ''}`}>
           <div className="landing-backdrop" aria-hidden="true">
             <div>
-              <img
-                className="landing-layer sky"
-                src={sky1280}
-                srcSet={`${sky1280} 1280w, ${sky2560} 2560w`}
-                sizes="100vw"
-                alt=""
-                fetchPriority="high"
-              />
-              <img
-                className="landing-layer forest"
-                src={forest1280}
-                srcSet={`${forest1280} 1280w, ${forest2560} 2560w`}
-                sizes="100vw"
-                alt=""
-              />
-              <img
-                className="landing-layer foliage"
-                src={foliage1280}
-                srcSet={`${foliage1280} 1280w, ${foliage2560} 2560w`}
-                sizes="100vw"
-                alt=""
-              />
+              <img className="landing-layer sky" {...layer(scene.sky)} alt="" fetchPriority="high" />
+              <img className="landing-layer forest" {...layer(scene.forest)} alt="" />
+              <img className="landing-layer foliage" {...layer(scene.foliage)} alt="" />
               <div className="landing-dusk" />
               <div className="landing-shade" />
             </div>
@@ -465,25 +531,11 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
 
       <footer className="landing-foot">
         <div ref={night} className={`landing-night${ready ? ' ready' : ''}`}>
-          <img
-            className="landing-layer forest"
-            src={forest1280}
-            srcSet={`${forest1280} 1280w, ${forest2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            loading="lazy"
-          />
-          <img
-            className="landing-layer foliage"
-            src={foliage1280}
-            srcSet={`${foliage1280} 1280w, ${foliage2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            loading="lazy"
-          />
+          <img className="landing-layer forest" {...layer(scene.forest)} alt="" loading="lazy" />
+          <img className="landing-layer foliage" {...layer(scene.foliage)} alt="" loading="lazy" />
           <div className="landing-nightfall" aria-hidden="true" />
           <section className="landing-closing" aria-labelledby="closing-title">
-            <img className="landing-closing-mark" src={logo} alt="" />
+            <Logo className="landing-logo landing-closing-mark" />
             <h2 id="closing-title">
               Get your search <mark>organised</mark>.
             </h2>
@@ -507,7 +559,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         <div className="landing-foot-base">
           <div className="landing-foot-brand">
             <p className="landing-brand">
-              <img src={logo} alt="" />
+              <Logo />
               <span>Pica</span>
             </p>
             <p>Your job search organised. Fully Yours.</p>
