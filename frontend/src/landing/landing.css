@@ -1062,6 +1062,8 @@ html:has(.landing) {
 }
 
 .bento-tile {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1098,6 +1100,38 @@ html:has(.landing) {
     flex-direction: column;
     align-items: flex-start;
     gap: 14px;
+  }
+}
+
+/* A soft feather-blue glow that follows the mouse inside the tile it is over, clipped to that
+   tile's rounded box; the tile itself rises a touch. */
+.bento-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bento-tile {
+    transition: transform 0.3s var(--ease-out);
+  }
+
+  .bento-tile:hover {
+    transform: scale(1.012);
+  }
+
+  .bento-tile:hover::before {
+    opacity: 1;
   }
 }
 
