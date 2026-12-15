@@ -38,12 +38,10 @@ import './landing.css'
 
 const LAYERS = [sky1280, forest1280, magpie720, foliage1280]
 
-/** How far a scene has scrolled out of view at the top: 0 while whole, 1 once gone. */
-const leaving = (box: DOMRect) => -box.top / box.height
+/** How far the page has scrolled past the hero (a screen tall, at least 600px): 0 at the top, 1 once past. */
+const leaving = (box: DOMRect) => -box.top / Math.max(window.innerHeight, 600)
 /** How far a scene has come into view from the bottom: 0 while below the fold, 1 once whole. */
 const arriving = (box: DOMRect) => (window.innerHeight - box.top) / box.height
-/** How far the page has scrolled through a section taller than the screen: 0 at its top, 1 at its end. */
-const through = (box: DOMRect) => -box.top / Math.max(1, box.height - window.innerHeight)
 
 /**
  * A scene's scroll progress, 0 to 1, as `--p` on `ref`: its layers move at their own speeds
@@ -258,11 +256,9 @@ const PROMISES: Point[] = [
  */
 export default function Landing({ signedIn }: { signedIn: boolean }) {
   useSunset()
-  const hero = useRef<HTMLDivElement>(null)
+  const scenery = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLDivElement>(null)
-  const features = useRef<HTMLElement>(null)
-  useScrollProgress(hero, leaving)
-  useScrollProgress(features, through)
+  useScrollProgress(scenery, leaving)
   useScrollProgress(night, arriving)
   const ready = useLayersReady()
   const scrolled = useScrolled()
@@ -301,60 +297,10 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       </header>
 
       <main>
-        <div ref={hero} className={`landing-hero${ready ? ' ready' : ''}`}>
-          <img
-            className="landing-layer sky"
-            src={sky1280}
-            srcSet={`${sky1280} 1280w, ${sky2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            fetchPriority="high"
-          />
-          <img
-            className="landing-layer forest"
-            src={forest1280}
-            srcSet={`${forest1280} 1280w, ${forest2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            aria-hidden="true"
-          />
-          <img
-            className="landing-layer foliage"
-            src={foliage1280}
-            srcSet={`${foliage1280} 1280w, ${foliage2560} 2560w`}
-            sizes="100vw"
-            alt=""
-            aria-hidden="true"
-          />
-          <div className="landing-dusk" aria-hidden="true" />
-          <section className="landing-intro" aria-labelledby="landing-title">
-            <img
-              className="landing-magpie"
-              src={magpie720}
-              srcSet={`${magpie720} 720w, ${magpie1440} 1440w`}
-              sizes="(max-width: 700px) 70vw, 34vw"
-              alt=""
-              aria-hidden="true"
-            />
-            <p className="landing-eyebrow">Your career CRM</p>
-            <h1 id="landing-title">
-              Organize. Track. <mark>Land.</mark>
-            </h1>
-            <p className="landing-lede">
-              A private home for your career. It scores every listing against your goals, tailors a CV to each role from your real history, and tracks every application to an offer.
-            </p>
-            <div className="landing-cta">
-              <AccountActions signedIn={signedIn} />
-            </div>
-          </section>
-          <a href="#features" className="landing-scroll-hint">
-            Scroll to see it work
-            <ChevronDown size={18} aria-hidden="true" />
-          </a>
-        </div>
-
-        <section ref={features} id="features" className="landing-section landing-act" aria-labelledby="act-features">
-          <div className="landing-act-scene" aria-hidden="true">
+        {/* The hero's painted scene stays put behind the hero and the features: the words and the
+            magpie scroll away over it, the near leaves fall away, and dusk deepens for the tour */}
+        <div ref={scenery} className={`landing-scenery${ready ? ' ready' : ''}`}>
+          <div className="landing-backdrop" aria-hidden="true">
             <div>
               <img
                 className="landing-layer sky"
@@ -362,6 +308,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                 srcSet={`${sky1280} 1280w, ${sky2560} 2560w`}
                 sizes="100vw"
                 alt=""
+                fetchPriority="high"
               />
               <img
                 className="landing-layer forest"
@@ -370,13 +317,53 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                 sizes="100vw"
                 alt=""
               />
+              <img
+                className="landing-layer foliage"
+                src={foliage1280}
+                srcSet={`${foliage1280} 1280w, ${foliage2560} 2560w`}
+                sizes="100vw"
+                alt=""
+              />
+              <div className="landing-dusk" />
+              <div className="landing-shade" />
             </div>
           </div>
-          <h2 id="act-features" className="sr-only">
-            See it work
-          </h2>
-          <Tour />
-        </section>
+
+          <div className="landing-hero">
+            <section className="landing-intro" aria-labelledby="landing-title">
+              <img
+                className="landing-magpie"
+                src={magpie720}
+                srcSet={`${magpie720} 720w, ${magpie1440} 1440w`}
+                sizes="(max-width: 700px) 70vw, 34vw"
+                alt=""
+                aria-hidden="true"
+              />
+              <p className="landing-eyebrow">Your career CRM</p>
+              <h1 id="landing-title">
+                Organize. Track. <mark>Land.</mark>
+              </h1>
+              <p className="landing-lede">
+                A private home for your career. It scores every listing against your goals, tailors a CV to each role
+                from your real history, and tracks every application to an offer.
+              </p>
+              <div className="landing-cta">
+                <AccountActions signedIn={signedIn} />
+              </div>
+            </section>
+            <a href="#features" className="landing-scroll-hint">
+              Scroll to see it work
+              <ChevronDown size={18} aria-hidden="true" />
+            </a>
+          </div>
+
+          <section id="features" className="landing-section landing-act" aria-labelledby="act-features">
+            <h2 id="act-features" className="sr-only">
+              See it work
+            </h2>
+            <Tour />
+          </section>
+        </div>
 
         <SelfHost />
 
