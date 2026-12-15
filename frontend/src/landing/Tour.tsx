@@ -200,20 +200,19 @@ function span(track: HTMLElement | null, stage: HTMLElement | null) {
   return { start: window.scrollY + track.getBoundingClientRect().top - top, range: track.offsetHeight - stage.offsetHeight }
 }
 
-/** How many clips wait behind the one shown, peeking out to its right. */
-const BEHIND = 2
-
 /**
  * The five features, one at a time: tabs along the top, the current feature's words on the left,
- * and its clip on the right, in front of a deck of the ones still to come, which peek out behind
- * it (none behind the last). On a large screen the tour pins under the bar and the page's scroll
- * moves through the features, each holding for a stretch of scrolling: going on, the front card
- * lifts off and the next steps forward; going back, it returns. Any feature can be opened straight away from the tabs, there and on small
- * screens alike.
+ * and its clip on the right. Going on, the shown clip lifts off to the left and the next comes
+ * forward from the right; going back runs the same in reverse. On a large screen the tour pins
+ * under the bar, its tabs showing once it has, and the page's scroll moves through the features,
+ * each holding for a stretch of scrolling. Any feature can be opened straight away from the tabs,
+ * there and on small screens alike.
  */
 export function Tour() {
   const pinned = useMedia(PIN_QUERY)
   const [active, setActive] = useState(0)
+  /** Pinned: whether the page has scrolled to the tour, so its tabs show. */
+  const [arrived, setArrived] = useState(false)
   const track = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
@@ -227,6 +226,7 @@ export function Tour() {
       frame = 0
       const s = span(el, stage.current)
       if (!s || s.range <= 0) return
+      setArrived(window.scrollY >= s.start - 2)
       const p = Math.min(1, Math.max(0, (window.scrollY - s.start) / s.range))
       setActive(Math.min(count - 1, Math.floor(p * count)))
     }
@@ -259,14 +259,13 @@ export function Tour() {
     tabs.current[next]?.focus()
   }
 
-  /** Where feature `i` sits in the deck: 0 in front, the ones to come behind it, below 0 once passed. */
-  const depth = (i: number) => i - active
-  const place = (d: number) => (d < 0 ? ' passed' : d === 0 ? ' front' : d <= BEHIND ? ' behind' : '')
+  /** Where clip `i` waits: off to the left once passed, in front while shown, off to the right to come. */
+  const place = (i: number) => (i < active ? ' passed' : i === active ? ' front' : ' coming')
 
   return (
     <div
       ref={track}
-      className={`landing-tour${pinned ? ' pinned' : ''}`}
+      className={`landing-tour${pinned ? ' pinned' : ''}${arrived ? ' arrived' : ''}`}
       style={{ '--count': count } as CSSProperties}
     >
       <div ref={stage} className="landing-tour-stage">
@@ -309,8 +308,7 @@ export function Tour() {
           {FEATURES.map((f, i) => (
             <figure
               key={f.key}
-              className={`landing-stage landing-tour-screen${place(depth(i))}`}
-              style={{ '--d': Math.max(0, Math.min(depth(i), BEHIND + 1)) } as CSSProperties}
+              className={`landing-stage landing-tour-screen${place(i)}`}
               inert={i !== active}
             >
               <div className="landing-stage-ground">

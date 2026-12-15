@@ -403,20 +403,19 @@ html:has(.landing) {
 
 /*
  * See it work: one feature at a time. Tabs along the top (the install's segmented switch), the
- * shown feature's words on the left, and its clip on the right in front of a deck of the next
- * ones, which peek out behind it, smaller and dimmer the further back. Pinned (`pinned`, see
- * Tour.tsx), the tour is tall and its stage sticks under the bar while the page scrolls through
- * the features, a stretch of scrolling for each.
+ * shown feature's words on the left, and its clip on the right. Pinned (`pinned`, see Tour.tsx),
+ * the tour is tall and its stage sticks under the bar while the page scrolls through the features,
+ * a stretch of scrolling for each; its tabs show once it has stuck (`arrived`).
  */
-.landing-tour {
+.landing-act {
   --bar-h: 64px;
   /* No taller than its content needs, so it doesn't leave bands of empty ground above and below;
      centred in the screen under the bar by where it sticks */
   --stage-h: min(100svh - var(--bar-h), 720px);
   --pin-top: calc(var(--bar-h) + (100svh - var(--bar-h) - var(--stage-h)) / 2);
   --per: 70svh;
-  /* How far each card of the deck peeks out past the one in front of it */
-  --peek: 24px;
+  /* How far a clip moves as it comes in or leaves */
+  --shift: 32px;
   --tabs-h: 46px;
 }
 
@@ -444,9 +443,12 @@ html:has(.landing) {
   position: relative;
 }
 
-/* Pinned, the stage already keeps a little room around its content: less of the section's own */
+/* Pinned, the stage already keeps a little room around its content: less of the section's own.
+   Below it, the room left under the stuck stage, so the scene behind (sticky in the scenery) lets
+   go at the same moment the stage does and the two scroll away together. */
 .landing-act:has(.landing-tour.pinned) {
   padding-top: clamp(16px, 2vw, 32px);
+  padding-bottom: calc((100svh - var(--bar-h) - var(--stage-h)) / 2);
 }
 
 /* The band meets the scene where it ends, with no strip of bare ground between */
@@ -463,9 +465,19 @@ html:has(.landing) {
   box-sizing: border-box;
   overflow-x: auto;
   scrollbar-width: none;
+  transition:
+    opacity 0.4s var(--ease-out),
+    translate 0.5s var(--ease-out);
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Pinned, hidden until the page has scrolled to the tour (unless a keyboard reaches them) */
+  .landing-tour.pinned:not(.arrived) &:not(:focus-within) {
+    opacity: 0;
+    translate: 0 -10px;
+    pointer-events: none;
   }
 
   button {
@@ -533,62 +545,47 @@ html:has(.landing) {
   }
 }
 
-/* The deck: every clip in one place, the shown one in front and the ones to come behind it, each
-   pushed right and shrunk from its right edge so it peeks out past the one before; past the last
-   feature the deck is empty. A passed card lifts off to the left and fades, and the next steps
-   forward; going back runs the same in reverse, as each card's place follows from the one shown. */
+/* Every clip in one place, only the shown one visible. Going on, it lifts off to the left and
+   the next comes forward from the right; going back, the same in reverse, as each clip's place
+   follows from the one shown. */
 .landing-tour-screens {
   display: grid;
   align-items: center;
   justify-items: end;
   min-width: 0;
-  padding-right: calc(2 * var(--peek));
 }
 
 .landing-tour-screen {
-  --d: 0;
   grid-area: 1 / 1;
-  z-index: calc(10 - var(--d));
   width: 100%;
   opacity: 0;
   visibility: hidden;
-  transform-origin: right center;
-  translate: calc(var(--d) * var(--peek)) 0;
-  scale: calc(1 - var(--d) * 0.07);
-  filter: brightness(calc(1 - var(--d) * 0.3)) saturate(calc(1 - var(--d) * 0.25));
   transition:
     translate 0.6s var(--ease-out),
     scale 0.6s var(--ease-out),
-    filter 0.6s var(--ease-out),
     opacity 0.3s ease,
-    visibility 0s linear 0.3s;
+    visibility 0s linear 0.6s;
 
-  &.front,
-  &.behind {
+  &.passed {
+    z-index: 1;
+    translate: calc(-1 * var(--shift)) 0;
+    scale: 1.03;
+  }
+
+  &.coming {
+    translate: var(--shift) 0;
+    scale: 0.94;
+  }
+
+  &.front {
+    z-index: 2;
     opacity: 1;
     visibility: visible;
     transition:
       translate 0.6s var(--ease-out),
       scale 0.6s var(--ease-out),
-      filter 0.6s var(--ease-out),
-      opacity 0.4s ease,
+      opacity 0.45s ease 0.05s,
       visibility 0s;
-  }
-
-  /* Passed: lifted off the top of the deck, to the left, and gone */
-  &.passed {
-    z-index: 11;
-    translate: calc(-2 * var(--peek)) 0;
-    scale: 1.03;
-  }
-
-  /* Behind, a card is only its window: no caption under it, no pause button */
-  &.behind :is(figcaption, .landing-clip-toggle) {
-    opacity: 0;
-  }
-
-  figcaption {
-    transition: opacity 0.3s ease;
   }
 }
 
@@ -1454,8 +1451,8 @@ html:has(.landing) {
   }
 
   /* One feature at a time still: the tabs, its clip in front of the deck, then its words */
-  .landing-tour {
-    --peek: 10px;
+  .landing-act {
+    --shift: 16px;
   }
   .landing-tour-stage {
     grid-template-columns: minmax(0, 1fr);
