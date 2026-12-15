@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import {
+  Check,
   ChevronDown,
   Coins,
   Code,
@@ -147,59 +148,40 @@ function AccountActions({ signedIn }: { signedIn: boolean }) {
   ]
 }
 
-/** A heading that opens one part of the page, drawn out to the edge by a hairline. */
-function ActHead({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
+/** One box of the features bento: an optional little picture, then its title and a line or two. */
+function Tile({
+  size,
+  icon: Icon,
+  title,
+  picture,
+  children,
+}: {
+  size: 'md' | 'sm'
+  icon: typeof Tags
+  title: string
+  picture?: ReactNode
+  children: ReactNode
+}) {
   return (
-    <header className="landing-act-head">
-      <h2 id={id}>{title}</h2>
+    <li className={`bento-tile ${size}`}>
+      {picture && (
+        <div className="bento-picture" aria-hidden="true">
+          {picture}
+        </div>
+      )}
+      <h3>
+        <Icon size={18} aria-hidden="true" /> {title}
+      </h3>
       <p>{children}</p>
-    </header>
+    </li>
   )
 }
 
-type Point = { icon: typeof Tags; title: string; text: ReactNode }
-
-/** Three more features, one line each, under the three with pictures. */
-const GLANCE: Point[] = [
-  { icon: Link2, title: 'Add any job by link', text: 'Paste a listing’s link from any site and Pica reads it in.' },
-  {
-    icon: Rss,
-    title: 'Only the roles you want',
-    text: 'Pick role categories, each rated by how well it fits your history. Only those are pulled in.',
-  },
-  {
-    icon: Scale,
-    title: 'Offers side by side',
-    text: 'Pay on one monthly scale, the stack, and a 1 to 10 score for each as a career move.',
-  },
-]
-
-/** What Pica promises about the record it keeps. */
-const PROMISES: Point[] = [
-  {
-    icon: LockKeyhole,
-    title: 'Yours alone',
-    text: 'Every account is walled off in the database itself. No ads, no trackers, and your record is never sold.',
-  },
-  {
-    icon: Rss,
-    title: 'You see what leaves',
-    text: 'The job feed only sends public listings in. AI calls go through OpenRouter, and every one is logged.',
-  },
-  {
-    icon: FileJson,
-    title: 'Take it with you',
-    text: 'Export your work history to a plain JSON file whenever you like.',
-  },
-  {
-    icon: Code,
-    title: 'Open source, or at home',
-    text: (
-      <>
-        Every line is public under the GPL-3.0. Run it on your own hardware: <a href="#install">here’s how</a>.
-      </>
-    ),
-  },
+/** What the privacy box promises, one line each. */
+const PROMISES = [
+  'Every account is walled off in the database itself.',
+  'No ads, no trackers, and your record is never sold.',
+  'The job feed only brings public listings in.',
 ]
 
 /**
@@ -320,38 +302,47 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
 
         <SelfHost />
 
-        <section id="features" className="landing-section" aria-labelledby="act-features">
-          <ActHead id="act-features" title="Features">
-            The rest of what Pica does, and how it treats your data.
-          </ActHead>
+        <section id="features" className="landing-section landing-features" aria-labelledby="features-title">
+          <h2 id="features-title">Everything you need to manage your career.</h2>
 
-          <ul className="landing-details">
-            <li>
-              <div className="detail-picture" aria-hidden="true">
-                <span className="vg-tag sun">Favourite</span>
-                <span className="vg-tag teal">Interested</span>
-                <span className="vg-tag orchid">Ghosted</span>
-                <span className="vg-tag coral">Avoid</span>
-              </div>
+          <ul className="bento">
+            <li className="bento-tile lg">
+              <LockKeyhole className="bento-disc" size={22} aria-hidden="true" />
               <h3>
-                <Tags size={17} aria-hidden="true" /> Companies you remember
+                Your data <mark>stays yours</mark>.
               </h3>
-              <p>Tag companies and keep notes on them, so you never apply blind twice.</p>
+              <p>Your search and your whole career record live in one place, and Pica is built so they stay private.</p>
+              <ul className="bento-checks">
+                {PROMISES.map((line) => (
+                  <li key={line}>
+                    <Check size={16} aria-hidden="true" />
+                    {line}
+                  </li>
+                ))}
+              </ul>
             </li>
-            <li>
-              <div className="detail-picture" aria-hidden="true">
-                <span className="vg-mail">
-                  <strong>Lumen Labs</strong> Unfortunately, we’ve decided…
-                </span>
-                <span className="vg-tag coral">Rejected</span>
-              </div>
-              <h3>
-                <Mail size={17} aria-hidden="true" /> Gmail, if you want it
-              </h3>
-              <p>Rejection emails mark the application for you, through a script in your own Google account.</p>
-            </li>
-            <li>
-              <div className="detail-picture" aria-hidden="true">
+
+            <Tile
+              size="md"
+              icon={Mail}
+              title="Gmail, if you want it"
+              picture={
+                <>
+                  <span className="vg-mail">
+                    <strong>Lumen Labs</strong> Unfortunately, we’ve decided…
+                  </span>
+                  <span className="vg-tag coral">Rejected</span>
+                </>
+              }
+            >
+              Rejection emails mark the application for you, through a script in your own Google account.
+            </Tile>
+
+            <Tile
+              size="md"
+              icon={Coins}
+              title="AI costs in plain sight"
+              picture={
                 <span className="vg-cost">
                   <span>
                     <strong>$1.84</strong> of $5.00 this month
@@ -360,38 +351,61 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                     <i style={{ width: '37%' }} />
                   </span>
                 </span>
-              </div>
-              <h3>
-                <Coins size={17} aria-hidden="true" /> AI costs in plain sight
-              </h3>
-              <p>Every AI call is logged with what it cost, under a monthly limit you set.</p>
-            </li>
-          </ul>
+              }
+            >
+              Every AI call goes through OpenRouter and is logged with what it cost, under a monthly limit you set.
+            </Tile>
 
-          <ul className="landing-glance">
-            {GLANCE.map(({ icon: Icon, title, text }) => (
-              <li key={title}>
-                <Icon size={20} aria-hidden="true" />
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ul>
+            <Tile
+              size="md"
+              icon={Tags}
+              title="Companies you remember"
+              picture={
+                <>
+                  <span className="vg-tag sun">Favourite</span>
+                  <span className="vg-tag teal">Interested</span>
+                  <span className="vg-tag orchid">Ghosted</span>
+                  <span className="vg-tag coral">Avoid</span>
+                </>
+              }
+            >
+              Tag companies and keep notes on them, so you never apply blind twice.
+            </Tile>
 
-          <div className="landing-data" aria-labelledby="data-title">
-            <h3 id="data-title">
-              Your data <mark>stays yours</mark>.
-            </h3>
-            <ul className="landing-promises">
-              {PROMISES.map(({ icon: Icon, title, text }) => (
-                <li key={title}>
-                  <Icon size={20} aria-hidden="true" />
-                  <h4>{title}</h4>
-                  <p>{text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
+            <Tile
+              size="md"
+              icon={Scale}
+              title="Offers side by side"
+              picture={
+                <span className="vg-offers">
+                  <span>
+                    <strong>Northwind</strong> €5,200 / mo <span className="vg-tag sun">8 / 10</span>
+                  </span>
+                  <span>
+                    <strong>Brightline</strong> €5,600 / mo <span className="vg-tag teal">6 / 10</span>
+                  </span>
+                </span>
+              }
+            >
+              Pay on one monthly scale, the stack, and a 1 to 10 score for each as a career move.
+            </Tile>
+
+            <Tile size="sm" icon={Link2} title="Add any job by link">
+              Paste a listing’s link from any site and Pica reads it in.
+            </Tile>
+
+            <Tile size="sm" icon={Rss} title="Only the roles you want">
+              Pick role categories, each rated by how well it fits your history. Only those are pulled in.
+            </Tile>
+
+            <Tile size="sm" icon={FileJson} title="Take it with you">
+              Export your work history to a plain JSON file whenever you like.
+            </Tile>
+
+            <Tile size="sm" icon={Code} title="Open source, or at home">
+              Every line is public under the GPL-3.0. Run it on your own hardware: <a href="#install">here’s how</a>.
+            </Tile>
+          </ul>
         </section>
       </main>
 
