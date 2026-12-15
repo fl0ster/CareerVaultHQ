@@ -416,7 +416,7 @@ html:has(.landing) {
   --pin-top: calc(var(--bar-h) + (100svh - var(--bar-h) - var(--stage-h)) / 2);
   --per: 70svh;
   /* How far each card of the deck peeks out past the one in front of it */
-  --peek: 40px;
+  --peek: 24px;
   --tabs-h: 46px;
 }
 
@@ -554,7 +554,7 @@ html:has(.landing) {
   transform-origin: right center;
   translate: calc(var(--d) * var(--peek)) 0;
   scale: calc(1 - var(--d) * 0.07);
-  filter: brightness(calc(1 - var(--d) * 0.18));
+  filter: brightness(calc(1 - var(--d) * 0.3)) saturate(calc(1 - var(--d) * 0.25));
   transition:
     translate 0.6s var(--ease-out),
     scale 0.6s var(--ease-out),
@@ -1447,7 +1447,7 @@ html:has(.landing) {
 
   /* One feature at a time still: the tabs, its clip in front of the deck, then its words */
   .landing-tour {
-    --peek: 16px;
+    --peek: 10px;
   }
   .landing-tour-stage {
     grid-template-columns: minmax(0, 1fr);
