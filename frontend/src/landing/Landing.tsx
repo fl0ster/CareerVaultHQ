@@ -111,26 +111,33 @@ const decode = (srcs: string[]) =>
     }),
   )
 
-/**
- * True once every layer of the first scene has decoded, so it fades in whole instead of layer
- * by layer. The other theme's scene is fetched once that is in, so the switch is quick.
- */
+/** True once every layer of the first scene has decoded, so it fades in whole instead of layer by layer. */
 function useLayersReady(mode: Mode) {
   const [ready, setReady] = useState(false)
   const first = useRef(mode)
   useEffect(() => {
     let live = true
-    const shown = first.current
-    decode(layersOf(shown)).then(() => {
-      if (!live) return
-      setReady(true)
-      void decode(layersOf(shown === 'dark' ? 'light' : 'dark'))
-    })
+    decode(layersOf(first.current)).then(() => live && setReady(true))
     return () => {
       live = false
     }
   }, [])
   return ready
+}
+
+const MODES: Mode[] = ['dark', 'light']
+
+/**
+ * One theme's scene: its layers and the overlays painted over them, stacked with the other
+ * theme's so a theme switch cross-fades the two. The scene not shown is only put in once the
+ * first has loaded, so it doesn't hold up the first paint.
+ */
+function Scenes({ mode, ready, children }: { mode: Mode; ready: boolean; children: (scene: Mode) => ReactNode }) {
+  return MODES.filter((m) => m === mode || ready).map((m) => (
+    <div key={m} className={`landing-scene ${m}${m === mode ? ' shown' : ''}`} aria-hidden="true">
+      {children(m)}
+    </div>
+  ))
 }
 
 /** How far down, in pixels, the page scrolls before the bar takes its blurred ground. */
@@ -308,17 +315,22 @@ const PROMISES = [
  */
 export default function Landing({ signedIn }: { signedIn: boolean }) {
   const { theme, setTheme, mode } = useLandingTheme()
-  const scene = SCENES[mode]
   const scenery = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLDivElement>(null)
   useScrollProgress(scenery, leaving)
   useScrollProgress(night, arriving)
   const ready = useLayersReady(mode)
+  // Set on the first switch: from then the scenes cross-fade as they change (not on the first paint)
+  const [switched, setSwitched] = useState(false)
+  const changeTheme = (next: typeof theme) => {
+    setSwitched(true)
+    setTheme(next)
+  }
   const scrolled = useScrolled()
   const current = useCurrentSection()
 
   return (
-    <div className={`landing ${mode}`}>
+    <div className={`landing ${mode}${switched ? ' switched' : ''}`}>
       <header className={`landing-bar${scrolled ? ' scrolled' : ''}`}>
         <div className="landing-bar-inner">
           <a href="#" className="landing-brand" aria-label="Pica, back to the top">
@@ -357,11 +369,17 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         <div ref={scenery} className={`landing-scenery${ready ? ' ready' : ''}`}>
           <div className="landing-backdrop" aria-hidden="true">
             <div>
-              <img className="landing-layer sky" {...layer(scene.sky)} alt="" fetchPriority="high" />
-              <img className="landing-layer forest" {...layer(scene.forest)} alt="" />
-              <img className="landing-layer foliage" {...layer(scene.foliage)} alt="" />
-              <div className="landing-dusk" />
-              <div className="landing-shade" />
+              <Scenes mode={mode} ready={ready}>
+                {(m) => (
+                  <>
+                    <img className="landing-layer sky" {...layer(SCENES[m].sky)} alt="" fetchPriority="high" />
+                    <img className="landing-layer forest" {...layer(SCENES[m].forest)} alt="" />
+                    <img className="landing-layer foliage" {...layer(SCENES[m].foliage)} alt="" />
+                    <div className="landing-dusk" />
+                    <div className="landing-shade" />
+                  </>
+                )}
+              </Scenes>
             </div>
           </div>
 
@@ -392,7 +410,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             </a>
             {/* The app's own theme switch, where the app keeps it: the bottom left corner */}
             <div className="landing-theme-corner">
-              <ThemeSwitch theme={theme} onChange={setTheme} />
+              <ThemeSwitch theme={theme} onChange={changeTheme} />
             </div>
           </div>
 
@@ -515,9 +533,15 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
 
       <footer className="landing-foot">
         <div ref={night} className={`landing-night${ready ? ' ready' : ''}`}>
-          <img className="landing-layer forest" {...layer(scene.forest)} alt="" loading="lazy" />
-          <img className="landing-layer foliage" {...layer(scene.foliage)} alt="" loading="lazy" />
-          <div className="landing-nightfall" aria-hidden="true" />
+          <Scenes mode={mode} ready={ready}>
+            {(m) => (
+              <>
+                <img className="landing-layer forest" {...layer(SCENES[m].forest)} alt="" loading="lazy" />
+                <img className="landing-layer foliage" {...layer(SCENES[m].foliage)} alt="" loading="lazy" />
+                <div className="landing-nightfall" />
+              </>
+            )}
+          </Scenes>
           <section className="landing-closing" aria-labelledby="closing-title">
             <Logo className="landing-logo landing-closing-mark" />
             <h2 id="closing-title">
