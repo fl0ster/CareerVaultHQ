@@ -44,7 +44,7 @@ The art is raster and its colours are fixed. It does **not** follow the theme, s
 | Full bird (rig) | `frontend/src/mascot/rig/magpie.json`, `.atlas` and `.png` | Spine 4.2 cutout rig, animated |
 | Head mark | `frontend/src/mascot/rig/magpie-mark.png` | static PNG, round head plus beak |
 | Tip mark | `frontend/src/mascot/MagpieTip.tsx` | static SVG: the head mark on a round stage, with a flat sun lightbulb centred over it that rises above the stage |
-| Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: head on a full-bleed sun square, throat and back running straight off the bottom and right edges |
+| Favicon | `frontend/public/favicon.png` (64) and `apple-touch-icon.png` (180) | favicon: whole head on a blue (`--accent`) rounded square; touch icon: full-bleed sun square, the head sitting low and right with the rest of the bird (breast, shoulder, wing) cropped by the bottom and right edges |
 | Source art | `design/mascot/source/magpie-master.png` and `props-sheet.png` | generated originals |
 | Spine Editor bundle | `design/mascot/spine/` | skeleton, atlas and loose images |
 | Setup wizard scenes | `frontend/src/onboarding/art/{password,cv,details,career}.webp` | still scenes, transparent, 640px; originals in `design/mascot/source/scenes/` |

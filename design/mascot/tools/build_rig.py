@@ -1593,46 +1593,39 @@ def brand_images() -> None:
     )
 
     # Home-screen icon: full-bleed sun square (iOS rounds the corners itself), the head sitting
-    # low and right. The bird runs off the edges instead of ending in the round badge outline:
-    # its throat drops straight to the bottom edge and its back straight to the right edge.
+    # low and right as in the badge mark, with the rest of the bird (body, shoulder, wing, tail)
+    # behind it running off the bottom and right edges. The bird is drawn from the rig parts
+    # in their setup pose and draw order, at the scale and place that puts the head where the
+    # mark would sit.
+    parts = json.loads((PARTS / "parts.json").read_text())
+    out_scale = parts["_meta"]["out_scale"]
+    bird = Image.new("RGBA", tuple(parts["_meta"]["source_size"]), (0, 0, 0, 0))
+    for name in ("tail", "leg-back", "leg-front", "body", "head", "eye", "pupil",
+                 "beak-lower", "beak-upper", "wing"):
+        part = Image.open(PARTS / f"{name}.png")
+        part = part.resize(
+            (round(part.width / out_scale), round(part.height / out_scale)),
+            Image.Resampling.LANCZOS,
+        )
+        bird.alpha_composite(part, (round(parts[name]["x"]), round(parts[name]["y"])))
+    # Source position and width of the trimmed mark `m`, to line the bird's head up with it.
+    bx0, by0, bx1, _ = mark.getbbox()
+    mark_x0, mark_y0, mark_w = parts["mark"]["x"] + bx0, parts["mark"]["y"] + by0, bx1 - bx0
+
     def touch_icon(size: int) -> Image.Image:
         ss = 4
         big = size * ss
         art = Image.new("RGBA", (big, big), (*SUN, 255))
+        # Head width and placement as the mark's: 80% of the icon, nudged right and down.
         k = big * 0.8 / m.width
-        head = m.resize((round(m.width * k), round(m.height * k)), Image.Resampling.LANCZOS)
-        hx = (big - head.width) // 2 + big // 40
-        hy = (big - head.height) // 2 + big // 10
-
-        # Per row of the head: leftmost and rightmost opaque pixel.
-        alpha = head.getchannel("A").load()
-        rows: dict[int, tuple[int, int]] = {}
-        for y in range(head.height):
-            xs = [x for x in range(head.width) if alpha[x, y] > 127]
-            if xs:
-                rows[y] = (xs[0], xs[-1])
-        # Back: from the head's widest row on the right, straight down the right side.
-        back_y = max(rows, key=lambda y: (rows[y][1], -y))
-        back_x = rows[back_y][1]
-        # Throat: below the beak tip, where the left outline stops sweeping right and turns down.
-        tip_y = min(rows, key=lambda y: rows[y][0])
-        throat_y = next(
-            y for y in range(tip_y + 1, head.height - 1)
-            if y + 1 in rows and rows[y + 1][0] - rows[y][0] < 1
-            and rows[y][0] - rows[tip_y][0] > head.width // 10
+        head_w, head_h = round(m.width * k), round(m.height * k)
+        hx = (big - head_w) // 2 + big // 40
+        hy = (big - head_h) // 2 + big // 10
+        scale = head_w / mark_w
+        drawn = bird.resize(
+            (round(bird.width * scale), round(bird.height * scale)), Image.Resampling.LANCZOS
         )
-        throat_x = rows[throat_y][0]
-        # The head's fill: its most common opaque colour.
-        ink = max(
-            (c for c in head.getcolors(head.width * head.height) if c[1][3] == 255),
-            key=lambda c: c[0],
-        )[1]
-
-        art.alpha_composite(head, (hx, hy))
-        # Drawn over the head, so the round outline's anti-aliased chin doesn't show through.
-        draw = ImageDraw.Draw(art)
-        draw.rectangle((hx + throat_x, hy + throat_y, big, big), fill=ink)
-        draw.rectangle((hx + back_x - ss, hy + back_y, big, big), fill=ink)
+        art.alpha_composite(drawn, (hx - round(mark_x0 * scale), hy - round(mark_y0 * scale)))
         return art.resize((size, size), Image.Resampling.LANCZOS)
 
     # Browser favicon: the whole head mark (as in the sidebar badges) on a blue rounded square.
