@@ -262,7 +262,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             ) : (
               <>
                 <PathLink to={LOGIN} className="button secondary">
-                  Sign in
+                  Sign In
                 </PathLink>
                 <PathLink to={SIGNUP} className="button primary">
                   Create account

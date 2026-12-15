@@ -3,6 +3,7 @@ import { Check, Copy, KeyRound, Server } from 'lucide-react'
 import { SIGNUP } from '../auth/path.ts'
 import { PathLink } from '../auth/PathLink.tsx'
 import { RAW_URL, SELF_HOST_GUIDE_URL } from './links.ts'
+import { MatrixRain } from './MatrixRain.tsx'
 import { OutLink } from './OutLink.tsx'
 
 type System = 'linux' | 'mac' | 'windows'
@@ -158,6 +159,7 @@ export function SelfHost() {
 
   return (
     <section id="install" className="landing-selfhost" aria-labelledby="selfhost-title">
+      <MatrixRain />
       <div className="landing-selfhost-inner">
         <header className="landing-selfhost-head">
           <p className="landing-kicker">Install</p>
