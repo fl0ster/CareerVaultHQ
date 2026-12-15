@@ -177,7 +177,7 @@ html:has(.landing) {
  * The hero's painted scene is held on screen behind the hero and the features (sticky in a track
  * as tall as both): the page scrolls over it. Landing.tsx writes --p, 0 to 1 as the page scrolls
  * one screen past the top. The words fade and the magpie flies off with the hero, the near leaves
- * grow past and fall away, and the hero's dusk gives way to a deeper one for the tour's words.
+ * grow past and fall away, and a deeper dusk gathers over the hero's for the tour's words.
  */
 .landing-scenery {
   --p: 0;
@@ -245,12 +245,13 @@ html:has(.landing) {
 }
 
 /* Dusk over the scene: a little at the top for the bar, the sun left bright for the bird,
-   deeper behind the text, and into the page's ground at the bottom edge. */
+   deeper behind the text, and into the page's ground at the bottom edge. It stays under the
+   tour's dusk rather than fading out as that comes in: crossfading the two would leave the scene
+   lighter halfway than at either end, so it would brighten and darken again as the page scrolls. */
 .landing-dusk {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: calc(1 - var(--p));
   background: linear-gradient(
     180deg,
     rgba(20, 17, 42, 0.5) 0%,
@@ -262,8 +263,9 @@ html:has(.landing) {
   );
 }
 
-/* The tour's dusk, in as the hero leaves: the city stays in view, deepest behind the steps' words
-   on the left, with room for the bar at the top and into the ground at the bottom. */
+/* The tour's dusk, in over the hero's as the hero leaves, so the scene only ever darkens: the
+   city stays in view, deepest behind the tour's words on the left, with room for the bar at the
+   top and into the ground at the bottom. */
 .landing-shade {
   position: absolute;
   inset: 0;
