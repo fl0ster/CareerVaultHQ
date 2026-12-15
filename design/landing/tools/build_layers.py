@@ -16,7 +16,9 @@ The light scene is in ``design/landing/source/light/``: the same sky, forest and
 repainted on a bright morning (Nano Banana 3, from the dark layers as references). Its forest
 and foliage carry the dark layers' own transparency masks, so the two scenes stay in register
 (the forest without the faint pines the dark source holds, which the page's dark forest doesn't show);
-its sky is framed like the page's dark sky (2560x1836). The magpie is shared.
+its sky is framed like the page's dark sky (2560x1836), with its sun's disc and glow warmed
+(only the sky's yellow pixels, the buildings as painted) so it reads like the dark sky's. The
+magpie is shared.
 
 Outputs: ``frontend/src/landing/art/<name>-<width>.webp`` at each of ``WIDTHS`` (``<name>-light``
 for the light scene). The magpie is cropped to its own bounds first, so the page can size and
