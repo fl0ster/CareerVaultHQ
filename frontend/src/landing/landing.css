@@ -1643,18 +1643,11 @@ html:has(.landing) {
 /*
  * The same page on a bright morning, in the app's light tokens. Over the painted scene a lilac
  * haze (the Sunrise canvas, #f1ecf7) takes the dusk's place, so the ink text reads; the scene
- * and the closing forest use their daylight paintings (Landing.tsx). Sun yellow is too pale to
- * read as small text on a light ground: the small labels take the app's sun text colour. The
- * marked words in the headings stay in the theme's sun yellow, the colour of the sun buttons.
+ * and the closing forest use their daylight paintings (Landing.tsx). The marked words and the
+ * small labels keep the theme's sun yellow, the colour of the sun buttons.
  * The clips stay as recorded, in the app's dark theme, framed as before.
  */
 .landing.light {
-  .landing-kicker,
-  .landing-tour-word small,
-  .landing-shell code span::before {
-    color: var(--sun-fg);
-  }
-
   .landing-bar.scrolled {
     border-bottom-color: var(--border);
   }
