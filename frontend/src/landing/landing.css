@@ -1,9 +1,11 @@
 /*
- * The public landing page (managed service). Dark only: the page carries the Sunset tokens (the
- * `sunset` class on the root, see Landing.tsx). The hero is a painted golden-hour scene whose
- * layers move at their own speeds as the page scrolls; below it the page sits on the Sunset
- * ground, and the footer returns to the same forest at nightfall. White text, with sun yellow
- * marking the words that matter. Flat by rule: no shadows.
+ * The public landing page (managed service). It follows the app's theme (`dark` or `light` on
+ * the root, see Landing.tsx), with the app's theme switch in the hero's bottom left corner. Dark: the hero is a painted golden-hour
+ * scene whose layers move at their own speeds as the page scrolls; below it the page sits on the
+ * Sunset ground, and the footer returns to the same forest at nightfall. White text, with sun
+ * yellow marking the words that matter. Light: the same scene on a bright morning under a lilac
+ * haze, the Sunrise ground, ink text, and the forest in daylight under the footer (the light
+ * rules are gathered at the end). Flat by rule: no shadows.
  */
 .landing {
   --gutter: clamp(16px, 4vw, 40px);
@@ -53,10 +55,8 @@
   }
 }
 
-/* White over the painted scene */
-.landing-bar,
-.landing-intro,
-.landing-night {
+/* White over the dark painted scene */
+.landing.dark :is(.landing-bar, .landing-intro, .landing-night) {
   --text-h: #ffffff;
   --text: rgba(255, 255, 255, 0.9);
   --border-strong: rgba(255, 255, 255, 0.6);
@@ -137,7 +137,7 @@ html:has(.landing) {
       color var(--t-fast) ease;
 
     &:hover {
-      color: #fff;
+      color: var(--text-h);
       background: var(--hover-tint);
     }
 
@@ -166,13 +166,20 @@ html:has(.landing) {
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.04em;
-  color: #fff;
+  color: var(--text-h);
 
-  /* The white magpie on its own, no tile */
-  img {
+  .landing-logo {
     height: 34px;
-    width: auto;
   }
+}
+
+/* The white magpie on its own, no tile, drawn in the text's colour so it reads on either theme */
+.landing-logo {
+  display: block;
+  flex: none;
+  aspect-ratio: 256 / 238;
+  background: currentColor;
+  mask: url('../assets/brand/logo.png') center / contain no-repeat;
 }
 
 /* ---------------- Hero: the parallax ---------------- */
@@ -206,6 +213,63 @@ html:has(.landing) {
     overflow: hidden;
     /* The sky's own colour, while its image loads */
     background: #a19dbd;
+  }
+}
+
+/*
+ * Each theme's scene (Landing.tsx's Scenes): its layers and overlays, stacked with the other's,
+ * only the shown one visible. Each carries its own theme's ground and ink colours, so its
+ * overlays fade into its own ground while it fades out. A theme switch fades the new one in over the old:
+ * animations rather than transitions, since the app's theme fade sets every element's
+ * transitions while it runs. Not on the first paint (`switched`).
+ */
+.landing-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+
+  &.shown {
+    z-index: 1;
+    opacity: 1;
+  }
+
+  &.dark {
+    --canvas: #24213f;
+    --sidebar: #1c1836;
+  }
+
+  &.light {
+    --canvas: #f1ecf7;
+    --sidebar: #dfd6ef;
+  }
+
+  .landing.switched & {
+    animation: landing-scene-out 0.6s ease both;
+  }
+
+  .landing.switched &.shown {
+    animation-name: landing-scene-in;
+  }
+}
+
+@keyframes landing-scene-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The old scene stays whole under the new one until that is in, so nothing shows through between */
+@keyframes landing-scene-out {
+  from,
+  99% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -294,7 +358,8 @@ html:has(.landing) {
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
-  padding: 84px var(--gutter) clamp(96px, 21svh, 230px);
+  /* Lower on short screens, so the words clear the bird under the sun; about the same on tall ones */
+  padding: 84px var(--gutter) clamp(72px, 30svh - 110px, 230px);
   text-align: center;
 
   /* The words fade as the hero leaves; the bird stays whole and flies off instead */
@@ -321,7 +386,7 @@ html:has(.landing) {
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.045em;
-    color: #fff;
+    color: var(--text-h);
   }
 }
 
@@ -372,7 +437,7 @@ html:has(.landing) {
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #fff;
+  color: var(--text-h);
   text-decoration: none;
   opacity: calc(0.82 - var(--p) * 5);
   pointer-events: auto;
@@ -385,6 +450,25 @@ html:has(.landing) {
 @media (hover: hover) and (pointer: fine) and (min-width: 901px) {
   .landing-scroll-hint {
     display: flex;
+  }
+}
+
+/* The app's theme switch, as in the app: in the bottom left corner, lined up under the bar's logo
+   (the content width's left edge). It belongs to the first screen and scrolls away with it. */
+.landing-theme-corner {
+  position: absolute;
+  left: calc((100% - min(100% - 2 * var(--gutter), 1200px)) / 2);
+  bottom: 12px;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+/* The app's phone rule pads every button and sets it full width; the switch keeps its own (as the
+   app's shell does) */
+@media (max-width: 600px) {
+  .landing-theme-corner .theme-switch button {
+    width: 30px;
+    padding: 0;
   }
 }
 
@@ -1373,7 +1457,7 @@ html:has(.landing) {
     font-weight: 800;
     line-height: 0.96;
     letter-spacing: -0.04em;
-    color: #fff;
+    color: var(--text-h);
   }
 
   p {
@@ -1413,7 +1497,7 @@ html:has(.landing) {
 
 /* The white magpie, large: the brand mark the page signs off with */
 .landing-closing-mark {
-  width: auto;
+  color: var(--text-h);
   height: clamp(76px, 9vw, 116px);
   margin-bottom: 10px;
 }
@@ -1448,7 +1532,7 @@ html:has(.landing) {
   .landing-brand {
     font-size: 28px;
 
-    img {
+    .landing-logo {
       height: 40px;
     }
   }
@@ -1552,10 +1636,10 @@ html:has(.landing) {
 
 @media (max-width: 700px) {
   .landing-intro {
-    padding-bottom: clamp(56px, 12svh, 120px);
+    padding-bottom: clamp(56px, 18svh - 52px, 120px);
   }
   .landing-magpie {
-    width: min(72vw, 36svh);
+    width: min(72vw, 32svh);
   }
   .landing-night {
     padding-bottom: 56px;
@@ -1610,4 +1694,197 @@ html:has(.landing) {
   .landing-bar .landing-brand span {
     display: none;
   }
+}
+
+/* ---------------- Light: the Sunrise theme ---------------- */
+
+/*
+ * The same page on a bright morning, in the app's light tokens. Over the painted scene a lilac
+ * haze (the Sunrise canvas, #f1ecf7) takes the dusk's place, so the ink text reads; the scene
+ * and the closing forest use their daylight paintings (Landing.tsx). Sun yellow is hard to read
+ * as text on a light ground: the marked words and the small labels take the feather blue of the
+ * app's solid fills (a logged day's check in the journal) instead. The sun buttons stay yellow.
+ * The clips stay as recorded, in the app's dark theme, framed as before.
+ */
+.landing.light {
+  mark,
+  .landing-tour-word mark,
+  .landing-kicker,
+  .landing-tour-word small,
+  .landing-shell code span::before {
+    color: var(--accent-fill);
+  }
+
+  .landing-bar.scrolled {
+    border-bottom-color: var(--border);
+  }
+
+  .landing-backdrop > div {
+    background: #d4d9f7;
+  }
+
+  .landing-intro .landing-eyebrow {
+    color: var(--text);
+  }
+
+  /* The window the clips play in lifts off a light page more gently */
+  .landing-stage-ground {
+    box-shadow:
+      inset 0 0 0 1px rgba(29, 24, 56, 0.08),
+      0 24px 60px -28px rgba(29, 24, 56, 0.35);
+  }
+
+  .landing-tabs {
+    background: var(--hover-tint);
+
+    button[aria-selected='true'] {
+      color: var(--text-h);
+      background: var(--surface);
+      border-color: var(--border-strong);
+    }
+
+    button[aria-selected='true']:hover {
+      background: var(--surface);
+      border-color: var(--accent-border);
+    }
+  }
+
+  .landing-selfhost {
+    border-block-color: var(--border);
+  }
+
+  .landing-rain {
+    opacity: 0.32;
+  }
+
+  .landing-selfhost-steps p code {
+    background: var(--surface);
+  }
+
+  .landing-shell {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .landing-copy {
+    background: var(--hover-tint);
+
+    &:hover {
+      background: var(--neutral-bg);
+    }
+  }
+
+  .bento-picture {
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .landing-closing-links a {
+    color: var(--text);
+
+    &:hover {
+      color: var(--text-h);
+    }
+  }
+}
+
+/* The light scene's own overlays, over its daylight painting (see .landing-scene) */
+.landing-scene.light {
+  /* Haze over the scene: light at the top for the bar, the sun left bright for the bird, deeper
+     behind the words, and into the page's ground at the bottom edge */
+  .landing-dusk {
+    background: linear-gradient(
+      180deg,
+      rgba(241, 236, 247, 0.55) 0%,
+      rgba(241, 236, 247, 0) 18%,
+      rgba(241, 236, 247, 0) 32%,
+      rgba(241, 236, 247, 0.6) 52%,
+      rgba(241, 236, 247, 0.85) 78%,
+      var(--canvas) 100%
+    );
+  }
+
+  /* The tour's haze, deepest behind its words on the left */
+  .landing-shade {
+    background:
+      linear-gradient(90deg, rgba(241, 236, 247, 0.78) 0%, rgba(241, 236, 247, 0.55) 40%, rgba(241, 236, 247, 0) 72%),
+      linear-gradient(180deg, rgba(241, 236, 247, 0.4) 0%, rgba(241, 236, 247, 0) 25%, rgba(241, 236, 247, 0) 70%, rgba(241, 236, 247, 0.75) 100%),
+      rgba(241, 236, 247, 0.62);
+  }
+
+  /* The footer: the forest in daylight, its ground fading into the footer's lilac */
+  .landing-nightfall {
+    background: linear-gradient(
+      180deg,
+      var(--canvas) 0%,
+      rgba(241, 236, 247, 0) 34%,
+      rgba(223, 214, 239, 0.3) 70%,
+      var(--sidebar) 100%
+    );
+  }
+}
+
+.landing-night .landing-scene.light {
+  .landing-layer.forest {
+    filter: none;
+  }
+
+  .landing-layer.foliage {
+    filter: saturate(0.9);
+  }
+}
+
+@media (max-width: 900px) {
+  .landing-scene.light .landing-shade {
+    background:
+      linear-gradient(180deg, rgba(241, 236, 247, 0.35) 0%, rgba(241, 236, 247, 0) 30%, rgba(241, 236, 247, 0) 70%, rgba(241, 236, 247, 0.65) 100%),
+      rgba(241, 236, 247, 0.8);
+  }
+}
+
+/* ---------------- The theme reveal ---------------- */
+
+/*
+ * A theme switch on the page (Landing.tsx's changeTheme) is a view transition: the new theme
+ * cross-fades in over a still of the old one, a little ahead from the bottom centre, through a
+ * very soft circle (its edge most of the screen wide), so it reads as a fade with a hint of a
+ * sunrise rather than a wipe. The new page is shown as it will settle, with no fades of its own.
+ * Where view transitions aren't supported the scenes cross-fade instead; with reduced motion the
+ * switch is instant.
+ */
+@property --landing-reveal {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root.landing-revealing::view-transition-old(root) {
+  animation: none;
+}
+
+:root.landing-revealing::view-transition-new(root) {
+  animation: landing-reveal 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+  mask-image: radial-gradient(
+    circle at 50% 100%,
+    #000 calc(var(--landing-reveal) - 80vmax),
+    transparent var(--landing-reveal)
+  );
+}
+
+@keyframes landing-reveal {
+  from {
+    opacity: 0;
+    --landing-reveal: 40vmax;
+  }
+  to {
+    opacity: 1;
+    /* Past the farthest corner from the bottom centre, soft edge and all */
+    --landing-reveal: calc(125vmax + 80vmax);
+  }
+}
+
+/* The new theme shows as it will settle: the app's colour fade doesn't run under the reveal */
+:root.landing-revealing.theme-switching,
+:root.landing-revealing.theme-switching * {
+  transition: none !important;
 }
