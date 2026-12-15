@@ -205,10 +205,10 @@ const BEHIND = 2
 
 /**
  * The five features, one at a time: tabs along the top, the current feature's words on the left,
- * and its clip on the right, in front of a deck of the next ones (wrapping round to the first)
- * that peek out behind it. On a large screen the tour pins under the bar and the page's scroll
- * moves through the features, each holding for a stretch of scrolling; a card steps forward as its
- * feature comes up. Any feature can be opened straight away from the tabs, there and on small
+ * and its clip on the right, in front of a deck of the ones still to come, which peek out behind
+ * it (none behind the last). On a large screen the tour pins under the bar and the page's scroll
+ * moves through the features, each holding for a stretch of scrolling: going on, the front card
+ * lifts off and the next steps forward; going back, it returns. Any feature can be opened straight away from the tabs, there and on small
  * screens alike.
  */
 export function Tour() {
@@ -259,9 +259,9 @@ export function Tour() {
     tabs.current[next]?.focus()
   }
 
-  /** How far back in the deck feature `i` sits: 0 in front, then the ones after it, wrapping round. */
-  const depth = (i: number) => (i - active + count) % count
-  const place = (d: number) => (d === 0 ? ' front' : d <= BEHIND ? ' behind' : '')
+  /** Where feature `i` sits in the deck: 0 in front, the ones to come behind it, below 0 once passed. */
+  const depth = (i: number) => i - active
+  const place = (d: number) => (d < 0 ? ' passed' : d === 0 ? ' front' : d <= BEHIND ? ' behind' : '')
 
   return (
     <div
@@ -310,7 +310,7 @@ export function Tour() {
             <figure
               key={f.key}
               className={`landing-stage landing-tour-screen${place(depth(i))}`}
-              style={{ '--d': Math.min(depth(i), BEHIND + 1) } as CSSProperties}
+              style={{ '--d': Math.max(0, Math.min(depth(i), BEHIND + 1)) } as CSSProperties}
               inert={i !== active}
             >
               <div className="landing-stage-ground">

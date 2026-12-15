@@ -533,9 +533,10 @@ html:has(.landing) {
   }
 }
 
-/* The deck: every clip in one place, the shown one in front and the next ones behind it, each
-   pushed right and shrunk from its right edge so it peeks out past the one before. A card leaving
-   the front slides to the back and fades; the next steps forward. */
+/* The deck: every clip in one place, the shown one in front and the ones to come behind it, each
+   pushed right and shrunk from its right edge so it peeks out past the one before; past the last
+   feature the deck is empty. A passed card lifts off to the left and fades, and the next steps
+   forward; going back runs the same in reverse, as each card's place follows from the one shown. */
 .landing-tour-screens {
   display: grid;
   align-items: center;
@@ -572,6 +573,13 @@ html:has(.landing) {
       filter 0.6s var(--ease-out),
       opacity 0.4s ease,
       visibility 0s;
+  }
+
+  /* Passed: lifted off the top of the deck, to the left, and gone */
+  &.passed {
+    z-index: 11;
+    translate: calc(-2 * var(--peek)) 0;
+    scale: 1.03;
   }
 
   /* Behind, a card is only its window: no caption under it, no pause button */
