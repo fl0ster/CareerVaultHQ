@@ -140,6 +140,10 @@ html:has(.landing) {
       color: #fff;
       background: var(--hover-tint);
     }
+
+    &[aria-current='location'] {
+      background: var(--hover-tint);
+    }
   }
 }
 
