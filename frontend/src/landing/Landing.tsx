@@ -217,16 +217,16 @@ function Tile({
 }
 
 /**
- * Gives every bento tile the pointer's position in its own box, as `--mx` and `--my`, so each
- * tile can light the spot nearest the pointer. The glow itself is CSS, clipped to the tiles.
+ * Gives the bento tile under the pointer the pointer's position in its own box, as `--mx` and
+ * `--my`, so it can light the spot under the pointer. The glow itself is CSS, clipped to the tile.
  */
-function lightTiles(event: PointerEvent<HTMLUListElement>) {
-  if (event.pointerType !== 'mouse') return
-  for (const tile of event.currentTarget.querySelectorAll<HTMLElement>(':scope > .bento-tile')) {
-    const box = tile.getBoundingClientRect()
-    tile.style.setProperty('--mx', `${event.clientX - box.left}px`)
-    tile.style.setProperty('--my', `${event.clientY - box.top}px`)
-  }
+function lightTile(event: PointerEvent<HTMLUListElement>) {
+  if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return
+  const tile = event.target.closest<HTMLElement>('.bento-tile')
+  if (!tile) return
+  const box = tile.getBoundingClientRect()
+  tile.style.setProperty('--mx', `${event.clientX - box.left}px`)
+  tile.style.setProperty('--my', `${event.clientY - box.top}px`)
 }
 
 /** What the privacy box promises, one line each. */
@@ -359,7 +359,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         <section id="features" className="landing-section landing-features" aria-labelledby="features-title">
           <h2 id="features-title">Everything you need to manage your career.</h2>
 
-          <ul className="bento" onPointerMove={lightTiles}>
+          <ul className="bento" onPointerMove={lightTile}>
             <li className="bento-tile lg">
               <LockKeyhole className="bento-disc" size={22} aria-hidden="true" />
               <h3>

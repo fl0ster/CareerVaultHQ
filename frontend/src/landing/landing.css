@@ -1103,8 +1103,8 @@ html:has(.landing) {
   }
 }
 
-/* A soft feather-blue glow that follows the mouse across the bento, each tile lighting only the
-   part of itself nearest the pointer (the glow never leaves the tiles' rounded boxes). */
+/* A soft feather-blue glow that follows the mouse inside the tile it is over, clipped to that
+   tile's rounded box; the tile itself rises a touch. */
 .bento-tile::before {
   content: '';
   position: absolute;
@@ -1122,7 +1122,15 @@ html:has(.landing) {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .bento:hover > .bento-tile::before {
+  .bento-tile {
+    transition: transform 0.3s var(--ease-out);
+  }
+
+  .bento-tile:hover {
+    transform: scale(1.012);
+  }
+
+  .bento-tile:hover::before {
     opacity: 1;
   }
 }
