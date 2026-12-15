@@ -9,7 +9,7 @@ web
 ## Users
 The main user is the owner, a developer who runs the job search on their own hardware. There is one person per install and no accounts. They use it between job searches as well as during them: they log their career as it happens, then come back when they need to apply, track and interview.
 
-The design should also work for other developers who later self-host the same open-source (GPL-3.0) app with their own career data. Copy and flows must not assume they belong to one particular person.
+The design should also work for other developers who later self-host the same open-source (AGPL-3.0) app with their own career data. Copy and flows must not assume they belong to one particular person.
 
 ## Product Purpose
 Pica is a self-hosted vault for a whole career, plus the job-search pipeline that draws on it. The user keeps a complete, unfiltered record of their work history (positions, achievements, journal entries). When a job search starts, the app scrapes job boards, scores how relevant each listing is, generates a tailored LaTeX CV for each application from the full record, tracks applications through interview stages to offers, and watches Gmail for rejection emails.
@@ -36,6 +36,7 @@ Success looks like this: the user gets a focused CV in place of a generic one, a
 - Name: Pica. Tagline: "Your job search organised. Fully Yours."
 - **The magpie mascot is binding.** It's a minimal, flat black, white and blue bird (`frontend/src/mascot/Magpie.tsx`). It's used as the brand mark (head only) and as the Spine-animated worker-status character, with moods idle, working, queued, error and loading plus a celebration hop. The rules for using it are in `design/mascot-brand-guide.md`.
 - The UI is meant to be bespoke, not a generic admin template.
+- The code is AGPL-3.0, but the name and magpie art are reserved (`BRAND.md`). Forks must rebrand, so keep brand art in the paths `BRAND.md` lists and out of code files.
 
 ## Evidence on Hand
 - The real product: the full working app in `frontend/src` and `backend/app`.

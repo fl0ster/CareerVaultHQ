@@ -419,7 +419,7 @@ Below the hero the page uses the app's own vocabulary, in big Bricolage headings
 - **When you start looking:** three steps (find, tailor, follow to an offer) on a track down the middle: the application stepper's line through numbered sun discs, the pictures on alternate sides. Below 900px the track gives way to the discs beside each heading.
 - **The details:** companies, Gmail and AI cost in three columns ruled off by hairlines, not cards.
 - **Your data:** the heading on the left; three promises down a ruled list on the right, each behind a feather-mist disc (private by design, export all of it, host it yourself, linking to the README's install guide).
-- **Footer:** the page ends under the hero's forest again, now at nightfall: the forest and foliage layers darkened, rising a little as the footer arrives (no motion with reduced motion), fading into the `sidebar` ink. In the night sky sit the large white magpie, the last call and every way in (the account actions, GitHub and the community as white-glass pills, one sun pill). Below, on the ink: the white magpie and wordmark with the tagline, link columns labelled like the side menu's sections, and the GPL-3.0 line.
+- **Footer:** the page ends under the hero's forest again, now at nightfall: the forest and foliage layers darkened, rising a little as the footer arrives (no motion with reduced motion), fading into the `sidebar` ink. In the night sky sit the large white magpie, the last call and every way in (the account actions, GitHub and the community as white-glass pills, one sun pill). Below, on the ink: the white magpie and wordmark with the tagline, link columns labelled like the side menu's sections, and the AGPL-3.0 line with its brand-terms note.
 
 ## Do's and Don'ts
 
