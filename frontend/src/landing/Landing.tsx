@@ -104,6 +104,39 @@ function useScrolled() {
   return scrolled
 }
 
+/** The bar's links, in page order, by the id of the section each one jumps to. */
+const SECTIONS = [
+  { id: 'how-it-works', label: 'How it works' },
+  { id: 'install', label: 'Install' },
+  { id: 'features', label: 'Features' },
+] as const
+
+/**
+ * Which of SECTIONS the reader is in: the one crossing a line a third of the way down the
+ * viewport, or none above the first and past the last.
+ */
+function useCurrentSection() {
+  const [current, setCurrent] = useState<string | null>(null)
+  useEffect(() => {
+    const update = () => {
+      const line = window.innerHeight / 3
+      const hit = SECTIONS.find(({ id }) => {
+        const rect = document.getElementById(id)?.getBoundingClientRect()
+        return rect !== undefined && rect.top <= line && rect.bottom > line
+      })
+      setCurrent(hit?.id ?? null)
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+  return current
+}
+
 /** The Sunset tokens on the whole document while the page shows: it is dark only. */
 function useSunset() {
   useEffect(() => {
@@ -204,6 +237,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   useScrollProgress(night, arriving)
   const ready = useLayersReady()
   const scrolled = useScrolled()
+  const current = useCurrentSection()
 
   return (
     <div className="landing">
@@ -214,9 +248,11 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             <span>Pica</span>
           </a>
           <nav className="landing-bar-sections" aria-label="On this page">
-            <a href="#how-it-works">How it works</a>
-            <a href="#install">Install</a>
-            <a href="#features">Features</a>
+            {SECTIONS.map(({ id, label }) => (
+              <a key={id} href={`#${id}`} aria-current={current === id ? 'location' : undefined}>
+                {label}
+              </a>
+            ))}
           </nav>
           <div className="landing-bar-account">
             {signedIn ? (
