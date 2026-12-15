@@ -301,7 +301,8 @@ html:has(.landing) {
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
-  padding: 84px var(--gutter) clamp(96px, 21svh, 230px);
+  /* Lower on short screens, so the words clear the bird under the sun; about the same on tall ones */
+  padding: 84px var(--gutter) clamp(72px, 30svh - 110px, 230px);
   text-align: center;
 
   /* The words fade as the hero leaves; the bird stays whole and flies off instead */
@@ -1578,10 +1579,10 @@ html:has(.landing) {
 
 @media (max-width: 700px) {
   .landing-intro {
-    padding-bottom: clamp(56px, 12svh, 120px);
+    padding-bottom: clamp(56px, 18svh - 52px, 120px);
   }
   .landing-magpie {
-    width: min(72vw, 36svh);
+    width: min(72vw, 32svh);
   }
   .landing-night {
     padding-bottom: 56px;
