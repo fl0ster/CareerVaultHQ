@@ -8,10 +8,8 @@ import {
   Link2,
   LockKeyhole,
   Mail,
-  Moon,
   Rss,
   Scale,
-  Sun,
   Tags,
 } from 'lucide-react'
 import { APP, LOGIN, SIGNUP } from '../auth/path.ts'
@@ -30,6 +28,7 @@ import forestLight1280 from './art/forest-light-1280.webp'
 import forestLight2560 from './art/forest-light-2560.webp'
 import foliageLight1280 from './art/foliage-light-1280.webp'
 import foliageLight2560 from './art/foliage-light-2560.webp'
+import ThemeSwitch from '../shell/ThemeSwitch.tsx'
 import { useTheme } from '../shell/useTheme.ts'
 import { DISCORD_URL, GITHUB_URL } from './links.ts'
 import { OutLink } from './OutLink.tsx'
@@ -196,36 +195,18 @@ function usePrefersDark() {
 
 /**
  * The page's theme: the app's own setting (`cv-theme`, shared with the app's switch), so the
- * page shows as the app will. Match system resolves to the OS's; the toggle picks the other
- * one outright.
+ * page shows as the app will. `mode` is the one showing: Match system resolves to the OS's.
  */
 function useLandingTheme() {
   const [theme, setTheme] = useTheme()
   const prefersDark = usePrefersDark()
   const mode: Mode = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme
-  const toggle = () => setTheme(mode === 'dark' ? 'light' : 'dark')
-  return [mode, toggle] as const
+  return { theme, setTheme, mode }
 }
 
 /** The white magpie, drawn in the text's colour so it reads on either theme. */
 function Logo({ className = 'landing-logo' }: { className?: string }) {
   return <span className={className} aria-hidden="true" />
-}
-
-/** Sun to go light, moon to go dark: the theme it switches to. */
-function ThemeToggle({ mode, onToggle }: { mode: Mode; onToggle: () => void }) {
-  const next = mode === 'dark' ? 'light' : 'dark'
-  return (
-    <button
-      type="button"
-      className="landing-theme"
-      onClick={onToggle}
-      aria-label={`Switch to the ${next} theme`}
-      title={`Switch to the ${next} theme`}
-    >
-      {mode === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
-    </button>
-  )
 }
 
 function GithubMark() {
@@ -321,12 +302,12 @@ const PROMISES = [
 /**
  * The public page of the managed service: what Pica is, for people deciding whether to use it.
  * Makes no calls of its own. Signed in (on /about) it offers the way back into the app instead
- * of sign-in. Follows the app's theme, with a toggle in the bar. Dark: a painted golden-hour
+ * of sign-in. Follows the app's theme, with the app's own switch in the hero's corner. Dark: a painted golden-hour
  * hero, the Sunset ground, and the same forest again at nightfall under the footer. Light: the
  * same scene on a bright morning, the Sunrise ground, and the forest in daylight under the footer.
  */
 export default function Landing({ signedIn }: { signedIn: boolean }) {
-  const [mode, toggleMode] = useLandingTheme()
+  const { theme, setTheme, mode } = useLandingTheme()
   const scene = SCENES[mode]
   const scenery = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLDivElement>(null)
@@ -352,7 +333,6 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             ))}
           </nav>
           <div className="landing-bar-account">
-            <ThemeToggle mode={mode} onToggle={toggleMode} />
             {signedIn ? (
               <PathLink to={APP} className="button primary">
                 Open Pica
@@ -410,6 +390,10 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             <a href="#how-it-works" className="landing-scroll-hint" aria-label="Scroll to see it work">
               <ChevronDown size={18} aria-hidden="true" />
             </a>
+            {/* The app's own theme switch, where the app keeps it: the bottom left corner */}
+            <div className="landing-theme-corner">
+              <ThemeSwitch theme={theme} onChange={setTheme} />
+            </div>
           </div>
 
           <section id="how-it-works" className="landing-section landing-act" aria-labelledby="act-how">
