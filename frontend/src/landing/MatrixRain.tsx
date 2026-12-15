@@ -24,16 +24,35 @@ export function MatrixRain() {
     let last = 0
     let visible = false
 
+    /**
+     * Fits the canvas to the band. The band changes height when another system's steps are shown, so
+     * what is already drawn is carried over and the columns keep falling from where they were.
+     */
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const { width, height } = canvas.getBoundingClientRect()
-      canvas.width = Math.round(width * dpr)
-      canvas.height = Math.round(height * dpr)
+      const w = Math.round(width * dpr)
+      const h = Math.round(height * dpr)
+      if (w === canvas.width && h === canvas.height) return
+
+      let snapshot: HTMLCanvasElement | null = null
+      if (canvas.width && canvas.height) {
+        snapshot = document.createElement('canvas')
+        snapshot.width = canvas.width
+        snapshot.height = canvas.height
+        snapshot.getContext('2d')?.drawImage(canvas, 0, 0)
+      }
+
+      canvas.width = w
+      canvas.height = h
+      if (snapshot) ctx.drawImage(snapshot, 0, 0)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.font = `600 ${CELL - 4}px ui-monospace, SFMono-Regular, Menlo, monospace`
       ctx.textAlign = 'center'
+
       const rows = height / CELL
-      drops = Array.from({ length: Math.ceil(width / CELL) }, () => -Math.random() * rows)
+      const columns = Math.ceil(width / CELL)
+      drops = Array.from({ length: columns }, (_, i) => drops[i] ?? -Math.random() * rows)
     }
 
     const draw = (now: number) => {
