@@ -1163,7 +1163,9 @@
   top: var(--topbar-h);
   z-index: 40;
   margin: -8px -36px 0;
-  padding: 8px 36px 0;
+  /* Bottom padding (not the controls' margin, which would collapse out of the box) keeps the
+     stuck line off the search bar. */
+  padding: 8px 36px 12px;
 
   /* The stuck look is painted full-bleed, out to the main column's edges like the top bar's line
      (`.main` clips the overflow). */
@@ -1183,7 +1185,7 @@
     margin-bottom: 0;
   }
   .jobs-controls {
-    margin: 12px 0;
+    margin: 12px 0 0;
   }
 
   &.stuck::before {
@@ -1193,8 +1195,11 @@
   }
 }
 
-/* While a toolbar is stuck, it and the top bar read as one header: only the toolbar's line shows. */
+/* While a toolbar is stuck, it and the top bar read as one header: the same translucent, blurred
+   background, and only the toolbar's line shows. */
 .main:has(.app-toolbar.stuck) .topbar {
+  background: color-mix(in srgb, var(--canvas) 84%, transparent);
+  backdrop-filter: blur(12px) saturate(1.3);
   border-bottom-color: transparent;
 }
 

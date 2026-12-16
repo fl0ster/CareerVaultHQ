@@ -556,7 +556,9 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   box-sizing: border-box;
   background: var(--canvas);
   border-bottom: 1px solid var(--border);
-  transition: border-color var(--t-fast) ease;
+  transition:
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease;
 
   .worker {
     margin-left: auto;
