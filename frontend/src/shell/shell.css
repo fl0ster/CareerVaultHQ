@@ -971,13 +971,14 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 /*
  * Opening an item from a list (and going back) is a view transition (shell/detailTransition.ts).
  * Only the page moves: the menu and the top bar are lifted out of the page's still, the menu
- * unchanged and the breadcrumb cross-fading. Opening, the list softly blurs and fades away while
- * the detail fades in, gliding a few pixels in from the right; going back plays it in reverse:
- * the detail drifts back to the right as it fades and the list comes back into focus.
+ * unchanged and the breadcrumb cross-fading. Opening, the list fades away drifting a little to
+ * the left while the detail fades in, gliding a few pixels in from the right; going back plays it
+ * in reverse: the detail drifts back to the right as it fades and the list returns from the left.
  */
 :root[data-detail-transition] {
+  /* How far the detail glides in from the right, and the list drifts off to the left. */
   --detail-glide: 18px;
-  --detail-blur: 5px;
+  --list-drift: -10px;
 
   .sidebar {
     view-transition-name: shell-sidebar;
@@ -992,46 +993,36 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Opening: the list recedes, the detail arrives. */
+/* Opening: the list drifts left and fades, the detail arrives from the right. */
 :root[data-detail-transition='enter']::view-transition-old(root) {
-  animation: detail-blur-out 0.24s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: detail-slide-out 0.24s cubic-bezier(0.4, 0, 0.6, 1) both;
+  --slide: var(--list-drift);
 }
 :root[data-detail-transition='enter']::view-transition-new(root) {
-  animation: detail-glide-in 0.38s 0.03s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: detail-slide-in 0.38s 0.03s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --slide: var(--detail-glide);
 }
 
-/* Going back: the detail leaves the way it came, the list returns into focus. */
+/* Going back: the detail leaves the way it came, the list returns from the left. */
 :root[data-detail-transition='leave']::view-transition-old(root) {
-  animation: detail-glide-out 0.24s cubic-bezier(0.4, 0, 0.6, 1) both;
+  animation: detail-slide-out 0.24s cubic-bezier(0.4, 0, 0.6, 1) both;
+  --slide: var(--detail-glide);
 }
 :root[data-detail-transition='leave']::view-transition-new(root) {
-  animation: detail-blur-in 0.38s 0.03s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: detail-slide-in 0.38s 0.03s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --slide: var(--list-drift);
 }
 
-@keyframes detail-blur-out {
-  to {
-    opacity: 0;
-    filter: blur(var(--detail-blur));
-  }
-}
-
-@keyframes detail-blur-in {
+@keyframes detail-slide-in {
   from {
     opacity: 0;
-    filter: blur(var(--detail-blur));
+    transform: translateX(var(--slide));
   }
 }
 
-@keyframes detail-glide-in {
-  from {
-    opacity: 0;
-    transform: translateX(var(--detail-glide));
-  }
-}
-
-@keyframes detail-glide-out {
+@keyframes detail-slide-out {
   to {
     opacity: 0;
-    transform: translateX(var(--detail-glide));
+    transform: translateX(var(--slide));
   }
 }

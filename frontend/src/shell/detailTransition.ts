@@ -15,8 +15,8 @@ let running = 0
 
 /**
  * Applies a route change, animating list ⇄ detail with a view transition (shell.css,
- * `data-detail-transition`): the screen being left blurs and fades out while the one arriving
- * fades in, sliding a little from the right; going back plays the same in reverse. Other route
+ * `data-detail-transition`): the list fades out drifting a little left while the detail arrives,
+ * fading in and sliding a little from the right; going back plays it in reverse. Other route
  * changes, browsers without view transitions and reduced motion switch instantly.
  */
 export function changeRoute(from: Route, to: Route, update: () => void) {
