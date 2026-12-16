@@ -1,17 +1,16 @@
-"""Fill the CV LaTeX template (``cv_template.tex`` next to this module).
+"""Fill a CV LaTeX template: one of the themes in ``app.tasks.cv.themes``.
 
 Everything printed on the CV goes through :func:`tex_escape`; the template itself holds
-only layout. Placeholders (``__NAME__``, ``__ROLES__``, ...) are replaced with plain
-``str.replace``; :func:`fill_template` fails loudly when the template lacks one rather
-than producing a silently unchanged document.
+only layout, so the same output typesets in every theme. Placeholders (``__NAME__``,
+``__ROLES__``, ...) are replaced with plain ``str.replace``; :func:`fill_template` fails
+loudly when the template lacks one rather than producing a silently unchanged document.
 """
 
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-TEMPLATE_PATH = Path(__file__).with_name("cv_template.tex")
+from app.tasks.cv.themes import load_theme
 
 PLACEHOLDERS = (
     "__NAME__",
@@ -328,5 +327,6 @@ def render_cv(
     )
 
 
-def load_template() -> str:
-    return TEMPLATE_PATH.read_text(encoding="utf-8")
+def load_template(theme: str | None = None) -> str:
+    """The template of ``theme`` (an unknown or missing one: the default theme)."""
+    return load_theme(theme)

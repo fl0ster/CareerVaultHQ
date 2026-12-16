@@ -46,7 +46,9 @@
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
   (``cv_overrides``) the whole pipeline runs; with them they are applied to the last CV the
   pipeline generated for the job, as they are and without any LLM call
-  (``app.tasks.cv.generate.apply_overrides``).
+  (``app.tasks.cv.generate.apply_overrides``). A CV whose only difference is its theme
+  (``cv_overrides.theme``, else the one in CV settings) is typeset again the same way: that
+  last CV in the new theme, without any LLM call.
 * Salary and work mode: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
   found (``job_parse_results``); ``PATCH /api/applications/{id}`` with ``salary_override``
   (``{"min", "max", "currency", "period", "gross"}``) and/or ``work_mode_override``
@@ -74,6 +76,7 @@ from app.api.routes.cv import (
     GeneratedCvOut,
     check_cv_inputs,
     cv_out,
+    cv_theme,
     enqueue_cv,
     enqueue_tailoring,
     reconcile_cv,
@@ -136,6 +139,7 @@ from app.tasks.career_growth import DONE as CAREER_DONE
 from app.tasks.career_growth import FAILED as CAREER_FAILED
 from app.tasks.career_growth import QUEUED as CAREER_QUEUED
 from app.tasks.career_growth import enqueue_career_growth, is_offer, is_outdated, reconcile_career_growth
+from app.tasks.cv.themes import resolve_theme
 from app.tasks.parse.enrich import enqueue_enrichment
 from app.tasks.work_history import enqueue_prefill
 
@@ -829,7 +833,8 @@ def regenerate_cv(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Queue a new CV for the application's job and attach it: the whole pipeline without
-    CV edits, else the edits applied to the last CV the pipeline generated for the job.
+    CV edits, else the edits applied to the last CV the pipeline generated for the job. Without
+    edits but in another theme than the current CV's, that last CV is typeset in it instead.
 
     ``409`` while the current one is still being generated, while a moved role is still being
     tailored, or when there are edits but no CV to apply them to."""
@@ -841,23 +846,33 @@ def regenerate_cv(
             raise HTTPException(status.HTTP_409_CONFLICT, f"generation is {current.status}")
     check_cv_inputs(session)
     base = None
+    last_pipeline_cv = (
+        select(GeneratedCV)
+        .where(
+            GeneratedCV.job_parse_result_id == application.job_parse_result_id,
+            GeneratedCV.base_cv_id.is_(None),
+            GeneratedCV.status == GeneratedCV.STATUS_FINISHED,
+        )
+        .order_by(GeneratedCV.id.desc())
+    )
     if has_cv_edits(application.cv_overrides):
         if tailoring_queued(application):
             raise HTTPException(status.HTTP_409_CONFLICT, "a moved role is still being tailored")
-        base = session.scalar(
-            select(GeneratedCV)
-            .where(
-                GeneratedCV.job_parse_result_id == application.job_parse_result_id,
-                GeneratedCV.base_cv_id.is_(None),
-                GeneratedCV.status == GeneratedCV.STATUS_FINISHED,
-            )
-            .order_by(GeneratedCV.id.desc())
-        )
+        base = session.scalar(last_pipeline_cv)
         if base is None:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 "no generated CV to apply your edits to; remove your edits to generate a new one",
             )
+    elif (
+        current is not None
+        and current.status == GeneratedCV.STATUS_FINISHED
+        and not has_cv_edits(current.overrides)
+        and resolve_theme(current.theme) != cv_theme(session, application.cv_overrides)
+    ):
+        # Only the look changed (and no edits were just removed, which asks for a fresh CV):
+        # the last CV the pipeline made, typeset in the new theme.
+        base = session.scalar(last_pipeline_cv)
     cv = enqueue_cv(session, queue, settings, application.job_parse_result, application.cv_overrides, base)
     application.generated_cv_id = cv.id
     session.commit()

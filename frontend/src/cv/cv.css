@@ -1031,3 +1031,38 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* The CV's theme in the CV Settings tab, above "Behind the scenes": a preview of its first
+ * page beside the picker. */
+.pl-theme {
+  margin: 24px 0 0;
+}
+
+.pl-theme-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pl-theme-preview {
+  flex: none;
+  width: 56px;
+  aspect-ratio: 480 / 679;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  object-fit: cover;
+  object-position: top;
+}
+
+.pl-theme-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+
+  select {
+    align-self: flex-start;
+  }
+}

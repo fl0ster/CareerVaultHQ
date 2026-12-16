@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FileDown, FilePlus, FileX, RefreshCw } from 'lucide-react'
-import { type GeneratedCv, cvApi, describeError, isInProgress, overrideCount, sameOverrides } from '../cv/api.ts'
+import {
+  type GeneratedCv,
+  cvApi,
+  cvTheme,
+  describeError,
+  isInProgress,
+  overrideCount,
+  sameOverrides,
+} from '../cv/api.ts'
+import { cvSettingsApi } from '../cv-settings/api.ts'
 import { useLlm } from '../llm/store.ts'
 import { type Application, applicationsApi } from './api.ts'
 import { qk } from '../shell/queryClient.ts'
@@ -16,8 +25,8 @@ const formatCreated = (cv: GeneratedCv) =>
 
 /** The CV section of the application's left column: downloads the latest CV (or generates
  * one when there is none or the last attempt failed, spinning meanwhile), generates a new one
- * (in sun yellow while edits from CV Settings wait for it), removes those edits, and lists the
- * earlier finished CVs of the job for download. */
+ * (in sun yellow while edits from CV Settings, or another theme, wait for it), removes those
+ * edits, and lists the earlier finished CVs of the job for download. */
 export default function ApplicationCv({ application, onChange }: Props) {
   const llm = useLlm()
   const [busy, setBusy] = useState(false)
@@ -36,8 +45,15 @@ export default function ApplicationCv({ application, onChange }: Props) {
   // Optional extra: without it only the latest CV is offered.
   const earlier = earlierQuery.data ?? (earlierQuery.isError ? [] : undefined)
 
+  // The theme in effect: this application's pick, else the one in CV settings (once loaded).
+  const settings = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) }).data
+  const theme = settings ? cvTheme(application.cv_overrides, settings.theme) : cv?.theme
+  const themeLabel = settings?.themes.find((t) => t.key === theme)?.label ?? theme
   // Edits made in CV Settings that this CV was not generated with: regenerating applies them.
-  const stale = cv != null && !sameOverrides(application.cv_overrides, cv.overrides)
+  // Another theme alone typesets the last generated CV in it, without any LLM call.
+  const textStale = cv != null && !sameOverrides(application.cv_overrides, cv.overrides)
+  const themeStale = cv != null && theme !== cv.theme
+  const stale = textStale || themeStale
   const edits = overrideCount(application.cv_overrides)
 
   const run = async (fn: () => Promise<Application>) => {
@@ -53,7 +69,12 @@ export default function ApplicationCv({ application, onChange }: Props) {
   }
   const generate = () => void run(() => applicationsApi.regenerateCv(application.id))
   const removeEdits = () => {
-    if (!window.confirm('Remove all your edits to the CV (headline, summary, roles)? The next CV is generated from scratch.')) return
+    if (
+      !window.confirm(
+        'Remove all your edits to the CV (theme, headline, summary, roles)? The next CV is generated from scratch.',
+      )
+    )
+      return
     void run(() => applicationsApi.setCvOverrides(application.id, null))
   }
 
@@ -103,13 +124,17 @@ export default function ApplicationCv({ application, onChange }: Props) {
             disabled={!llm.available}
             title={
               llm.message ??
-              (edits > 0
-                ? stale
-                  ? 'Your CV edits are not in this CV yet: apply them to the last generated CV'
-                  : 'Apply your edits to the last generated CV again (remove the edits to generate from scratch)'
-                : 'Generate a new CV')
+              (textStale
+                ? 'Your CV edits are not in this CV yet: apply them to the last generated CV'
+                : themeStale
+                  ? `This CV is not in the ${themeLabel} theme yet: typeset the last generated CV in it (no AI calls)`
+                  : edits > 0
+                    ? 'Apply your edits to the last generated CV again (remove the edits to generate from scratch)'
+                    : 'Generate a new CV')
             }
-            aria-label={edits > 0 ? 'Apply your CV edits' : 'Generate a new CV'}
+            aria-label={
+              textStale || edits > 0 ? 'Apply your CV edits' : themeStale ? `Use the ${themeLabel} theme` : 'Generate a new CV'
+            }
           >
             <RefreshCw size={14} aria-hidden="true" />
           </button>

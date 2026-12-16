@@ -1,6 +1,10 @@
+import io
+import re
 import shutil
+import subprocess
 
 import pytest
+from pypdf import PdfReader
 
 from app.tasks.cv.render import (
     PLACEHOLDERS,
@@ -18,7 +22,10 @@ from app.tasks.cv.render import (
     split_sentences,
     tex_escape,
 )
+from app.tasks.cv.themes import DEFAULT_THEME, THEMES, load_theme, resolve_theme
 from app.tasks.latex import compile_latex
+
+THEME_KEYS = [theme.key for theme in THEMES]
 
 DETAILS = {
     "first_name": "Jane",
@@ -180,14 +187,14 @@ def test_fill_template_requires_every_placeholder():
         fill_template(" ".join(PLACEHOLDERS), {})
 
 
-def _render():
+def _render(theme=None, main=None):
     return render_cv(
-        template=load_template(),
+        template=load_template(theme),
         details=DETAILS,
         headline_role="Senior React Native Engineer",
         core_technologies=["React Native", "TypeScript"],
         summary="Senior mobile engineer with 10+ years & measurable impact.",
-        main=MAIN + PROMOTED,
+        main=MAIN + PROMOTED if main is None else main,
         early=EARLY,
         categories=[("Mobile", ["React Native"]), ("Languages", ["TypeScript"])],
     )
@@ -223,16 +230,115 @@ def test_render_cv_omits_empty_sections():
     assert "cvblock}" not in body
 
 
+def test_load_template_falls_back_to_the_default_theme():
+    assert load_template() == load_theme(DEFAULT_THEME) == load_template("removed-theme")
+    assert resolve_theme(None) == resolve_theme("nope") == DEFAULT_THEME == THEME_KEYS[0]
+
+
+# What the renderer writes into a template: every theme must define all of it.
+CONTRACT = (
+    r"\newenvironment{cvrole}[4]",
+    r"\newenvironment{cvsubrole}[2]",
+    r"\newenvironment{cvsectionblock}[1]",
+    r"\newenvironment{cvblock}",
+    r"\newcommand{\cvsection}[1]",
+    r"\newcommand{\cvtech}[1]",
+    r"\newcommand{\cvitem}[2]",
+    r"\definecolor{muted}",
+    r"\usepackage{scrextend}",  # addmargin
+    r"\usepackage[hidelinks]{hyperref}",  # \href
+)
+
+
+@pytest.mark.parametrize("theme", THEME_KEYS)
+def test_every_theme_takes_the_placeholders_and_defines_the_macros(theme):
+    template = load_theme(theme)
+    preamble, body = template.split("\\begin{document}")
+    for placeholder in PLACEHOLDERS:
+        assert placeholder in (preamble if placeholder == "__PDF_SUBJECT__" else body), placeholder
+    # Outside the body only the PDF metadata may hold one; never a comment.
+    assert set(re.findall(r"__[A-Z_]+__", preamble)) <= {"__NAME__", "__PDF_SUBJECT__"}
+    assert not any(re.search(r"__[A-Z_]+__", line) for line in template.splitlines() if line.lstrip().startswith("%"))
+    for definition in CONTRACT:
+        assert definition in preamble, definition
+    # A role never splits across pages: typeset into a box, moved whole to the next page.
+    assert preamble.count("\\ifdim\\cvroleneed>\\cvroleavail") == 2
+
+
+@pytest.mark.parametrize("theme", THEME_KEYS)
+def test_render_cv_fills_every_theme(theme):
+    tex = _render(theme)
+    assert all(p not in tex for p in PLACEHOLDERS)
+    assert "Built CI/CD pipelines" not in tex.split("\\begin{document}")[0]
+    assert "Jane Doe \\& Co" in tex.split("\\begin{document}")[1]
+
+
 pdflatex_missing = shutil.which("pdflatex") is None
 
 
-@pytest.mark.skipif(pdflatex_missing, reason="pdflatex not installed")
-def test_rendered_cv_compiles(tmp_path):
+def _font_missing(theme: str) -> str | None:
+    """The font package ``theme`` loads, when this TeX installation lacks it (the image ships
+    every one: see the Dockerfile)."""
+    package = re.search(r"\\usepackage(?:\[[^]]*\])?\{(carlito|caladea)\}", load_theme(theme)).group(1)
+    found = subprocess.run(["kpsewhich", f"{package}.sty"], capture_output=True, text=True).stdout.strip()
+    return None if found else package
+
+
+def _compile(tmp_path, theme, tex_source):
+    if pdflatex_missing:
+        pytest.skip("pdflatex not installed")
+    if missing := _font_missing(theme):
+        pytest.skip(f"the {missing} font package is not installed")
     tex = tmp_path / "cv.tex"
-    tex.write_text(_render(), encoding="utf-8")
+    tex.write_text(tex_source, encoding="utf-8")
     result = compile_latex(str(tex), passes=1, timeout=180)
-    assert (tmp_path / "cv.pdf").read_bytes().startswith(b"%PDF")
     assert "Output written" in result["log_tail"]
+    log = (tmp_path / "cv.log").read_text(encoding="utf-8", errors="replace")
+    assert "Overfull \\hbox" not in log
+    return PdfReader(io.BytesIO((tmp_path / "cv.pdf").read_bytes()))
+
+
+def _text(pdf: PdfReader) -> str:
+    return " ".join(" ".join((page.extract_text() or "").split()) for page in pdf.pages)
+
+
+@pytest.mark.parametrize("theme", THEME_KEYS)
+def test_rendered_cv_compiles(tmp_path, theme):
+    pdf = _compile(tmp_path, theme, _render(theme))
+    text = _text(pdf)
+    # Selectable text in reading order, as an applicant tracking system reads it.
+    for expected in (
+        "Jane Doe & Co",
+        "Senior React Native Engineer",
+        "jane@example.com",
+        "Lead Engineer",
+        "Additional Experience",
+        "Reduced ANR rate from 4% to 0.45%.",
+        "AWS Cloud Technical Essentials",
+        "Drugi akapit.",
+    ):
+        assert expected in text, expected
+    assert text.index("Senior Mobile Engineer") < text.index("Lead Engineer") < text.index("Junior Dev")
+    assert pdf.metadata.author == "Jane Doe & Co"
+
+
+@pytest.mark.parametrize("theme", THEME_KEYS)
+def test_long_cv_breaks_pages_between_roles(tmp_path, theme):
+    roles = [
+        {
+            **MAIN[0],
+            "role": f"Engineer {i:02d}",
+            "context": " ".join(f"Delivered outcome {i}.{n} for the team." for n in range(5)),
+        }
+        for i in range(14)
+    ]
+    pdf = _compile(tmp_path, theme, _render(theme, main=roles))
+    assert len(pdf.pages) > 1
+    for page in pdf.pages:
+        text = " ".join((page.extract_text() or "").split())
+        # every role on a page is there whole: its header with all of its bullets
+        for i in {int(n) for n in re.findall(r"Engineer (\d\d)\b", text)}:
+            assert all(f"Delivered outcome {i}.{n} " in text for n in range(5)), (theme, i)
 
 
 def test_roles_of_one_tenure_share_an_employer_block():
