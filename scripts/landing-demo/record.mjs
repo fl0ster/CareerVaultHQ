@@ -9,6 +9,8 @@
 // logged, a CV imported): seed again before recording again.
 
 import { chromium } from 'playwright'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,6 +23,15 @@ const EMPTY_LIGHT = process.env.DEMO_EMPTY_LIGHT_URL ?? 'http://localhost:8012'
 const ACCOUNT = { username: 'demo', password: 'magpie-demo-2026' } // demo_data.py
 const CV_PDF = join(HERE, 'fixtures', 'alex-kowalski-cv.pdf')
 const VIEWPORT = { width: 1280, height: 800 }
+
+const ROOT = join(HERE, '..', '..')
+
+/** `demo.py <command>` on the full demo database (the one the API on port 8010 serves). */
+async function demo(command) {
+  await promisify(execFile)('uv', ['run', '--quiet', '--project', join(ROOT, 'backend'), 'python', 'demo.py', command], {
+    cwd: HERE,
+  })
+}
 
 /** A cursor the screencast can see (the real one is not drawn into frames), with a ripple on click. */
 const CURSOR = `
@@ -187,8 +198,8 @@ async function newContext(browser, theme = 'dark', stored = {}) {
   return context
 }
 
-async function signedInPage(browser, base, path, stored = {}) {
-  const context = await newContext(browser, 'dark', stored)
+async function signedInPage(browser, base, path, stored = {}, theme = 'dark') {
+  const context = await newContext(browser, theme, stored)
   const login = await context.request.post(`${base}/api/auth/login`, { data: ACCOUNT })
   if (!login.ok()) throw new Error(`login at ${base} failed: ${login.status()}`)
   const page = await context.newPage()
@@ -235,38 +246,55 @@ async function importCv(browser, base, name, theme) {
   await context.close()
 }
 
+/** The jobs clip, in `theme`; the incoming jobs (demo_data.INCOMING_JOBS) arrive as it records. */
+async function jobs(browser, theme) {
+  await demo('reset-incoming')
+  const page = await signedInPage(browser, FULL, '/app#/jobs', {}, theme)
+  const me = actor(page)
+  await me.show()
+  const stop = await screencast(page, theme === 'dark' ? 'jobs' : `jobs-${theme}`)
+  await pause(700)
+  const arrived = demo('incoming')
+  await me.hover(page.locator('.worker-toggle'), 0)
+  await arrived
+  // The pills ride in from the left and the magpie takes them one by one: its panel lists
+  // the job being scored and the ones waiting.
+  await page.locator('.ticker-chip').first().waitFor({ timeout: 15_000 })
+  await pause(1500)
+  await me.click(page.locator('.worker-toggle'))
+  await pause(2800)
+  await page.keyboard.press('Escape')
+  await me.hover(page.locator('.job-row').nth(3), 0)
+  const row = (title) => page.locator('li').filter({ hasText: title }).first()
+  await row('Senior Backend Engineer, Payments API').waitFor({ timeout: 30_000 })
+  await page.locator('.ticker-chip').first().waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {})
+  await pause(900)
+  const best = row('Senior Backend Engineer, Payments API').locator('.relevance').first()
+  await me.click(best)
+  await pause(3200)
+  await me.hover(page.locator('.nav-pill.finds'), 1400)
+  await me.click(page.getByRole('button', { name: 'Swipe' }))
+  await pause(1800)
+  await me.click(page.getByRole('button', { name: /^Create an application for/ }))
+  await pause(1500)
+  await me.click(page.getByRole('button', { name: /^Dismiss/ }))
+  await pause(1400)
+  await me.away()
+  await pause(400)
+  await stop()
+  await page.context().close()
+}
+
 const CLIPS = {
   /** 1. A CV dropped on an empty My Career, read into the career timeline (dark theme). */
   import: (browser) => importCv(browser, EMPTY, 'import', 'dark'),
   /** 1, on the light theme. */
   'import-light': (browser) => importCv(browser, EMPTY_LIGHT, 'import-light', 'light'),
 
-  /** 2. The jobs inbox: scores with their reasons, the matching settings, swiping. */
-  async jobs(browser) {
-    const page = await signedInPage(browser, FULL, '/app#/jobs')
-    const me = actor(page)
-    await me.show()
-    const stop = await screencast(page, 'jobs')
-    await pause(900)
-    const row = (title) => page.locator('.job-row, li, [role="listitem"]').filter({ hasText: title }).first()
-    await me.hover(row('Senior Python Engineer').locator('.relevance').first(), 3000)
-    await me.click(page.locator('.match-summary, button[aria-label^="Job matching"], [title^="Career growth"]').first())
-    await page.getByRole('heading', { name: 'Job matching' }).waitFor()
-    await pause(700)
-    await me.hover(page.getByRole('slider', { name: 'Career growth' }), 800)
-    await me.hover(page.locator('.match-modes').getByText('Hybrid'), 900)
-    await me.click(page.getByRole('button', { name: 'Close' }))
-    await pause(600)
-    await me.click(page.getByRole('button', { name: 'Swipe' }))
-    await pause(1400)
-    await me.click(page.getByRole('button', { name: /^Create an application for/ }))
-    await pause(1500)
-    await me.click(page.getByRole('button', { name: /^Dismiss/ }))
-    await pause(1400)
-    await me.away()
-    await stop()
-    await page.context().close()
-  },
+  /** 2. Jobs coming in: a feed sync's jobs ride into the top bar and the magpie scores them
+   * one by one, each landing in the inbox list (with its reasons) and on the swipe cards. */
+  jobs: (browser) => jobs(browser, 'dark'),
+  'jobs-light': (browser) => jobs(browser, 'light'),
 
   /** 3. A CV picked from the history for one job, every line traceable, adjustable. */
   async cv(browser) {

@@ -53,10 +53,11 @@ const FEATURES: Feature[] = [
         a look and pass on the rest.
       </>
     ),
-    caption: 'Jobs: scored listings, and the goals behind the scores',
+    caption: 'Jobs: new listings, scored as they arrive',
     path: 'jobs',
     clip: CLIPS.jobs,
-    label: 'The jobs inbox: a score’s reasons, the job-matching settings, then swiping through listings.',
+    label:
+      'New listings ride into the top bar as the magpie scores them one by one, then land in the jobs inbox: a score’s reasons, then swiping through them.',
   },
   {
     key: 'cv',

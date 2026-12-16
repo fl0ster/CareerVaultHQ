@@ -96,6 +96,11 @@ def _cv_import() -> str:
     )
 
 
+def _job(title: str | None) -> dict[str, Any] | None:
+    """The demo listing titled ``title``, seeded or incoming."""
+    return next((j for j in demo.JOBS + demo.INCOMING_JOBS if title and j["title"] == title), None)
+
+
 def _chat(key: str, prompt: str, system: str) -> str:
     if key == "cv_import":
         return _cv_import()
@@ -103,7 +108,7 @@ def _chat(key: str, prompt: str, system: str) -> str:
         return demo.CANDIDATE_PROFILE
     if key == "job_score_explanation":
         title = re.search(r"^Job title: (.+)$", prompt, re.MULTILINE)
-        job = next((j for j in demo.JOBS if title and j["title"] == title.group(1).strip()), None)
+        job = _job(title.group(1).strip() if title else None)
         return job["explanation"] if job else "Your backend experience matches most of what this role asks for."
     if key == "cv_context":
         entry = _position_json(prompt, "WORK HISTORY POSITION")
@@ -171,6 +176,11 @@ def _decide(key: str, state: Any, questions: dict[str, dict[str, Any]]) -> dict[
         role = (state or {}).get("past_role", {})
         position = _position(role.get("employer"), role.get("role"))
         return {name: noul(position["relevance"] if position else 0.5) for name in questions}
+    if key == "job_evaluation":
+        job = _job(((state or {}).get("job") or {}).get("title"))
+        return {name: noul(job["p"] if job else 0.5) for name in questions}
+    if key == "job_location":
+        return {name: noul(0.97) for name in questions}
     if key == "job_category_fit":
         return {name: noul(demo.CATEGORY_FIT.get(name, 0.05)) for name in questions}
     # Truthfulness checks and the like: confident yes.

@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time, timedelta
 
 import demo_data as demo
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -25,13 +26,16 @@ from app.models import (
     GmailMonitorSettings,
     GmailProcessedMail,
     Job,
+    JobDecision,
     JobEvaluation,
+    JobEvaluationFailure,
     JobParseResult,
     ScrapeRun,
     ScrapeSource,
     WorkHistoryEntry,
     WorkJournalEntry,
 )
+from app.queue import feed_queue_for, get_queue
 from app.services.applications import (
     APPLIED_STATUS,
     INTERVIEW_STATUS,
@@ -50,6 +54,8 @@ from app.services.job_categories import get_category_settings
 from app.services.openrouter import OpenRouterService
 from app.services.work_journal import refresh_journal, refresh_suggestions
 from app.tasks.cv.generate import generate_cv
+from app.tasks.evaluate import evaluate_feed_job
+from app.tasks.parse.parse import EVALUATE_TIMEOUT, evaluation_meta
 
 TODAY = date.today()
 NOW = datetime.now(UTC)
@@ -146,9 +152,7 @@ def seed_jobs(session: Session, profile: CandidateProfile) -> dict[str, JobEvalu
     )
     session.flush()
 
-    evaluations = {}
-    # Oldest first, so job ids follow the order the listings arrived in.
-    for j in sorted(demo.JOBS, key=lambda j: -j["days_ago"]):
+    def parsed_job(j: dict, arrived: datetime) -> JobParseResult:
         company = company_for(session, j["company"])
         if j["tag"]:
             company.tag = j["tag"]
@@ -169,10 +173,16 @@ def seed_jobs(session: Session, profile: CandidateProfile) -> dict[str, JobEvalu
             technologies=[{"name": t, "key": t.lower()} for t in j["tech"]],
             salary=j["salary"],
             work_mode=j["mode"],
-            parsed_at=days_ago(j["days_ago"], 8),
+            parsed_at=arrived,
         )
+        session.add_all([job, parsed])
+        return parsed
+
+    evaluations = {}
+    # Oldest first, so job ids follow the order the listings arrived in.
+    for j in sorted(demo.JOBS, key=lambda j: -j["days_ago"]):
         evaluation = JobEvaluation(
-            job_parse_result=parsed,
+            job_parse_result=parsed_job(j, days_ago(j["days_ago"], 8)),
             candidate_profile=profile,
             match_probability=j["p"],
             location_probability=0.97,
@@ -183,8 +193,11 @@ def seed_jobs(session: Session, profile: CandidateProfile) -> dict[str, JobEvalu
             explanation=j["explanation"],
             created_at=days_ago(j["days_ago"], 9),
         )
-        session.add_all([job, parsed, evaluation])
+        session.add(evaluation)
         evaluations[j["key"]] = evaluation
+    # Parsed, not scored: the jobs clip queues them for scoring (``reset_incoming``, ``enqueue_incoming``).
+    for j in demo.INCOMING_JOBS:
+        parsed_job(j, NOW)
     session.commit()
     return evaluations
 
@@ -336,3 +349,40 @@ def run(*, empty: bool = False) -> None:
         seed_gmail(session)
         seed_journal(session, positions["fjord-senior"])
     print(f"Seeded {get_settings().database_url}; sign in as {demo.USERNAME} / {demo.PASSWORD}")
+
+
+def _incoming(session: Session) -> list[JobParseResult]:
+    """The parsed rows of ``demo.INCOMING_JOBS``, in their order."""
+    by_title = {r.title: r for r in session.scalars(select(JobParseResult))}
+    return [by_title[j["title"]] for j in demo.INCOMING_JOBS]
+
+
+def reset_incoming() -> None:
+    """Undo what the jobs clip did with the incoming jobs (their scores, the decisions on them,
+    an application made for one and its CV), so the clip can be recorded again (in the other
+    theme) without seeding again."""
+    with session_factory()() as session:
+        ids = [r.id for r in _incoming(session)]
+        for model in (Application, JobDecision, GeneratedCV, JobEvaluation, JobEvaluationFailure):
+            for row in session.scalars(select(model).where(model.job_parse_result_id.in_(ids))):
+                session.delete(row)
+        session.commit()
+
+
+def enqueue_incoming() -> None:
+    """Queue the incoming jobs for scoring the way a feed sync does (``enqueue_feed_evaluation``),
+    except at the back of the feed queue, so they are scored in their order whenever the worker
+    takes the first."""
+    settings = get_settings()
+    queue = feed_queue_for(get_queue())
+    with session_factory()() as session:
+        for parsed in _incoming(session):
+            meta, description = evaluation_meta(parsed)
+            queue.enqueue(
+                evaluate_feed_job,
+                parsed.id,
+                job_timeout=EVALUATE_TIMEOUT,
+                result_ttl=settings.job_result_ttl,
+                meta=meta,
+                description=description,
+            )

@@ -3,11 +3,14 @@
     uv run --project backend python scripts/landing-demo/demo.py seed [--empty] [--db NAME]
     uv run --project backend python scripts/landing-demo/demo.py api    [--db NAME] [--port 8010]
     uv run --project backend python scripts/landing-demo/demo.py worker [--db NAME]
+    uv run --project backend python scripts/landing-demo/demo.py reset-incoming | incoming [--db NAME]
 
 Each database (``--db``, default ``full``) lives with its files under ``.state/<name>/``
 next to this script, apart from any real install: its own SQLite file, CV folders and Redis
 queue. The API serves the built frontend (``npm run build`` in ``frontend/``), so the app is
-at ``http://localhost:<port>/``. Every LLM call is answered by ``fake_llm`` from the demo
+at ``http://localhost:<port>/``. ``reset-incoming`` and ``incoming`` stage the jobs clip: the
+first undoes what an earlier take did with the incoming jobs, the second queues them for
+scoring as a feed sync would. Every LLM call is answered by ``fake_llm`` from the demo
 data: nothing goes to OpenRouter and nothing costs anything.
 """
 
@@ -40,6 +43,9 @@ def configure(db: str, port: int) -> Path:
         "OPENROUTER_API_KEY": "landing-demo",
         "OPENROUTER_MODELS_FILE": str(state / "no-llm-models.toml"),
         "UPDATE_CHECK": "false",
+        # The feed's jobs are scored one every few seconds; quicker here, so the jobs clip
+        # shows a whole sync arriving.
+        "FEED_EVALUATION_INTERVAL_SECONDS": "2.4",
         "CORS_ORIGINS": f"http://localhost:{port}",
     }
     os.environ.update(env)
@@ -51,7 +57,7 @@ def configure(db: str, port: int) -> Path:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("seed", "api", "worker"))
+    parser.add_argument("command", choices=("seed", "api", "worker", "reset-incoming", "incoming"))
     parser.add_argument("--db", default="full", help="demo database name (default: full)")
     parser.add_argument("--port", type=int, default=8010, help="API port (default: 8010)")
     parser.add_argument("--empty", action="store_true", help="seed: leave the database empty (first-run wizard)")
@@ -69,6 +75,12 @@ def main(argv: list[str] | None = None) -> None:
         import seed
 
         seed.run(empty=args.empty)
+    elif args.command in ("reset-incoming", "incoming"):
+        import seed
+
+        seed.reset_incoming()
+        if args.command == "incoming":
+            seed.enqueue_incoming()
     elif args.command == "api":
         import uvicorn
 

@@ -1,6 +1,6 @@
 # Landing page clips
 
-The five feature clips on the landing page (`frontend/src/landing/clips/`) are recordings of the
+The feature clips on the landing page (`frontend/src/landing/clips/`) are recordings of the
 real app running on a made-up career: Alex Kowalski, a backend engineer. Nothing is mocked in the
 browser. The backend runs as usual on a demo SQLite database, and only the LLM is swapped for
 canned answers (`fake_llm.py`), so recording is free and comes out the same every time. The
@@ -8,14 +8,19 @@ first clip, the CV import, is recorded twice, in the dark theme (`import`) and t
 (`import-light`); the page plays the one that matches its theme.
 
 ```sh
-./run.sh                 # everything: build, seed, serve, record all five clips, encode
-./run.sh import import-light   # or only some of them
+./run.sh                 # everything: build, seed, serve, record every clip, encode
+./run.sh jobs jobs-light # or only some of them
 ```
 
 It needs uv, Node, Redis on `localhost:6379` (it uses database 9), Google Chrome, `pdflatex` and
 ffmpeg with libvpx-vp9, libx264 and libwebp. To use another ffmpeg build, set `FFMPEG=/path/to/ffmpeg`.
 A static build is one `uv run --no-project --with imageio-ffmpeg python -c "import imageio_ffmpeg;
 print(imageio_ffmpeg.get_ffmpeg_exe())"` away.
+
+The jobs clip is recorded twice, `jobs` in the dark theme and `jobs-light` in the light one; the
+landing page plays the one matching its theme (`light` in `clips/index.ts`). In it, a feed sync's
+listings (`INCOMING_JOBS`) arrive while it records: they are seeded unscored, and the clip queues
+them for the worker, which scores them one every few seconds.
 
 ## The parts
 
@@ -24,8 +29,10 @@ print(imageio_ffmpeg.get_ffmpeg_exe())"` away.
   the real pipeline and refreshes the journal. `demo.py seed --empty` gives a fresh install
   instead, for the CV-import clip: it signs up and skips the setup wizard off camera, then drops
   the CV on My Career's empty timeline.
-- `demo.py`: `seed`, `api` and `worker` on the demo database, under `.state/<db>/`. The full
-  database is served on port 8010 and the empty ones on 8011 (dark) and 8012 (light). Sign in as `demo` / `magpie-demo-2026`
+- `demo.py`: `seed`, `api` and `worker` on the demo database, under `.state/<db>/`, and
+  `reset-incoming` / `incoming`, which the jobs clip runs to undo an earlier take and queue the
+  incoming listings. The full database is served on port 8010 and the empty ones on 8011 (dark)
+  and 8012 (light). Sign in as `demo` / `magpie-demo-2026`
   to look around.
 - `record.mjs`: drives Chrome with Playwright through each clip. It shows a cursor and records
   the screen at 2× density.
@@ -33,4 +40,5 @@ print(imageio_ffmpeg.get_ffmpeg_exe())"` away.
   wide. `poster_at` picks the poster frame.
 
 The clips change the database (an application is accepted, a CV tailored, a note logged), so
-`run.sh` seeds again on every run.
+`run.sh` seeds again on every run. Two demos on one Redis would take each other's jobs: give a
+second one its own database with `LANDING_DEMO_REDIS=redis://localhost:6379/<n>`.
