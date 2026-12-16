@@ -274,6 +274,61 @@ def test_regenerate_with_edits_needs_a_generated_cv(client, db_session, fake_que
     assert len(_cv_jobs(fake_queue)) == 1
 
 
+def test_cv_theme_comes_from_the_settings_unless_the_edits_pick_one(client, db_session, fake_queue):
+    seed_cv_inputs(client, db_session)
+    client.put("/api/cv-settings", json={"theme": "modern"})
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    first = _finish_current(db_session, app_id)
+    assert first.theme == "modern"
+
+    res = client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"theme": "elegant"}})
+    assert res.json()["cv_overrides"]["theme"] == "elegant"
+    assert res.json()["cv"]["theme"] == "modern"  # not regenerated yet
+    assert client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"theme": "nope"}}).status_code == 422
+
+    # Only the theme changed: the last pipeline CV typeset in it, with no LLM call.
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["theme"] == "elegant" and res["base"]["id"] == first.id
+    _finish_current(db_session, app_id)
+
+    # Same theme as the current CV and no edits: the whole pipeline runs again, in that theme.
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["theme"] == "elegant" and res["base"] is None
+    second = _finish_current(db_session, app_id)
+
+    # A theme with content edits: the edits applied to the newest pipeline CV, in the theme.
+    client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"theme": "compact", "summary": "Mine."}})
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["theme"] == "compact" and res["base"]["id"] == second.id
+    assert res["overrides"] == {**res["overrides"], "theme": "compact", "summary": "Mine."}
+    _finish_current(db_session, app_id)
+
+    # Removing every edit asks for a fresh CV, even though the settings' theme differs.
+    client.patch(f"{BASE}/{app_id}", json={"cv_overrides": None})
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["theme"] == "modern" and res["base"] is None
+    _finish_current(db_session, app_id)
+
+    # The settings' theme changed since: typeset again without an LLM call.
+    client.put("/api/cv-settings", json={"theme": "banner"})
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["theme"] == "banner" and res["base"] is not None
+
+
+def test_cv_theme_alone_without_a_finished_cv_runs_the_pipeline(client, db_session, fake_queue):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    cv = db_session.query(GeneratedCV).one()
+    cv.status = GeneratedCV.STATUS_FAILED
+    db_session.commit()
+    client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"theme": "minimal"}})
+
+    res = client.post(f"{BASE}/{app_id}/cv")
+
+    assert res.status_code == 200  # a theme is no edit that needs a CV to apply it to
+    assert res.json()["cv"]["theme"] == "minimal" and res.json()["cv"]["base"] is None
+
+
 def _tailor_jobs(fake_queue):
     return [j for j in fake_queue.jobs if j.func_name.endswith("tailor_moved_role")]
 

@@ -1,12 +1,23 @@
-import { useRef, useState } from 'react'
-import { type CvOverrides, describeError, isInProgress, type TailoredPlacement } from '../cv/api.ts'
+import { useId, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  type CvOverrides,
+  cvTheme,
+  describeError,
+  isInProgress,
+  NO_OVERRIDES,
+  type TailoredPlacement,
+} from '../cv/api.ts'
 import { CvPipelineReport } from '../cv/CvPipelineDialog.tsx'
+import { cvSettingsApi } from '../cv-settings/api.ts'
+import { themePreview } from '../cv-settings/themes.ts'
 import { useLlm } from '../llm/store.ts'
+import { qk } from '../shell/queryClient.ts'
 import { type Application, applicationsApi } from './api.ts'
 
-/** The "CV Settings" tab: how the CV was generated, with every choice (headline, summary,
- * where each role goes) editable for this application only. Each edit is saved at once; the
- * CV section of the left column regenerates the CV with them (or removes them all). */
+/** The "CV Settings" tab: how the CV was generated, with every choice (theme, headline,
+ * summary, where each role goes) editable for this application only. Each edit is saved at
+ * once; the CV section of the left column regenerates the CV with them (or removes them all). */
 export default function CvSettingsPane({
   application,
   onChange,
@@ -60,6 +71,11 @@ export default function CvSettingsPane({
   return (
     <div className={`app-cv-report${generating ? ' regenerating' : ''}`} role="tabpanel" aria-busy={generating}>
       {error && <p className="error">{error}</p>}
+      <ThemeField
+        pending={application.cv_overrides}
+        busy={busy || generating}
+        onChange={(theme) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), theme })}
+      />
       {!shown ? (
         !cv && <p className="muted">No CV generated for this application yet.</p>
       ) : (
@@ -75,6 +91,52 @@ export default function CvSettingsPane({
           }}
         />
       )}
+    </div>
+  )
+}
+
+/** The theme this application's CV is typeset in: the one in CV settings ("Default"), or
+ * one picked for this CV alone. */
+function ThemeField({
+  pending,
+  busy,
+  onChange,
+}: {
+  pending: CvOverrides | null
+  busy: boolean
+  onChange: (theme: string | null) => void
+}) {
+  const id = useId()
+  // The themes and the default theme come with the CV settings (shared, cached).
+  const settings = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) }).data
+  if (!settings) return null
+  const mine = pending?.theme || null
+  const shown = cvTheme(pending, settings.theme)
+  const label = (key: string) => settings.themes.find((t) => t.key === key)?.label ?? key
+  const preview = themePreview(shown)
+
+  return (
+    <div className="pl-edit pl-theme">
+      <div className="pl-edit-head">
+        <label className="pl-field" htmlFor={id}>
+          Theme
+        </label>
+        {mine !== null && <span className="pl-edit-dot" title="Edited by you" aria-label="(edited)" />}
+      </div>
+      <div className="pl-theme-row">
+        {preview && <img className="pl-theme-preview" src={preview} alt="" loading="lazy" decoding="async" />}
+        <div className="pl-theme-pick">
+          <select id={id} value={mine ?? ''} disabled={busy} onChange={(e) => onChange(e.target.value || null)}>
+            <option value="">Default ({label(settings.theme)})</option>
+            {settings.themes.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <span className="muted">{settings.themes.find((t) => t.key === shown)?.description}</span>
+        </div>
+      </div>
     </div>
   )
 }

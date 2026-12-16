@@ -36,3 +36,22 @@ def test_personal_details_no_longer_touch_the_consent(client):
     client.put(BASE, json={"consent_text": "Kept."})
     client.put("/api/candidate-details", json={"first_name": "Jane", "consent_text": "Ignored."})
     assert client.get(BASE).json()["consent_text"] == "Kept."
+
+
+def test_theme_defaults_to_classic_and_lists_every_theme(client):
+    body = client.get(BASE).json()
+    assert body["theme"] == "classic"
+    keys = [t["key"] for t in body["themes"]]
+    assert keys[0] == "classic" and len(keys) == 6
+    assert all(t["label"] and t["description"] for t in body["themes"])
+
+
+def test_put_sets_and_resets_the_theme(client, db_session):
+    from app.models import CVSettings
+
+    assert client.put(BASE, json={"theme": "elegant"}).json()["theme"] == "elegant"
+    assert client.get(BASE).json()["theme"] == "elegant"
+    # the default theme is stored as no choice at all, like a rule equal to its default
+    assert client.put(BASE, json={"theme": "classic"}).json()["theme"] == "classic"
+    assert db_session.query(CVSettings).one().theme is None
+    assert client.put(BASE, json={"theme": "nope"}).status_code == 422

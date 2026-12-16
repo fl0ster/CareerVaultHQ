@@ -28,8 +28,8 @@ WORKDIR /app
 
 # TeX Live for the LaTeX -> PDF jobs run by the worker (app/workers/worker.py, app/tasks/latex.py).
 # Only base + recommended: that covers geometry, hyperref, xcolor, microtype and
-# koma-script (scrextend). The few packages the CV template needs from the >1 GB
-# texlive-latex-extra / texlive-fonts-extra (enumitem, fontaxes, carlito) are pulled
+# koma-script (scrextend). The few packages the CV themes need from the >1 GB
+# texlive-latex-extra / texlive-fonts-extra (enumitem, fontaxes, carlito, caladea) are pulled
 # straight from CTAN below instead. Override with
 #   docker build --build-arg TEXLIVE_PACKAGES="..." .
 ARG TEXLIVE_PACKAGES="texlive-latex-base texlive-latex-recommended"
@@ -39,7 +39,8 @@ RUN apt-get update \
 
 # Extra LaTeX packages fetched from CTAN into TEXMFLOCAL (Python, already in the image,
 # does the download/unzip):
-#   carlito  - Calibri clone used by the CV template; TDS zip, needs its font map enabled
+#   carlito  - Calibri clone used by most CV themes; TDS zip, needs its font map enabled
+#   caladea  - Cambria clone used by the "elegant" CV theme; TDS zip, likewise
 #   fontaxes - required by carlito.sty; ships as .dtx/.ins so it is unpacked with tex
 #   enumitem - compact bullet lists; a single .sty
 #
@@ -72,6 +73,7 @@ def fetch(path, attempts=2):
     sys.exit("could not download " + path + ":\n  " + "\n  ".join(errors))
 
 zipfile.ZipFile(io.BytesIO(fetch("install/fonts/carlito.tds.zip"))).extractall(texmf)
+zipfile.ZipFile(io.BytesIO(fetch("install/fonts/caladea.tds.zip"))).extractall(texmf)
 zipfile.ZipFile(io.BytesIO(fetch("macros/latex/contrib/fontaxes.zip"))).extractall("/tmp/ctan")
 with open(f"{texmf}/tex/latex/enumitem/enumitem.sty", "wb") as f:
     f.write(fetch("macros/latex/contrib/enumitem/enumitem.sty"))
@@ -80,7 +82,8 @@ PY
 rm -rf /tmp/ctan
 mktexlsr
 updmap-sys --enable Map=carlito.map
-kpsewhich carlito.sty fontaxes.sty enumitem.sty >/dev/null
+updmap-sys --enable Map=caladea.map
+kpsewhich carlito.sty caladea.sty fontaxes.sty enumitem.sty >/dev/null
 EOF
 
 # The shared parsing package (packages/jobparse, pure Python) is installed first, so the

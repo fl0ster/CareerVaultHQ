@@ -460,11 +460,13 @@ def set_cv_edits(session: Session, application: Application, edits: dict | None,
 
 
 USER_EDITS = ("headline_role", "summary", "roles", "contexts", "techs")
-"""The keys of ``Application.cv_overrides`` the user writes (``tailored`` is the server's)."""
+"""The keys of ``Application.cv_overrides`` the user writes to change what the CV says
+(``theme`` only changes how it looks; ``tailored`` is the server's)."""
 
 
 def has_cv_edits(overrides: dict | None) -> bool:
-    """Whether ``overrides`` holds any edit of the user's (not just ``tailored``)."""
+    """Whether ``overrides`` holds any edit of what the CV says (not just ``theme`` or
+    ``tailored``)."""
     return any(key in (overrides or {}) for key in USER_EDITS)
 
 

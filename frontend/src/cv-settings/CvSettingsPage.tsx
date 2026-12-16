@@ -1,10 +1,11 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { RotateCcw } from 'lucide-react'
+import { Check, RotateCcw } from 'lucide-react'
 import '../candidate-profile/candidate-profile.css'
 import './cv-settings.css'
 import { type CvSettings, type CvSettingsInput, type RuleKey, type TimelineRules, cvSettingsApi } from './api.ts'
 import { DualSlider, Slider } from './RangeSlider.tsx'
+import { themePreview } from './themes.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
@@ -15,16 +16,28 @@ const RULE_KEYS: RuleKey[] = ['max_entries', 'min_entries', 'high_relevance', 'i
  * brought down to it here and is written back as this on the next save. */
 const MAX_MONTHS = 36
 
-type Draft = { consent_text: string } & TimelineRules
+type Draft = { consent_text: string; theme: string } & TimelineRules
 
 function toDraft(s: CvSettings): Draft {
-  return { consent_text: s.consent_text, ...s.rules, min_months: Math.min(s.rules.min_months, MAX_MONTHS) }
+  return {
+    consent_text: s.consent_text,
+    theme: s.theme,
+    ...s.rules,
+    min_months: Math.min(s.rules.min_months, MAX_MONTHS),
+  }
 }
 
-/** A rule left at its default is sent as `null`, so it follows the default if that changes. */
-function toInput(draft: Draft, defaults: TimelineRules): CvSettingsInput {
-  const input = { consent_text: draft.consent_text } as CvSettingsInput
-  for (const key of RULE_KEYS) input[key] = draft[key] === defaults[key] ? null : draft[key]
+/** The theme every CV gets unless one is picked: the first on offer. */
+const defaultTheme = (s: CvSettings) => s.themes[0]?.key ?? s.theme
+
+/** A rule (or the theme) left at its default is sent as `null`, so it follows the default if
+ * that changes. */
+function toInput(draft: Draft, saved: CvSettings): CvSettingsInput {
+  const input = {
+    consent_text: draft.consent_text,
+    theme: draft.theme === defaultTheme(saved) ? null : draft.theme,
+  } as CvSettingsInput
+  for (const key of RULE_KEYS) input[key] = draft[key] === saved.defaults[key] ? null : draft[key]
   return input
 }
 
@@ -100,17 +113,19 @@ export default function CvSettingsPage() {
   if (!saved || !draft) return <LoadingState variant="detail" />
 
   const { defaults } = saved
+  const firstTheme = defaultTheme(saved)
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(saved))
   const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch })
   const custom = (...keys: RuleKey[]) => keys.some((k) => draft[k] !== defaults[k])
   const reset = (...keys: RuleKey[]) => update(Object.fromEntries(keys.map((k) => [k, defaults[k]])))
+  const customTheme = draft.theme !== firstTheme
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setSaving(true)
     setSaveError(null)
     try {
-      apply(await cvSettingsApi.save(toInput(draft, defaults)))
+      apply(await cvSettingsApi.save(toInput(draft, saved)))
     } catch (err) {
       setSaveError(String(err instanceof Error ? err.message : err))
     } finally {
@@ -122,6 +137,49 @@ export default function CvSettingsPage() {
 
   return (
     <form className="cs-page" onSubmit={submit}>
+      <Card
+        title="CV theme"
+        value={saved.themes.find((t) => t.key === draft.theme)?.label ?? draft.theme}
+        custom={customTheme}
+        onReset={() => update({ theme: firstTheme })}
+      >
+        <p className="cs-hint">
+          How every generated CV looks. Each theme prints the same content; an application can pick another theme
+          for its own CV in its <b>CV Settings</b> tab.
+        </p>
+        <div className="cs-themes" role="radiogroup" aria-label="CV theme">
+          {saved.themes.map((theme) => {
+            const preview = themePreview(theme.key)
+            const checked = draft.theme === theme.key
+            return (
+              <label key={theme.key} className={`cs-theme${checked ? ' checked' : ''}`}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name="cv-theme"
+                  value={theme.key}
+                  checked={checked}
+                  onChange={() => update({ theme: theme.key })}
+                />
+                <span className="cs-theme-paper" aria-hidden="true">
+                  {preview && <img src={preview} alt="" loading="lazy" decoding="async" />}
+                  {checked && (
+                    <span className="cs-theme-check">
+                      <Check size={14} strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
+                <span className="cs-theme-name">
+                  {theme.label}
+                  {theme.key === firstTheme && <span className="cs-theme-default">Default</span>}
+                </span>
+                <span className="cs-theme-desc">{theme.description}</span>
+              </label>
+            )
+          })}
+        </div>
+      </Card>
+
       <Card
         title="Roles listed in full"
         value={lo === hi ? roles(hi) : `${lo} – ${roles(hi)}`}
@@ -252,8 +310,10 @@ export default function CvSettingsPage() {
         <button
           type="button"
           className="secondary"
-          disabled={saving || !custom(...RULE_KEYS)}
-          onClick={() => reset(...RULE_KEYS)}
+          disabled={saving || !(customTheme || custom(...RULE_KEYS))}
+          onClick={() =>
+            update({ theme: firstTheme, ...Object.fromEntries(RULE_KEYS.map((k) => [k, defaults[k]])) })
+          }
         >
           Reset all to defaults
         </button>

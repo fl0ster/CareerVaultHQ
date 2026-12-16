@@ -11,8 +11,15 @@ export type TimelineRules = {
 
 export type RuleKey = keyof TimelineRules
 
+/** A look a CV can be typeset in (`app.tasks.cv.themes`). */
+export type CvTheme = { key: string; label: string; description: string }
+
 export type CvSettings = {
   consent_text: string
+  /** Key of the theme CVs are typeset in, unless an application's CV edits pick another. */
+  theme: string
+  /** Every theme on offer, the default first. */
+  themes: CvTheme[]
   /** The rules in effect: the overrides, or the defaults. */
   rules: TimelineRules
   defaults: TimelineRules
@@ -20,8 +27,8 @@ export type CvSettings = {
   overridden: RuleKey[]
 }
 
-/** A `null` rule goes back to its default. */
-export type CvSettingsInput = { consent_text: string } & { [K in RuleKey]: number | null }
+/** A `null` rule (or theme) goes back to its default. */
+export type CvSettingsInput = { consent_text: string; theme: string | null } & { [K in RuleKey]: number | null }
 
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T

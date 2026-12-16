@@ -1,10 +1,11 @@
-"""CV settings: the consent clause printed at the end of every CV and the timeline rules
-(see ``app.tasks.cv.history``).
+"""CV settings: the consent clause printed at the end of every CV, the theme CVs are typeset
+in (``app.tasks.cv.themes``) and the timeline rules (see ``app.tasks.cv.history``).
 
-* ``GET /api/cv-settings`` returns the consent clause, the rules in effect, the defaults and
-  which rules are overridden.
+* ``GET /api/cv-settings`` returns the consent clause, the theme and every theme on offer, the
+  rules in effect, the defaults and which rules are overridden.
 * ``PUT /api/cv-settings`` replaces them; a ``null`` rule (or one equal to its default)
-  goes back to the default.
+  goes back to the default, and so does a ``null`` theme. An application's CV edits can pick
+  another theme for its CV (``cv_overrides.theme``).
 """
 
 from __future__ import annotations
@@ -12,13 +13,14 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import CVSettings
 from app.services.cv_settings import TIMELINE_FIELDS, get_cv_settings, timeline_defaults, timeline_rules
+from app.tasks.cv.themes import DEFAULT_THEME, THEMES, check_theme, resolve_theme
 
 router = APIRouter()
 
@@ -31,8 +33,18 @@ class TimelineRules(BaseModel):
     min_months: int
 
 
+class ThemeOut(BaseModel):
+    key: str
+    label: str
+    description: str
+
+
 class CvSettingsOut(BaseModel):
     consent_text: str
+    theme: str
+    """Key of the theme CVs are typeset in unless an application's CV edits pick another."""
+    themes: list[ThemeOut]
+    """Every theme on offer, the default first."""
     rules: TimelineRules
     """The rules in effect (overrides, or the defaults)."""
     defaults: TimelineRules
@@ -42,16 +54,22 @@ class CvSettingsOut(BaseModel):
 
 class CvSettingsIn(BaseModel):
     consent_text: str = ""
+    theme: str | None = None
+    """``None``: the default theme."""
     max_entries: int | None = Field(default=None, ge=1, le=20)
     min_entries: int | None = Field(default=None, ge=0, le=20)
     high_relevance: float | None = Field(default=None, ge=0, le=1)
     irrelevant_relevance: float | None = Field(default=None, ge=0, le=1)
     min_months: int | None = Field(default=None, ge=0, le=120)
 
+    _known_theme = field_validator("theme")(check_theme)
+
 
 def _out(row: CVSettings, settings: Settings) -> CvSettingsOut:
     return CvSettingsOut(
         consent_text=row.consent_text,
+        theme=resolve_theme(row.theme),
+        themes=[ThemeOut(key=t.key, label=t.label, description=t.description) for t in THEMES],
         rules=TimelineRules(**timeline_rules(row, settings)),
         defaults=TimelineRules(**timeline_defaults(settings)),
         overridden=[name for name in TIMELINE_FIELDS if getattr(row, name) is not None],
@@ -82,6 +100,7 @@ def put_cv_settings(
         )
     row = get_cv_settings(session)
     row.consent_text = payload.consent_text.strip()
+    row.theme = None if payload.theme in (None, DEFAULT_THEME) else payload.theme
     for name in TIMELINE_FIELDS:
         value = getattr(payload, name)
         setattr(row, name, None if value is None or value == defaults[name] else value)

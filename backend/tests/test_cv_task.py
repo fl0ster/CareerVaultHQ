@@ -297,6 +297,25 @@ def _roles(entries: list[dict]) -> list[tuple]:
     return [(e["employer"], e["context"], e.get("tech")) for e in entries]
 
 
+def test_cv_is_typeset_in_its_theme(task_engine, requests_seen, rendered):
+    from app.tasks.cv.themes import load_theme
+
+    base_id = _base(task_engine, requests_seen)
+    assert rendered["template"] == load_theme("classic")  # no theme recorded: the default
+    cv_id = _edited(task_engine, base_id, theme="elegant")
+    with session_factory(task_engine)() as session:
+        session.get(models.GeneratedCV, cv_id).theme = "elegant"
+        session.commit()
+
+    assert generate_task.generate_cv(cv_id)["status"] == "finished"
+
+    assert requests_seen == []
+    assert rendered["template"] == load_theme("elegant")
+    with session_factory(task_engine)() as session:
+        tex = open(session.get(models.GeneratedCV, cv_id).tex_path, encoding="utf-8").read()
+    assert tex.startswith('% CV theme "Elegant"')
+
+
 TAILORED = "Shipped tailored features. Improved performance."
 
 

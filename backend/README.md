@@ -130,8 +130,10 @@ app/
                    technologies + interview steps of a shortlisted job (via the scraper for feed
                    jobs, locally for manual ones)
   tasks/cv/        CV tailored to one parsed job (worker job generate_cv): history.py builds the
-                   coherent timeline from relevance-scored roles, render.py fills cv_template.tex,
-                   generate.py orchestrates the OpenRouter calls and the pdflatex compile
+                   coherent timeline from relevance-scored roles, render.py fills the template of
+                   the CV's theme (themes/: classic.tex is the base, the others share its macros;
+                   picked in CV settings, overridable per application), generate.py orchestrates
+                   the OpenRouter calls and the pdflatex compile
   tasks/cv_import/ CV PDF import preview (worker job import_cv, POST /api/cv-import): pypdf text +
                    link annotations -> one structured chat extraction -> validated candidate
                    details + work history in the shapes PUT /api/candidate-details and
