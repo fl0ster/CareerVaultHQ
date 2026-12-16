@@ -398,8 +398,8 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                 Collect. Track. <mark>Land.</mark>
               </h1>
               <p className="landing-lede">
-                A private home for your career. It scores every listing against your goals, tailors a CV to each role
-                from your real history, and tracks every application to an offer.
+                A private home for your career. Score every listing against your goals, tailor a CV to each role
+                from your real history, and track every application to an offer.
               </p>
               <div className="landing-cta">
                 <AccountActions signedIn={signedIn} hero />

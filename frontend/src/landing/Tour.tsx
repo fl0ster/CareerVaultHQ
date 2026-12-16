@@ -24,13 +24,12 @@ const FEATURES: Feature[] = [
     tab: 'Start',
     title: (
       <>
-        Start from the CV <mark>you already have</mark>.
+        Start with the CV <mark>you already have</mark>.
       </>
     ),
     body: (
       <>
-        Drop in your CV and Pica reads it into your work history: every position and what you did there, your
-        education and certificates. You check it once, and day one isn’t a blank page.
+        Drop in your CV and Pica reads it into a timeline of your positions, education and certificates.
       </>
     ),
     caption: 'Setup: your CV, read into My Career',
@@ -43,14 +42,13 @@ const FEATURES: Feature[] = [
     tab: 'Find',
     title: (
       <>
-        Jobs come to you, <mark>already scored</mark>.
+        Find the <mark>right jobs</mark> for you.
       </>
     ),
     body: (
       <>
-        Pica gathers listings from job boards and scores each one against your history and your goals: how far you
-        want to stretch, how you like to work, where you live. Every score comes with its reasons. Keep what’s worth
-        a look and pass on the rest.
+        New listings arrive scored against your history and goals, each score with its reasons. Swipe to keep or
+        pass.
       </>
     ),
     caption: 'Jobs: new listings, scored as they arrive',
@@ -64,14 +62,13 @@ const FEATURES: Feature[] = [
     tab: 'Apply',
     title: (
       <>
-        A CV for every role, <mark>never made up</mark>.
+        Apply with a <mark>custom-made CV</mark>.
       </>
     ),
     body: (
       <>
-        For each application Pica picks the positions that fit the listing, tailors their wording and condenses the
-        rest. Move any of them, rewrite any line, and see each one next to the work history it came from. Nothing is
-        invented: if it isn’t in your history, it isn’t in your CV.
+        Each position’s tailored text sits beside the work history it came from. Trim or drop roles, rewrite the
+        headline and regenerate.
       </>
     ),
     caption: 'Applications: the CV picked for one listing',
@@ -85,13 +82,13 @@ const FEATURES: Feature[] = [
     tab: 'Track',
     title: (
       <>
-        Every application, <mark>followed to an offer</mark>.
+        Track every application <mark>right to an offer</mark>.
       </>
     ),
     body: (
       <>
-        The interview stages a listing describes become your application’s rounds, so you always know what’s next.
-        Connect Gmail if you like: Pica spots rejection mails and marks their applications for you.
+        Add interview rounds, move the application to Offer, then weigh it against your other offers with an AI
+        recommendation for each.
       </>
     ),
     caption: 'Applications, their rounds, and the offers they lead to',
@@ -106,13 +103,13 @@ const FEATURES: Feature[] = [
     eyebrow: 'Once you land it',
     title: (
       <>
-        Keep your record <mark>growing</mark>.
+        Grow your <mark>career records</mark>.
       </>
     ),
     body: (
       <>
-        In the new job, log what you did in a line or two. Pica sums up each month and keeps the position’s
-        description in your work history current, so your next search starts with everything already written down.
+        Log what you did in a line, right from the dashboard. Pica files it on the position and works it into that
+        month’s summary.
       </>
     ),
     caption: 'Journal: notes, summed up month by month',
