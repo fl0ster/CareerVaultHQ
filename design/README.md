@@ -12,3 +12,5 @@ This folder holds brand and design sources that aren't code. The app's design sy
 | `mascot/spine/` | Spine Editor import bundle (skeleton JSON, atlas, loose images) |
 | `mascot/sheets/` | Reference renders used in the brand guide |
 | `mascot/tools/` | `cut_parts.py` and `build_rig.py`. Run each with `uv run <script>`, since they declare their own dependencies |
+| `onboarding/source/light/` | The sign-in and setup wizard's parallax layers repainted on a bright morning (Nano Banana 3), for the light theme. Prompts in `onboarding/prompts.md` |
+| `onboarding/tools/` | `build_light.py`: keys the light layers, puts every step's objects on one shared ground and writes the WebPs the wizard shows |

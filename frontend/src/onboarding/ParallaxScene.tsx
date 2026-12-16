@@ -6,22 +6,47 @@ import scene2 from './art/parallax/bg_1_2.webp'
 import scene3 from './art/parallax/bg_1_3.webp'
 import sceneLogin from './art/parallax/bg_1_login.webp'
 import front from './art/parallax/bg_2.webp'
+import backLight from './art/parallax/light/bg_0.webp'
+import scene0Light from './art/parallax/light/bg_1_0.webp'
+import scene1Light from './art/parallax/light/bg_1_1.webp'
+import scene2Light from './art/parallax/light/bg_1_2.webp'
+import scene3Light from './art/parallax/light/bg_1_3.webp'
+import sceneLoginLight from './art/parallax/light/bg_1_login.webp'
+import frontLight from './art/parallax/light/bg_2.webp'
 
-/** The middle layer, one per wizard step (STEPS order), then the sign-in screen's. */
-const SCENES = [scene0, scene1, scene2, scene3, sceneLogin]
-
-/** The sign-in screen's scene: last, after the wizard steps. */
-export const SIGN_IN_SCENE = SCENES.length - 1
+/** The theme showing: Match system already resolved to the OS's. */
+export type Mode = 'light' | 'dark'
 
 /**
- * Every layer, decoded once per page load. The scene only shows when all of them are ready, so
- * nothing pops in layer by layer and later steps crossfade without waiting on the network.
+ * Each theme's layers: dusk over the misty forest in dark, the same scene on a bright morning
+ * in light (design/onboarding/tools/build_light.py). The middle layer is one per wizard step
+ * (STEPS order), then the sign-in screen's.
+ */
+const ART: Record<Mode, { back: string; scenes: string[]; front: string }> = {
+  dark: { back, scenes: [scene0, scene1, scene2, scene3, sceneLogin], front },
+  light: {
+    back: backLight,
+    scenes: [scene0Light, scene1Light, scene2Light, scene3Light, sceneLoginLight],
+    front: frontLight,
+  },
+}
+
+const MODES: Mode[] = ['dark', 'light']
+
+/** The sign-in screen's scene: last, after the wizard steps. */
+export const SIGN_IN_SCENE = ART.dark.scenes.length - 1
+
+/**
+ * The first theme's layers, decoded once per page load. The scene only shows when all of them
+ * are ready, so nothing pops in layer by layer and later steps crossfade without waiting on the
+ * network. The other theme's layers are only put in after that, so they don't hold it up.
  */
 let loaded = false
 let loading: Promise<void> | null = null
-function loadLayers() {
+function loadLayers(mode: Mode) {
+  const { back, scenes, front } = ART[mode]
   loading ??= Promise.allSettled(
-    [back, ...SCENES, front].map((src) => {
+    [back, ...scenes, front].map((src) => {
       const img = new Image()
       img.src = src
       return img.decode()
@@ -49,11 +74,13 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v))
 
 /**
  * The setup wizard's art panel: a sky, the step's magpie scene and foreground foliage, each
- * drifting a little with the cursor (or the phone's tilt where that needs no permission prompt).
+ * drifting a little with the cursor (or the phone's tilt where that needs no permission prompt),
+ * painted for the theme showing. A theme switch crossfades one set into the other.
  */
-export default function ParallaxScene({ step }: { step: number }) {
+export default function ParallaxScene({ step, mode }: { step: number; mode: Mode }) {
   const [ready, setReady] = useState(loaded)
   const [scene, setScene] = useState(lastScene < 0 ? step : lastScene)
+  const firstMode = useRef(mode)
   const root = useRef<HTMLDivElement>(null)
 
   // A new step (or a new frame on a later step) crossfades from the scene that was showing.
@@ -71,10 +98,11 @@ export default function ParallaxScene({ step }: { step: number }) {
     root.current?.style.setProperty('--py', drift.y.toFixed(4))
   }, [])
 
+  // Only the theme showing first is waited on: a later switch finds the other set already put in.
   useEffect(() => {
     if (loaded) return
     let live = true
-    loadLayers().then(() => live && setReady(true))
+    loadLayers(firstMode.current).then(() => live && setReady(true))
     return () => {
       live = false
     }
@@ -130,15 +158,23 @@ export default function ParallaxScene({ step }: { step: number }) {
     }
   }, [])
 
+  // Both themes' layers sit in each depth, the showing one's faded in.
+  const themes = MODES.filter((m) => m === mode || ready)
+  const layer = (m: Mode, src: string, on = true) => (
+    <img key={src} src={src} alt="" className={m === mode && on ? 'on' : undefined} />
+  )
+
   return (
     <div ref={root} className={`parallax${ready ? ' ready' : ''}`} aria-hidden="true">
-      <img className="parallax-layer" style={depth(0.25)} src={back} alt="" />
-      <div className="parallax-layer" style={depth(0.55)}>
-        {SCENES.map((src, i) => (
-          <img key={src} src={src} alt="" className={i === scene ? 'on' : undefined} />
-        ))}
+      <div className="parallax-layer" style={depth(0.25)}>
+        {themes.map((m) => layer(m, ART[m].back))}
       </div>
-      <img className="parallax-layer" style={depth(1)} src={front} alt="" />
+      <div className="parallax-layer" style={depth(0.55)}>
+        {themes.flatMap((m) => ART[m].scenes.map((src, i) => layer(m, src, i === scene)))}
+      </div>
+      <div className="parallax-layer" style={depth(1)}>
+        {themes.map((m) => layer(m, ART[m].front))}
+      </div>
     </div>
   )
 }

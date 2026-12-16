@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useStoredState } from './useStoredState.ts'
 
@@ -8,6 +8,19 @@ export type Theme = (typeof THEMES)[number]
 /** Whether a theme switch can be revealed with a view transition (index.css, `theme-revealing`). */
 export function canRevealTheme() {
   return !!document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** True while the OS asks for dark colours, following it as it changes. */
+export function usePrefersDark() {
+  const query = '(prefers-color-scheme: dark)'
+  const [dark, setDark] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const update = () => setDark(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  return dark
 }
 
 /** Light, dark or follow the OS; applied as `data-theme` on <html>. */
