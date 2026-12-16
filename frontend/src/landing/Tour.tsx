@@ -118,7 +118,8 @@ const FEATURES: Feature[] = [
     caption: 'Journal: notes, summed up month by month',
     path: 'employment',
     clip: CLIPS.journal,
-    label: 'A journal note is logged and appears in that month’s summary and the role’s description.',
+    label:
+      'On the dashboard, two suggested prompts and a typed line are logged as a journal note; the full journal then shows it on the position and in that month’s summary, written again with it.',
   },
 ]
 

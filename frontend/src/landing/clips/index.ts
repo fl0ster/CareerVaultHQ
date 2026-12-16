@@ -28,6 +28,9 @@ import trackingLightPoster from './tracking-light-poster.webp'
 import journalWebm from './journal.webm'
 import journalMp4 from './journal.mp4'
 import journalPoster from './journal-poster.webp'
+import journalLightWebm from './journal-light.webm'
+import journalLightMp4 from './journal-light.mp4'
+import journalLightPoster from './journal-light-poster.webp'
 
 export type Recording = { webm: string; mp4: string; poster: string }
 export type ClipFiles = Recording & { light?: Recording }
@@ -57,5 +60,10 @@ export const CLIPS = {
     poster: trackingPoster,
     light: { webm: trackingLightWebm, mp4: trackingLightMp4, poster: trackingLightPoster },
   },
-  journal: { webm: journalWebm, mp4: journalMp4, poster: journalPoster },
+  journal: {
+    webm: journalWebm,
+    mp4: journalMp4,
+    poster: journalPoster,
+    light: { webm: journalLightWebm, mp4: journalLightMp4, poster: journalLightPoster },
+  },
 } satisfies Record<string, ClipFiles>

@@ -18,12 +18,12 @@ poster_at() {
     jobs | jobs-light) echo 9 ;;
     cv | cv-light) echo 21 ;;
     tracking | tracking-light) echo -0.4 ;;
-    journal) echo -0.4 ;;
+    journal | journal-light) echo -0.4 ;;
     *) echo 1 ;;
   esac
 }
 
-for clip in "${@:-import import-light jobs jobs-light cv cv-light tracking tracking-light journal}"; do
+for clip in "${@:-import import-light jobs jobs-light cv cv-light tracking tracking-light journal journal-light}"; do
   for name in $clip; do
     list="$HERE/.state/frames/$name/frames.ffconcat"
     [[ -f "$list" ]] || { echo "no frames for $name: run node record.mjs $name first" >&2; exit 1; }

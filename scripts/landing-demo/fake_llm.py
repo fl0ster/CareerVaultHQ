@@ -46,8 +46,12 @@ def _notes(prompt: str) -> list[str]:
     return [m.group(1).strip() for m in re.finditer(r"^- \d{4}-\d{2}-\d{2}: (.+)$", prompt, re.MULTILINE)]
 
 
-def _polish(note: str) -> str:
-    return next((line for start, line in demo.JOURNAL_POLISH.items() if note.startswith(start)), note)
+def _polish(note: str) -> list[str]:
+    """A note's CV-style lines: one per sentence (a note can join picked suggestions and a line)."""
+    sentences = [s for s in re.split(r"(?<=\.)\s+", note) if s]
+    return [
+        next((line for start, line in demo.JOURNAL_POLISH.items() if s.startswith(start)), s.rstrip(".")) for s in sentences
+    ]
 
 
 def _cv_import() -> str:
@@ -144,10 +148,10 @@ def _chat(key: str, prompt: str, system: str) -> str:
         return json.dumps(
             {
                 "summary": next(
-                    (text for start, text in demo.JOURNAL_MONTH_SUMMARIES if any(n.startswith(start) for n in notes)),
+                    (text for start, text in demo.JOURNAL_MONTH_SUMMARIES if any(start in n for n in notes)),
                     "Kept the billing platform reliable and moving forward.",
                 ),
-                "accomplishments": [_polish(n) for n in notes][:8],
+                "accomplishments": [line for n in notes for line in _polish(n)][:8],
                 "tech": named,
             }
         )
