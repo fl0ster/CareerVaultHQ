@@ -42,7 +42,7 @@
   --warn-fg: #8f5216;
   --warn-solid: #ee9f4c;
   /* The interview yellow: the current round's ring, panel, dot and next-round card (opaque). */
-  --interview-bg: color-mix(in srgb, var(--warn-solid) 50%, var(--surface));
+  --interview-bg: color-mix(in srgb, var(--sun) 25%, var(--surface));
   --warn-border: rgba(238, 159, 76, 0.5);
   --success-bg: #dcf1e6;
   --success-fg: #22694a;
