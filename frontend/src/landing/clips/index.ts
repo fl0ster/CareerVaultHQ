@@ -1,8 +1,12 @@
 // The feature clips: the real app on a made-up career, recorded and encoded by
-// scripts/landing-demo (see its README to record them again).
+// scripts/landing-demo (see its README to record them again). Recorded in the app's dark
+// theme; a clip with a `light` recording shows that one on the light theme.
 import importWebm from './import.webm'
 import importMp4 from './import.mp4'
 import importPoster from './import-poster.webp'
+import importLightWebm from './import-light.webm'
+import importLightMp4 from './import-light.mp4'
+import importLightPoster from './import-light-poster.webp'
 import jobsWebm from './jobs.webm'
 import jobsMp4 from './jobs.mp4'
 import jobsPoster from './jobs-poster.webp'
@@ -16,10 +20,16 @@ import journalWebm from './journal.webm'
 import journalMp4 from './journal.mp4'
 import journalPoster from './journal-poster.webp'
 
-export type ClipFiles = { webm: string; mp4: string; poster: string }
+export type Recording = { webm: string; mp4: string; poster: string }
+export type ClipFiles = Recording & { light?: Recording }
 
 export const CLIPS = {
-  import: { webm: importWebm, mp4: importMp4, poster: importPoster },
+  import: {
+    webm: importWebm,
+    mp4: importMp4,
+    poster: importPoster,
+    light: { webm: importLightWebm, mp4: importLightMp4, poster: importLightPoster },
+  },
   jobs: { webm: jobsWebm, mp4: jobsMp4, poster: jobsPoster },
   cv: { webm: cvWebm, mp4: cvMp4, poster: cvPoster },
   tracking: { webm: trackingWebm, mp4: trackingMp4, poster: trackingPoster },

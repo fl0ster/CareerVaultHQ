@@ -14,6 +14,7 @@ demo() { uv run --quiet --project "$ROOT/backend" python demo.py "$@"; }
 
 demo seed
 demo seed --empty --db fresh
+demo seed --empty --db fresh-light
 mkdir -p .state
 pids=()
 # uv does not pass SIGTERM on to the Python it runs: stop the children, then uv itself.
@@ -23,7 +24,9 @@ demo api > .state/api-full.log 2>&1 & pids+=($!)
 demo worker > .state/worker-full.log 2>&1 & pids+=($!)
 demo api --db fresh --port 8011 > .state/api-fresh.log 2>&1 & pids+=($!)
 demo worker --db fresh > .state/worker-fresh.log 2>&1 & pids+=($!)
-for port in 8010 8011; do
+demo api --db fresh-light --port 8012 > .state/api-fresh-light.log 2>&1 & pids+=($!)
+demo worker --db fresh-light > .state/worker-fresh-light.log 2>&1 & pids+=($!)
+for port in 8010 8011 8012; do
   for _ in $(seq 60); do curl -sf "http://localhost:$port/api/auth/state" >/dev/null && break; sleep 0.5; done
 done
 

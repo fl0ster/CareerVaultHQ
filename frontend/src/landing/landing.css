@@ -1704,7 +1704,8 @@ html:has(.landing) {
  * and the closing forest use their daylight paintings (Landing.tsx). Sun yellow is hard to read
  * as text on a light ground: the marked words and the small labels take the feather blue of the
  * app's solid fills (a logged day's check in the journal) instead. The sun buttons stay yellow.
- * The clips stay as recorded, in the app's dark theme, framed as before.
+ * The clips stay as recorded, in the app's dark theme, framed as before, except one recorded on the
+ * light theme too (`light-clip`), which plays in a light window.
  */
 .landing.light {
   mark,
@@ -1725,6 +1726,25 @@ html:has(.landing) {
 
   .landing-intro .landing-eyebrow {
     color: var(--text);
+  }
+
+  /* A clip recorded on the light theme: its browser bar in daylight too */
+  .light-clip .landing-browser {
+    background: var(--surface-2);
+    border-bottom-color: var(--border);
+  }
+
+  .light-clip .landing-browser-dots i {
+    background: rgba(29, 24, 56, 0.16);
+  }
+
+  .light-clip .landing-browser-url {
+    background: var(--surface);
+    color: var(--text);
+
+    span {
+      color: var(--text-h);
+    }
   }
 
   /* The window the clips play in lifts off a light page more gently */
