@@ -676,21 +676,26 @@
   }
 }
 
-/* The current step's highlight ring, as a flat colour (the translucent ring over the page),
-   shared by the ring and the round panel so the two read as one shape. */
+/* The current step's highlight ring, shared by the ring and the round panel so the two read as
+   one shape: the upcoming dot's sun fill, laid over the page colour so it stays opaque where
+   --sun-bg is translucent (dark themes) and the panel still hides the line beneath it. */
 .app-timeline {
   --ring-width: 3px;
-  --ring-flat: color-mix(in srgb, var(--warn-solid) 50%, var(--surface));
+  --ring-flat: var(--sun-bg);
+  --ring-base: var(--surface);
   --panel-fg: var(--text-h);
 
   .iv-step.is-current:not(.is-held) .iv-step-dot {
-    box-shadow: 0 0 0 var(--ring-width) var(--ring-flat);
+    box-shadow:
+      0 0 0 var(--ring-width) var(--ring-flat),
+      0 0 0 var(--ring-width) var(--ring-base);
   }
   /* A held current round: ringed in its own colour after a gap (see above), so the panel
      takes that solid colour. */
   .iv-step.is-current.is-held {
     --ring-width: 5px;
     --ring-flat: var(--iv-done);
+    --ring-base: var(--iv-done);
     --panel-fg: var(--on-strong);
   }
 }
@@ -709,7 +714,7 @@
   padding: calc(var(--ring-outer) + 2px) 0 3px;
   box-sizing: border-box;
   border-radius: calc(var(--ring-outer) / 2);
-  background: var(--ring-flat);
+  background: linear-gradient(var(--ring-flat), var(--ring-flat)), var(--ring-base);
 }
 
 .app-detail button.app-round-panel-btn {
