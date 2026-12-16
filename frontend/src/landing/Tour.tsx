@@ -1,6 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pause, Play } from 'lucide-react'
-import { CLIPS, type ClipFiles } from './clips/index.ts'
+import { CLIPS, type ClipFiles, type Recording } from './clips/index.ts'
 
 /** One part of Pica on the tour: a sentence that sells it, a paragraph that explains it, its clip. */
 type Feature = {
@@ -36,7 +36,7 @@ const FEATURES: Feature[] = [
     caption: 'Setup: your CV, read into My Career',
     path: 'work-history',
     clip: CLIPS.import,
-    label: 'A CV is uploaded and read into a career timeline of positions, education and a certificate.',
+    label: 'A CV is dropped on an empty My Career and read into a timeline of positions, education and a certificate.',
   },
   {
     key: 'jobs',
@@ -148,7 +148,7 @@ const CLIP_MARGIN = '25% 0px'
  * shown. A button pauses it; with reduced motion it starts paused on its poster. Nothing loads
  * until it is first shown.
  */
-function Clip({ clip, label, active }: { clip: ClipFiles; label: string; active: boolean }) {
+function Clip({ clip, label, active }: { clip: Recording; label: string; active: boolean }) {
   const video = useRef<HTMLVideoElement>(null)
   const [stopped, setStopped] = useState(reducedMotion)
   const [near, setNear] = useState(false)
@@ -241,9 +241,9 @@ function span(track: HTMLElement | null, stage: HTMLElement | null) {
  * forward from the right; going back runs the same in reverse. On a large screen the tour pins
  * under the bar, its tabs showing once it has, and the page's scroll moves through the features,
  * each holding for a stretch of scrolling. Any feature can be opened straight away from the tabs,
- * there and on small screens alike.
+ * there and on small screens alike. A clip recorded in both themes plays the one the page shows.
  */
-export function Tour() {
+export function Tour({ mode }: { mode: 'dark' | 'light' }) {
   const pinned = useMedia(PIN_QUERY)
   const [active, setActive] = useState(0)
   /** Pinned: whether the page has scrolled to the tour, so its tabs show. */
@@ -342,28 +342,33 @@ export function Tour() {
         </div>
 
         <div ref={screens} className="landing-tour-screens">
-          {FEATURES.map((f, i) => (
-            <figure
-              key={f.key}
-              className={`landing-stage landing-tour-screen${place(i)}`}
-              inert={i !== active}
-            >
-              <div className="landing-stage-ground">
-                <div className="landing-browser" aria-hidden="true">
-                  <span className="landing-browser-dots">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="landing-browser-url">
-                    <span>localhost:8000</span>/app#/{f.path}
-                  </span>
+          {FEATURES.map((f, i) => {
+            const light = mode === 'light' ? f.clip.light : undefined
+            const clip = light ?? f.clip
+            return (
+              <figure
+                key={f.key}
+                className={`landing-stage landing-tour-screen${place(i)}${light ? ' light-clip' : ''}`}
+                inert={i !== active}
+              >
+                <div className="landing-stage-ground">
+                  <div className="landing-browser" aria-hidden="true">
+                    <span className="landing-browser-dots">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="landing-browser-url">
+                      <span>localhost:8000</span>/app#/{f.path}
+                    </span>
+                  </div>
+                  {/* Keyed by its recording: a theme switch loads the other one afresh */}
+                  <Clip key={clip.webm} clip={clip} label={f.label} active={i === active} />
                 </div>
-                <Clip clip={f.clip} label={f.label} active={i === active} />
-              </div>
-              <figcaption>{f.caption}</figcaption>
-            </figure>
-          ))}
+                <figcaption>{f.caption}</figcaption>
+              </figure>
+            )
+          })}
         </div>
       </div>
     </div>

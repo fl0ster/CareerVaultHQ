@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Turns the frames record.mjs captured into the landing page's clips:
 #   frontend/src/landing/clips/<clip>.webm (VP9), <clip>.mp4 (H.264) and <clip>-poster.webp.
-# Usage: ./encode.sh [clip...]   (default: all five). FFMPEG=/path/to/ffmpeg to use another build.
+# Usage: ./encode.sh [clip...]   (default: all of them). FFMPEG=/path/to/ffmpeg to use another build.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -14,7 +14,7 @@ mkdir -p "$OUT"
 # motion). Seconds from the start, or negative from the end.
 poster_at() {
   case "$1" in
-    import) echo -0.4 ;;
+    import | import-light) echo 11 ;;
     jobs) echo 2.4 ;;
     cv) echo 8.6 ;;
     tracking) echo 6.2 ;;
@@ -23,7 +23,7 @@ poster_at() {
   esac
 }
 
-for clip in "${@:-import jobs cv tracking journal}"; do
+for clip in "${@:-import import-light jobs cv tracking journal}"; do
   for name in $clip; do
     list="$HERE/.state/frames/$name/frames.ffconcat"
     [[ -f "$list" ]] || { echo "no frames for $name: run node record.mjs $name first" >&2; exit 1; }

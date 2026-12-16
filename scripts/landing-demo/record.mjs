@@ -4,8 +4,9 @@
 // frames (`.state/frames/<clip>/`, with an ffconcat list of their timings) for encode.sh to
 // turn into video. A drawn cursor shows where the clicks go. Needs the demo API running on
 // the full database (port 8010) and, for the import clip, on an empty one (port 8011); see
-// README.md. The clips change the demo data (an application is created, a note logged):
-// seed again before recording again.
+// README.md; the import clip is recorded in both themes, the light one on a second empty
+// database (port 8012). The clips change the demo data (an application is created, a note
+// logged, a CV imported): seed again before recording again.
 
 import { chromium } from 'playwright'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -16,6 +17,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const FRAMES = join(HERE, '.state', 'frames')
 const FULL = process.env.DEMO_URL ?? 'http://localhost:8010'
 const EMPTY = process.env.DEMO_EMPTY_URL ?? 'http://localhost:8011'
+const EMPTY_LIGHT = process.env.DEMO_EMPTY_LIGHT_URL ?? 'http://localhost:8012'
 const ACCOUNT = { username: 'demo', password: 'magpie-demo-2026' } // demo_data.py
 const CV_PDF = join(HERE, 'fixtures', 'alex-kowalski-cv.pdf')
 const VIEWPORT = { width: 1280, height: 800 }
@@ -30,13 +32,29 @@ addEventListener('DOMContentLoaded', () => {
     #demo-cursor svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
     .demo-ripple { position: fixed; z-index: 2147483646; width: 34px; height: 34px; margin: -17px 0 0 -17px;
       border-radius: 50%; border: 2px solid #f6c445; pointer-events: none; animation: demo-ripple .5s ease-out forwards; }
-    @keyframes demo-ripple { from { transform: scale(.3); opacity: 1 } to { transform: scale(1.4); opacity: 0 } }\`
+    @keyframes demo-ripple { from { transform: scale(.3); opacity: 1 } to { transform: scale(1.4); opacity: 0 } }
+    #demo-carry { position: absolute; left: 16px; top: 20px; display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px 7px 8px; border-radius: 9px; background: #fff; color: #1d1838; white-space: nowrap;
+      font: 600 12.5px/1 system-ui, -apple-system, sans-serif; box-shadow: 0 8px 22px -6px rgba(8,5,24,.45), 0 0 0 1px rgba(29,24,56,.1);
+      animation: demo-carry .25s ease-out both; }
+    #demo-carry b { padding: 4px 5px; border-radius: 4px; background: #d9443b; color: #fff; font-size: 9.5px; letter-spacing: .04em; }
+    @keyframes demo-carry { from { opacity: 0; transform: scale(.85) } }\`
   document.head.append(style)
   const cursor = document.createElement('div')
   cursor.id = 'demo-cursor'
   cursor.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 2l15 11.5-6.6 1.1L16 21.6l-3 1.4-3.6-7.1L4 20z" fill="#fff" stroke="#1d1838" stroke-width="1.4" stroke-linejoin="round"/></svg>'
   document.body.append(cursor)
   addEventListener('mousemove', (e) => { cursor.style.transform = \`translate(\${e.clientX - 3}px, \${e.clientY - 2}px)\` }, true)
+  // A file held under the cursor, as if dragged in from the desktop: __demoCarry(name), or null to drop it.
+  window.__demoCarry = (name) => {
+    document.getElementById('demo-carry')?.remove()
+    if (!name) return
+    const chip = document.createElement('div')
+    chip.id = 'demo-carry'
+    chip.innerHTML = '<b>PDF</b>'
+    chip.append(name)
+    cursor.append(chip)
+  }
   addEventListener('mousedown', (e) => {
     const ring = document.createElement('div')
     ring.className = 'demo-ripple'
@@ -89,6 +107,30 @@ function actor(page) {
         await pause(22)
       }
     },
+    /** Carry `file` (a path) from the screen's corner and drop it on `target`, as a drag from the desktop would. */
+    async drop(target, file, mimeType) {
+      const name = file.split('/').at(-1)
+      await glide({ x: VIEWPORT.width - 70, y: VIEWPORT.height - 60 })
+      await page.evaluate((n) => window.__demoCarry(n), name)
+      await pause(450)
+      const zone = typeof target === 'string' ? page.locator(target).first() : target
+      const to = await center(zone)
+      await glide({ x: to.x - 40, y: to.y + 10 })
+      const data = await page.evaluateHandle(
+        ({ b64, name, mimeType }) => {
+          const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+          const transfer = new DataTransfer()
+          transfer.items.add(new File([bytes], name, { type: mimeType }))
+          return transfer
+        },
+        { b64: (await readFile(file)).toString('base64'), name, mimeType },
+      )
+      await zone.dispatchEvent('dragenter', { dataTransfer: data })
+      await zone.dispatchEvent('dragover', { dataTransfer: data })
+      await pause(700)
+      await page.evaluate(() => window.__demoCarry(null))
+      await zone.dispatchEvent('drop', { dataTransfer: data })
+    },
     async away() {
       await glide({ x: VIEWPORT.width - 120, y: VIEWPORT.height - 90 })
     },
@@ -135,13 +177,18 @@ async function screencast(page, name) {
   }
 }
 
-async function signedInPage(browser, base, path, stored = {}) {
-  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: 'dark' })
-  const values = { 'cv-theme': 'dark', 'cv-jobs-inbox-mode': 'list', ...stored }
+async function newContext(browser, theme = 'dark', stored = {}) {
+  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: theme })
+  const values = { 'cv-theme': theme, 'cv-jobs-inbox-mode': 'list', ...stored }
   await context.addInitScript((pairs) => {
     for (const [key, value] of Object.entries(pairs)) localStorage.setItem(key, value)
   }, values)
   await context.addInitScript(CURSOR)
+  return context
+}
+
+async function signedInPage(browser, base, path, stored = {}) {
+  const context = await newContext(browser, 'dark', stored)
   const login = await context.request.post(`${base}/api/auth/login`, { data: ACCOUNT })
   if (!login.ok()) throw new Error(`login at ${base} failed: ${login.status()}`)
   const page = await context.newPage()
@@ -152,50 +199,47 @@ async function signedInPage(browser, base, path, stored = {}) {
 
 /* ------------------------------------------------------------------ the clips */
 
+/**
+ * The CV import, on a fresh install at `base`: the account is set up off camera without a CV
+ * or any history (the wizard skipped), then a CV is dropped on My Career's empty timeline.
+ */
+async function importCv(browser, base, name, theme) {
+  const context = await newContext(browser, theme)
+  const register = await context.request.post(`${base}/api/auth/register`, { data: ACCOUNT })
+  if (!register.ok()) throw new Error(`register at ${base} failed (${register.status()}): seed the empty database again`)
+  const done = await context.request.post(`${base}/api/auth/onboarded`)
+  if (!done.ok()) throw new Error(`finishing the setup at ${base} failed: ${done.status()}`)
+  const page = await context.newPage()
+  await page.goto(`${base}/app`)
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('link', { name: 'My Career' }).waitFor()
+  await pause(600)
+  const me = actor(page)
+  await me.show()
+  const stop = await screencast(page, name)
+  await pause(900)
+  await me.click(page.getByRole('link', { name: 'My Career' }))
+  const zone = page.locator('.wh-dropzone')
+  await zone.waitFor()
+  await pause(1100)
+  await me.drop(zone, CV_PDF, 'application/pdf')
+  await page.locator('.wh-list').waitFor({ timeout: 60_000 })
+  await page.waitForLoadState('networkidle')
+  await pause(900)
+  await me.hover(page.locator('.wh-tl-scroll'), 1400)
+  await me.hover(page.getByText('Senior Backend Engineer').first(), 2200)
+  await me.scroll(420)
+  await pause(1800)
+  await me.away()
+  await stop()
+  await context.close()
+}
+
 const CLIPS = {
-  /** 1. The first-run wizard reads the CV into the career timeline. */
-  async import(browser) {
-    const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: 'dark' })
-    await context.addInitScript(`localStorage.setItem('cv-theme', 'dark')`)
-    await context.addInitScript(CURSOR)
-    const register = await context.request.post(`${EMPTY}/api/auth/register`, { data: ACCOUNT })
-    if (!register.ok()) throw new Error(`register at ${EMPTY} failed (${register.status()}): seed the empty database again`)
-    const page = await context.newPage()
-    await page.goto(`${EMPTY}/app`)
-    await page.getByRole('heading', { name: 'Drop in your CV' }).waitFor()
-    await pause(600)
-    const me = actor(page)
-    await me.show()
-    const stop = await screencast(page, 'import')
-    await pause(700)
-    await me.click(page.locator('.wizard-drop, [role="button"]').first())
-    await page.locator('input[type="file"]').setInputFiles({
-      name: 'alex-kowalski-cv.pdf',
-      mimeType: 'application/pdf',
-      buffer: await readFile(CV_PDF),
-    })
-    await page.locator('.wizard-actions button.primary:not([disabled])').waitFor({ timeout: 60_000 })
-    await pause(1200)
-    await me.click('.wizard-actions button.primary')
-    await page.getByRole('heading', { name: 'Your details' }).waitFor()
-    await pause(1600)
-    await me.click(page.locator('button[type="submit"]'))
-    await page.getByRole('heading', { name: 'Your work history' }).waitFor()
-    await pause(2600)
-    await me.click(page.locator('button[type="submit"]'))
-    await page.getByRole('heading', { name: /all set/ }).waitFor()
-    await pause(900)
-    await me.click(page.locator('button.auth-submit'))
-    await page.waitForLoadState('networkidle')
-    await pause(500)
-    await me.click(page.getByRole('link', { name: 'My Career' }))
-    await page.getByRole('heading', { name: 'My Career' }).waitFor()
-    await me.hover(page.locator('.wh-tl-scroll'), 1400)
-    await me.hover(page.locator('.wh-tl-scroll'), 0) // re-centres after the page settled
-    await me.hover(page.getByText('Senior Backend Engineer').first(), 2200)
-    await stop()
-    await context.close()
-  },
+  /** 1. A CV dropped on an empty My Career, read into the career timeline (dark theme). */
+  import: (browser) => importCv(browser, EMPTY, 'import', 'dark'),
+  /** 1, on the light theme. */
+  'import-light': (browser) => importCv(browser, EMPTY_LIGHT, 'import-light', 'light'),
 
   /** 2. The jobs inbox: scores with their reasons, the matching settings, swiping. */
   async jobs(browser) {

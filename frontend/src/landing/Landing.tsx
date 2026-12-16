@@ -418,7 +418,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             <h2 id="act-how" className="sr-only">
               How it works
             </h2>
-            <Tour />
+            <Tour mode={mode} />
           </section>
         </div>
 
