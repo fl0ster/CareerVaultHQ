@@ -96,8 +96,8 @@
   gap: 8px;
   margin: 0;
   padding: 14px;
-  background: var(--sun-bg);
-  border: 1px solid var(--sun);
+  background: var(--interview-bg);
+  border: 1px solid var(--warn-solid);
   border-radius: var(--r-md);
   color: var(--text-h);
 
@@ -116,6 +116,7 @@
     resize: vertical;
     min-height: 120px;
     display: block;
+    padding: 10px 12px;
     background: var(--surface);
   }
 }
@@ -131,7 +132,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--sun-fg);
+  color: var(--warn-fg);
 
   .iv-current.held & {
     color: var(--text);
@@ -302,10 +303,10 @@
     color: var(--iv-on-done);
   }
   .iv-step.is-current & {
-    border: 2px solid var(--sun);
-    background: var(--sun-bg);
+    border: 2px solid var(--warn-solid);
+    background: var(--interview-bg);
     color: var(--sun-fg);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sun) 35%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn-solid) 35%, transparent);
   }
   /* The last round, held: filled and checked, still ringed as current. */
   .iv-step.is-current.is-done:last-child & {
