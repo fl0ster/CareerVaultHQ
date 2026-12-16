@@ -32,6 +32,7 @@ import {
   pageHref,
   routeFromHash,
 } from './shell/nav.ts'
+import { transitionRoute } from './shell/routeTransition.ts'
 import { useNavCounts } from './shell/useNavCounts.ts'
 import { qk, queryClient } from './shell/queryClient.ts'
 import { useStoredState } from './shell/useStoredState.ts'
@@ -71,9 +72,15 @@ function App() {
 
   // The page lives in the URL hash so reloads and the back button keep your place.
   useEffect(() => {
+    let current = routeFromHash(window.location.hash)
     const onHash = () => {
-      setRoute(routeFromHash(window.location.hash))
-      setMenuOpen(false)
+      const next = routeFromHash(window.location.hash)
+      const prev = current
+      current = next
+      transitionRoute(prev, next, () => {
+        setRoute(next)
+        setMenuOpen(false)
+      })
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)

@@ -263,7 +263,7 @@ export default function EntryDetail({
                   </span>
                 )}
                 {entry.exclude_from_cv && <OffCvBadge />}
-                <h2 id={`wh-entry-${entry.id}`}>{entry.role}</h2>
+                <h2 id={`wh-entry-${entry.id}`} className="vt-title">{entry.role}</h2>
                 <Organisation entry={entry} onOpenCompany={onOpenCompany} />
               </div>
               <div className="wh-detail-actions">

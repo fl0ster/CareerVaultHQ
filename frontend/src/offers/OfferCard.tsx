@@ -79,7 +79,7 @@ export default function OfferCard({
   const techTotal = tech ? tech.matched.length + tech.missing.length : 0
 
   return (
-    <article className="iv-card offer-card clickable-card" onClick={openOnClick(() => onOpen(a.id))}>
+    <article data-vt={a.id} className="iv-card offer-card clickable-card" onClick={openOnClick(() => onOpen(a.id))}>
       <header className="iv-card-head">
         <div className="iv-card-title">
           <button type="button" className="iv-card-job item-title" onClick={() => onOpen(a.id)}>

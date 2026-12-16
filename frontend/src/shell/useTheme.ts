@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
+import { canTransition } from './routeTransition.ts'
 import { useStoredState } from './useStoredState.ts'
 
 export const THEMES = ['system', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]
 
 /** Whether a theme switch can be revealed with a view transition (index.css, `theme-revealing`). */
-export function canRevealTheme() {
-  return !!document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+export const canRevealTheme = canTransition
 
 /** Light, dark or follow the OS; applied as `data-theme` on <html>. */
 export function useTheme() {

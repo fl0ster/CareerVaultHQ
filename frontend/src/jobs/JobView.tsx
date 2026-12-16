@@ -170,7 +170,7 @@ export default function JobView({
                   }}
                 />
               )}
-              <h2 id={`job-${job.id}`}>{title}</h2>
+              <h2 id={`job-${job.id}`} className="vt-title">{title}</h2>
             </div>
             <div className="job-meta">
               {job.company && (

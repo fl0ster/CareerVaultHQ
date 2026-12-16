@@ -138,7 +138,7 @@ function JobRow({
   if (job.application_id != null) classes.push('applied')
 
   return (
-    <li className={classes.join(' ')} onClick={openOnClick(() => onSelect(job))}>
+    <li data-vt={job.id} className={classes.join(' ')} onClick={openOnClick(() => onSelect(job))}>
       {job.application_id != null && (
         <span className="job-applied-strip" title="Application created" aria-label="Application created">
           <Send size={11} aria-hidden="true" />

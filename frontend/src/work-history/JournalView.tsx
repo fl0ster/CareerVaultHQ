@@ -242,7 +242,7 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
 
       <div className="detail-card journal-card">
         <header className="journal-head">
-          <h2 id={`journal-${roleId}`}>{role.role}</h2>
+          <h2 id={`journal-${roleId}`} className="vt-title">{role.role}</h2>
           <p className="muted">
             {role.employer} · {period}
           </p>

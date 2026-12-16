@@ -69,6 +69,7 @@ function EntryCard({
     <li
       ref={cardRef}
       data-id={entry.id}
+      data-vt={entry.id}
       className={`wh-item clickable-row kind-${entry.kind}${bar ? ` tone-${bar.tone}` : ''}${place ? ` tenure-${place}` : ''}${active ? ' active' : ''}`}
       role="link"
       tabIndex={0}

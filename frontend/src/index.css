@@ -417,3 +417,89 @@ time,
 :root.theme-revealing.theme-switching * {
   transition: none !important;
 }
+
+/* ---------------- Detail transitions ---------------- */
+
+/*
+ * Opening a detail from its list (routeTransition.ts) is a view transition: the content area
+ * steps forward a little while the clicked row's title glides into the detail heading; going
+ * back steps the other way. The sidebar and top bar stay still. Names apply only while a
+ * transition runs, so they never clash or change stacking the rest of the time.
+ */
+:root:is(.detail-enter, .detail-leave) {
+  main.content {
+    view-transition-name: page;
+  }
+
+  .vt-title {
+    view-transition-name: detail-title;
+  }
+
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    animation: none;
+  }
+
+  &::view-transition-group(detail-title) {
+    animation-duration: var(--t-slow);
+    animation-timing-function: var(--ease-out);
+  }
+
+  &::view-transition-old(detail-title),
+  &::view-transition-new(detail-title) {
+    height: 100%;
+    width: auto;
+    object-fit: none;
+    object-position: left center;
+    animation-duration: var(--t-slow);
+    animation-timing-function: var(--ease-out);
+  }
+}
+
+:root.detail-enter {
+  &::view-transition-old(page) {
+    animation: detail-out-back var(--t-med) var(--ease-out) both;
+  }
+
+  &::view-transition-new(page) {
+    animation: detail-in-ahead var(--t-med) var(--ease-out) both;
+  }
+}
+
+:root.detail-leave {
+  &::view-transition-old(page) {
+    animation: detail-out-ahead var(--t-med) var(--ease-out) both;
+  }
+
+  &::view-transition-new(page) {
+    animation: detail-in-back var(--t-med) var(--ease-out) both;
+  }
+}
+
+@keyframes detail-in-ahead {
+  from {
+    opacity: 0;
+    translate: 12px 0;
+  }
+}
+
+@keyframes detail-in-back {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+
+@keyframes detail-out-back {
+  to {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+
+@keyframes detail-out-ahead {
+  to {
+    opacity: 0;
+    translate: 12px 0;
+  }
+}

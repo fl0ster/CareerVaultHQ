@@ -20,7 +20,7 @@ type Props = {
 /** One application in a list; clicking it opens the application. */
 export default function ApplicationRow({ application: a, onOpen, onOpenCompany, onRescored, actions }: Props) {
   return (
-    <li className="app-item clickable-row" onClick={openOnClick(() => onOpen(a.id))}>
+    <li data-vt={a.id} className="app-item clickable-row" onClick={openOnClick(() => onOpen(a.id))}>
       <button type="button" className="app-row" onClick={() => onOpen(a.id)}>
         <div className="job-main">
           {a.evaluation && (

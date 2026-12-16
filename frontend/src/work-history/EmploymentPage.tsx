@@ -77,6 +77,7 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
         {current.map((e) => (
           <li key={e.id}>
             <article
+              data-vt={e.id}
               className={`iv-card employment-card clickable-card${e.journal_overdue ? ' overdue' : ''}`}
               onClick={openOnClick(() => onOpen(e.id))}
             >

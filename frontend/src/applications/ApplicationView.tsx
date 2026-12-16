@@ -78,7 +78,7 @@ export default function ApplicationView({
                   onRescored={onRescored}
                 />
               )}
-              <h2 id={`application-${application.id}`}>
+              <h2 id={`application-${application.id}`} className="vt-title">
                 {job.title ?? 'Untitled job'}
                 <JobLink href={job.link} title={job.title} />
               </h2>
