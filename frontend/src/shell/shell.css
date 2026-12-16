@@ -432,24 +432,21 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   gap: 2px;
   padding: 0 0 0 8px;
   overflow: hidden;
-  background: var(--sun);
+  /* The head is round, so the pill's own corner shows past it. Its bottom-right is
+     painted in the mark's black (#16161a) so the chin runs into the corner, no sun fringe. */
+  background:
+    linear-gradient(#16161a, #16161a) right bottom / 10px 50% no-repeat,
+    var(--sun);
   color: var(--on-sun);
 
   .magpie {
     flex: none;
     align-self: flex-start;
     margin-top: -1px;
+    translate: 2px 0;
     transform-origin: 50% 85%;
     animation: magpie-peek 620ms var(--ease-spring) 120ms both;
   }
-}
-
-/* Hover adds a nod on top of the finished peek. The peek keeps its place in the list,
-   so it is not restarted when the cursor leaves. */
-.nav-item:hover .nav-pill.finds .magpie {
-  animation:
-    magpie-peek 620ms var(--ease-spring) 120ms both,
-    magpie-tilt 520ms var(--ease-out);
 }
 
 @keyframes magpie-peek {
@@ -459,6 +456,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 }
 
+/* The nod, used by the dashboard's magpie on hover. */
 @keyframes magpie-tilt {
   40% {
     transform: rotate(-14deg);
@@ -523,6 +521,9 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
     font-size: 10px;
   }
   /* No room for the magpie on the rail: the sun counter carries it. */
+  .nav-pill.finds {
+    background: var(--sun);
+  }
   .nav-pill.finds .magpie {
     display: none;
   }
@@ -884,6 +885,9 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
     }
     .nav-pill.finds {
       padding-left: 3px;
+      background:
+        linear-gradient(#16161a, #16161a) right bottom / 10px 50% no-repeat,
+        var(--sun);
     }
     .nav-pill.finds .magpie {
       display: block;
