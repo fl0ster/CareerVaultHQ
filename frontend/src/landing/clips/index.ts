@@ -16,6 +16,9 @@ import jobsLightPoster from './jobs-light-poster.webp'
 import cvWebm from './cv.webm'
 import cvMp4 from './cv.mp4'
 import cvPoster from './cv-poster.webp'
+import cvLightWebm from './cv-light.webm'
+import cvLightMp4 from './cv-light.mp4'
+import cvLightPoster from './cv-light-poster.webp'
 import trackingWebm from './tracking.webm'
 import trackingMp4 from './tracking.mp4'
 import trackingPoster from './tracking-poster.webp'
@@ -39,7 +42,12 @@ export const CLIPS = {
     poster: jobsPoster,
     light: { webm: jobsLightWebm, mp4: jobsLightMp4, poster: jobsLightPoster },
   },
-  cv: { webm: cvWebm, mp4: cvMp4, poster: cvPoster },
+  cv: {
+    webm: cvWebm,
+    mp4: cvMp4,
+    poster: cvPoster,
+    light: { webm: cvLightWebm, mp4: cvLightMp4, poster: cvLightPoster },
+  },
   tracking: { webm: trackingWebm, mp4: trackingMp4, poster: trackingPoster },
   journal: { webm: journalWebm, mp4: journalMp4, poster: journalPoster },
 } satisfies Record<string, ClipFiles>

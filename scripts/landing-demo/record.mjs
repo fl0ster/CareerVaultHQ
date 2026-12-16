@@ -5,7 +5,8 @@
 // turn into video. A drawn cursor shows where the clicks go. Needs the demo API running on
 // the full database (port 8010) and, for the import clip, on an empty one (port 8011); see
 // README.md; the import clip is recorded in both themes, the light one on a second empty
-// database (port 8012). The clips change the demo data (an application is created, a note
+// database (port 8012), and so is the CV clip, the light one on a second full database (port
+// 8013). The clips change the demo data (an application is created, a note
 // logged, a CV imported): seed again before recording again.
 
 import { chromium } from 'playwright'
@@ -20,6 +21,8 @@ const FRAMES = join(HERE, '.state', 'frames')
 const FULL = process.env.DEMO_URL ?? 'http://localhost:8010'
 const EMPTY = process.env.DEMO_EMPTY_URL ?? 'http://localhost:8011'
 const EMPTY_LIGHT = process.env.DEMO_EMPTY_LIGHT_URL ?? 'http://localhost:8012'
+// The CV clip changes its CV (edited, regenerated): its light take runs on a second full database.
+const FULL_LIGHT = process.env.DEMO_LIGHT_URL ?? 'http://localhost:8013'
 const ACCOUNT = { username: 'demo', password: 'magpie-demo-2026' } // demo_data.py
 const CV_PDF = join(HERE, 'fixtures', 'alex-kowalski-cv.pdf')
 const VIEWPORT = { width: 1280, height: 800 }
@@ -117,6 +120,15 @@ function actor(page) {
         await page.mouse.wheel(0, dy / steps)
         await pause(22)
       }
+    },
+    /** Scroll smoothly until `target`'s top is `y` pixels from the top of the window. */
+    async reveal(target, y = 140) {
+      const locator = typeof target === 'string' ? page.locator(target).first() : target
+      await locator.waitFor({ state: 'visible' })
+      const box = await locator.boundingBox()
+      const dy = box.y - y
+      if (Math.abs(dy) > 4) await this.scroll(dy, Math.max(10, Math.round(Math.abs(dy) / 28)))
+      await pause(250)
     },
     /** Carry `file` (a path) from the screen's corner and drop it on `target`, as a drag from the desktop would. */
     async drop(target, file, mimeType) {
@@ -285,6 +297,74 @@ async function jobs(browser, theme) {
   await page.context().close()
 }
 
+/**
+ * The CV of one application, in CV Settings: the headline and summary written for the job, a
+ * role's tailored description beside its work history, then the overlaps (demo_data: Lumen Labs
+ * trimmed at the notice period, a freelance gig dropped for the Fjord Systems role it ran
+ * alongside) on the timeline and in their cards. Then the headline is rewritten and the CV
+ * regenerated with it.
+ */
+async function tailorCv(browser, base, name, theme) {
+  const page = await signedInPage(browser, base, '/app#/applications', {}, theme)
+  const me = actor(page)
+  await me.show()
+  const stop = await screencast(page, name)
+  await pause(500)
+  await me.click(page.getByText('Senior Backend Engineer (Python)').first())
+  await page.getByRole('tab', { name: /CV settings/i }).waitFor()
+  await pause(500)
+  await me.click(page.getByRole('tab', { name: /CV settings/i }))
+  await pause(600)
+  await me.hover(page.locator('.pl-edit-text.pl-summary'), 1200)
+
+  // The current role: its text as tailored for the job, above the history it came from.
+  const card = (text) => page.locator('li.pl-card').filter({ hasText: text }).first()
+  const senior = card('Mar 2022')
+  await me.click(senior.locator('summary'))
+  await pause(300)
+  await me.reveal(senior, 110)
+  await me.hover(senior.locator('.pl-own'), 2000)
+
+  // Lumen Labs ran three months into the Fjord Systems role: the CV ends it the month before.
+  const lumen = card('Lumen Labs')
+  await me.reveal(lumen, 300)
+  await me.click(lumen.locator('summary'))
+  await pause(300)
+  await me.hover(lumen.locator('.pl-note').first(), 1800)
+
+  // The timeline: what the history holds (faint) and what the CV prints.
+  const chart = page.locator('.pl-timeline')
+  await me.reveal(chart, 150)
+  const row = (text) => chart.locator('g.pl-row').filter({ hasText: text }).locator('.pl-hit')
+  await me.hover(row('Lumen'), 1900)
+  await me.hover(row('Freelance'), 2100)
+  // Its row leads to its card, in the Dropped group.
+  await me.click(row('Freelance'))
+  await pause(900)
+  // Clear of the bar under the page's top bar, the card above the timeline it was dropped from.
+  await me.scroll(-150, 8)
+  await me.hover(card('Freelance').locator('.pl-segmented'), 1800)
+
+  // An edit, and the CV made again with it.
+  await me.scroll(-2400, 20)
+  await pause(300)
+  await me.click(page.locator('.pl-edit-text.pl-headline'))
+  await page.keyboard.press('ControlOrMeta+a')
+  await pause(250)
+  await me.type('Senior Backend Engineer, Payments', 45)
+  await pause(400)
+  await me.click(page.locator('.pl-edit-form button[type="submit"]'))
+  await page.locator('.app-cv-info.stale').waitFor()
+  await pause(500)
+  await me.click(page.locator('.app-cv-info.stale'))
+  await page.locator('.app-cv-main.generating').waitFor().catch(() => {})
+  await page.locator('a.app-cv-main.ready').waitFor({ timeout: 60_000 })
+  await pause(400)
+  await me.hover(page.locator('.pl-edit-text.pl-headline'), 1800)
+  await stop()
+  await page.context().close()
+}
+
 const CLIPS = {
   /** 1. A CV dropped on an empty My Career, read into the career timeline (dark theme). */
   import: (browser) => importCv(browser, EMPTY, 'import', 'dark'),
@@ -296,35 +376,10 @@ const CLIPS = {
   jobs: (browser) => jobs(browser, 'dark'),
   'jobs-light': (browser) => jobs(browser, 'light'),
 
-  /** 3. A CV picked from the history for one job, every line traceable, adjustable. */
-  async cv(browser) {
-    const page = await signedInPage(browser, FULL, '/app#/applications')
-    const me = actor(page)
-    await me.show()
-    const stop = await screencast(page, 'cv')
-    await pause(700)
-    await me.click(page.getByText('Senior Backend Engineer (Python)').first())
-    await page.getByRole('tab', { name: /CV settings/i }).waitFor()
-    await pause(900)
-    await me.click(page.getByRole('tab', { name: /CV settings/i }))
-    await pause(1500)
-    await me.scroll(330)
-    await pause(700)
-    const lumen = page.locator('li.pl-card').filter({ hasText: 'Lumen Labs' }).first()
-    await me.click(lumen.locator('summary'))
-    await pause(3000)
-    await me.click(lumen.getByRole('radio', { name: /^Condensed/ }))
-    await page.locator('.pl-tailoring-inline').waitFor({ state: 'detached', timeout: 60_000 }).catch(() => {})
-    await pause(1200)
-    // The role moved into the condensed group: open it to show the one line it became.
-    await me.click(page.locator('summary').filter({ hasText: /^Condensed/ }).first())
-    await pause(2600)
-    await me.scroll(380)
-    await pause(2400)
-    await me.away()
-    await stop()
-    await page.context().close()
-  },
+  /** 3. A CV picked from the history for one job: its texts beside the history they came from,
+   * overlapping roles trimmed or dropped, then an edit and the CV regenerated with it. */
+  cv: (browser) => tailorCv(browser, FULL, 'cv', 'dark'),
+  'cv-light': (browser) => tailorCv(browser, FULL_LIGHT, 'cv-light', 'light'),
 
   /** 4. Applications followed through their interview rounds; Gmail marks the rejections. */
   async tracking(browser) {
