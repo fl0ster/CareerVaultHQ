@@ -78,7 +78,7 @@ const FEATURES: Feature[] = [
     path: 'applications',
     clip: CLIPS.cv,
     label:
-      'An application’s CV: the positions picked for the job, the tailored text beside the work history it came from, and a position moved to condensed.',
+      'An application’s CV: a position’s tailored text beside the work history it came from, a timeline where an overlapping role is trimmed and another dropped, then the headline rewritten and the CV regenerated.',
   },
   {
     key: 'tracking',

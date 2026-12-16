@@ -87,12 +87,31 @@ POSITIONS = [
         "tailored_tech": "Python, Django, PostgreSQL, Celery",
     },
     {
+        # Weekend contract work while employed: it overlaps the Fjord Systems role and is not
+        # relevant enough to win, so the CV drops it (shown in the landing's CV clip).
+        "key": "freelance",
+        "employer": "Freelance",
+        "role": "Python Consultant",
+        "location": "Remote",
+        "start": ym(2021, 1),
+        "end": ym(2021, 10),
+        "transition": None,
+        "tech": ["Python", "Flask", "Stripe"],
+        "context": (
+            "- Built Stripe subscription billing for two small online shops in Flask.\n"
+            "- Set up their error monitoring and weekly backups."
+        ),
+        "relevance": 0.42,
+    },
+    {
         "key": "lumen",
         "employer": "Lumen Labs",
         "role": "Software Developer",
         "location": "Kraków",
         "start": ym(2017, 9),
-        "end": ym(2020, 5),
+        # Ends during the notice period, after the next job started: the CV trims it to
+        # the month before Fjord Systems (an overlap the landing's CV clip shows).
+        "end": ym(2020, 8),
         "transition": None,
         "tech": ["Python", "Django", "React", "PostgreSQL", "Docker"],
         "context": (
