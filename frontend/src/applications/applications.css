@@ -1164,10 +1164,20 @@
   z-index: 40;
   margin: -8px -36px 0;
   padding: 8px 36px 0;
-  border-bottom: 1px solid transparent;
-  transition:
-    background-color var(--t-fast) ease,
-    border-color var(--t-fast) ease;
+
+  /* The stuck look is painted full-bleed, out to the main column's edges like the top bar's line
+     (`.main` clips the overflow). */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 -100vw;
+    z-index: -1;
+    border-bottom: 1px solid transparent;
+    pointer-events: none;
+    transition:
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease;
+  }
 
   .segmented {
     margin-bottom: 0;
@@ -1176,11 +1186,16 @@
     margin: 12px 0;
   }
 
-  &.stuck {
+  &.stuck::before {
     background: color-mix(in srgb, var(--canvas) 84%, transparent);
     backdrop-filter: blur(12px) saturate(1.3);
     border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
   }
+}
+
+/* While a toolbar is stuck, it and the top bar read as one header: only the toolbar's line shows. */
+.main:has(.app-toolbar.stuck) .topbar {
+  border-bottom-color: transparent;
 }
 
 @media (max-width: 900px) {

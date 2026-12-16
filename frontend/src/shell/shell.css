@@ -538,6 +538,8 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 
 .main {
   min-width: 0;
+  /* Clips full-bleed sticky backgrounds (.app-toolbar) without becoming a scroll container. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
@@ -554,6 +556,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   box-sizing: border-box;
   background: var(--canvas);
   border-bottom: 1px solid var(--border);
+  transition: border-color var(--t-fast) ease;
 
   .worker {
     margin-left: auto;
