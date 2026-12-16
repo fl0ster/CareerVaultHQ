@@ -41,7 +41,6 @@ function App() {
   const [route, setRoute] = useState<Route>(() => routeFromHash(window.location.hash))
   const page = route.page
   const [menuOpen, setMenuOpen] = useState(false)
-  const [rail, setRail] = useStoredState('cv-sidebar', ['expanded', 'collapsed'] as const, 'expanded')
   const [theme, setTheme] = useTheme()
   // The My Profile and Settings entries in the menu reopen whichever of their tabs was used last.
   const group = findPage(page).group
@@ -218,7 +217,7 @@ function App() {
   )
 
   return (
-    <div className={`shell${rail === 'collapsed' ? ' rail' : ''}`}>
+    <div className="shell">
       <Sidebar
         active={page}
         onNavigate={navigate}
@@ -237,8 +236,6 @@ function App() {
             magpie: true,
           },
         }}
-        collapsed={rail === 'collapsed'}
-        onToggleCollapsed={() => setRail(rail === 'collapsed' ? 'expanded' : 'collapsed')}
         mobileOpen={menuOpen}
         onCloseMobile={() => setMenuOpen(false)}
         theme={theme}

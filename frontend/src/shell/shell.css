@@ -7,10 +7,6 @@
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100svh;
   transition: grid-template-columns var(--t-med) var(--ease-out);
-
-  &.rail {
-    --sidebar-w: 76px;
-  }
 }
 
 .icon-button {
@@ -472,69 +468,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   margin-top: 12px;
 }
 
-/* Collapsed to an icon rail */
-.shell.rail .sidebar {
-  .profile-text,
-  .nav-label,
-  .brand-word {
-    opacity: 0;
-    pointer-events: none;
-  }
-  .sidebar-brand {
-    padding-left: 15px;
-  }
-  .nav-section-label {
-    gap: 0;
-    padding: 0 6px;
-  }
-  .nav-section-label span {
-    display: none;
-  }
-  /* A square tile around the avatar */
-  .profile-card {
-    flex: 0 0 auto;
-    width: 52px;
-    height: 52px;
-    min-height: 0;
-    padding: 5px;
-    gap: 0;
-  }
-  .profile-text {
-    overflow: hidden;
-    width: 0;
-  }
-  .profile-avatar {
-    width: 40px;
-    height: 40px;
-    font-size: 15px;
-  }
-  .nav-item {
-    padding: 0 14px;
-  }
-  .nav-pill {
-    position: absolute;
-    top: 2px;
-    left: 30px;
-    min-width: 17px;
-    height: 17px;
-    padding: 0 4px;
-    font-size: 10px;
-  }
-  /* No room for the magpie on the rail: the sun counter carries it. */
-  .nav-pill.finds {
-    background: var(--sun);
-  }
-  .nav-pill.finds .magpie {
-    display: none;
-  }
-  .sidebar-foot {
-    flex-direction: column-reverse;
-  }
-  .theme-switch {
-    flex-direction: column;
-  }
-}
-
 /* ---------------- Top bar ---------------- */
 
 .main {
@@ -805,8 +738,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 /* ---------------- Narrow screens: the menu becomes a drawer ---------------- */
 
 @media (max-width: 900px) {
-  .shell,
-  .shell.rail {
+  .shell {
     --sidebar-w: 0px;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -843,72 +775,10 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   .nav-item:is(.bookmark, :hover)::after {
     display: none;
   }
-  .shell.rail .sidebar .nav-section-label {
-    gap: 10px;
-    padding: 0 4px 0 14px;
-
-    span {
-      display: inline;
-    }
-  }
-
-  /* The rail only applies to wide screens. */
-  .shell.rail .sidebar {
-    .profile-text,
-    .nav-label {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .profile-card {
-      flex: 1;
-      width: auto;
-      height: auto;
-      min-height: 96px;
-      padding: 14px 12px;
-      gap: 13px;
-    }
-    .profile-text {
-      overflow: visible;
-      width: auto;
-    }
-    .profile-avatar {
-      width: 52px;
-      height: 52px;
-      font-size: 19px;
-    }
-    .nav-pill {
-      position: static;
-      min-width: 22px;
-      height: 22px;
-      padding: 0 8px;
-      font-size: 12px;
-    }
-    .nav-pill.finds {
-      padding-left: 3px;
-      background:
-        linear-gradient(#16161a, #16161a) right bottom / 10px 50% no-repeat,
-        var(--sun);
-    }
-    .nav-pill.finds .magpie {
-      display: block;
-    }
-    .brand-word {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .sidebar-foot,
-    .theme-switch {
-      flex-direction: row;
-    }
-  }
 
   .sidebar-close,
   .menu-button {
     display: inline-grid;
-  }
-
-  .collapse-toggle {
-    display: none;
   }
 
   .scrim {

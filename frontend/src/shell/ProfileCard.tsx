@@ -8,7 +8,6 @@ import { type Glow, photoGlow } from './photoPalette.ts'
 type Props = {
   /** The dashboard is on screen: the card itself is the current page. */
   dashboardActive: boolean
-  collapsed: boolean
   onNavigate: (id: PageId) => void
 }
 
@@ -21,7 +20,7 @@ const initials = (first: string, last: string) => `${first.trim().charAt(0)}${la
  * The card at the top of the side menu: the user's picture and name. Clicking the card opens
  * the dashboard; the personal details are edited in Settings.
  */
-export default function ProfileCard({ dashboardActive, collapsed, onNavigate }: Props) {
+export default function ProfileCard({ dashboardActive, onNavigate }: Props) {
   // A failed load just leaves the card without a name; the Personal details tab reports errors.
   const details = useCandidateDetails().data
   const update = useUpdates().info
@@ -46,7 +45,6 @@ export default function ProfileCard({ dashboardActive, collapsed, onNavigate }: 
   return (
     <div
       className={`profile-card${dashboardActive ? ' active' : ''}${loading ? ' loading' : ''}`}
-      title={collapsed ? `${DASHBOARD_PAGE.label}: ${name}` : undefined}
     >
       {colours && (
         <span
