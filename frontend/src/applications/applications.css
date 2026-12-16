@@ -679,7 +679,7 @@
    shared by the ring and the round panel so the two read as one shape. */
 .app-timeline {
   --ring-width: 3px;
-  --ring-flat: color-mix(in srgb, var(--warn-solid) 50%, var(--surface));
+  --ring-flat: var(--interview-bg);
   --panel-fg: var(--text-h);
 
   .iv-step.is-current:not(.is-held) .iv-step-dot {
