@@ -839,3 +839,19 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 .sidebar-brand .sidebar-close {
   margin-left: auto;
 }
+
+/* ---------------- Opening a detail from a list ---------------- */
+
+/* The detail slides in a touch from the right as it replaces the list. The page is already
+   scrolled to the top by then (useDetailScroll, before paint), so it never slides in mid-scroll.
+   `backwards`, not `both`: once settled no transform is left behind to trap fixed or sticky
+   children. The wrapper outlives the detail's loading state, so it plays once. */
+.detail-enter {
+  animation: detail-enter var(--t-med) var(--ease-out) backwards;
+}
+@keyframes detail-enter {
+  from {
+    opacity: 0;
+    translate: 16px 0;
+  }
+}

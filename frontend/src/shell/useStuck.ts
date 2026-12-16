@@ -1,6 +1,8 @@
 import { type RefObject, useEffect, useState } from 'react'
 
-/** Whether a `position: sticky` element is currently stuck at its `top` offset. */
+/** Whether a `position: sticky` element is currently stuck at its `top` offset. Always false
+ * while disabled (e.g. its list is hidden under an open detail), so styles keyed on the stuck
+ * state, like the top bar giving up its line, don't linger. */
 export function useStuck(ref: RefObject<HTMLElement | null>, enabled: boolean): boolean {
   const [stuck, setStuck] = useState(false)
   useEffect(() => {
@@ -18,5 +20,5 @@ export function useStuck(ref: RefObject<HTMLElement | null>, enabled: boolean): 
       window.removeEventListener('resize', check)
     }
   }, [ref, enabled])
-  return stuck
+  return enabled && stuck
 }

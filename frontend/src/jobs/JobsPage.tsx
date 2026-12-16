@@ -783,27 +783,30 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
   return (
     <>
-      {detailOpen &&
-        (openId != null ? (
-          <JobView
-            key={openId}
-            jobId={openId}
-            initial={[...inbox, ...feed, ...(results ?? [])].find((j) => j.id === openId) ?? null}
-            onBack={onBack}
-            onOpenCompany={setCompanyId}
-            onApplicationCreated={(applicationId) => applicationCreated(openId, applicationId)}
-            onRescored={rescored}
-            onTitle={onDetailTitle}
-          />
-        ) : (
-          <div className="detail-view detail-status">
-            <ErrorState errors="Could not load the job: not found">
-              <button type="button" className="secondary small" onClick={onBack}>
-                Back to jobs
-              </button>
-            </ErrorState>
-          </div>
-        ))}
+      {detailOpen && (
+        <div className="detail-enter">
+          {openId != null ? (
+            <JobView
+              key={openId}
+              jobId={openId}
+              initial={[...inbox, ...feed, ...(results ?? [])].find((j) => j.id === openId) ?? null}
+              onBack={onBack}
+              onOpenCompany={setCompanyId}
+              onApplicationCreated={(applicationId) => applicationCreated(openId, applicationId)}
+              onRescored={rescored}
+              onTitle={onDetailTitle}
+            />
+          ) : (
+            <div className="detail-view detail-status">
+              <ErrorState errors="Could not load the job: not found">
+                <button type="button" className="secondary small" onClick={onBack}>
+                  Back to jobs
+                </button>
+              </ErrorState>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* The list stays mounted under an open job so loaded pages and polling survive. */}
       <div hidden={detailOpen}>
