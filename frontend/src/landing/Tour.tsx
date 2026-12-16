@@ -94,10 +94,11 @@ const FEATURES: Feature[] = [
         Connect Gmail if you like: Pica spots rejection mails and marks their applications for you.
       </>
     ),
-    caption: 'Applications, their rounds, and the Gmail monitor',
+    caption: 'Applications, their rounds, and the offers they lead to',
     path: 'applications',
     clip: CLIPS.tracking,
-    label: 'Applications by status, an interview round marked as held, and a rejection the Gmail monitor recorded.',
+    label:
+      'An interview round is added and marked as held, the application is moved to Offer from its status pill with a burst of confetti, and the Offers page weighs it against another offer, with an AI career-growth recommendation for each.',
   },
   {
     key: 'journal',
