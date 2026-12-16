@@ -94,6 +94,8 @@ def main(argv: list[str] | None = None) -> None:
         app.dependency_overrides[get_scraper] = lambda: scraper
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
     else:
+        # An offer's career-growth assessment takes a few seconds here, as with a real model.
+        os.environ.setdefault("LANDING_DEMO_GROWTH_DELAY", "8")
         from rq import SimpleWorker
 
         from app.config import get_settings

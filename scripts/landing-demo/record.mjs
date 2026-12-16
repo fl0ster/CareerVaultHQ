@@ -5,8 +5,8 @@
 // turn into video. A drawn cursor shows where the clicks go. Needs the demo API running on
 // the full database (port 8010) and, for the import clip, on an empty one (port 8011); see
 // README.md; the import clip is recorded in both themes, the light one on a second empty
-// database (port 8012), and so is the CV clip, the light one on a second full database (port
-// 8013). The clips change the demo data (an application is created, a note
+// database (port 8012), and so are the CV and tracking clips, the light ones on a second full
+// database (port 8013). The clips change the demo data (an application is created, a note
 // logged, a CV imported): seed again before recording again.
 
 import { chromium } from 'playwright'
@@ -21,7 +21,8 @@ const FRAMES = join(HERE, '.state', 'frames')
 const FULL = process.env.DEMO_URL ?? 'http://localhost:8010'
 const EMPTY = process.env.DEMO_EMPTY_URL ?? 'http://localhost:8011'
 const EMPTY_LIGHT = process.env.DEMO_EMPTY_LIGHT_URL ?? 'http://localhost:8012'
-// The CV clip changes its CV (edited, regenerated): its light take runs on a second full database.
+// The CV and tracking clips change the data (a CV regenerated, an offer made): their light takes
+// run on a second full database.
 const FULL_LIGHT = process.env.DEMO_LIGHT_URL ?? 'http://localhost:8013'
 const ACCOUNT = { username: 'demo', password: 'magpie-demo-2026' } // demo_data.py
 const CV_PDF = join(HERE, 'fixtures', 'alex-kowalski-cv.pdf')
@@ -365,6 +366,69 @@ async function tailorCv(browser, base, name, theme) {
   await page.context().close()
 }
 
+/**
+ * An application followed to an offer: Northwind's rounds are all held (demo_data), the company
+ * asks for one more, which is added, named and held. Then, back in the list, the status pill's
+ * picker sets the offer (confetti), and the Offers page weighs it against Kestrel Pay's: salary,
+ * stack and the career-growth recommendation the worker writes for the new offer.
+ */
+async function tracking(browser, base, name, theme) {
+  const page = await signedInPage(browser, base, '/app#/applications', {}, theme)
+  const me = actor(page)
+  await me.show()
+  const stop = await screencast(page, name)
+  await pause(700)
+  const northwind = () => page.locator('li.app-item').filter({ hasText: 'Senior Backend Engineer (Python)' }).first()
+  await me.hover(northwind().locator('.badge.app-status-control').first(), 900)
+  await me.click(northwind().locator('.item-title').first())
+  await page.getByRole('button', { name: 'One more round' }).waitFor()
+  await pause(1300)
+
+  // One more round, named and held.
+  await me.click(page.getByRole('button', { name: 'One more round' }))
+  const added = page.locator('li.app-planned').last()
+  await added.waitFor()
+  await pause(700)
+  await me.click(added.locator('.app-round-name'))
+  await page.keyboard.press('ControlOrMeta+a')
+  await me.type('Call with the CTO', 50)
+  await pause(300)
+  await page.keyboard.press('Enter')
+  await pause(800)
+  await me.click(page.getByRole('button', { name: 'Mark round 5 as held' }))
+  await page.locator('li.app-planned').waitFor({ state: 'detached' })
+  await pause(1500)
+
+  // Back in the list, the offer, from the status pill's picker.
+  await me.click(page.getByRole('button', { name: 'Back to applications' }))
+  await northwind().waitFor()
+  await pause(900)
+  await me.click(northwind().locator('.app-status-more'))
+  await pause(700)
+  await me.click(northwind().locator('.app-status-option').filter({ hasText: /^Offer$/ }))
+  await page.locator('.confetti').waitFor()
+  await page.locator('.confetti').waitFor({ state: 'detached', timeout: 10_000 })
+  await pause(500)
+
+  // Kestrel Pay's offer, assessed already; below it the new one, its recommendation still
+  // being written by the worker, then there.
+  await me.click(page.getByRole('link', { name: /^Offers/ }))
+  const kestrel = page.locator('.offer-card').filter({ hasText: 'Kestrel' })
+  const card = page.locator('.offer-card').filter({ hasText: 'Northwind' })
+  await card.waitFor()
+  await pause(800)
+  await me.hover(kestrel.locator('.offer-growth-text'), 2000)
+  await me.reveal(card, 90)
+  await me.hover(card.locator('.offer-growth'), 0)
+  await card.locator('.offer-growth-number').waitFor({ timeout: 30_000 })
+  await pause(900)
+  await me.hover(card.locator('.offer-growth-text'), 2800)
+  await me.away()
+  await pause(600)
+  await stop()
+  await page.context().close()
+}
+
 const CLIPS = {
   /** 1. A CV dropped on an empty My Career, read into the career timeline (dark theme). */
   import: (browser) => importCv(browser, EMPTY, 'import', 'dark'),
@@ -381,27 +445,10 @@ const CLIPS = {
   cv: (browser) => tailorCv(browser, FULL, 'cv', 'dark'),
   'cv-light': (browser) => tailorCv(browser, FULL_LIGHT, 'cv-light', 'light'),
 
-  /** 4. Applications followed through their interview rounds; Gmail marks the rejections. */
-  async tracking(browser) {
-    const page = await signedInPage(browser, FULL, '/app#/applications', { 'cv-settings-tab': 'gmail' })
-    const me = actor(page)
-    await me.show()
-    const stop = await screencast(page, 'tracking')
-    await pause(900)
-    await me.hover(page.locator('.app-status-auto').first(), 1400)
-    await me.click(page.getByText('Senior Backend Engineer (Python)').first())
-    await page.getByText('Status history', { exact: false }).first().waitFor()
-    await pause(1600)
-    await me.click(page.getByRole('button', { name: /^Mark round 2 as held/ }))
-    await pause(2000)
-    await me.click(page.getByRole('link', { name: 'Settings' }))
-    await page.getByText(/registered/).first().waitFor()
-    await pause(800)
-    await me.hover(page.getByText(/Orbital Freight|Python Developer/).first(), 2600)
-    await me.away()
-    await stop()
-    await page.context().close()
-  },
+  /** 4. An application followed to an offer: a round added and held, the offer set from the
+   * list's status pill (confetti), then weighed against the other offer, AI recommendation included. */
+  tracking: (browser) => tracking(browser, FULL, 'tracking', 'dark'),
+  'tracking-light': (browser) => tracking(browser, FULL_LIGHT, 'tracking-light', 'light'),
 
   /** 5. The work journal: a line a week, summed up each month into the history. */
   async journal(browser) {

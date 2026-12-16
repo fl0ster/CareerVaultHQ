@@ -53,6 +53,7 @@ from app.services.companies import company_for
 from app.services.job_categories import get_category_settings
 from app.services.openrouter import OpenRouterService
 from app.services.work_journal import refresh_journal, refresh_suggestions
+from app.tasks.career_growth import assess
 from app.tasks.cv.generate import generate_cv
 from app.tasks.evaluate import evaluate_feed_job
 from app.tasks.parse.parse import EVALUATE_TIMEOUT, evaluation_meta
@@ -238,7 +239,7 @@ def seed_applications(session: Session, evaluations: dict[str, JobEvaluation]) -
         if state in ("interview", "offer"):
             # Into the interview stage, then the rounds held so far.
             record_event(session, application, INTERVIEW_STATUS, occurred_at=days_ago(applied - 3, 9))
-            held = 1 if state == "interview" else len(j["steps"])
+            held = j.get("held", 1) if state == "interview" else len(j["steps"])
             for n in range(held):
                 record_event(
                     session,
@@ -290,6 +291,19 @@ def seed_applications(session: Session, evaluations: dict[str, JobEvaluation]) -
         cv = make_cv(session, parsed)
         application.generated_cv_id = cv.id
         session.commit()
+
+
+def assess_offers(session: Session) -> None:
+    """The career-growth assessment the worker makes when an application reaches an offer, made
+    here with the app's own task (and the fake LLM), so the Offers page has one to compare. Last,
+    as it is tied to the work history as it stands (the journal rewrites a description)."""
+    for application in session.scalars(select(Application)).all():
+        if application.current_event is None or application.current_event.status.key != OFFER_STATUS:
+            continue
+        rq_job_id = f"landing-demo-growth-{application.id}"
+        application.career_growth = {"status": "queued", "rq_job_id": rq_job_id}
+        session.commit()
+        assess(session, application, OpenRouterService(session), rq_job_id)
 
 
 def seed_gmail(session: Session) -> None:
@@ -348,6 +362,7 @@ def run(*, empty: bool = False) -> None:
         seed_applications(session, evaluations)
         seed_gmail(session)
         seed_journal(session, positions["fjord-senior"])
+        assess_offers(session)
     print(f"Seeded {get_settings().database_url}; sign in as {demo.USERNAME} / {demo.PASSWORD}")
 
 

@@ -9,7 +9,9 @@ needs a new answer shows up in the logs instead of silently getting nonsense."""
 from __future__ import annotations
 
 import json
+import os
 import re
+import time
 from typing import Any
 
 import demo_data as demo
@@ -158,11 +160,17 @@ def _chat(key: str, prompt: str, system: str) -> str:
     if key == "journal_suggestions":
         return json.dumps({"suggestions": demo.JOURNAL_SUGGESTIONS})
     if key == "offer_career_growth":
+        # In the demo worker the assessment takes a moment, as a real one would: the tracking
+        # clip opens the Offers page while it is still being written.
+        time.sleep(float(os.environ.get("LANDING_DEMO_GROWTH_DELAY", "0")))
+        company = re.search(r"^Company: (.+)$", prompt, re.M)
+        job = next((j for j in demo.JOBS if company and j["company"] == company.group(1).strip()), None)
         return json.dumps(
-            {
-                "score": 7,
+            (job or {}).get("growth")
+            or {
+                "score": 6,
                 "verdict": "Step up",
-                "recommendation": "A staff role on payments builds on your billing work and adds cross-team direction.",
+                "recommendation": "Recommended: the role builds on your backend work and widens its scope.",
             }
         )
     raise OpenRouterError(f"landing demo: no canned answer for the chat call {key!r}")

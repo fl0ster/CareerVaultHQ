@@ -23,7 +23,8 @@ stop() { for pid in "${pids[@]}"; do pkill -TERM -P "$pid" 2>/dev/null; kill "$p
 trap stop EXIT
 demo api > .state/api-full.log 2>&1 & pids+=($!)
 demo worker > .state/worker-full.log 2>&1 & pids+=($!)
-# The CV clip edits and regenerates its CV: its light take gets a full database of its own.
+# The CV and tracking clips change the data (a CV regenerated, an offer made): their light takes
+# get a full database of their own.
 demo api --db full-light --port 8013 > .state/api-full-light.log 2>&1 & pids+=($!)
 demo worker --db full-light > .state/worker-full-light.log 2>&1 & pids+=($!)
 demo api --db fresh --port 8011 > .state/api-fresh.log 2>&1 & pids+=($!)

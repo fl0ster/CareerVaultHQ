@@ -4,9 +4,9 @@ The feature clips on the landing page (`frontend/src/landing/clips/`) are record
 real app running on a made-up career: Alex Kowalski, a backend engineer. Nothing is mocked in the
 browser. The backend runs as usual on a demo SQLite database, and only the LLM is swapped for
 canned answers (`fake_llm.py`), so recording is free and comes out the same every time. The
-CV import, the jobs and the tailored CV are recorded twice, in the dark theme (`import`, `jobs`,
-`cv`) and the light one (`import-light`, `jobs-light`, `cv-light`); the page plays the one that
-matches its theme.
+CV import, the jobs, the tailored CV and the tracking are recorded twice, in the dark theme
+(`import`, `jobs`, `cv`, `tracking`) and the light one (`import-light`, `jobs-light`, `cv-light`,
+`tracking-light`); the page plays the one that matches its theme.
 
 ```sh
 ./run.sh                 # everything: build, seed, serve, record every clip, encode
@@ -28,14 +28,17 @@ them for the worker, which scores them one every few seconds.
 - `demo_data.py`: the persona, the positions, the listings, the applications and the journal notes.
   Two positions overlap on purpose, for the CV clip: Lumen Labs runs three months into Fjord
   Systems (the CV trims it) and a freelance gig sits inside the Fjord Systems years (the CV drops it).
+  Northwind's application has every round held, for the tracking clip: it adds one more, holds it and
+  sets the offer, which the Offers page weighs against Kestrel Pay's (`growth`: each offer's canned
+  career-growth assessment; the demo worker takes a few seconds over it, so the clip shows it coming).
 - `seed.py`: writes that data through the app's own models and services. It renders the CVs with
-  the real pipeline and refreshes the journal. `demo.py seed --empty` gives a fresh install
+  the real pipeline, refreshes the journal and assesses the seeded offer's career growth. `demo.py seed --empty` gives a fresh install
   instead, for the CV-import clip: it signs up and skips the setup wizard off camera, then drops
   the CV on My Career's empty timeline.
 - `demo.py`: `seed`, `api` and `worker` on the demo database, under `.state/<db>/`, and
   `reset-incoming` / `incoming`, which the jobs clip runs to undo an earlier take and queue the
   incoming listings. The full database is served on port 8010 (and a second one, `full-light`, on
-  8013 for the light CV clip) and the empty ones on 8011 (dark) and 8012 (light). Sign in as
+  8013 for the light CV and tracking clips) and the empty ones on 8011 (dark) and 8012 (light). Sign in as
   `demo` / `magpie-demo-2026`
   to look around.
 - `record.mjs`: drives Chrome with Playwright through each clip. It shows a cursor and records

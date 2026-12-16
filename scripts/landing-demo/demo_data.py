@@ -195,8 +195,10 @@ def _description(company: str, about: str, needs: list[str], steps: list[tuple[s
     return "\n".join(lines)
 
 
-# ``application``: the state it is in for the demo (None: still in the inbox / the feed).
+# ``application``: the state it is in for the demo (None: still in the inbox / the feed);
+# ``held``: how many of an interviewing application's rounds are held (default 1).
 # ``days_ago``: when the listing arrived. ``p``: the match probability the scorer gave.
+# ``growth``: the fake LLM's career-growth assessment, once the application reaches an offer.
 JOBS = [
     {
         "key": "northwind",
@@ -221,6 +223,17 @@ JOBS = [
             "PostgreSQL at scale at Fjord Systems, plus AWS and Terraform. Nothing required is missing."
         ),
         "application": "interview",
+        # Every round held: the tracking clip adds one more, holds it and moves on to the offer.
+        "held": 4,
+        "growth": {
+            "score": 6,
+            "verdict": "Step up",
+            "recommendation": (
+                "Recommended with caution: logistics payments on Python, Kafka and PostgreSQL match your "
+                "Fjord Systems work closely, so you would be productive fast. The title is the one you hold "
+                "now; the growth is a new domain and a larger platform rather than more scope."
+            ),
+        },
         "days_ago": 16,
     },
     {
@@ -261,6 +274,15 @@ JOBS = [
             "Setting technical direction across teams is the step up you have not shown yet."
         ),
         "application": "offer",
+        "growth": {
+            "score": 8,
+            "verdict": "Strong step up",
+            "recommendation": (
+                "Recommended: a staff role on payments builds on the billing platform you run at Fjord "
+                "Systems and adds what your history does not show yet, setting technical direction "
+                "across teams. A clear step up in scope and seniority."
+            ),
+        },
         "days_ago": 25,
     },
     {
