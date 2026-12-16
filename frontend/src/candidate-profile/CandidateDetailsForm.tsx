@@ -157,7 +157,7 @@ export default function CandidateDetailsForm({ section }: { section: DetailsSect
             </span>
             <div className="cd-photo-body">
               <span className="cd-photo-label">Profile picture</span>
-              <span className="cd-photo-hint">Shown in the menu. Cropped to a square.</span>
+              <span className="cd-photo-hint">Shown in the menu and, if turned on in CV settings, on your CVs. Cropped to a square.</span>
               <div className="cd-photo-actions">
                 <button type="button" className="secondary small" onClick={() => photoInput.current?.click()}>
                   <ImageUp size={15} strokeWidth={1.9} aria-hidden="true" />

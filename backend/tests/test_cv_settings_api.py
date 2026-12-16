@@ -63,3 +63,13 @@ def test_trim_overlaps_defaults_on_and_can_be_turned_off(client):
     assert client.put(BASE, json={"trim_overlaps": False}).json()["trim_overlaps"] is False
     assert client.get(BASE).json()["trim_overlaps"] is False
     assert client.put(BASE, json={}).json()["trim_overlaps"] is True
+
+
+def test_photo_is_off_by_default_and_can_be_turned_on(client, db_session):
+    from app.models import CVSettings
+
+    assert client.get(BASE).json()["photo"] is False
+    assert client.put(BASE, json={"photo": True}).json()["photo"] is True
+    assert client.get(BASE).json()["photo"] is True
+    assert db_session.query(CVSettings).one().photo is True
+    assert client.put(BASE, json={"photo": False}).json()["photo"] is False

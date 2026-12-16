@@ -2,7 +2,7 @@
 
 ``classic.tex`` is the base theme. Every other theme takes the same placeholders and defines
 the same macros (``cvrole``, ``cvsubrole``, ``cvsectionblock``, ``cvblock``, ``\\cvtech``,
-``\\cvitem``, the ``muted`` colour) with the same unbreakable-role page logic, so whatever the
+``\\cvitem``, ``cvheader``, the ``muted`` colour) with the same unbreakable-role page logic, so whatever the
 renderer writes typesets in any of them; only the look differs.
 
 The theme in effect is the one picked in CV settings (``CVSettings.theme``), unless the

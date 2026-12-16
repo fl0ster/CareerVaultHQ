@@ -1034,8 +1034,17 @@
 
 /* The CV's theme in the CV Settings tab, above "Behind the scenes": a preview of its first
  * page beside the picker. */
+.pl-photo {
+  margin: 24px 0 0;
+}
+
 .pl-theme {
   margin: 24px 0 0;
+}
+
+/* Right below the picture field: one group, the CV's look. */
+.pl-photo + .pl-theme {
+  margin-top: 16px;
 }
 
 .pl-theme-row {

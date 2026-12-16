@@ -315,6 +315,30 @@ def test_cv_theme_comes_from_the_settings_unless_the_edits_pick_one(client, db_s
     assert res["theme"] == "banner" and res["base"] is not None
 
 
+def test_cv_photo_comes_from_the_settings_unless_the_edits_say_otherwise(client, db_session, fake_queue):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    first = _finish_current(db_session, app_id)
+    assert first.photo is False  # off by default
+
+    # Only the photo changed in the settings: the last pipeline CV typeset again, no LLM call.
+    client.put("/api/cv-settings", json={"photo": True})
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["photo"] is True and res["base"]["id"] == first.id
+    _finish_current(db_session, app_id)
+
+    # This application's CV leaves it out, whatever the settings say.
+    res = client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"photo": False}}).json()
+    assert res["cv_overrides"]["photo"] is False and res["cv"]["photo"] is True
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["photo"] is False and res["base"]["id"] == first.id
+    _finish_current(db_session, app_id)
+
+    # Same look as the current CV and no edits: the whole pipeline runs again.
+    res = client.post(f"{BASE}/{app_id}/cv").json()["cv"]
+    assert res["photo"] is False and res["base"] is None
+
+
 def test_cv_theme_alone_without_a_finished_cv_runs_the_pipeline(client, db_session, fake_queue):
     seed_cv_inputs(client, db_session)
     app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]

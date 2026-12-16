@@ -46,9 +46,10 @@
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
   (``cv_overrides``) the whole pipeline runs; with them they are applied to the last CV the
   pipeline generated for the job, as they are and without any LLM call
-  (``app.tasks.cv.generate.apply_overrides``). A CV whose only difference is its theme
-  (``cv_overrides.theme``, else the one in CV settings) is typeset again the same way: that
-  last CV in the new theme, without any LLM call.
+  (``app.tasks.cv.generate.apply_overrides``). A CV whose only difference is its look -- the
+  theme (``cv_overrides.theme``, else the one in CV settings) or whether it prints the profile
+  picture (``cv_overrides.photo``, else CV settings) -- is typeset again the same way: that
+  last CV in the new look, without any LLM call.
 * Salary and work mode: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
   found (``job_parse_results``); ``PATCH /api/applications/{id}`` with ``salary_override``
   (``{"min", "max", "currency", "period", "gross"}``) and/or ``work_mode_override``
@@ -76,6 +77,7 @@ from app.api.routes.cv import (
     GeneratedCvOut,
     check_cv_inputs,
     cv_out,
+    cv_photo,
     cv_theme,
     enqueue_cv,
     enqueue_tailoring,
@@ -834,7 +836,8 @@ def regenerate_cv(
 ) -> ApplicationOut:
     """Queue a new CV for the application's job and attach it: the whole pipeline without
     CV edits, else the edits applied to the last CV the pipeline generated for the job. Without
-    edits but in another theme than the current CV's, that last CV is typeset in it instead.
+    edits but in another look (theme or picture) than the current CV's, that last CV is
+    typeset in it instead.
 
     ``409`` while the current one is still being generated, while a moved role is still being
     tailored, or when there are edits but no CV to apply them to."""
@@ -868,10 +871,13 @@ def regenerate_cv(
         current is not None
         and current.status == GeneratedCV.STATUS_FINISHED
         and not has_cv_edits(current.overrides)
-        and resolve_theme(current.theme) != cv_theme(session, application.cv_overrides)
+        and (
+            resolve_theme(current.theme) != cv_theme(session, application.cv_overrides)
+            or bool(current.photo) != cv_photo(session, application.cv_overrides)
+        )
     ):
         # Only the look changed (and no edits were just removed, which asks for a fresh CV):
-        # the last CV the pipeline made, typeset in the new theme.
+        # the last CV the pipeline made, typeset in the new look.
         base = session.scalar(last_pipeline_cv)
     cv = enqueue_cv(session, queue, settings, application.job_parse_result, application.cv_overrides, base)
     application.generated_cv_id = cv.id

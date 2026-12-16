@@ -5,7 +5,7 @@
 %
 % Build:  pdflatex cv.tex
 %
-% Requires (TeX Live):  carlito enumitem xcolor geometry hyperref microtype scrextend
+% Requires (TeX Live):  carlito enumitem xcolor geometry hyperref microtype scrextend graphics
 %
 % Every theme takes the same placeholders and defines the same macros as classic.tex (the
 % base theme; see its header for what each placeholder holds): only the look differs.
@@ -29,6 +29,7 @@
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 \usepackage{scrextend}
+\usepackage{graphicx}
 
 % -----------------------------------------------------------------------------
 % Colours
@@ -210,7 +211,26 @@
 % Hairline drawn above every role except the first one in a section.
 \newcommand{\cvrule}{{\color{rule}\rule{\linewidth}{0.4pt}}\par\vspace{\cvRoleGap}}
 
+% -----------------------------------------------------------------------------
+% Photo: the profile picture; \cvphotofile (set at the top of the document) holds its file
+% name, empty when there is none
+% -----------------------------------------------------------------------------
+\newlength{\cvPhotoSize}  \setlength{\cvPhotoSize}{2.6cm}
+% cvheader environment: the name, headline and contacts. With a photo they take the width
+% left of it and the photo sits on the right, centred against them.
+\newenvironment{cvheader}{%
+  \ifx\cvphotofile\empty\else
+    \begin{minipage}[c]{\dimexpr\linewidth-\cvPhotoSize-1.5em\relax}\raggedright
+  \fi
+}{%
+  \ifx\cvphotofile\empty\else
+    \end{minipage}\hfill
+    \begin{minipage}[c]{\cvPhotoSize}\includegraphics[width=\cvPhotoSize]{\cvphotofile}\end{minipage}\par
+  \fi
+}
+
 \begin{document}
+\def\cvphotofile{__PHOTO__}
 
 % -----------------------------------------------------------------------------
 % Header
@@ -225,6 +245,7 @@
   \rule{0pt}{1.6cm}\par
   \hspace*{\dimexpr1in+\oddsidemargin\relax}%
   \begin{minipage}{\cvbandwidth}\raggedright
+  \begin{cvheader}
     {\color{white}\fontsize{28pt}{32pt}\selectfont\bfseries __NAME__\par}
     \vspace{4pt}
     {\fontsize{13pt}{16pt}\selectfont\color{bannersoft} __HEADLINE__\par}
@@ -232,6 +253,7 @@
     {\small\color{white}
       __CONTACTS__
       \par}
+  \end{cvheader}
   \end{minipage}\par
   \vspace{16pt}%
 \end{minipage}}}}\par

@@ -4,6 +4,7 @@ import { FileDown, FilePlus, FileX, RefreshCw } from 'lucide-react'
 import {
   type GeneratedCv,
   cvApi,
+  cvPhoto,
   cvTheme,
   describeError,
   isInProgress,
@@ -25,7 +26,7 @@ const formatCreated = (cv: GeneratedCv) =>
 
 /** The CV section of the application's left column: downloads the latest CV (or generates
  * one when there is none or the last attempt failed, spinning meanwhile), generates a new one
- * (in sun yellow while edits from CV Settings, or another theme, wait for it), removes those
+ * (in sun yellow while edits from CV Settings, or another look, wait for it), removes those
  * edits, and lists the earlier finished CVs of the job for download. */
 export default function ApplicationCv({ application, onChange }: Props) {
   const llm = useLlm()
@@ -50,10 +51,12 @@ export default function ApplicationCv({ application, onChange }: Props) {
   const theme = settings ? cvTheme(application.cv_overrides, settings.theme) : cv?.theme
   const themeLabel = settings?.themes.find((t) => t.key === theme)?.label ?? theme
   // Edits made in CV Settings that this CV was not generated with: regenerating applies them.
-  // Another theme alone typesets the last generated CV in it, without any LLM call.
+  // Another look alone (theme, picture) typesets the last generated CV in it, without any LLM call.
   const textStale = cv != null && !sameOverrides(application.cv_overrides, cv.overrides)
   const themeStale = cv != null && theme !== cv.theme
-  const stale = textStale || themeStale
+  const photo = settings ? cvPhoto(application.cv_overrides, settings.photo) : cv?.photo
+  const photoStale = cv != null && photo !== cv.photo
+  const stale = textStale || themeStale || photoStale
   const edits = overrideCount(application.cv_overrides)
 
   const run = async (fn: () => Promise<Application>) => {
@@ -71,7 +74,7 @@ export default function ApplicationCv({ application, onChange }: Props) {
   const removeEdits = () => {
     if (
       !window.confirm(
-        'Remove all your edits to the CV (theme, headline, summary, roles)? The next CV is generated from scratch.',
+        'Remove all your edits to the CV (picture, theme, headline, summary, roles)? The next CV is generated from scratch.',
       )
     )
       return
@@ -128,12 +131,20 @@ export default function ApplicationCv({ application, onChange }: Props) {
                 ? 'Your CV edits are not in this CV yet: apply them to the last generated CV'
                 : themeStale
                   ? `This CV is not in the ${themeLabel} theme yet: typeset the last generated CV in it (no AI calls)`
-                  : edits > 0
+                  : photoStale
+                    ? `${photo ? 'Add' : 'Remove'} your picture: typeset the last generated CV again (no AI calls)`
+                    : edits > 0
                     ? 'Apply your edits to the last generated CV again (remove the edits to generate from scratch)'
                     : 'Generate a new CV')
             }
             aria-label={
-              textStale || edits > 0 ? 'Apply your CV edits' : themeStale ? `Use the ${themeLabel} theme` : 'Generate a new CV'
+              textStale || edits > 0
+                ? 'Apply your CV edits'
+                : themeStale
+                  ? `Use the ${themeLabel} theme`
+                  : photoStale
+                    ? `${photo ? 'Add' : 'Remove'} your picture`
+                    : 'Generate a new CV'
             }
           >
             <RefreshCw size={14} aria-hidden="true" />
