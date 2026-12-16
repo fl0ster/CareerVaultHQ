@@ -3,6 +3,8 @@ in (``app.tasks.cv.themes``) and the timeline rules (see ``app.tasks.cv.history`
 
 * ``GET /api/cv-settings`` returns the consent clause, the theme and every theme on offer, the
   rules in effect, the defaults and which rules are overridden.
+* ``trim_overlaps`` (on by default): whether overlapping roles are trimmed or dropped so the CV
+  never shows parallel employment; off, every role keeps its own dates.
 * ``PUT /api/cv-settings`` replaces them; a ``null`` rule (or one equal to its default)
   goes back to the default, and so does a ``null`` theme. An application's CV edits can pick
   another theme for its CV (``cv_overrides.theme``).
@@ -45,6 +47,8 @@ class CvSettingsOut(BaseModel):
     """Key of the theme CVs are typeset in unless an application's CV edits pick another."""
     themes: list[ThemeOut]
     """Every theme on offer, the default first."""
+    trim_overlaps: bool
+    """Trim or drop overlapping roles; off: every role keeps its own dates."""
     rules: TimelineRules
     """The rules in effect (overrides, or the defaults)."""
     defaults: TimelineRules
@@ -61,6 +65,7 @@ class CvSettingsIn(BaseModel):
     high_relevance: float | None = Field(default=None, ge=0, le=1)
     irrelevant_relevance: float | None = Field(default=None, ge=0, le=1)
     min_months: int | None = Field(default=None, ge=0, le=120)
+    trim_overlaps: bool = True
 
     _known_theme = field_validator("theme")(check_theme)
 
@@ -70,6 +75,7 @@ def _out(row: CVSettings, settings: Settings) -> CvSettingsOut:
         consent_text=row.consent_text,
         theme=resolve_theme(row.theme),
         themes=[ThemeOut(key=t.key, label=t.label, description=t.description) for t in THEMES],
+        trim_overlaps=row.trim_overlaps,
         rules=TimelineRules(**timeline_rules(row, settings)),
         defaults=TimelineRules(**timeline_defaults(settings)),
         overridden=[name for name in TIMELINE_FIELDS if getattr(row, name) is not None],
@@ -100,6 +106,7 @@ def put_cv_settings(
         )
     row = get_cv_settings(session)
     row.consent_text = payload.consent_text.strip()
+    row.trim_overlaps = payload.trim_overlaps
     row.theme = None if payload.theme in (None, DEFAULT_THEME) else payload.theme
     for name in TIMELINE_FIELDS:
         value = getattr(payload, name)

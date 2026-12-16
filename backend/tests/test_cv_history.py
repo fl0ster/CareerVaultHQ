@@ -227,3 +227,27 @@ def test_no_gap_note_within_a_tenure():
 def test_to_dict_carries_the_transition():
     r = role("Acme", date(2020, 1, 1), None, 0.5, transition="promotion")
     assert r.to_dict(TODAY)["transition"] == "promotion"
+
+
+def test_trim_overlaps_off_keeps_every_role_and_its_dates():
+    roles = [
+        role("Long", date(2020, 1, 1), date(2023, 12, 1), 0.4),
+        role("Short", date(2021, 6, 1), date(2021, 12, 1), 0.9),
+        role("Side", date(2022, 6, 1), date(2022, 7, 1), 0.5),  # a stub shorter than min_months
+    ]
+    history = build_coherent_history(roles, trim_overlaps=False, min_months=3)
+    assert sorted(r.employer for r in history.main) == ["Long", "Short", "Side"]
+    spans = {r.employer: (r.date_start, r.date_end_label(TODAY)) for r in history.main}
+    assert spans["Long"] == ("Jan 2020", "Dec 2023")
+    assert spans["Short"] == ("Jun 2021", "Dec 2021")
+    assert not any(line.startswith(("trimmed", "dropped")) for line in history.log)
+
+
+def test_trim_overlaps_off_leaves_condensed_roles_untouched():
+    roles = [
+        role("A", date(2024, 1, 1), None, 0.9),
+        role("B", date(2023, 6, 1), date(2024, 6, 1), 0.05),  # irrelevant, overlaps A
+    ]
+    history = build_coherent_history(roles, trim_overlaps=False, min_entries=1)
+    assert [r.employer for r in history.early] == ["B"]
+    assert (history.early[0].date_start, history.early[0].date_end_label(TODAY)) == ("Jun 2023", "Jun 2024")

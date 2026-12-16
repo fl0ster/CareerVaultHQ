@@ -38,4 +38,5 @@ def timeline_defaults(settings: Settings) -> dict[str, Any]:
 def timeline_rules(row: CVSettings, settings: Settings) -> dict[str, Any]:
     """The rules in effect: each override, or the default where none is set."""
     defaults = timeline_defaults(settings)
-    return {name: defaults[name] if getattr(row, name) is None else getattr(row, name) for name in TIMELINE_FIELDS}
+    rules = {name: defaults[name] if getattr(row, name) is None else getattr(row, name) for name in TIMELINE_FIELDS}
+    return {**rules, "trim_overlaps": row.trim_overlaps}

@@ -72,6 +72,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.cs-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-size: 14px;
+  color: var(--text-h);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+}
+
 .cs-hint {
   margin: 0;
   font-size: 13px;
