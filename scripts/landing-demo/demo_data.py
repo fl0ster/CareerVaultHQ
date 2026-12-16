@@ -559,7 +559,9 @@ JOURNAL = [
     (38, "Prototyped partition pruning for the reports API, 4x faster on the biggest customers"),
 ]
 
-# The note logged live in the journal clip.
+# The journal clip, on the dashboard: two of the suggestions (JOURNAL_SUGGESTIONS) picked and
+# this line typed after them, logged as one note.
+JOURNAL_LIVE_PICKS = ["Reviewed the retry queue metrics", "Wrote a design doc"]
 JOURNAL_LIVE_NOTE = "Led the PostgreSQL 17 upgrade for the ledger with zero downtime"
 
 # Canned journal polish: a note's start -> its CV-style line.
@@ -572,10 +574,16 @@ JOURNAL_POLISH = {
     "Interviewed two": "Interviewed backend candidates and designed a new take-home task",
     "Prototyped partition": "Prototyped partition pruning that made the reports API 4x faster for the largest customers",
     "Led the PostgreSQL 17": "Led a zero-downtime PostgreSQL 17 upgrade of the ledger",
+    "Reviewed the retry queue": "Reviewed the payment retry queue's metrics",
 }
 
 # Canned month summaries: the first one whose note start is among the month's notes.
 JOURNAL_MONTH_SUMMARIES = [
+    (
+        "Reviewed the retry queue",
+        "Made billing more reliable and faster: automatic payment retries, invoice rendering moved to a worker,"
+        " alerting on Kafka lag and a zero-downtime PostgreSQL 17 upgrade of the ledger.",
+    ),
     (
         "Shipped the retry queue",
         "Made billing more reliable and faster: automatic payment retries, invoice rendering moved to a worker"

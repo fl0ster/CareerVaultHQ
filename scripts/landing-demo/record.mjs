@@ -5,8 +5,8 @@
 // turn into video. A drawn cursor shows where the clicks go. Needs the demo API running on
 // the full database (port 8010) and, for the import clip, on an empty one (port 8011); see
 // README.md; the import clip is recorded in both themes, the light one on a second empty
-// database (port 8012), and so are the CV and tracking clips, the light ones on a second full
-// database (port 8013). The clips change the demo data (an application is created, a note
+// database (port 8012), and so are the CV, tracking and journal clips, the light ones on a second
+// full database (port 8013). The clips change the demo data (an application is created, a note
 // logged, a CV imported): seed again before recording again.
 
 import { chromium } from 'playwright'
@@ -429,6 +429,58 @@ async function tracking(browser, base, name, theme) {
   await page.context().close()
 }
 
+/**
+ * The work journal, from the dashboard: the Journal widget's suggestions (drafted from the latest
+ * notes) are toggled into a note, a line typed after them (demo_data.JOURNAL_LIVE_PICKS and
+ * JOURNAL_LIVE_NOTE) and the note logged. Then the full journal: the note on the position's card,
+ * and in its journal the month summed up again with it.
+ */
+async function journal(browser, base, name, theme) {
+  const page = await signedInPage(browser, base, '/app#/dashboard', {}, theme)
+  const me = actor(page)
+  const widget = page.locator('.quick-log-row').first()
+  await widget.locator('.quick-log-pill').first().waitFor()
+  await me.show()
+  const stop = await screencast(page, name)
+  await pause(800)
+  await me.hover(widget.locator('.quick-log-week'), 1100)
+  for (const pick of ['Reviewed the retry queue metrics', 'Wrote a design doc']) {
+    await me.click(widget.locator('.quick-log-pill').filter({ hasText: pick }))
+    await pause(650)
+  }
+  await me.click(widget.locator('input[type="text"]'))
+  await me.type('Led the PostgreSQL 17 upgrade for the ledger with zero downtime')
+  await pause(500)
+  await me.click(widget.getByRole('button', { name: /Log it/ }))
+  await widget.locator('.quick-log-done').waitFor()
+  await pause(1600)
+
+  // The full journal: the note at the top of the position's card, then its journal.
+  await me.click(page.getByRole('link', { name: 'Full journal' }))
+  const card = page.locator('.employment-card').first()
+  await card.waitFor()
+  await pause(700)
+  await me.hover(card.locator('.employment-log li').first(), 1600)
+  await me.click(card.locator('button.card-open'))
+  await page.locator('.journal-view').waitFor()
+  await pause(600)
+  await me.hover(page.locator('.journal-context'), 0)
+  // Summarised again with the new note: the month's summary and its accomplishments.
+  const month = page.locator('.journal-month').first()
+  await month.getByText(/PostgreSQL 17 upgrade/).first().waitFor({ timeout: 60_000 })
+  await pause(1200)
+  await me.reveal(month, 120)
+  await me.hover(month.locator('.journal-summary > p'), 1600)
+  await me.hover(month.locator('.journal-accomplishments li').filter({ hasText: 'PostgreSQL 17' }), 1400)
+  await me.click(month.locator('.journal-notes > summary'))
+  await pause(500)
+  await me.hover(month.locator('.journal-note').first(), 2400)
+  await me.away()
+  await pause(500)
+  await stop()
+  await page.context().close()
+}
+
 const CLIPS = {
   /** 1. A CV dropped on an empty My Career, read into the career timeline (dark theme). */
   import: (browser) => importCv(browser, EMPTY, 'import', 'dark'),
@@ -450,28 +502,10 @@ const CLIPS = {
   tracking: (browser) => tracking(browser, FULL, 'tracking', 'dark'),
   'tracking-light': (browser) => tracking(browser, FULL_LIGHT, 'tracking-light', 'light'),
 
-  /** 5. The work journal: a line a week, summed up each month into the history. */
-  async journal(browser) {
-    const page = await signedInPage(browser, FULL, '/app#/employment')
-    const me = actor(page)
-    await me.show()
-    const stop = await screencast(page, 'journal')
-    await pause(900)
-    await me.click(page.locator('textarea').first())
-    await me.type('Led the PostgreSQL 17 upgrade for the ledger with zero downtime') // demo_data.JOURNAL_LIVE_NOTE
-    await pause(500)
-    await me.click(page.getByRole('button', { name: /Log it/ }))
-    await pause(1800)
-    await me.click(page.locator('button.card-open').first())
-    await page.getByText(/Role description from your journal/i).waitFor()
-    await pause(1200)
-    await page.getByText('zero-downtime PostgreSQL 17').first().waitFor({ timeout: 60_000 })
-    await me.scroll(300)
-    await pause(3200)
-    await me.away()
-    await stop()
-    await page.context().close()
-  },
+  /** 5. The work journal: a note logged from the dashboard (two suggestions and a line), then the
+   * journal, where it joins the month's summary and the role's description. */
+  journal: (browser) => journal(browser, FULL, 'journal', 'dark'),
+  'journal-light': (browser) => journal(browser, FULL_LIGHT, 'journal-light', 'light'),
 }
 
 const wanted = process.argv.slice(2)
