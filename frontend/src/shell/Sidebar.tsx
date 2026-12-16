@@ -1,4 +1,4 @@
-import { Coffee, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react'
+import { Coffee, ShieldCheck } from 'lucide-react'
 import { ADMIN } from '../auth/path.ts'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
@@ -36,8 +36,6 @@ type Props = {
   /** Opens a group (My Profile, Settings) on its last-used tab. */
   onOpenGroup: (id: NavGroup['id']) => void
   badges: Badges
-  collapsed: boolean
-  onToggleCollapsed: () => void
   mobileOpen: boolean
   onCloseMobile: () => void
   theme: Theme
@@ -48,14 +46,12 @@ function PageLink({
   item,
   active,
   badge,
-  collapsed,
   marked,
   onNavigate,
 }: {
   item: NavItem
   active: boolean
   badge?: Badges[PageId]
-  collapsed: boolean
   /** Carries the bookmark: the tab in the page's colour that runs into the page. */
   marked: boolean
   onNavigate: (id: PageId) => void
@@ -66,7 +62,6 @@ function PageLink({
       href={`#/${item.id}`}
       className={`nav-item${active ? ' active' : ''}${marked ? ' bookmark' : ''}`}
       aria-current={active ? 'page' : undefined}
-      title={collapsed ? item.label : undefined}
       onClick={(e) => {
         e.preventDefault()
         onNavigate(item.id)
@@ -94,8 +89,6 @@ export default function Sidebar({
   onNavigate,
   onOpenGroup,
   badges,
-  collapsed,
-  onToggleCollapsed,
   mobileOpen,
   theme,
   onThemeChange,
@@ -115,7 +108,6 @@ export default function Sidebar({
         href={`#/${group.items[0].id}`}
         className={`nav-item${current ? ' active bookmark' : ''}`}
         aria-current={current ? 'page' : undefined}
-        title={collapsed ? group.label : undefined}
         onClick={(e) => {
           e.preventDefault()
           onOpenGroup(group.id)
@@ -128,11 +120,10 @@ export default function Sidebar({
   }
 
   return (
-    <aside className={`sidebar${collapsed ? ' collapsed' : ''}${mobileOpen ? ' open' : ''}`} aria-label="Main menu">
+    <aside className={`sidebar${mobileOpen ? ' open' : ''}`} aria-label="Main menu">
       <div className="sidebar-head">
         <ProfileCard
           dashboardActive={active === DASHBOARD_PAGE.id}
-          collapsed={collapsed}
           onNavigate={onNavigate}
         />
       </div>
@@ -153,8 +144,7 @@ export default function Sidebar({
                         active={node.id === active}
                         marked={node.id === active}
                         badge={badges[node.id]}
-                        collapsed={collapsed}
-                        onNavigate={onNavigate}
+                                      onNavigate={onNavigate}
                       />
                     </li>
                   )
@@ -169,7 +159,7 @@ export default function Sidebar({
           <li>{groupLink(SETTINGS)}</li>
           {admin && (
             <li>
-              <PathLink to={ADMIN} className="nav-item" title={collapsed ? 'Admin console' : undefined}>
+              <PathLink to={ADMIN} className="nav-item">
                 <ShieldCheck className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
                 <span className="nav-label">Admin console</span>
               </PathLink>
@@ -181,7 +171,6 @@ export default function Sidebar({
                 type="button"
                 className="nav-item"
                 aria-haspopup="dialog"
-                title={collapsed ? 'Buy me a coffee' : undefined}
                 onClick={openSupport}
               >
                 <Coffee className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
@@ -194,15 +183,6 @@ export default function Sidebar({
 
       <div className="sidebar-foot">
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
-        <button
-          type="button"
-          className="icon-button collapse-toggle"
-          onClick={onToggleCollapsed}
-          aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
-          title={collapsed ? 'Expand menu' : 'Collapse menu'}
-        >
-          {collapsed ? <PanelLeftOpen size={18} strokeWidth={1.8} /> : <PanelLeftClose size={18} strokeWidth={1.8} />}
-        </button>
       </div>
     </aside>
   )
