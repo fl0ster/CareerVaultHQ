@@ -966,7 +966,17 @@ function groupTitle(outcome: Outcome, count: number) {
  * relevant first. Condensed and dropped roles, the scoring, the timeline decisions, skill
  * categories and raw data start folded. With `editing`, the headline, the summary and where
  * each role goes can be changed for the next CV. */
-export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: ReportEditing }) {
+export function CvPipelineReport({
+  cv,
+  editing,
+  beforeMore,
+}: {
+  cv: GeneratedCv
+  editing?: ReportEditing
+  /** Shown after the roles and the chart, above "Behind the scenes" (at the end when the
+   * report has no roles). */
+  beforeMore?: ReactNode
+}) {
   const [pipeline, setPipeline] = useState<CvPipeline | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
@@ -1115,6 +1125,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
               </figure>
             ))}
 
+          {beforeMore}
           <div className="pl-more">
             <h3>Behind the scenes</h3>
             {analysis.hasSpans && (
@@ -1193,6 +1204,7 @@ export function CvPipelineReport({ cv, editing }: { cv: GeneratedCv; editing?: R
           </div>
         </>
       )}
+      {!(analysis && roles.length > 0) && beforeMore}
 
       {pipeline && (
         <p className="pl-cost">

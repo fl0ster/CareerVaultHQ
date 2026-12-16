@@ -68,16 +68,22 @@ export default function CvSettingsPane({
     if (llm.available) await inOrder(() => applicationsApi.tailorCvRole(application.id, roleId, placement))
   }
 
+  const themeField = (
+    <ThemeField
+      pending={application.cv_overrides}
+      busy={busy || generating}
+      onChange={(theme) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), theme })}
+    />
+  )
+
   return (
     <div className={`app-cv-report${generating ? ' regenerating' : ''}`} role="tabpanel" aria-busy={generating}>
       {error && <p className="error">{error}</p>}
-      <ThemeField
-        pending={application.cv_overrides}
-        busy={busy || generating}
-        onChange={(theme) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), theme })}
-      />
       {!shown ? (
-        !cv && <p className="muted">No CV generated for this application yet.</p>
+        <>
+          {!cv && <p className="muted">No CV generated for this application yet.</p>}
+          {themeField}
+        </>
       ) : (
         <CvPipelineReport
           // Kept mounted (folds as they are) across CVs built on the same base.
@@ -89,14 +95,15 @@ export default function CvSettingsPane({
             onChange: (next) => void save(next),
             tailor: (roleId, placement) => void tailor(roleId, placement),
           }}
+          beforeMore={themeField}
         />
       )}
     </div>
   )
 }
 
-/** The theme this application's CV is typeset in: the one in CV settings ("Default"), or
- * one picked for this CV alone. */
+/** The theme this application's CV is typeset in: the one in CV settings, or one picked for
+ * this CV alone. */
 function ThemeField({
   pending,
   busy,
@@ -127,7 +134,7 @@ function ThemeField({
         {preview && <img className="pl-theme-preview" src={preview} alt="" loading="lazy" decoding="async" />}
         <div className="pl-theme-pick">
           <select id={id} value={mine ?? ''} disabled={busy} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">Default ({label(settings.theme)})</option>
+            <option value="">As in CV settings ({label(settings.theme)})</option>
             {settings.themes.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.label}

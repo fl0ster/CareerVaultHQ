@@ -1032,9 +1032,10 @@
   }
 }
 
-/* The CV's theme in the CV Settings tab: a preview of its first page beside the picker. */
+/* The CV's theme in the CV Settings tab, above "Behind the scenes": a preview of its first
+ * page beside the picker. */
 .pl-theme {
-  margin: 0 0 12px;
+  margin: 24px 0 0;
 }
 
 .pl-theme-row {

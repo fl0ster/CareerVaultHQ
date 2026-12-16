@@ -297,49 +297,43 @@
   }
 }
 
-/* Save bar: sticks to the bottom of the view while there is something to save. */
-.cs-actions {
-  flex-wrap: wrap;
-  padding: 10px 0;
-
-  &.dirty {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
-    padding: 10px 14px;
-    border: 1px solid var(--accent-border);
-    border-radius: var(--r-md, 8px);
-    background: var(--surface);
-  }
-}
-
+/* The consent clause's edits not saved yet. */
 .cs-unsaved {
-  margin-left: auto;
   font-size: 13px;
   color: var(--sun-fg);
+}
+
+/* The consent clause's own save button. */
+.cs-consent-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* How a card's last automatic save went, beside its title. */
+.cs-status-slot:empty {
+  display: none;
+}
+
+.cs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text);
+
+  &.saved {
+    color: var(--accent);
+  }
+
+  &.error {
+    color: var(--danger-fg);
+  }
 }
 
 @media (max-width: 600px) {
   .cs-card {
     padding: 14px;
-  }
-  /* Keep the floating save bar to one or two rows instead of a stacked column. */
-  .cs-actions.dirty {
-    flex-direction: row;
-    gap: 8px;
-    padding: 8px 10px;
-
-    > button {
-      flex: 1 1 0;
-      padding-inline: 8px;
-      white-space: nowrap;
-    }
-  }
-  .cs-unsaved {
-    order: -1;
-    flex-basis: 100%;
-    margin-left: 0;
-    font-size: 12px;
   }
 }
 
@@ -420,17 +414,6 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--text-h);
-}
-
-.cs-theme-default {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--neutral-bg);
-  color: var(--neutral-fg);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .cs-theme-desc {
