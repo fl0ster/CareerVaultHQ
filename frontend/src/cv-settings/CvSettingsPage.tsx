@@ -202,10 +202,6 @@ export default function CvSettingsPage() {
   return (
     <div className="cs-page">
       <Card title="CV theme" save={statusOf('theme')}>
-        <p className="cs-hint">
-          How every generated CV looks. Each theme prints the same content; an application can pick another theme
-          for its own CV in its <b>CV Settings</b> tab.
-        </p>
         <div className="cs-themes" role="radiogroup" aria-label="CV theme">
           {saved.themes.map((theme) => {
             const preview = themePreview(theme.key)
