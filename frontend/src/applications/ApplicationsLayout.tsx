@@ -40,11 +40,7 @@ export default function ApplicationsLayout({ list, onOpen, onBack, filters, empt
   return (
     <div className="app-page">
       {list.celebrations > 0 && <Confetti key={list.celebrations} />}
-      {detailOpen && (
-        <div className="detail-enter">
-          <ApplicationDetailPane list={list} onOpenCompany={setCompanyId} onBack={onBack} />
-        </div>
-      )}
+      {detailOpen && <ApplicationDetailPane list={list} onOpenCompany={setCompanyId} onBack={onBack} />}
 
       {/* The list stays mounted under an open application so its filters and search survive. */}
       <div hidden={detailOpen}>

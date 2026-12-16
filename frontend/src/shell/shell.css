@@ -840,18 +840,59 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   margin-left: auto;
 }
 
-/* ---------------- Opening a detail from a list ---------------- */
+/* ---------------- Moving between a list and its detail ---------------- */
 
-/* The detail slides in a touch from the right as it replaces the list. The page is already
-   scrolled to the top by then (useDetailScroll, before paint), so it never slides in mid-scroll.
-   `backwards`, not `both`: once settled no transform is left behind to trap fixed or sticky
-   children. The wrapper outlives the detail's loading state, so it plays once. */
-.detail-enter {
-  animation: detail-enter var(--t-med) var(--ease-out) backwards;
+/*
+ * A view transition (App.tsx, `detail-nav`): the screen being left drifts a little and fades
+ * while the new one slides in from the side. Opening a detail moves forward (the list towards
+ * the left, the detail from the right); going back reverses it. Both are snapshots of what is in
+ * the viewport, so the list's scroll position (and its stuck search bar) leave and come back as
+ * they look, without a jump. The sidebar and top bar are lifted out and swap in place; the top
+ * bar's line changes at once instead of fading.
+ */
+:root.detail-nav {
+  --detail-dir: 1;
+
+  &.detail-back {
+    --detail-dir: -1;
+  }
+  .sidebar {
+    view-transition-name: sidebar;
+  }
+  .topbar {
+    view-transition-name: topbar;
+    transition: none;
+  }
 }
-@keyframes detail-enter {
+/* The page's own colour shows through the cross-fade, never a blank flash. */
+:root.detail-nav::view-transition {
+  background: var(--canvas);
+}
+:root.detail-nav::view-transition-group(sidebar),
+:root.detail-nav::view-transition-group(topbar),
+:root.detail-nav::view-transition-new(sidebar),
+:root.detail-nav::view-transition-new(topbar) {
+  animation: none;
+}
+:root.detail-nav::view-transition-old(sidebar),
+:root.detail-nav::view-transition-old(topbar) {
+  display: none;
+}
+:root.detail-nav::view-transition-old(root) {
+  animation: detail-leave var(--t-med) var(--ease-out) both;
+}
+:root.detail-nav::view-transition-new(root) {
+  animation: detail-arrive var(--t-med) var(--ease-out) both;
+}
+@keyframes detail-leave {
+  to {
+    opacity: 0;
+    translate: calc(var(--detail-dir) * -12px) 0;
+  }
+}
+@keyframes detail-arrive {
   from {
     opacity: 0;
-    translate: 16px 0;
+    translate: calc(var(--detail-dir) * 24px) 0;
   }
 }

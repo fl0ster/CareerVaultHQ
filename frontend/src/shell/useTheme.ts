@@ -5,8 +5,9 @@ import { useStoredState } from './useStoredState.ts'
 export const THEMES = ['system', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]
 
-/** Whether a theme switch can be revealed with a view transition (index.css, `theme-revealing`). */
-export function canRevealTheme() {
+/** Whether to animate with a view transition: the theme reveal (index.css, `theme-revealing`) and
+ * moving between a list and its detail (shell.css, `detail-nav`). */
+export function canViewTransition() {
   return !!document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
@@ -37,7 +38,7 @@ export function useTheme() {
   // the bottom centre; without view transitions (or with reduced motion) the colours cross-fade.
   const setTheme = useCallback(
     (next: Theme) => {
-      if (!canRevealTheme()) return storeTheme(next)
+      if (!canViewTransition()) return storeTheme(next)
       const root = document.documentElement
       root.classList.add('theme-revealing')
       const reveal = document.startViewTransition(() => flushSync(() => storeTheme(next)))

@@ -29,7 +29,7 @@ import forestLight2560 from './art/forest-light-2560.webp'
 import foliageLight1280 from './art/foliage-light-1280.webp'
 import foliageLight2560 from './art/foliage-light-2560.webp'
 import ThemeSwitch from '../shell/ThemeSwitch.tsx'
-import { canRevealTheme, useTheme } from '../shell/useTheme.ts'
+import { canViewTransition, useTheme } from '../shell/useTheme.ts'
 import { DISCORD_URL, GITHUB_URL } from './links.ts'
 import { OutLink } from './OutLink.tsx'
 import { SelfHost } from './SelfHost.tsx'
@@ -323,7 +323,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   // Set on the first switch without the reveal below: from then the scenes cross-fade as they change
   const [switched, setSwitched] = useState(false)
   const changeTheme = (next: typeof theme) => {
-    if (!canRevealTheme()) setSwitched(true)
+    if (!canViewTransition()) setSwitched(true)
     setTheme(next)
   }
   const scrolled = useScrolled()

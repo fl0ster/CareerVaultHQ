@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import './App.css'
 import './shell/shell.css'
 import ApplicationsPage from './applications/ApplicationsPage.tsx'
@@ -35,10 +36,14 @@ import {
 import { useNavCounts } from './shell/useNavCounts.ts'
 import { qk, queryClient } from './shell/queryClient.ts'
 import { useStoredState } from './shell/useStoredState.ts'
-import { useTheme } from './shell/useTheme.ts'
+import { canViewTransition, useTheme } from './shell/useTheme.ts'
 
 function App() {
   const [route, setRoute] = useState<Route>(() => routeFromHash(window.location.hash))
+  const routeRef = useRef(route)
+  useEffect(() => {
+    routeRef.current = route
+  }, [route])
   const page = route.page
   const [menuOpen, setMenuOpen] = useState(false)
   const [theme, setTheme] = useTheme()
@@ -71,8 +76,21 @@ function App() {
   // The page lives in the URL hash so reloads and the back button keep your place.
   useEffect(() => {
     const onHash = () => {
-      setRoute(routeFromHash(window.location.hash))
-      setMenuOpen(false)
+      const next = routeFromHash(window.location.hash)
+      const update = () => {
+        setRoute(next)
+        setMenuOpen(false)
+      }
+      // Into or out of a detail on the same page: slide between the two (shell.css, `detail-nav`).
+      const from = routeRef.current
+      const opening = next.detail !== null && from.detail === null
+      const closing = next.detail === null && from.detail !== null
+      if (next.page !== from.page || !(opening || closing) || !canViewTransition()) return update()
+      const root = document.documentElement
+      root.classList.add('detail-nav')
+      root.classList.toggle('detail-back', closing)
+      const nav = document.startViewTransition(() => flushSync(update))
+      void nav.finished.finally(() => root.classList.remove('detail-nav', 'detail-back'))
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
