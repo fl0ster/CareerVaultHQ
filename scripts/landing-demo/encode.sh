@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 poster_at() {
   case "$1" in
     import | import-light) echo 11 ;;
-    jobs) echo 2.4 ;;
+    jobs | jobs-light) echo 9 ;;
     cv) echo 8.6 ;;
     tracking) echo 6.2 ;;
     journal) echo -0.4 ;;
@@ -23,7 +23,7 @@ poster_at() {
   esac
 }
 
-for clip in "${@:-import import-light jobs cv tracking journal}"; do
+for clip in "${@:-import import-light jobs jobs-light cv tracking journal}"; do
   for name in $clip; do
     list="$HERE/.state/frames/$name/frames.ffconcat"
     [[ -f "$list" ]] || { echo "no frames for $name: run node record.mjs $name first" >&2; exit 1; }

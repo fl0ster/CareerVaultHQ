@@ -411,7 +411,99 @@ JOBS = [
     },
 ]
 
-for _job in JOBS:
+# The listings a feed sync brings in while the jobs clip records: seeded parsed but not scored,
+# then queued for scoring as the clip starts (``demo.py incoming``), in this order. The worker
+# scores them one by one (``p``: the score the fake LLM gives), so they ride into the top bar,
+# the magpie works through them and each lands in the inbox (or, scored low, the feed).
+INCOMING_JOBS = [
+    {
+        "key": "bluefin",
+        "title": "Python Engineer, Event Streaming",
+        "company": "Bluefin Telemetry",
+        "source": "nofluffjobs",
+        "mode": "hybrid",
+        "salary": _salary(23000, 29000),
+        "p": 0.83,
+        "tech": ["Python", "Kafka", "PostgreSQL", "Kubernetes"],
+        "about": "Bluefin Telemetry streams sensor data from 60,000 delivery vans.",
+        "needs": ["Python services in production", "Kafka consumers and producers", "PostgreSQL"],
+        "steps": [("Intro call", 30), ("Technical interview", 90)],
+        "explanation": (
+            "Your Kafka work at Fjord Systems is the core of this role. Kubernetes is new to you, "
+            "but your Docker and AWS experience gets you most of the way."
+        ),
+    },
+    {
+        "key": "pebblecraft",
+        "title": "Senior iOS Developer",
+        "company": "Pebblecraft",
+        "source": "justjoin",
+        "mode": "remote",
+        "salary": _salary(25000, 31000),
+        "p": 0.06,
+        "tech": ["Swift", "SwiftUI", "Combine"],
+        "about": "Pebblecraft makes habit-tracking apps for iPhone and iPad.",
+        "needs": ["Five years of Swift", "SwiftUI", "App Store releases"],
+        "steps": [],
+        "explanation": "A mobile role in Swift: none of your backend work carries over.",
+    },
+    {
+        "key": "marlow",
+        "title": "Lead Backend Engineer (Python)",
+        "company": "Marlow Insurance",
+        "source": "theprotocol",
+        "mode": "hybrid",
+        "salary": _salary(28000, 34000),
+        "p": 0.85,
+        "tech": ["Python", "Django", "PostgreSQL", "AWS"],
+        "about": "Marlow Insurance prices and sells travel insurance online.",
+        "needs": ["Python and Django", "Leading a small team", "PostgreSQL", "AWS"],
+        "steps": [("HR call", 30), ("Technical interview", 60), ("Meet the team", 45)],
+        "explanation": (
+            "Django and PostgreSQL from Lumen Labs and mentoring at Fjord Systems fit a lead role. "
+            "Leading the team day to day would be a step up from mentoring."
+        ),
+    },
+    {
+        "key": "juniper",
+        "title": "Site Reliability Engineer",
+        "company": "Juniper Cloud",
+        "source": "nofluffjobs",
+        "mode": "remote",
+        "salary": _salary(24000, 30000),
+        "p": 0.69,
+        "tech": ["Terraform", "AWS", "Kubernetes", "Python"],
+        "about": "Juniper Cloud hosts e-commerce platforms for mid-size shops.",
+        "needs": ["AWS and Terraform", "Kubernetes in production", "On-call experience"],
+        "steps": [("Recruiter call", 30), ("Systems interview", 90)],
+        "explanation": (
+            "AWS, Terraform and your Kafka alerting work fit the reliability side. "
+            "Running Kubernetes in production is the gap."
+        ),
+    },
+    {
+        "key": "harbor",
+        "title": "Senior Backend Engineer, Payments API",
+        "company": "Harbor & Finch",
+        "source": "justjoin",
+        "mode": "remote",
+        "salary": _salary(27000, 33000),
+        "p": 0.92,
+        "tech": ["Python", "FastAPI", "PostgreSQL", "Kafka", "AWS"],
+        "about": "Harbor & Finch runs the payments API behind 3,000 online shops.",
+        "needs": ["Python and FastAPI", "Payments or billing systems", "Kafka", "PostgreSQL at scale"],
+        "steps": [("HR call", 30), ("Technical interview", 90), ("System design", 60)],
+        "explanation": (
+            "A close match: the billing platform you run at Fjord Systems is built on the same "
+            "Python, FastAPI, Kafka and PostgreSQL stack, and payments are your domain."
+        ),
+    },
+]
+
+for _job in INCOMING_JOBS:
+    _job.update(tag=None, application=None, days_ago=0)
+
+for _job in JOBS + INCOMING_JOBS:
     _job["description"] = _description(_job["company"], _job["about"], _job["needs"], _job["steps"])
 
 
