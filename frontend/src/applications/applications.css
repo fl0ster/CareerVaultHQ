@@ -1189,15 +1189,15 @@
   }
 
   &.stuck::before {
-    background: color-mix(in srgb, var(--canvas) 95%, transparent);
+    background: color-mix(in srgb, var(--canvas) 98%, transparent);
     border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
   }
 }
 
-/* While a toolbar is stuck, it and the top bar read as one header: the same 95% background,
+/* While a toolbar is stuck, it and the top bar read as one header: the same 98% background,
    and only the toolbar's line shows. */
 .main:has(.app-toolbar.stuck) .topbar {
-  background: color-mix(in srgb, var(--canvas) 95%, transparent);
+  background: color-mix(in srgb, var(--canvas) 98%, transparent);
   border-bottom-color: transparent;
 }
 
