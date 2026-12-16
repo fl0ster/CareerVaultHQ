@@ -714,6 +714,9 @@ class CVSettings(TenantMixin, Base):
     high_relevance: Mapped[float | None] = mapped_column(Float)
     irrelevant_relevance: Mapped[float | None] = mapped_column(Float)
     min_months: Mapped[int | None] = mapped_column(Integer)
+    trim_overlaps: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    """Trim or drop overlapping roles so the CV never shows parallel employment; off: every
+    role keeps its own dates and overlaps are listed as they are."""
     theme: Mapped[str | None] = mapped_column(String(32))
     """Key of the theme every CV is typeset in (``app.tasks.cv.themes``) unless an application's
     CV edits pick another; ``None``: the default theme."""

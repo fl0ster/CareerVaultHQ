@@ -22,16 +22,17 @@ const SLIDER_SAVE_DELAY_MS = 600
 /** How long "Saved" stays next to a card's title. */
 const SAVED_SHOWN_MS = 2000
 
-type Draft = { consent_text: string; theme: string } & TimelineRules
+type Draft = { consent_text: string; theme: string; trim_overlaps: boolean } & TimelineRules
 
 /** The cards that save on their own, each showing how its last save went. */
-type CardId = 'theme' | 'roles' | 'thresholds' | 'months' | 'consent'
+type CardId = 'theme' | 'roles' | 'thresholds' | 'overlaps' | 'months' | 'consent'
 type SaveState = { card: CardId; state: 'saving' | 'saved' | 'error'; message?: string }
 
 function toDraft(s: CvSettings): Draft {
   return {
     consent_text: s.consent_text,
     theme: s.theme,
+    trim_overlaps: s.trim_overlaps,
     ...s.rules,
     min_months: Math.min(s.rules.min_months, MAX_MONTHS),
   }
@@ -39,7 +40,11 @@ function toDraft(s: CvSettings): Draft {
 
 /** A rule left at its default is sent as `null`, so it follows the default if that changes. */
 function toInput(draft: Draft, defaults: TimelineRules): CvSettingsInput {
-  const input = { consent_text: draft.consent_text, theme: draft.theme } as CvSettingsInput
+  const input = {
+    consent_text: draft.consent_text,
+    theme: draft.theme,
+    trim_overlaps: draft.trim_overlaps,
+  } as CvSettingsInput
   for (const key of RULE_KEYS) input[key] = draft[key] === defaults[key] ? null : draft[key]
   return input
 }
@@ -315,32 +320,50 @@ export default function CvSettingsPage() {
         </ul>
       </Card>
 
-      <Card
-        title="Keep a trimmed role if it spans"
-        value={draft.min_months === 0 ? 'Any length' : `≥ ${months(draft.min_months)}`}
-        custom={custom('min_months')}
-        onReset={() => reset('months', 'min_months')}
-        save={statusOf('months')}
-      >
-        <Slider
-          min={0}
-          max={MAX_MONTHS}
-          step={1}
-          value={draft.min_months}
-          onChange={(min_months) => slide('months', { min_months })}
-          defaultValue={defaults.min_months}
-          label="Minimum months to keep a trimmed role"
-          valueText={months}
-        />
-        <div className="cs-ends" aria-hidden="true">
-          <span>0</span>
-          <span>{months(MAX_MONTHS)}</span>
-        </div>
+      <Card title="Overlapping roles" save={statusOf('overlaps')}>
+        <label className="cs-toggle">
+          <input
+            type="checkbox"
+            checked={draft.trim_overlaps}
+            onChange={(e) => change('overlaps', { trim_overlaps: e.target.checked })}
+          />
+          <span>Trim overlapping roles</span>
+        </label>
         <p className="cs-hint">
-          When two jobs overlap, the shorter one is trimmed rather than dropped if it still covers{' '}
-          <b>{draft.min_months === 0 ? 'any time at all' : `at least ${months(draft.min_months)}`}</b>.
+          {draft.trim_overlaps
+            ? 'When two jobs overlap, one is trimmed or dropped, so the CV never shows parallel employment.'
+            : 'Every role keeps its own dates and nothing is dropped: overlapping jobs are listed side by side.'}
         </p>
       </Card>
+
+      {draft.trim_overlaps && (
+        <Card
+          title="Keep a trimmed role if it spans"
+          value={draft.min_months === 0 ? 'Any length' : `≥ ${months(draft.min_months)}`}
+          custom={custom('min_months')}
+          onReset={() => reset('months', 'min_months')}
+          save={statusOf('months')}
+        >
+          <Slider
+            min={0}
+            max={MAX_MONTHS}
+            step={1}
+            value={draft.min_months}
+            onChange={(min_months) => slide('months', { min_months })}
+            defaultValue={defaults.min_months}
+            label="Minimum months to keep a trimmed role"
+            valueText={months}
+          />
+          <div className="cs-ends" aria-hidden="true">
+            <span>0</span>
+            <span>{months(MAX_MONTHS)}</span>
+          </div>
+          <p className="cs-hint">
+            When two jobs overlap, the shorter one is trimmed rather than dropped if it still covers{' '}
+            <b>{draft.min_months === 0 ? 'any time at all' : `at least ${months(draft.min_months)}`}</b>.
+          </p>
+        </Card>
+      )}
 
       <Card title="Consent clause" save={statusOf('consent')}>
         <form

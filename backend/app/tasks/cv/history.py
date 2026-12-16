@@ -40,6 +40,10 @@ order:
    early role left shorter than ``min_months`` after all that is dropped: a gap is
    preferable to a stub that needs explaining.
 
+With ``trim_overlaps`` off, no role's dates are ever changed and no role is dropped: steps
+0, 2 and 4 are skipped, so overlapping roles are listed as they are, and ``min_months`` has
+no effect. Steps 1 and 3 still decide which roles are listed in full and which condensed.
+
 Months are handled as absolute indexes (``year * 12 + month - 1``) so trimming is plain
 integer arithmetic.
 """
@@ -350,15 +354,18 @@ def split_early_career(roles: list[Role], max_entries: int, log: list[str]) -> t
     return kept, early
 
 
-def regroup_tenures(kept: list[Role], early: list[Role], log: list[str]) -> tuple[list[Role], list[Role]]:
+def regroup_tenures(
+    kept: list[Role], early: list[Role], log: list[str], *, allow_overlaps: bool = False
+) -> tuple[list[Role], list[Role]]:
     """``(kept, early)``: early roles whose tenure is listed in full join it, so the employer
-    block shows the whole progression; not when the role would overlap a listed role."""
+    block shows the whole progression; not when the role would overlap a listed role, unless
+    ``allow_overlaps``."""
     tenures = {r.tenure for r in kept if r.tenure is not None}
     joined: list[Role] = []
     rest: list[Role] = []
     for role in _newest_first(early):
         listed = kept + joined
-        if role.tenure in tenures and not any(role.overlaps(r) for r in listed):
+        if role.tenure in tenures and (allow_overlaps or not any(role.overlaps(r) for r in listed)):
             joined.append(role)
             log.append(f"keeping  {role.label}: listed with its later role at {role.employer}")
         else:
@@ -377,26 +384,36 @@ def build_coherent_history(
     high_relevance: float = 0.3,
     irrelevant_relevance: float = 0.1,
     min_months: int = 3,
+    trim_overlaps: bool = True,
 ) -> CoherentHistory:
-    """Apply the three transformations described in the module docstring. The input roles
-    are copied, so the caller's objects are left untouched."""
+    """Apply the transformations described in the module docstring. The input roles are
+    copied, so the caller's objects are left untouched. ``trim_overlaps=False`` leaves every
+    role's dates as they are and lists overlapping roles side by side."""
     log: list[str] = []
     roles = [replace(r) for r in roles]
     min_entries = min(min_entries, max_entries)
-    join_tenures(roles, log)
+
+    def resolve(group: list[Role]) -> list[Role]:
+        return resolve_overlaps(group, high_relevance, min_months, log) if trim_overlaps else group
+
+    if trim_overlaps:
+        join_tenures(roles, log)
+    else:
+        log.append("overlap trimming is off: roles are listed with their own dates, overlaps included")
 
     kept, early = split_irrelevant(roles, irrelevant_relevance, log)
-    kept = resolve_overlaps(kept, high_relevance, min_months, log)
+    kept = resolve(kept)
     while len(kept) < min_entries and early:
         kept, early = backfill(kept, early, min_entries, log)
-        kept = resolve_overlaps(kept, high_relevance, min_months, log)
+        kept = resolve(kept)
     kept, older = split_early_career(kept, max_entries, log)
-    kept, early = regroup_tenures(kept, early + older, log)
+    kept, early = regroup_tenures(kept, early + older, log, allow_overlaps=not trim_overlaps)
 
-    # The condensed block prints dates as well: no overlaps there either.
-    early = resolve_against(early, kept, log)
-    early = resolve_overlaps(early, high_relevance, min_months, log)
-    early = drop_short(early, min_months, log)
+    if trim_overlaps:
+        # The condensed block prints dates as well: no overlaps there either.
+        early = resolve_against(early, kept, log)
+        early = resolve(early)
+        early = drop_short(early, min_months, log)
 
     main = _newest_first(kept)
     early = _newest_first(early)

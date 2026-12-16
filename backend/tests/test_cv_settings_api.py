@@ -55,3 +55,11 @@ def test_put_sets_and_resets_the_theme(client, db_session):
     assert client.put(BASE, json={"theme": "classic"}).json()["theme"] == "classic"
     assert db_session.query(CVSettings).one().theme is None
     assert client.put(BASE, json={"theme": "nope"}).status_code == 422
+
+
+def test_trim_overlaps_defaults_on_and_can_be_turned_off(client):
+    body = client.get(BASE).json()
+    assert body["trim_overlaps"] is True and "trim_overlaps" not in body["rules"]
+    assert client.put(BASE, json={"trim_overlaps": False}).json()["trim_overlaps"] is False
+    assert client.get(BASE).json()["trim_overlaps"] is False
+    assert client.put(BASE, json={}).json()["trim_overlaps"] is True
