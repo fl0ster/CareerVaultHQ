@@ -29,7 +29,7 @@ import forestLight2560 from './art/forest-light-2560.webp'
 import foliageLight1280 from './art/foliage-light-1280.webp'
 import foliageLight2560 from './art/foliage-light-2560.webp'
 import ThemeSwitch from '../shell/ThemeSwitch.tsx'
-import { canRevealTheme, useTheme } from '../shell/useTheme.ts'
+import { canRevealTheme, usePrefersDark, useTheme } from '../shell/useTheme.ts'
 import { DISCORD_URL, GITHUB_URL } from './links.ts'
 import { OutLink } from './OutLink.tsx'
 import { SelfHost } from './SelfHost.tsx'
@@ -185,19 +185,6 @@ function useCurrentSection() {
     }
   }, [])
   return current
-}
-
-/** True while the OS asks for dark colours, following it as it changes. */
-function usePrefersDark() {
-  const query = '(prefers-color-scheme: dark)'
-  const [dark, setDark] = useState(() => window.matchMedia(query).matches)
-  useEffect(() => {
-    const media = window.matchMedia(query)
-    const update = () => setDark(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-  return dark
 }
 
 /**
