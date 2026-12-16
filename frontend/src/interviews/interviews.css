@@ -96,8 +96,8 @@
   gap: 8px;
   margin: 0;
   padding: 14px;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
+  background: var(--sun-bg);
+  border: 1px solid var(--sun);
   border-radius: var(--r-md);
   color: var(--text-h);
 
@@ -131,7 +131,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--warn-fg);
+  color: var(--sun-fg);
 
   .iv-current.held & {
     color: var(--text);
