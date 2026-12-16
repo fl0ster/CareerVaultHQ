@@ -1648,7 +1648,7 @@ button.detail-back {
   color: var(--warn-fg);
 }
 
-/* The dialog: a one-line subtitle, the pills (grouped when scored) and the buttons. */
+/* The dialog: a one-line subtitle and the pills (grouped when scored); saved on close. */
 .cat-dialog .company-dialog-body {
   display: flex;
   flex-direction: column;
