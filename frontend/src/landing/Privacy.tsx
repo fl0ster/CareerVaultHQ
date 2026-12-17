@@ -9,7 +9,22 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ArrowLeft, ArrowRight, Check, Copy, EyeOff, FileJson, KeyRound, LockKeyhole, Server, ShieldCheck, Terminal } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  Check,
+  Copy,
+  EyeOff,
+  FolderOpen,
+  KeyRound,
+  LockKeyhole,
+  Send,
+  Server,
+  ShieldCheck,
+  Terminal,
+  Trash2,
+} from 'lucide-react'
 import { RAW_URL, SELF_HOST_GUIDE_URL } from './links.ts'
 import { MatrixRain } from './MatrixRain.tsx'
 import { OutLink } from './OutLink.tsx'
@@ -155,33 +170,44 @@ type Direction = 'in' | 'out'
 /** The longest the band's height eases to a new view's, in ms (`.landing-privacy`'s transition, with room). */
 const RESIZE_MS = 600
 
-/** What the managed version does to keep a record private, one point each. */
+/** What Pica promises about a record: the four cards of the privacy view. */
+const PROMISES = [
+  {
+    icon: Send,
+    title: 'Nothing is sent without your yes.',
+    body: 'Pica never applies for a job or emails anyone for you. Every application and every message goes out from you, when you decide.',
+  },
+  {
+    icon: BadgeCheck,
+    title: 'It never adds a fact you didn’t give it.',
+    body: 'Each CV is written from your own history. Pica picks, trims and rephrases what you told it, and never invents a skill, a title or a number.',
+  },
+  {
+    icon: Trash2,
+    title: 'Delete everything in one step.',
+    body: 'Close your account and every job, application, note and CV goes with it, for good.',
+  },
+  {
+    icon: FolderOpen,
+    title: 'Your data is plain files you own.',
+    body: 'Take your whole record with you whenever you like, in plain files any other tool can read.',
+  },
+]
+
+/** How the managed version keeps a record apart and out of sight, one line each. */
 const SAFEGUARDS = [
   {
     icon: ShieldCheck,
     title: 'Walled off in the database itself.',
-    body: 'Postgres row-level security keeps every account apart, even if a query ever forgot to filter.',
+    body: 'Row-level security keeps every account apart, even if a query forgot to filter.',
   },
-  {
-    icon: LockKeyhole,
-    title: 'Encrypted on the way.',
-    body: 'Pica is only served over HTTPS, and your session cookie never travels without it.',
-  },
-  {
-    icon: EyeOff,
-    title: 'No ads, no trackers.',
-    body: 'Nothing on Pica follows you around the web, and your record is never sold or shared.',
-  },
-  {
-    icon: FileJson,
-    title: 'Always yours to take.',
-    body: 'Export your whole work history to a plain JSON file whenever you like.',
-  },
+  { icon: LockKeyhole, title: 'Encrypted on the way.', body: 'Pica is only ever served over HTTPS.' },
+  { icon: EyeOff, title: 'No ads, no trackers.', body: 'Your record is never sold or shared.' },
 ]
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** How the managed version keeps a record private, with the way through to hosting it yourself. */
+/** How the managed version keeps a record private and what Pica promises about it, with the way through to hosting it yourself. */
 function PrivacyView({ onHost }: { onHost: () => void }) {
   return (
     <div className="landing-selfhost-inner">
@@ -191,10 +217,19 @@ function PrivacyView({ onHost }: { onHost: () => void }) {
           Private <mark>by design</mark>.
         </h2>
         <p>
-          Your career record is the most personal thing you will keep online, so the managed version of Pica treats it
-          that way. It is yours alone: walled off from every other account, carried only over encrypted connections,
-          and never used for anything but your own search.
+          Your career record is the most personal thing you keep online, so the managed version of Pica treats it that
+          way. It is yours alone and serves only your own search: Pica works for you, and never behind your back.
         </p>
+        <ul className="landing-needs" aria-label="How your record is kept">
+          {SAFEGUARDS.map(({ icon: Icon, title, body }) => (
+            <li key={title}>
+              <Icon size={18} aria-hidden="true" />
+              <span>
+                <strong>{title}</strong> {body}
+              </span>
+            </li>
+          ))}
+        </ul>
         <button type="button" className="landing-text-button" onClick={onHost}>
           <Terminal size={17} aria-hidden="true" />
           Host Pica Yourself
@@ -202,8 +237,8 @@ function PrivacyView({ onHost }: { onHost: () => void }) {
         </button>
       </header>
 
-      <ul className="landing-safeguards">
-        {SAFEGUARDS.map(({ icon: Icon, title, body }) => (
+      <ul className="landing-safeguards" aria-label="What Pica promises">
+        {PROMISES.map(({ icon: Icon, title, body }) => (
           <li key={title}>
             <Icon size={20} aria-hidden="true" />
             <span>
