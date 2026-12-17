@@ -3,7 +3,7 @@
 services:
   pica:
 
-    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
+    image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}
     container_name: pica
     restart: unless-stopped
     ports:
@@ -29,7 +29,7 @@ services:
   # RQ worker: runs every background job enqueued by the API (LaTeX -> PDF compiles,
   # job feed syncs, parsing, evaluation) from one queue. Same image, same /data volume.
   worker:
-    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
+    image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}
     container_name: pica-worker
     restart: unless-stopped
     command: ["python", "-m", "app.workers.worker"]
@@ -52,7 +52,7 @@ services:
   # the worker's queue. The Gmail scheduler keeps its plan in the SQLite database, so it
   # needs the same /data volume (but no API key).
   scheduler:
-    image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
+    image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}
     container_name: pica-scheduler
     restart: unless-stopped
     command: ["python", "-m", "app.scheduler.scheduler"]
@@ -73,7 +73,7 @@ services:
   # Job repository (job-repository/): stores and parses the job pages the scraper pushes and
   # serves them as the feed the app pulls (not published: only the app reads it).
   job-repository:
-    image: ${JOB_REPOSITORY_IMAGE:-ghcr.io/fl0ster/careervaulthq-job-repository:main}
+    image: ${JOB_REPOSITORY_IMAGE:-ghcr.io/fl0ster/picajob-job-repository:main}
     container_name: pica-job-repository
     restart: unless-stopped
     environment:
@@ -94,7 +94,7 @@ services:
   # repository with its ingest token. Own SQLite (sources, runs) on its own volume; drop
   # extra source modules into ./sources (picked up without a rebuild).
   scraper:
-    image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/careervaulthq-scraper:main}
+    image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/picajob-scraper:main}
     container_name: pica-scraper
     restart: unless-stopped
     # Config page (sources on/off, intervals, run now, recent runs): http://<pi>:8100/

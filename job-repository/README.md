@@ -18,7 +18,7 @@ JOB_REPOSITORY_DB=sqlite:///./repository.db JOB_REPOSITORY_INGEST_TOKEN=dev JOB_
 pytest && ruff check .
 ```
 
-To build the Docker image, run this from the repo root: `docker build -f job-repository/Dockerfile -t careervaulthq-job-repository .`
+To build the Docker image, run this from the repo root: `docker build -f job-repository/Dockerfile -t picajob-job-repository .`
 Mount `/data` for the database and `/sources` for drop-in sources.
 
 ## Bundled or remote

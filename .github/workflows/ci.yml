@@ -306,7 +306,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        package: [careervaulthq, careervaulthq-job-repository, careervaulthq-scraper]
+        package: [picajob, picajob-job-repository, picajob-scraper]
 
     steps:
       # Multi-arch aware: never deletes per-platform manifests or attestations

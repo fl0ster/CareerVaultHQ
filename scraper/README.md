@@ -18,7 +18,7 @@ SCRAPER_DB=sqlite:///./scraper.db SCRAPER_REPOSITORY_URL=http://localhost:8100 S
 pytest && ruff check .
 ```
 
-To build the Docker image, run this from the repo root: `docker build -f scraper/Dockerfile -t careervaulthq-scraper .`
+To build the Docker image, run this from the repo root: `docker build -f scraper/Dockerfile -t picajob-scraper .`
 Mount `/data` for its database and `/sources` for drop-in sources.
 
 ## Config page

@@ -94,8 +94,8 @@ the position and works it into that month's summary, ready for the next search.
 
 ```sh
 mkdir pica && cd pica
-curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/.env.example
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/PicaJob/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/fl0ster/PicaJob/main/.env.example
 nano .env               # paste your key after OPENROUTER_API_KEY=, save with Ctrl+O, close with Ctrl+X
 docker compose up -d
 ```
@@ -104,8 +104,8 @@ docker compose up -d
 
 ```sh
 mkdir pica && cd pica
-curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/.env.example
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/PicaJob/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/fl0ster/PicaJob/main/.env.example
 open -e .env            # paste your key after OPENROUTER_API_KEY= and save
 docker compose up -d
 ```
@@ -116,8 +116,8 @@ Type `curl.exe` in full: plain `curl` means something else in PowerShell.
 
 ```powershell
 mkdir pica; cd pica
-curl.exe -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/docker-compose.yml
-curl.exe -fsSL -o .env https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/.env.example
+curl.exe -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/PicaJob/main/docker-compose.yml
+curl.exe -fsSL -o .env https://raw.githubusercontent.com/fl0ster/PicaJob/main/.env.example
 notepad .env            # paste your key after OPENROUTER_API_KEY= and save
 docker compose up -d
 ```
@@ -160,10 +160,10 @@ docker run -d --name watchtower -v /var/run/docker.sock:/var/run/docker.sock \
 
 To stay on one version, set `IMAGE=` in `.env`:
 
-- `ghcr.io/fl0ster/careervaulthq:latest` (the default) follows every release.
-- `ghcr.io/fl0ster/careervaulthq:1.2` gets only the patch releases of 1.2.
-- `ghcr.io/fl0ster/careervaulthq:1.2.3` stays on that release.
-- `ghcr.io/fl0ster/careervaulthq:main` follows every change, released or not.
+- `ghcr.io/fl0ster/picajob:latest` (the default) follows every release.
+- `ghcr.io/fl0ster/picajob:1.2` gets only the patch releases of 1.2.
+- `ghcr.io/fl0ster/picajob:1.2.3` stays on that release.
+- `ghcr.io/fl0ster/picajob:main` follows every change, released or not.
 
 ## Your data
 
