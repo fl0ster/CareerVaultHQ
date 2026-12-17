@@ -175,9 +175,6 @@ data/jobs.json       the jobs you applied to or generated a CV for
                      (applications and CVs point at them by job_parse_result_id)
 files/cv/<id>/       the files of the generated CV with that id
 
-Not included: the job feed itself (scraped jobs and their scores, which are fetched and
-scored again), your password and sign-in sessions, and the Gmail monitor's secret.
-
 To restore, open Import / Export in Pica and choose "Restore…".
 A restore replaces the data in the account with the data in this archive.
 """

@@ -28,6 +28,7 @@ from app.models import (
     JobDecision,
     JobParseResult,
     OpenRouterUsage,
+    User,
     WorkHistoryEntry,
     WorkJournalEntry,
     WorkJournalMonth,
@@ -36,7 +37,7 @@ from app.services import account_export
 from app.services.applications import ensure_statuses
 from app.tasks.cv.generate import cv_dir
 from app.tenancy import TenantMixin, tenant_context
-from tests.conftest import add_company, ensure_source
+from tests.conftest import add_company, ensure_source, sign_up
 
 
 def _settings():
@@ -374,3 +375,32 @@ def test_an_empty_account_round_trips(client, db_session):
     res = _upload(client, blob)
     assert res.status_code == 200, res.text
     assert set(res.json()["restored"].values()) == {0}
+
+
+def test_a_tampered_account_file_grants_nothing(managed, db_session):
+    """``account.json`` is for reading only: editing it never makes the account an admin or
+    gives it tokens, and the users table cannot be smuggled in as a data file."""
+    alice = sign_up("alice", tokens=100)
+    alice.post("/api/work-history", json={"employer": "Acme", "role": "Dev", "date_start": "2020-01-01", "tech": []})
+    blob = alice.get("/api/account/export").content
+    account = json.loads(_members(blob)["account.json"])
+    assert account["is_admin"] is False and account["llm_tokens_granted"] == 100
+
+    def promote(members):
+        tampered = account | {"is_admin": True, "llm_tokens_granted": 10**9, "username": "root"}
+        members["account.json"] = json.dumps(tampered).encode()
+
+    res = alice.post("/api/account/import", files={"file": ("export.zip", _rezip(blob, promote), "application/zip")})
+    assert res.status_code == 200, res.text
+    user = db_session.scalar(select(User).where(User.username == "alice"))
+    assert (user.is_admin, user.llm_tokens_granted) == (False, 100)
+    assert db_session.scalar(select(User).where(User.username == "root")) is None
+    assert alice.get("/api/admin/users").status_code == 403
+
+    def smuggle(members):
+        members["data/users.json"] = json.dumps([{"id": user.id, "username": "alice", "is_admin": True}]).encode()
+
+    res = alice.post("/api/account/import", files={"file": ("export.zip", _rezip(blob, smuggle), "application/zip")})
+    assert res.status_code == 422 and "unknown data file" in res.json()["detail"]
+    db_session.expire_all()
+    assert db_session.get(User, user.id).is_admin is False
