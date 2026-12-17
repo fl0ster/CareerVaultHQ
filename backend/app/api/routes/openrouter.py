@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -211,14 +211,9 @@ class LlmStatusOut(BaseModel):
     resets_at: datetime
     """When the month's spend starts again from zero."""
     editable: bool
-    """The user may change the allowance (self-hosted); managed, an administrator sets it."""
-    mode: llm_access.Mode
-    """``monthly_usd`` (self-hosted: a monthly cap the user sets) or ``tokens`` (managed: tokens
-    granted by an administrator, which never renew)."""
-    tokens_granted: int | None
-    """Managed: every LLM token the account may use."""
-    tokens_used: int
-    """Managed: every LLM token the account has used."""
+    """The user may change the allowance (``PUT /allowance``)."""
+    extra: dict[str, Any] = {}
+    """Anything else the deployment's status policy reports (``llm_access.set_status_policy``)."""
 
 
 def _status_out(current: llm_access.LlmStatus) -> LlmStatusOut:
@@ -231,9 +226,7 @@ def _status_out(current: llm_access.LlmStatus) -> LlmStatusOut:
         spent_usd=current.spent_usd,
         resets_at=current.resets_at,
         editable=current.editable,
-        mode=current.mode,
-        tokens_granted=current.tokens_granted,
-        tokens_used=current.tokens_used,
+        extra=current.extra,
     )
 
 
@@ -262,12 +255,11 @@ def set_allowance(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> LlmStatusOut:
     """Turn the monthly allowance on or off and set its amount. ``403`` when it is not the
-    user's to change (managed: an administrator sets it), ``422`` when turning it on without
-    an amount."""
+    user's to change, ``422`` when turning it on without an amount."""
     try:
         llm_access.set_allowance(session, settings, enabled=payload.enabled, limit_usd=payload.monthly_limit_usd)
     except llm_access.AllowanceNotEditable as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "the allowance is set by the administrator") from exc
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "the allowance cannot be changed here") from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return _status_out(llm_access.llm_status(session, settings))

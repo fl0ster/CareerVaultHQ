@@ -121,7 +121,6 @@ Level 3 covers dialogs and documentation, where the bird is the subject.
 | README / docs | 96 to 200px | about 1.15× |
 | Setup wizard finish (celebrates once) | 160px | 184px |
 | Whole-app error (server unreachable, a crash) | 120px, the `error` mood | 140px `stage-danger` |
-| Landing page hero | a painted still of the magpie flying with a "JOB" coin (`design/landing/source/mascot.png`), not the rig; it only moves with the page's scroll parallax | none: it flies over the hero's painted sky |
 
 - It is crisp up to **200px** CSS on 2× screens, because the atlas is drawn at half the source resolution. For bigger art, raise `OUT_SCALE` in `cut_parts.py` and rebuild.
 - It may celebrate **once** on a real win, such as the first accepted offer. Otherwise it idles.

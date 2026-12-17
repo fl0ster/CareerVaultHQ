@@ -243,7 +243,7 @@ Pica is a flat, saturated field of colour, lit like the sky at either end of the
 
 It is an operate-mode app shell, dense and calm. The world is carried by type, palette, density and one signature move, not by decoration. Headings and big numbers are set in heavy Bricolage Grotesque, so the page reads as confident and a little playful. Every control is a pill and every container is a generously curved rectangle. Depth comes only from tone steps: canvas, sidebar, surface and surface-2 sit at different lightnesses and do the work a shadow would do elsewhere. Hairlines appear only where tone alone cannot separate two things.
 
-The magpie is the brand: a minimal, flat, black-white-and-blue bird with a pointed beak and a long tail. It appears as a head on a blue square in the browser favicon and on a full-bleed sun square in the home-screen icon, it peeks out of the sun-yellow new-jobs counter and the sun stat tile wherever something shiny has arrived, and it stands on a golden-hour sky stage as the animated worker-status character and in empty states. The full rules are in [`design/mascot-brand-guide.md`](design/mascot-brand-guide.md). There are no forest, landscape or scenery motifs in the app. The two painted exceptions are the setup wizard's parallax panel and the landing page hero (see Landing Page). Outside them and the mascot's sky stage, the golden-hour idea lives entirely in the palette.
+The magpie is the brand: a minimal, flat, black-white-and-blue bird with a pointed beak and a long tail. It appears as a head on a blue square in the browser favicon and on a full-bleed sun square in the home-screen icon, it peeks out of the sun-yellow new-jobs counter and the sun stat tile wherever something shiny has arrived, and it stands on a golden-hour sky stage as the animated worker-status character and in empty states. The full rules are in [`design/mascot-brand-guide.md`](design/mascot-brand-guide.md). There are no forest, landscape or scenery motifs in the app. The painted exception is the setup wizard's parallax panel. Outside it and the mascot's sky stage, the golden-hour idea lives entirely in the palette.
 
 **Key Characteristics:**
 - Flat by rule: every shadow token is `none`; depth is tone.
@@ -400,27 +400,6 @@ On a sun background, the magpie head means "something is here for you" and appea
 ### Dialogs and Panels
 Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening with a 420ms scale-and-rise. Floating panels (worker dropdown): `surface`, 24px radius, `border-strong` hairline, 380px wide, opening from their anchor corner.
 
-### Landing Page
-The public page of the managed service (`frontend/src/landing/`) is dark only: it puts the `sunset` class on the root, so it shows the Sunset tokens whatever the theme. Its hero is the one painted scene outside the setup wizard. It has four layers, built by `design/landing/tools/build_layers.py` from `design/landing/source/`:
-- the golden-hour sky;
-- the forest;
-- foreground foliage;
-- a flying magpie carrying a "JOB" coin, set in front of the sun above the headline.
-
-As the page scrolls, each layer moves at its own speed against it: the sky lags most, then the forest, the foliage drifts and grows, and the magpie flies up faster than the page. A dusk wash over the scene keeps the top bar readable, leaves the sun bright behind the bird, deepens behind the text and fades into the Sunset canvas at the bottom edge. With reduced motion nothing moves.
-
-Text on the landing page is white, and sun yellow (`mark`) picks out the words that matter. The top bar is white too: the bare white magpie and the wordmark, the GitHub mark, a white-glass "Join community" pill for Discord, and Sign in.
-
-Below the hero the page uses the app's own vocabulary, in big Bricolage headings (up to 88px, 800, -0.04em) over 17px body copy on a 1200px column:
-- **Manifesto:** one large statement right under the hero, in `neutral-fg` with the key phrase in `text-h` and one sun `mark`.
-- **Two parts, named for the two times Pica is for:** "Between searches" and "When you start looking". Each opens with a heading drawn out to the edge by a `border-strong` hairline, the way the side menu draws its section labels.
-- **Stages:** every picture of the app sits on a `sidebar`-ink stage (24px radius, an inset hairline ring) with a caption under it naming where in Pica it lives, led by a feather dot. The pictures are still, built from the app's own cards, pills and tones with illustrative data; the jobs one is the real swipe deck (`SwipeDemo.tsx`, with the Jobs inbox's own markup, `jobs.css` and the shared `RelevanceGauge`).
-- **Between searches:** two stages side by side (7 : 5), the career timeline and journal, and the CV upload read into history, each with its headline and copy beneath.
-- **When you start looking:** three steps (find, tailor, follow to an offer) on a track down the middle: the application stepper's line through numbered sun discs, the pictures on alternate sides. Below 900px the track gives way to the discs beside each heading.
-- **The details:** companies, Gmail and AI cost in three columns ruled off by hairlines, not cards.
-- **Your data:** the heading on the left; three promises down a ruled list on the right, each behind a feather-mist disc (private by design, export all of it, host it yourself, linking to the README's install guide).
-- **Footer:** the page ends under the hero's forest again, now at nightfall: the forest and foliage layers darkened, rising a little as the footer arrives (no motion with reduced motion), fading into the `sidebar` ink. In the night sky sit the large white magpie, the last call and every way in (the account actions, GitHub and the community as white-glass pills, one sun pill). Below, on the ink: the white magpie and wordmark with the tagline, link columns labelled like the side menu's sections, and the AGPL-3.0 line with its brand-terms note.
-
 ## Do's and Don'ts
 
 ### Do:
@@ -440,7 +419,7 @@ Below the hero the page uses the app's own vocabulary, in big Bricolage headings
 - **Don't** colour the current page or active tab yellow, or a primary action blue.
 - **Don't** put white text on sun.
 - **Don't** put more than one sun pill in a page header or toolbar.
-- **Don't** use forest, tree, landscape or other scenery motifs, outside the setup wizard's parallax, the landing hero and its nightfall reprise under the landing footer.
+- **Don't** use forest, tree, landscape or other scenery motifs, outside the setup wizard's parallax.
 - **Don't** set body text, labels or controls in Bricolage Grotesque.
 - **Don't** recolour or restyle the magpie per surface, put the full bird anywhere but a stage disc, or animate it with CSS. Its motion lives in the Spine rig.
 - **Don't** use peach (`peach-bg` / `peach-fg`) outside the work-history certificate tone, or add a fourth chrome colour for warmth.

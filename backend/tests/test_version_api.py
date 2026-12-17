@@ -69,12 +69,6 @@ def test_opt_out_never_asks(client, github):
     assert github["calls"] == 0
 
 
-def test_disabled_in_multitenant_mode(client, github):
-    use_settings(app_version="1.2.3", multitenant=True)
-    assert client.get(URL).status_code == 404
-    assert github["calls"] == 0
-
-
 def test_parse_version():
     assert parse_version("v1.2.3") == (1, 2, 3)
     assert parse_version("1.10.0") > parse_version("1.9.9")

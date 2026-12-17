@@ -1,6 +1,7 @@
 import { QUEUE_JOB_FINISHED } from '../queue/api.ts'
 import { createStore, useStore } from '../shell/store.ts'
 import { type AllowanceUpdate, type LlmStatus, llmApi } from './api.ts'
+import { getExtensions } from '../extensions.ts'
 
 /** Fallback for changes nothing announces (spend made by the scheduler, another device), in ms. */
 const POLL_INTERVAL = 30_000
@@ -66,8 +67,8 @@ export type LlmAccess = {
 
 /** One short line saying why AI features are off. */
 export function shortReason(status: LlmStatus): string {
-  if (status.reason === 'allowance_exhausted' && status.mode === 'tokens')
-    return 'AI features are paused: your LLM tokens are used up until the administrator grants more (Settings → Cost)'
+  const custom = getExtensions().llmShortReason?.(status)
+  if (custom) return custom
   return status.reason === 'allowance_exhausted'
     ? "AI features are paused: this month's LLM allowance is used up (Settings → Cost)"
     : 'AI features are off: no OpenRouter API key is configured'

@@ -35,9 +35,9 @@ def _default_occurred_at(context) -> datetime | None:
 
 
 class Tenant(Base):
-    """A tenant: one user's data. Added with its user by ``app.services.auth.register``; the
-    scheduler runs the periodic jobs of each (in the managed service). Not tenant-scoped
-    itself; a self-hosted install has the one ``default`` tenant."""
+    """A tenant: one user's data. Added with its user by ``app.services.auth.create_account``;
+    the scheduler runs the periodic jobs as it. Not tenant-scoped itself; an install has the
+    one ``default`` tenant."""
 
     __tablename__ = "tenants"
 
@@ -46,9 +46,8 @@ class Tenant(Base):
 
 
 class User(Base):
-    """An account (``app.services.auth``), owning one tenant. Self-hosted there is one, created
-    on the first visit for the ``default`` tenant; in the managed service each sign-up gets a
-    tenant of its own. Not tenant-scoped: it is read before the tenant is known."""
+    """An account (``app.services.auth``), owning one tenant. There is one, created on the first
+    visit for the ``default`` tenant. Not tenant-scoped: it is read before the tenant is known."""
 
     __tablename__ = "users"
 
@@ -66,49 +65,6 @@ class User(Base):
     (``app.services.llm_access``). Off by default."""
     llm_allowance_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
     """The monthly cap in USD; kept while the cap is off, so turning it back on restores it."""
-    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
-    """May open the admin console (managed service): invite codes, early-access requests and
-    accounts. Granted from the server: ``python -m app.services.auth create-admin <username>``."""
-    llm_tokens_granted: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
-    """Managed service: the LLM tokens this account may use in all (``app.services.llm_access``).
-    Starts at its invite code's allowance; only an administrator adds to it, nothing resets it."""
-
-
-class InviteCode(Base):
-    """A single-use code that lets one person sign up to the managed service while it is invite
-    only (``Settings.invite_only``), with the LLM tokens the new account starts with.
-    Created in the admin console (``app.services.admin``). Not tenant-scoped."""
-
-    __tablename__ = "invite_codes"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
-    """Upper case, as shown (``XXXX-XXXX-XXXX``); sign-up normalises what is typed."""
-    token_allowance: Mapped[int] = mapped_column(Integer, nullable=False)
-    """``User.llm_tokens_granted`` of the account it creates."""
-    note: Mapped[str | None] = mapped_column(String(256))
-    """Who it is for, as the administrator noted it (an early-access e-mail, say)."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    created_by: Mapped[str | None] = mapped_column(String(64))
-    """Username of the administrator who generated it."""
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    used_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
-    used_by_username: Mapped[str | None] = mapped_column(String(64))
-    """Kept when that account is deleted, so the code still shows who used it."""
-
-
-class EarlyAccessRequest(Base):
-    """An e-mail address left on the sign-up page ("Sign me up for early access") by someone
-    without an invite code, for the administrator to invite. Not tenant-scoped."""
-
-    __tablename__ = "early_access_requests"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
-    """Lower case."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    invite_code_id: Mapped[int | None] = mapped_column(ForeignKey("invite_codes.id", ondelete="SET NULL"), index=True)
-    """The code generated for this request in the admin console, if any."""
 
 
 class UserSession(Base):

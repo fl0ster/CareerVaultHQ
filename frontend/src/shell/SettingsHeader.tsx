@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { authApi } from '../auth/api.ts'
-import { LANDING } from '../auth/path.ts'
+import { ROOT } from '../auth/path.ts'
 import { type NavGroup, type PageId, pageHref } from './nav.ts'
 
 type Props = {
@@ -109,7 +109,7 @@ export default function SettingsHeader({ group, active, onNavigate }: Props) {
           <button
             type="button"
             className="settings-tab settings-signout"
-            onClick={() => authApi.logout().finally(() => window.location.assign(LANDING))}
+            onClick={() => authApi.logout().finally(() => window.location.assign(ROOT))}
           >
             <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
             Sign out

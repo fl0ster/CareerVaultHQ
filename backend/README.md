@@ -66,29 +66,34 @@ If `frontend/dist` does not exist the SPA mount is skipped and only the API runs
 pytest
 ```
 
-By default every test gets a temporary SQLite file. CI also runs the suite on Postgres, which
-is the only place row-level security is tested. To do the same locally, use an empty database
-owned by an ordinary role (not a superuser, or RLS does not apply):
-
-```bash
-pip install -e ".[postgres]"
-TEST_DATABASE_URL=postgresql+psycopg://pica:pica@localhost/pica_test pytest
-```
+Every test gets a temporary SQLite file. `TEST_DATABASE_URL` runs the suite on another
+database instead (emptied first), with its driver installed.
 
 ## Tenants
 
 Every per-user table has a `tenant_id` (`app.tenancy.TenantMixin`). The ORM filters every
-select, update and delete to the current tenant, and fills in `tenant_id` on new rows. On
-Postgres, row-level security enforces the same rule in the database. The current tenant comes
-from:
+select, update and delete to the current tenant, and fills in `tenant_id` on new rows. The
+current tenant comes from:
 
-- the signed-in user's tenant (`app.api.auth.require_user`). Self-hosted, the one account's
-  tenant is `default`;
+- the signed-in user's tenant (`app.api.auth.require_user`). The install's one account owns
+  the `default` tenant;
 - an RQ job's `meta["tenant"]` (`app.queue.TenantQueue` and `TenantJob`);
-- the scheduler, which ticks each tenant in turn.
+- the scheduler, which ticks each tenant in turn (`run_scheduler(tenants=...)`; by default
+  just `default`).
 
 Code that runs outside these (a new thread, or a script) must call `tenant_context(...)`.
 Natural keys (a job's link, a company id, a mail's message id) are unique per tenant only.
+
+## Building on the app
+
+Another deployment can reuse the app as a library and add to it, without changes here:
+
+- `app.api.build_api_router(auth_router, extra_routers)` and `app.main.create_app(api_router)`:
+  swap the sign-in routes and add routers of its own (helpers in `app.api.auth`: `require_user`,
+  `sign_in`, `signed_in_state`; `app.services.auth.create_account`);
+- `app.services.llm_access.set_status_policy(...)`: replace the monthly allowance;
+- `app.scheduler.scheduler.main(tenants=...)`: tick other tenants than `default`;
+- `app.db.add_version_location(path)`: run a migration branch of its own after ours.
 
 ## Database migrations
 

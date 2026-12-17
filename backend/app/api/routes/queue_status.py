@@ -17,7 +17,6 @@ from rq import Queue
 from rq.job import Job
 from rq.registry import StartedJobRegistry
 
-from app.config import get_settings
 from app.queue import feed_queue_for, get_queue, own_job_ids
 from app.tenancy import current_tenant
 
@@ -75,14 +74,14 @@ def _to_out(job: Job, queue: Literal["main", "feed"]) -> QueueJob:
 
 @router.get("", response_model=QueueStatus)
 def queue_status(queue: Annotated[Queue, Depends(get_queue)], limit: int = 50) -> QueueStatus:
-    tenant = current_tenant.get() if get_settings().multitenant else None
+    tenant = current_tenant.get()
     current: QueueJob | None = None
     pending: list[QueueJob] = []
     pending_count = 0
     for name, q in (("main", queue), ("feed", feed_queue_for(queue))):
         started_ids, pending_ids = StartedJobRegistry(queue=q).get_job_ids(), q.get_job_ids()
-        if tenant is not None:
-            started_ids, pending_ids = own_job_ids(q, started_ids, tenant), own_job_ids(q, pending_ids, tenant)
+        # Only the current tenant's jobs (all of them, in a single-tenant install).
+        started_ids, pending_ids = own_job_ids(q, started_ids, tenant), own_job_ids(q, pending_ids, tenant)
         # A single worker processes one job at a time; anything else here is a stale entry
         # from a crashed worker, which the registry cleans up on its own.
         if current is None:

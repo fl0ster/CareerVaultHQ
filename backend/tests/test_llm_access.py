@@ -10,13 +10,11 @@ import pytest
 from sqlalchemy import select
 
 from app.config import Settings, get_settings
-from app.db import session_factory
 from app.main import app
 from app.models import OpenRouterUsage, User, utcnow
 from app.services import auth, llm_access
 from app.services.openrouter import AllowanceExhausted, OpenRouterNotConfigured, OpenRouterService
-from app.tenancy import tenant_context
-from tests.conftest import sign_up, work_history_entry
+from tests.conftest import work_history_entry
 from tests.test_career_growth import _jobs as career_growth_jobs
 from tests.test_career_growth import _offer
 from tests.test_openrouter import TEST_CHAT
@@ -42,8 +40,8 @@ def _spend(session, cost: float, hour: datetime | None = None) -> None:
 
 
 def _user(session, **allowance) -> User:
-    """The self-hosted account (the ``default`` tenant's), with ``allowance`` fields set."""
-    user = auth.register(session, "me", "correct horse", multitenant=False)
+    """The install's account (the ``default`` tenant's), with ``allowance`` fields set."""
+    user = auth.register(session, "me", "correct horse")
     for name, value in allowance.items():
         setattr(user, name, value)
     session.commit()
@@ -157,58 +155,33 @@ def test_status_without_a_key(client):
     assert not body["available"] and body["reason"] == "no_key" and body["message"] == llm_access.NO_KEY_MESSAGE
 
 
-def test_managed_users_cannot_change_their_allowance(managed, db_session):
-    alice, bob = sign_up("alice"), sign_up("bob")
-    _spend(db_session, 3.0)  # the default tenant's, not theirs
-    status = alice.get(f"{BASE}/status").json()
-    assert status["editable"] is False and status["spent_usd"] == 0
-    res = alice.put(f"{BASE}/allowance", json={"enabled": True, "monthly_limit_usd": 5})
-    assert res.status_code == 403
-    assert db_session.scalar(select(User).where(User.username == "alice")).llm_allowance_enabled is False
-    assert bob.get(f"{BASE}/status").json()["mode"] == "tokens"
+def test_a_custom_status_policy_replaces_the_monthly_allowance(keyed, db_session):
+    """A deployment can swap the whole computation (``set_status_policy``); ``extra`` reaches
+    the client, and an allowance the policy marks not editable cannot be changed."""
+    _user(db_session)
 
-
-def _tokens(tenant_id: str, tokens: int, hour: datetime | None = None) -> None:
-    """``tokens`` used by ``tenant_id`` (written as that tenant: row-level security on Postgres)."""
-    with tenant_context(tenant_id), session_factory()() as session:
-        session.add(
-            OpenRouterUsage(
-                hour=hour or utcnow().replace(minute=0, second=0, microsecond=0),
-                source=f"tests.{next(_SOURCES)}",
-                kind=OpenRouterUsage.KIND_CHAT,
-                model="test/model",
-                status=OpenRouterUsage.STATUS_OK,
-                calls=1,
-                cost=0.01,
-                total_tokens=tokens,
-            )
+    def fixed(session, settings, now):
+        return llm_access.LlmStatus(
+            available=False,
+            reason="allowance_exhausted",
+            allowance_enabled=True,
+            limit_usd=None,
+            spent_usd=0.0,
+            resets_at=now,
+            editable=False,
+            message="ask the operator",
+            extra={"tokens_used": 7},
         )
-        session.commit()
 
-
-def test_managed_accounts_spend_the_tokens_their_invite_granted(managed, db_session, monkeypatch):
-    settings = app.dependency_overrides[get_settings]().model_copy(update={"openrouter_api_key": "sk-test"})
-    app.dependency_overrides[get_settings] = lambda: settings
-    alice = sign_up("alice", tokens=1000)
-    tenant = db_session.scalar(select(User.tenant_id).where(User.username == "alice"))
-
-    status = alice.get(f"{BASE}/status").json()
-    assert status["available"] and status["mode"] == "tokens"
-    assert status["tokens_granted"] == 1000 and status["tokens_used"] == 0 and status["editable"] is False
-
-    # Last month's tokens count as much as this month's: the allowance never renews.
-    _tokens(tenant, 600, llm_access.month_start(utcnow()) - timedelta(days=40))
-    _tokens(tenant, 400)
-    status = alice.get(f"{BASE}/status").json()
-    assert not status["available"] and status["reason"] == "allowance_exhausted"
-    assert status["tokens_used"] == 1000 and "administrator" in status["message"]
-
-
-def test_a_managed_account_without_tokens_has_no_llm(managed, monkeypatch):
-    settings = app.dependency_overrides[get_settings]().model_copy(update={"openrouter_api_key": "sk-test"})
-    app.dependency_overrides[get_settings] = lambda: settings
-    status = sign_up("alice").get(f"{BASE}/status").json()
-    assert status["reason"] == "allowance_exhausted" and status["tokens_granted"] == 0
+    llm_access.set_status_policy(fixed)
+    try:
+        body = keyed.get(f"{BASE}/status").json()
+        assert body["message"] == "ask the operator" and body["extra"] == {"tokens_used": 7}
+        assert keyed.put(f"{BASE}/allowance", json={"enabled": True, "monthly_limit_usd": 5}).status_code == 403
+    finally:
+        llm_access.set_status_policy(None)
+    assert keyed.get(f"{BASE}/status").json()["extra"] == {}
+    assert db_session.scalar(select(User.llm_allowance_enabled)) is False
 
 
 # --------------------------------------------------------------------------- the app without its LLM

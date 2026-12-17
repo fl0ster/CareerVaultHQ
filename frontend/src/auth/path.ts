@@ -4,13 +4,9 @@ import { useSyncExternalStore } from 'react'
  * The few top-level paths, kept without a router library (the bundle stays light for the Pi).
  * Inside the app, pages still live in the hash (`/app#/jobs`, see shell/nav.ts).
  */
-export const LANDING = '/'
-export const ABOUT = '/about'
+export const ROOT = '/'
 export const LOGIN = '/login'
-export const SIGNUP = '/signup'
 export const APP = '/app'
-/** The admin console of the managed service (administrators only). */
-export const ADMIN = '/admin'
 
 const CHANGE = 'pica:pathchange'
 

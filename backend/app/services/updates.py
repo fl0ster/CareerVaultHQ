@@ -1,8 +1,8 @@
-"""Is a newer release of a self-hosted install available? (``GET /api/version``)
+"""Is a newer release of this install available? (``GET /api/version``)
 
 Compares ``Settings.app_version`` (baked into the image by CI) with the latest GitHub Release
 of ``Settings.update_repo``. The answer is cached in memory, so GitHub is asked at most every
-``CHECK_INTERVAL`` (``RETRY_INTERVAL`` after a failure). Never asked in multitenant mode, with
+``CHECK_INTERVAL`` (``RETRY_INTERVAL`` after a failure). Never asked with
 ``UPDATE_CHECK=false``, or when this build is not a release (``dev``, ``sha-*``).
 """
 
@@ -84,7 +84,7 @@ def clear_cache() -> None:
 def get_update_info(settings: Settings) -> UpdateInfo:
     info = UpdateInfo(current=settings.app_version)
     current = parse_version(settings.app_version)
-    if settings.multitenant or not settings.update_check or current is None:
+    if not settings.update_check or current is None:
         return info
     latest = _latest_cached(settings.update_repo)
     newest = parse_version(latest.version) if latest else None

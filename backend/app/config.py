@@ -19,8 +19,8 @@ class Settings(BaseSettings):
     # The release this build is (``X.Y.Z``); CI bakes it into the image (``APP_VERSION``).
     # ``dev`` (a local build) or ``sha-*`` (an unreleased one) never sees updates.
     app_version: str = "dev"
-    # Self-hosted only: ask GitHub (``update_repo``'s latest release) whether a newer version
-    # exists, to show "New version" in the menu. Off: no outbound call. Never in multitenant.
+    # Ask GitHub (``update_repo``'s latest release) whether a newer version exists, to show
+    # "New version" in the menu. Off: no outbound call.
     update_check: bool = True
     update_repo: str = "fl0ster/careervaulthq"
     debug: bool = False
@@ -36,14 +36,11 @@ class Settings(BaseSettings):
     # SQLAlchemy URL. Defaults to a local SQLite file for development/tests;
     # docker-compose points it at the persistent /data volume (sqlite:////data/careervault.db).
     database_url: str = f"sqlite:///{BACKEND_DIR / 'careervault.db'}"
-    # Managed service: anyone can sign up, and each account gets a tenant of its own (see
-    # app.tenancy). Off (self-hosted): one account, created on the first visit.
-    multitenant: bool = False
-    # Managed service only: signing up needs an invite code from the admin console, and people
-    # without one can leave their e-mail for early access instead. Off: anyone can sign up.
-    invite_only: bool = True
     # How long a sign-in lasts (days).
     session_days: int = 30
+    # Send the session cookie only over HTTPS. Unset: only when the request itself came over
+    # HTTPS (the Pi is usually reached over plain http on the LAN).
+    cookie_secure: bool | None = None
 
     # --- Background jobs (Redis Queue) ---
     # docker-compose points this at the bundled redis service (redis://redis:6379/0).

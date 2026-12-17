@@ -266,10 +266,8 @@ def _account(session: Session) -> dict:
             "username": user.username,
             "created_at": _json_value(user.created_at),
             "onboarded_at": _json_value(user.onboarded_at),
-            "is_admin": user.is_admin,
             "llm_allowance_enabled": user.llm_allowance_enabled,
             "llm_allowance_usd": user.llm_allowance_usd,
-            "llm_tokens_granted": user.llm_tokens_granted,
         }
     return account
 
@@ -289,7 +287,15 @@ def _cv_member(cv_id: int, name: str) -> str:
 
 
 def alembic_revision(session: Session) -> str | None:
-    return session.execute(text("SELECT version_num FROM alembic_version")).scalar()
+    """The database's revision of the app's own migrations (a deployment may add a branch of
+    its own, see ``app.db.add_version_location``)."""
+    ours = {s.revision for s in ScriptDirectory.from_config(alembic_config(extra=False)).walk_revisions()}
+    heads = tuple(session.execute(text("SELECT version_num FROM alembic_version")).scalars())
+    if not heads:
+        return None
+    # A head of the other branch stands for the revision of ours it depends on.
+    below = ScriptDirectory.from_config(alembic_config()).iterate_revisions(heads, "base")
+    return next((script.revision for script in below if script.revision in ours), None)
 
 
 def write_archive(session: Session, settings: Settings, out: IO[bytes], now: datetime | None = None) -> dict:
@@ -714,7 +720,7 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
     files), the Gmail monitor's mail log and the support prompt. Merged: company tags and
     notes (cleared on every company first), followed sources, the candidate profile (see
     ``_restore_profile``) and the Gmail monitor's settings (its secret stays). Never touched:
-    the account, the LLM usage (``openrouter_usage``, which the token allowance counts) and
+    the account, the LLM usage (``openrouter_usage``, which the allowance counts) and
     the job feed."""
     r = _Restore(session, archive)
     staging = settings.cv_root.resolve() / f".restore-{uuid.uuid4().hex}"

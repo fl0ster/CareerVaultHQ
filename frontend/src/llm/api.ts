@@ -2,9 +2,6 @@ const API = '/api/openrouter'
 
 export type LlmUnavailableReason = 'no_key' | 'allowance_exhausted'
 
-/** Self-hosted: a monthly USD cap the user sets. Managed: tokens an administrator grants, which never renew. */
-export type AllowanceMode = 'monthly_usd' | 'tokens'
-
 /** `GET /api/openrouter/status`: whether LLM features can be used, and the monthly allowance. */
 export type LlmStatus = {
   available: boolean
@@ -18,13 +15,10 @@ export type LlmStatus = {
   spent_usd: number
   /** When the month's spend starts again from zero. */
   resets_at: string
-  /** The user may change the allowance (self-hosted); in the managed service an administrator sets it. */
+  /** The user may change the allowance. */
   editable: boolean
-  mode: AllowanceMode
-  /** Managed: every LLM token the account may use. */
-  tokens_granted: number | null
-  /** Managed: every LLM token the account has used. */
-  tokens_used: number
+  /** Anything else the server's allowance policy reports. */
+  extra: Record<string, unknown>
 }
 
 export type AllowanceUpdate = {
