@@ -14,6 +14,7 @@ import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import InterviewStepper from './InterviewStepper.tsx'
+import PrepSheet from './PrepSheet.tsx'
 import { type Round, formatWhen, interviewRounds, relativeDay } from './interviewRounds.ts'
 
 type Props = {
@@ -87,6 +88,7 @@ export default function InterviewCard({ application: a, statuses, onOpen, onOpen
             total={rounds.length}
             busy={busy}
             onSaveNote={(note) => run(() => applicationsApi.updateEvent(a.id, current.event.id, { note }))}
+            onChange={onChange}
           />
         ) : (
           <p className="iv-current muted">No interview round to show.</p>
@@ -104,12 +106,14 @@ function CurrentStep({
   total,
   busy,
   onSaveNote,
+  onChange,
 }: {
   application: Application
   round: Round
   total: number
   busy: boolean
   onSaveNote: (note: string) => Promise<boolean>
+  onChange: (updated: Application) => void
 }) {
   const { event } = round
   const [note, setNote] = useState(event.note)
@@ -160,6 +164,7 @@ function CurrentStep({
           {busy ? 'Saving…' : saved ? 'Saved' : ''}
         </span>
       </label>
+      <PrepSheet application={application} event={event} held={round.held} onChange={onChange} />
     </section>
   )
 }

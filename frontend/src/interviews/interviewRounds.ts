@@ -6,6 +6,19 @@ import {
   isFinalStatus,
 } from '../applications/api.ts'
 
+/** Suggestions for the kind of an interview round. */
+export const ROUND_TYPES = [
+  'HR screening',
+  'Culture match',
+  'Technical',
+  'Live coding',
+  'System design',
+  'Home assignment',
+  'Hiring manager',
+  'Team meeting',
+  'Final',
+]
+
 export type Round = {
   event: ApplicationEvent | PlannedRound
   /** Position among all rounds (0-based). */

@@ -177,7 +177,66 @@ def _chat(key: str, prompt: str, system: str) -> str:
                 "recommendation": "Recommended: the role builds on your backend work and widens its scope.",
             }
         )
+    if key == "interview_prep":
+        return _interview_prep(prompt)
     raise OpenRouterError(f"landing demo: no canned answer for the chat call {key!r}")
+
+
+def _interview_prep(prompt: str) -> str:
+    """A prep sheet for the round in ``prompt``: a probe per numbered CV line, citing the first
+    journal note that shares a word with it, and the usual questions for the round type."""
+    points = re.findall(r"^(\d+)\. \((.+?)\) (.+)$", prompt, re.M)
+    notes = re.findall(r"^\[(\d+)\] [\d-]+, .+?: (.+)$", prompt, re.M)
+
+    def cite(*words: str) -> list[int]:
+        return [int(i) for i, body in notes if any(w.casefold() in body.casefold() for w in words)][:2]
+
+    probes = []
+    for number, _where, text in points:
+        words = [w for w in re.findall(r"[A-Za-z]{5,}", text) if w.casefold() not in {"which", "their", "across"}]
+        probes.append(
+            {
+                "point": int(number),
+                "question": f"Walk me through this: what exactly was your part in \"{text[:60].rstrip('.')}\"?",
+                "answer": "I owned it end to end: I scoped it, wrote the first version and brought the team along.",
+                "journal": cite(*words[:4]),
+            }
+        )
+    round_type = (re.search(r"^Round type: (.+)$", prompt, re.M) or [None, ""])[1]
+    likely = [
+        {
+            "question": "Tell me about an incident you handled.",
+            "answer": "Failed card payments piled up after a provider outage; I added automatic retries and alerting.",
+            "journal": cite("retr", "alert"),
+        },
+        {
+            "question": "How do you bring a new developer up to speed?",
+            "answer": "Pairing on a real ticket in the first week, then reviews with the why written down.",
+            "journal": cite("mentor", "onboard"),
+        },
+        {
+            "question": "Tell me about a time you disagreed with your manager.",
+            "answer": "Say what was at stake, how you made your case and what you agreed on: [your example]",
+            "journal": [],
+        },
+    ]
+    return json.dumps(
+        {
+            "probes": probes,
+            "gaps": [
+                {
+                    "requirement": "Kubernetes in production",
+                    "answer": "Say plainly you have run services on ECS, not Kubernetes, and that the concepts carry over.",
+                }
+            ],
+            "likely": likely,
+            "ask_them": [
+                f"What does a strong first three months look like after this {round_type or 'round'}?",
+                "How is on-call shared across the backend team?",
+                "Which part of the payments platform needs the most care right now?",
+            ],
+        }
+    )
 
 
 def _decide(key: str, state: Any, questions: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:

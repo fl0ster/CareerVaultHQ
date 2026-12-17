@@ -71,6 +71,7 @@ from app.services.gmail_monitor import new_secret
 from app.services.llm_access import tokens_used
 from app.services.sources import manual_source
 from app.tasks.cv.generate import cv_dir
+from app.tasks.interview_prep import remap_note_links
 from app.tasks.parse import manual
 from app.tenancy import current_tenant
 
@@ -173,7 +174,8 @@ data/<table>.json    one file per kind of data, one object per row, in id order:
   scrape_sources          the job sources and whether you follow each
   application_statuses    the states an application can be in
   applications            your job applications
-  application_events      what happened in each (applied, interviews, offer, ...)
+  application_events      what happened in each (applied, interviews and their prep
+                          sheets, offer, ...)
   generated_cvs           the CVs generated for jobs
   gmail_*                 the Gmail monitor's settings and the mails it looked at
   openrouter_usage        LLM usage per hour (no prompts or answers are stored)
@@ -789,6 +791,14 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
             values["status_id"] = r.ref(
                 "application_statuses", row.get("status_id"), required=True, what="an application event"
             )
+            sheet = values.get("prep_sheet")
+            if isinstance(sheet, dict):
+                sheet = dict(sheet)
+                if isinstance(sheet.get("text"), str):
+                    sheet["text"] = remap_note_links(sheet["text"], roles, r.maps[WorkJournalEntry.__tablename__])
+                if sheet.get("status") == "queued":
+                    sheet = {**sheet, "status": "failed", "error": INTERRUPTED} if sheet.get("text") else None
+                values["prep_sheet"] = sheet
 
         r.insert(ApplicationEvent, fix=event)
 

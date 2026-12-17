@@ -187,6 +187,7 @@ function App() {
         return (
           <EmploymentPage
             detailId={detailOf('employment')}
+            noteId={route.page === 'employment' ? route.anchor : null}
             onOpen={openIn('employment')}
             onBack={backTo('employment')}
             onCrumbsChange={onEmploymentCrumbs}

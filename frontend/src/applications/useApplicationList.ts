@@ -64,7 +64,10 @@ export type ApplicationList = {
 }
 
 /** Something the worker is still doing for the application: keep polling it. */
-const workPending = (a: Application) => (a.cv != null && isInProgress(a.cv)) || a.career_growth?.status === 'queued'
+const workPending = (a: Application) =>
+  (a.cv != null && isInProgress(a.cv)) ||
+  a.career_growth?.status === 'queued' ||
+  [...a.events, ...a.planned_events].some((e) => e.prep_sheet?.status === 'queued')
 
 /** Applies a change to an application to every cached copy of it (each list, its detail). */
 function updateCached(id: number, update: (a: Application) => Application) {

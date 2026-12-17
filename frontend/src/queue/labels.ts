@@ -11,6 +11,7 @@ const KIND_LABELS: Record<string, string> = {
   evaluate_pending_jobs: 'Catch-up evaluation',
   compile_latex: 'Compile LaTeX',
   generate_cv: 'Generate CV',
+  prepare_interview: 'Interview prep',
   check_rejection_mails: 'Gmail check',
   cleanup_old_jobs: 'Cleanup',
 }

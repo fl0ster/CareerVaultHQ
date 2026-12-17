@@ -1681,9 +1681,16 @@ p.journal-hint {
   padding: 10px 14px;
   background: var(--surface-2);
   border-radius: var(--r-sm);
+  scroll-margin: 96px;
 
   .error {
     margin: 6px 0 0;
+  }
+
+  /* The note a prep sheet's citation opened the journal at. */
+  &.focused {
+    box-shadow: inset 3px 0 0 var(--accent-fill);
+    background: color-mix(in srgb, var(--accent-fill) 10%, var(--surface-2));
   }
 }
 .journal-note-head {

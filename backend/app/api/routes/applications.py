@@ -41,6 +41,11 @@
   work history (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
   with a 1-10 score, a verdict and a recommendation (or ``failed``). It is ``outdated`` once
   the work history changes; ``POST /api/applications/{id}/career-growth`` queues it again.
+* Prep sheets: ``POST /api/applications/{id}/events/{event_id}/prep-sheet`` queues the prep
+  sheet of a planned interview round (``app.tasks.interview_prep``): ``409`` for a held round
+  or one without a type (``title``). The round's ``prep_sheet`` is ``queued``, then ``done``
+  with its Markdown ``text`` (or ``failed``, keeping the previous text). ``PATCH
+  .../events/{event_id}`` with ``{"prep_sheet_text": "..."}`` saves the user's edits to it.
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
@@ -142,6 +147,10 @@ from app.tasks.career_growth import FAILED as CAREER_FAILED
 from app.tasks.career_growth import QUEUED as CAREER_QUEUED
 from app.tasks.career_growth import enqueue_career_growth, is_offer, is_outdated, reconcile_career_growth
 from app.tasks.cv.themes import resolve_theme
+from app.tasks.interview_prep import DONE as PREP_DONE
+from app.tasks.interview_prep import FAILED as PREP_FAILED
+from app.tasks.interview_prep import QUEUED as PREP_QUEUED
+from app.tasks.interview_prep import enqueue_prep_sheet, reconcile_prep_sheets
 from app.tasks.parse.enrich import enqueue_enrichment
 from app.tasks.work_history import enqueue_prefill
 
@@ -177,6 +186,21 @@ class StatusCreate(BaseModel):
         return value.upper()
 
 
+class PrepSheetOut(BaseModel):
+    """The prep sheet of a planned interview round (``app.tasks.interview_prep``)."""
+
+    status: Literal["queued", "done", "failed"]
+    round_type: str | None = None
+    """The round type the current ``text`` was made for."""
+    text: str | None = None
+    """Markdown; kept while a new sheet is queued or after one failed."""
+    edited: bool = False
+    """The user changed ``text`` since it was made."""
+    error: str | None = None
+    """Why the last attempt failed (``failed`` only)."""
+    generated_at: datetime | None = None
+
+
 class EventOut(BaseModel):
     id: int
     status: StatusOut
@@ -190,6 +214,8 @@ class EventOut(BaseModel):
     """``gmail`` when the state was recorded automatically by the Gmail rejection monitor."""
     stage_entry: bool = False
     """The ``INTERVIEW`` state that entered the interview stage; not a round."""
+    prep_sheet: PrepSheetOut | None = None
+    """The round's prep sheet; ``None`` when never made."""
     created_at: datetime
 
 
@@ -392,6 +418,8 @@ class EventUpdate(BaseModel):
     """Only applied when sent; ``null`` clears it."""
     planned: Literal[False] | None = None
     """``false`` marks a planned round as held."""
+    prep_sheet_text: str | None = Field(default=None, max_length=50_000)
+    """The user's edit of the round's prep sheet (``409`` without one, or while a new one is queued)."""
 
     _utc = field_validator("occurred_at")(_to_utc)
 
@@ -437,6 +465,19 @@ def _reject_fixed_status(key: str) -> None:
         raise _http_error(exc) from exc
 
 
+def _prep_sheet_out(sheet: dict | None) -> PrepSheetOut | None:
+    if not sheet or sheet.get("status") not in (PREP_QUEUED, PREP_DONE, PREP_FAILED):
+        return None
+    return PrepSheetOut(
+        status=sheet["status"],
+        round_type=sheet.get("round_type"),
+        text=sheet.get("text"),
+        edited=bool(sheet.get("edited")),
+        error=sheet.get("error") if sheet["status"] == PREP_FAILED else None,
+        generated_at=sheet.get("generated_at"),
+    )
+
+
 def _event_out(e: ApplicationEvent) -> EventOut:
     return EventOut(
         id=e.id,
@@ -447,6 +488,7 @@ def _event_out(e: ApplicationEvent) -> EventOut:
         occurred_at=e.occurred_at,
         source=e.source or ApplicationEvent.SOURCE_MANUAL,
         stage_entry=bool(e.stage_entry),
+        prep_sheet=_prep_sheet_out(e.prep_sheet),
         created_at=e.created_at,
     )
 
@@ -544,6 +586,7 @@ def _to_out(
         cv = cv_out(cv_row, request)
     reconcile_tailoring(session, queue, application)
     reconcile_career_growth(session, queue, application)
+    reconcile_prep_sheets(session, queue, application)
     match = match_technologies(parsed.technologies, history.tech) if parsed.technologies is not None else None
     return ApplicationOut(
         id=application.id,
@@ -1003,6 +1046,14 @@ def update_event(
             raise _http_error(exc) from exc
     if payload.note is not None:
         event.note = payload.note
+    if payload.prep_sheet_text is not None:
+        sheet = event.prep_sheet or {}
+        if sheet.get("text") is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "this round has no prep sheet")
+        if sheet.get("status") == PREP_QUEUED:
+            raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet is being made again")
+        if payload.prep_sheet_text != sheet["text"]:
+            event.prep_sheet = {**sheet, "text": payload.prep_sheet_text, "edited": True}
     if "occurred_at" in sent and (payload.occurred_at is not None or event.planned):
         event.occurred_at = payload.occurred_at  # null only clears a planned round's schedule
     if payload.title is not None:
@@ -1015,6 +1066,36 @@ def update_event(
         event.planned = False
     session.commit()
     _assess_if_offer(session, queue, settings, application_id)
+    return _reload_out(session, application_id, request, queue)
+
+
+@router.post(
+    "/{application_id}/events/{event_id}/prep-sheet", response_model=ApplicationOut, status_code=status.HTTP_202_ACCEPTED
+)
+def make_prep_sheet(
+    application_id: int,
+    event_id: int,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApplicationOut:
+    """Queue the prep sheet of a planned interview round (again: it replaces the previous one
+    once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
+    queued changes nothing.
+
+    ``409`` for a held round, a round without a type (``title``) or an empty work history,
+    ``503`` while the LLM is unavailable (no key, allowance used up)."""
+    application = _get_or_404(session, application_id)
+    event = _event_or_404(application, event_id)
+    if not event.planned:
+        raise HTTPException(status.HTTP_409_CONFLICT, "only an upcoming round can be prepared for")
+    if not (event.title or "").strip():
+        raise HTTPException(status.HTTP_409_CONFLICT, "set the round type first")
+    if not started_positions(session):
+        raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
+    require_llm(session, settings)
+    enqueue_prep_sheet(session, queue, application, event, settings)
     return _reload_out(session, application_id, request, queue)
 
 

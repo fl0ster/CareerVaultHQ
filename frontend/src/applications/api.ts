@@ -32,7 +32,24 @@ export type ApplicationEvent = {
   source: EventSource
   /** The INTERVIEW state that entered the interview stage; not a round. */
   stage_entry: boolean
+  /** The round's prep sheet (planned rounds; it stays once the round is held); null when never made. */
+  prep_sheet: PrepSheet | null
   created_at: string
+}
+
+/** The LLM-made prep sheet of an interview round, made in the background on request. */
+export type PrepSheet = {
+  status: 'queued' | 'done' | 'failed'
+  /** The round type the current `text` was made for. */
+  round_type: string | null
+  /** Markdown (### sections, **bold**, _italic_, lists, links to journal notes); kept while a
+   * new sheet is queued or after one failed. */
+  text: string | null
+  /** The user changed `text` since it was made. */
+  edited: boolean
+  /** Why the last attempt failed. */
+  error: string | null
+  generated_at: string | null
 }
 
 export type EventSource = 'manual' | 'gmail'
@@ -202,6 +219,8 @@ export type EventUpdate = {
   duration_minutes?: number | null
   /** `false` marks a planned round as held. */
   planned?: false
+  /** The user's edit of the round's prep sheet. */
+  prep_sheet_text?: string
 }
 
 /** The API stores UTC timestamps without an offset; read those as UTC, not local time. */
@@ -302,6 +321,10 @@ export const applicationsApi = {
    * application reaches OFFER; this retries a failed or outdated one). */
   reassessCareerGrowth: (id: number) =>
     fetch(`${API}/${id}/career-growth`, { method: 'POST' }).then((r) => parse<Application>(r)),
+  /** Queues the prep sheet of a planned interview round whose type is set; it replaces the
+   * round's previous sheet once made. */
+  makePrepSheet: (id: number, eventId: number) =>
+    fetch(`${API}/${id}/events/${eventId}/prep-sheet`, { method: 'POST' }).then((r) => parse<Application>(r)),
   setStartDate: (id: number, startDate: string | null) =>
     fetch(`${API}/${id}`, json('PATCH', { start_date: startDate })).then((r) => parse<Application>(r)),
   /** Accepts the offer: the application becomes `ACCEPTED` and the position is added to My
