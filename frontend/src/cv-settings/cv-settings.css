@@ -446,35 +446,35 @@
   }
 }
 
-/* "Profile picture": the picture as the CV prints it (square), its checkbox and what it does. */
+/* "Profile picture": the picture with its buttons, then whether CVs show it. */
 .cs-photo {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 6px;
   cursor: pointer;
 
   input {
     flex: none;
     width: 16px;
     height: 16px;
-    margin: 0;
+    margin: 2px 0 0;
   }
 }
 
-.cs-photo-thumb {
-  flex: none;
+.cs-photo-text {
   display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--accent-bg);
-  color: var(--accent);
+  gap: 2px;
+}
 
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+.cs-photo-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.cs-photo-sub {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
 }

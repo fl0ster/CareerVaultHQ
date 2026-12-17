@@ -136,21 +136,47 @@
   color: var(--danger-fg);
 }
 
-.cd-photo {
+/* Picture and name: one group at the top of the form, set apart from the contact details. */
+.cd-identity {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--accent-bg);
 }
 
-.cd-photo-preview {
-  flex: none;
+.cd-identity-names {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cd-field-hint {
+  font-size: 13px;
+}
+
+/* The profile picture with its buttons stacked beside it (personal details, CV settings). */
+.photo-picker {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 6px 14px;
+
+  .danger {
+    color: var(--danger-fg);
+  }
+}
+
+.photo-picker-preview {
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
   border-radius: 50%;
   overflow: hidden;
-  background: var(--accent-bg);
+  background: var(--surface);
   color: var(--accent);
 
   img {
@@ -160,31 +186,11 @@
   }
 }
 
-.cd-photo-body {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-
-  .error {
-    margin: 4px 0 0;
-  }
-}
-
-.cd-photo-label {
-  font-weight: 600;
-  color: var(--text-h);
-}
-
-.cd-photo-hint,
-.cd-field-hint {
-  font-size: 13px;
-}
-
-.cd-photo-actions {
+.photo-picker-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
-  margin-top: 6px;
 
   button {
     display: inline-flex;
@@ -193,7 +199,17 @@
   }
 }
 
+.photo-picker-error {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+}
+
 @media (max-width: 600px) {
+  .cd-identity {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .cd-grid,
   .cd-row-inline {
     grid-template-columns: 1fr;

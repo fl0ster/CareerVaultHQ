@@ -1,11 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check, RotateCcw, UserRound } from 'lucide-react'
+import { Check, RotateCcw } from 'lucide-react'
 import '../candidate-profile/candidate-profile.css'
 import './cv-settings.css'
 import { type CvSettings, type CvSettingsInput, type RuleKey, type TimelineRules, cvSettingsApi } from './api.ts'
 import { DualSlider, Slider } from './RangeSlider.tsx'
 import { themePreview } from './themes.ts'
+import { savePhoto } from '../candidate-profile/details.ts'
+import PhotoPicker from '../candidate-profile/PhotoPicker.tsx'
 import { useCandidateDetails } from '../candidate-profile/store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
@@ -244,19 +246,14 @@ export default function CvSettingsPage() {
       </Card>
 
       <Card title="Profile picture" save={statusOf('photo')}>
+        {picture !== undefined && <PhotoPicker photo={picture} onChange={savePhoto} size={72} />}
         <label className="cs-photo">
-          <span className="cs-photo-thumb" aria-hidden="true">
-            {picture ? <img src={picture} alt="" /> : <UserRound size={22} strokeWidth={1.5} />}
-          </span>
           <input type="checkbox" checked={draft.photo} onChange={(e) => change('photo', { photo: e.target.checked })} />
-          <span className="cs-hint">
-            Print my profile picture in the CV header.{' '}
-            {picture === undefined
-              ? null
-              : picture
-                ? 'It comes from your personal details.'
-                : 'No picture yet: upload one in your personal details.'}{' '}
-            Each application’s CV can override this.
+          <span className="cs-photo-text">
+            <span className="cs-photo-label">Show my profile picture in CV</span>
+            <span className="cs-photo-sub">
+              Not recommended: most companies prefer CVs without a photo. Each application’s CV can override this.
+            </span>
           </span>
         </label>
       </Card>
