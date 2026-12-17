@@ -2,6 +2,7 @@ import { ArrowLeft, CalendarClock } from 'lucide-react'
 import { type Application, formatDuration, roundLabel, serverDate } from '../applications/api.ts'
 import { pageHref } from '../shell/nav.ts'
 import LoadingState from '../shell/LoadingState.tsx'
+import { prepHref, prepReturn } from './prepReturn.ts'
 import { formatWhen, interviewRounds, relativeDay } from './interviewRounds.ts'
 import PrepSheet from './PrepSheet.tsx'
 
@@ -11,16 +12,19 @@ type Props = {
   /** Why the application could not be loaded, if it could not. */
   error: string | null
   roundId: number
-  onBack: () => void
+  /** The application whose round it is (from the URL). */
+  applicationId: number
   onChange: (updated: Application) => void
 }
 
 /** The Prepare view of an interview round (`#/interviews/<application>/<round>`), opened from
- * the round on its interview card: the round, then its prep sheet. */
-export default function InterviewPrep({ application, error, roundId, onBack, onChange }: Props) {
+ * a round on its interview card or in its application: the round, then its prep sheet. */
+export default function InterviewPrep({ application, error, roundId, applicationId, onChange }: Props) {
+  // Back to where it was opened from: an application's detail, or the Interviews list.
+  const { href, toApplication } = prepReturn(prepHref(applicationId, roundId))
   const back = (
-    <button type="button" className="secondary small detail-back" onClick={onBack}>
-      <ArrowLeft size={15} aria-hidden="true" /> Back to interviews
+    <button type="button" className="secondary small detail-back" onClick={() => (window.location.hash = href)}>
+      <ArrowLeft size={15} aria-hidden="true" /> {toApplication ? 'Back to the application' : 'Back to interviews'}
     </button>
   )
   if (!application) {

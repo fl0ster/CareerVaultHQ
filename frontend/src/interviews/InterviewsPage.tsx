@@ -39,7 +39,7 @@ export default function InterviewsPage({ detailId, roundId = null, onOpen, onBac
             application={list.selected}
             error={list.detailError}
             roundId={prepRound}
-            onBack={onBack}
+            applicationId={Number(detailId)}
             onChange={list.replace}
           />
         ) : undefined

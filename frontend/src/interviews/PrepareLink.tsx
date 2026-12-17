@@ -1,12 +1,10 @@
 import { ChevronRight } from 'lucide-react'
 import type { PrepSheet } from '../applications/api.ts'
-import { pageHref } from '../shell/nav.ts'
+import { prepHref, rememberPrepReturn } from './prepReturn.ts'
 
-/** Where a round's Prepare view lives: `#/interviews/<application>/<round>`. */
-const prepHref = (applicationId: number, eventId: number) => `${pageHref('interviews', applicationId)}/${eventId}`
-
-/** "Prepare ›": opens a round's Prepare view (its prep sheet). A dot once the sheet is ready, a
- * spinner while it is being made. Used on the interview card and in the application's rounds. */
+/** "Prepare ›": opens a round's Prepare view (its prep sheet), which leads back to the page it
+ * was opened from. A dot once the sheet is ready, a spinner while it is being made. Used on the
+ * interview card and in the application's rounds. */
 export default function PrepareLink({
   applicationId,
   eventId,
@@ -20,8 +18,14 @@ export default function PrepareLink({
   label?: string
 }) {
   const state = sheet?.status === 'queued' ? 'prep sheet in progress' : sheet?.text ? 'prep sheet ready' : null
+  const href = prepHref(applicationId, eventId)
   return (
-    <a className="iv-prepare" href={prepHref(applicationId, eventId)} title={state ? `Prepare (${state})` : 'Prepare'}>
+    <a
+      className="iv-prepare"
+      href={href}
+      onClick={() => rememberPrepReturn(href)}
+      title={state ? `Prepare (${state})` : 'Prepare'}
+    >
       {sheet?.status === 'queued' ? (
         <span className="spinner" aria-hidden="true" />
       ) : (
