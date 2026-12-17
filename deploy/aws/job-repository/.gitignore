@@ -1,5 +1,0 @@
-.terraform/
-# The state holds the tokens and the OpenRouter key: keep it local, never commit it.
-*.tfstate
-*.tfstate.*
-*.tfvars

@@ -7,7 +7,6 @@
 - Scraper: `scraper/README.md`
 - Shared parsing package: `packages/jobparse/README.md`
 - Shared source modules: `packages/jobsources/README.md`
-- AWS deployment of the job repository: `deploy/aws/job-repository/README.md`
 - Frontend: `frontend/` (`npm run dev`)
 
 ## Releases

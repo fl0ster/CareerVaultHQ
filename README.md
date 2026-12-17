@@ -211,9 +211,8 @@ The example file explains every setting.
 ### Run the job repository somewhere else
 
 The scraper and the job repository can also run on another server, for example so that one
-feed serves several machines. See [`job-repository/README.md`](job-repository/README.md),
-[`scraper/README.md`](scraper/README.md) and the AWS setup in
-[`deploy/aws/job-repository`](deploy/aws/job-repository/README.md).
+feed serves several machines. See [`job-repository/README.md`](job-repository/README.md) and
+[`scraper/README.md`](scraper/README.md).
 
 ## Contributing
 
