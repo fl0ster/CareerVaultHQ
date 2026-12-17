@@ -146,7 +146,9 @@ app/
   integrations/gmail/  Apps Script web app (apps_script.gs, pasted into the monitored Google
                    account) and its HTTP client; setup instructions live in Settings > Gmail monitor
   services/
-    openrouter.py  OpenRouter client (chat completions + Jev decisions); sums every call into
+    openrouter.py  LLM client (chat completions + Jev decisions) for OpenRouter or a self-hosted
+                   provider (app/llm_providers.py); OpenRouter calls ask for zero data retention
+                   (LLM_PRIVACY). Sums every call into
                    hourly totals (openrouter_usage). Routes/tasks use OpenRouterService directly;
                    GET /api/openrouter/cost reports the spend
     companies.py   companies by deterministic id: company_key(name) (shared with the scraper),

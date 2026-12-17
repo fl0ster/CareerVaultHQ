@@ -192,6 +192,7 @@ def test_decide_calls_jev_decisions_api(service_factory, db_session, requests_se
         "model": "test/decide-default",
         "state": state,
         "questions": questions,
+        "provider": {"data_collection": "deny", "zdr": True},
     }
     assert "messages" not in body and "usage" not in body
 
