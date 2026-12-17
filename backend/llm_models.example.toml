@@ -14,9 +14,9 @@
 # so pick a model that follows instructions well. Self-hosted calls are counted with cost 0.
 #
 # [providers.local]
-# base_url = "http://ollama:11434/v1"
-# api_key_env = "LOCAL_LLM_API_KEY"  # optional: name of the env var holding its API key
-# default_model = "qwen3:14b"
+#   base_url = "http://ollama:11434/v1"
+#   api_key_env = "LOCAL_LLM_API_KEY"  # optional: name of the env var holding its API key
+#   default_model = "qwen3:14b"
 
 [models]
 
