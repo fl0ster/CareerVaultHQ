@@ -116,15 +116,10 @@ can also serve many users from one Postgres database. Each user is a tenant, eve
 its `tenant_id`, and Postgres row-level security keeps tenants apart even if a query forgot
 to filter. Each tenant pulls and matches the job feed on its own.
 
-```sh
-# .env: POSTGRES_PASSWORD=<secret>  APP_DB_PASSWORD=<another secret>
-docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
-```
-
 - `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is in the
   amd64 and arm64 images (it has no armv7 wheels). Locally, use `pip install -e ".[postgres]"`.
 - The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
-  `MULTITENANT=true`, it refuses to start otherwise. `scripts/postgres-init.sh` creates one.
+  `MULTITENANT=true`, it refuses to start otherwise.
 - `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own, and the
   scheduler runs the periodic jobs for every tenant. The session cookie is marked Secure, so
   the service must be served over HTTPS. Put a TLS-terminating reverse proxy in front of it,
