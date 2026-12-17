@@ -38,7 +38,7 @@ export const accountApi = {
     const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')
     return {
       blob: await res.blob(),
-      filename: match?.[1] ?? 'careervault-export.zip',
+      filename: match?.[1] ?? 'pica-export.zip',
     }
   },
   /** Checks the archive (a restore that is rolled back) and compares it with the account. */

@@ -129,7 +129,7 @@ def _export(client) -> bytes:
     res = client.get("/api/account/export")
     assert res.status_code == 200, res.text
     assert res.headers["content-type"] == "application/zip"
-    assert "careervault-export-" in res.headers["content-disposition"]
+    assert "pica-export-" in res.headers["content-disposition"]
     return res.content
 
 

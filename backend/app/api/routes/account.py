@@ -37,7 +37,7 @@ def export_account(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> StreamingResponse:
-    """Everything stored for the signed-in user, as ``careervault-export-<date>.zip``."""
+    """Everything stored for the signed-in user, as ``pica-export-<date>.zip``."""
     buffer = tempfile.SpooledTemporaryFile(max_size=16 * CHUNK)
     account_export.write_archive(session, settings, buffer)
     size = buffer.tell()
@@ -48,7 +48,7 @@ def export_account(
             while chunk := buffer.read(CHUNK):
                 yield chunk
 
-    filename = f"careervault-export-{date.today().isoformat()}.zip"
+    filename = f"pica-export-{date.today().isoformat()}.zip"
     return StreamingResponse(
         chunks(),
         media_type="application/zip",

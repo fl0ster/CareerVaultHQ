@@ -107,7 +107,7 @@ function AccountSection() {
       <div className="ie-section-text">
         <h2>All your data</h2>
         <p className="muted">
-          Everything CareerVaultHQ keeps for you in one ZIP archive of plain JSON files: career, work journal,
+          Everything Pica keeps for you in one ZIP archive of plain JSON files: career, work journal,
           applications, generated CVs, company tags and notes, and settings.
         </p>
         <p className="ie-warning">Restoring an archive replaces all the data in this account.</p>
@@ -256,7 +256,7 @@ function WorkHistorySection() {
   const exportWorkHistory = () =>
     run(async () => {
       const items = await workHistoryApi.exportJson()
-      downloadJson(items, `careervault-work-history-${today()}.json`)
+      downloadJson(items, `pica-work-history-${today()}.json`)
       return `Exported ${entries(items.length)}.`
     })
 

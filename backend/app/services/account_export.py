@@ -73,7 +73,7 @@ from app.tasks.cv.generate import cv_dir
 from app.tasks.parse import manual
 from app.tenancy import current_tenant
 
-FORMAT = "careervault-account-export"
+FORMAT = "pica-account-export"
 FORMAT_VERSION = 1
 """Raised whenever the archive layout changes; a newer one is refused by ``read_archive``."""
 
@@ -146,10 +146,10 @@ _CV_FILE = re.compile(r"^files/cv/(\d+)/([A-Za-z0-9._-]+)$")
 _DATA_FILE = re.compile(r"^data/([a-z_]+)\.json$")
 
 README = """\
-CareerVaultHQ data export
-=========================
+Pica data export
+================
 
-Everything CareerVaultHQ stores for your account, as plain JSON files.
+Everything Pica stores for your account, as plain JSON files.
 
 manifest.json        what this archive is: format, export time, app version, row counts
 account.json         your account (user name, sign-up date, LLM allowance)
@@ -178,7 +178,7 @@ files/cv/<id>/       the files of the generated CV with that id
 Not included: the job feed itself (scraped jobs and their scores, which are fetched and
 scored again), your password and sign-in sessions, and the Gmail monitor's secret.
 
-To restore, open Import / Export in CareerVaultHQ and choose "Restore from archive".
+To restore, open Import / Export in Pica and choose "Restore…".
 A restore replaces the data in the account with the data in this archive.
 """
 
@@ -371,7 +371,7 @@ def read_archive(raw: IO[bytes]) -> Archive:
     try:
         archive = zipfile.ZipFile(raw)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise ArchiveError("not a ZIP archive exported by CareerVaultHQ") from exc
+        raise ArchiveError("not a ZIP archive exported by Pica") from exc
     with archive:
         members = archive.infolist()
         if len(members) > MAX_MEMBERS:
@@ -383,17 +383,17 @@ def read_archive(raw: IO[bytes]) -> Archive:
             if name.startswith("/") or "\\" in name or ".." in name.split("/"):
                 raise ArchiveError(f"unsafe path in the archive: {name}")
         if "manifest.json" not in names:
-            raise ArchiveError("no manifest.json: not an archive exported by CareerVaultHQ")
+            raise ArchiveError("no manifest.json: not an archive exported by Pica")
         manifest = _load(archive, "manifest.json")
         if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
-            raise ArchiveError("manifest.json does not describe a CareerVaultHQ export")
+            raise ArchiveError("manifest.json does not describe a Pica export")
         version = manifest.get("format_version")
         if not isinstance(version, int) or version < 1:
             raise ArchiveError("manifest.json has no valid format_version")
         if version > FORMAT_VERSION:
-            raise ArchiveError("the archive comes from a newer version of CareerVaultHQ: update this one first")
+            raise ArchiveError("the archive comes from a newer version of Pica: update this one first")
         if not _known_revision(manifest.get("alembic_revision")):
-            raise ArchiveError("the archive comes from a newer version of CareerVaultHQ: update this one first")
+            raise ArchiveError("the archive comes from a newer version of Pica: update this one first")
 
         known = {model.__tablename__ for model in EXPORTED}
         data: dict[str, list[dict]] = {}
