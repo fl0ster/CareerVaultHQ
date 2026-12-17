@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import tracemalloc
 import zipfile
 from datetime import UTC, date, datetime
 
@@ -180,8 +182,9 @@ def test_export_holds_the_users_data_and_no_secrets(client, db_session):
     assert _data(blob, "applications")[0]["job_parse_result_id"] == ids["parsed"]
 
     cv = _data(blob, "generated_cvs")[0]
-    assert cv["pdf_path"] == f"files/cv/{ids['cv']}/cv.pdf"
+    assert cv["pdf_path"] == f"files/cv/{ids['cv']}/cv.pdf" and cv["tex_path"] is None
     assert members[cv["pdf_path"]] == b"%PDF-1.4 fake"
+    assert [name for name in members if name.startswith("files/")] == [cv["pdf_path"]]  # no TeX or leftovers
 
     assert _data(blob, "work_journal_entries")[0]["body"] == "Shipped the export"
     assert _data(blob, "openrouter_usage")[0]["total_tokens"] == 500
@@ -336,6 +339,8 @@ def _manifest(**changes):
         (lambda m: m.__setitem__("data/work_history.json", b"{not json"), "not valid JSON"),
         (lambda m: m.__setitem__("data/jobs.json", b"[]"), "not in the archive"),
         (lambda m: m.pop("manifest.json"), "no manifest.json"),
+        (lambda m: m.__setitem__("files/cv/1/cv.tex", b"x"), "unexpected file"),
+        (lambda m: m.__setitem__("files/cv/1/other.pdf", b"x"), "more than one PDF"),
     ],
 )
 def test_a_bad_archive_is_refused_and_nothing_changes(client, db_session, change, message):
@@ -404,3 +409,33 @@ def test_a_tampered_account_file_grants_nothing(managed, db_session):
     assert res.status_code == 422 and "unknown data file" in res.json()["detail"]
     db_session.expire_all()
     assert db_session.get(User, user.id).is_admin is False
+
+
+def test_a_large_cv_is_streamed_not_held_in_memory(client, db_session):
+    """A CV PDF goes from the upload to disk in chunks: restoring a 64 MB one keeps the
+    Python heap far below its size (a Raspberry Pi has 1 GB in all)."""
+    settings = _settings()
+    ids = _seed(db_session, settings)
+    big = b"%PDF-1.4\n" + bytes(64 * 1024 * 1024)
+    (cv_dir(settings, ids["cv"]) / "cv.pdf").write_bytes(big)
+    blob = _export(client)
+
+    tracemalloc.start()
+    try:
+        archive = account_export.read_archive(io.BytesIO(blob))
+        account_export.restore(db_session, settings, archive)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 16 * 1024 * 1024, f"peak {peak} bytes"
+    db_session.expire_all()
+    restored = db_session.scalar(select(GeneratedCV))
+    assert os.path.getsize(restored.pdf_path) == len(big)
+
+
+def test_data_files_over_the_memory_cap_are_refused(client, db_session, monkeypatch):
+    _seed(db_session, _settings())
+    blob = _export(client)
+    monkeypatch.setattr(account_export, "MAX_DATA_BYTES", 1024)
+    res = _upload(client, blob)
+    assert res.status_code == 422 and "data files are too large" in res.json()["detail"]

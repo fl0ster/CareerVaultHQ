@@ -11,7 +11,8 @@ plain JSON a person can read:
 * ``data/jobs.json``: the jobs the user applied to or generated a CV for (``JOB_SNAPSHOT``),
   which ``applications`` and ``generated_cvs`` point at by their ``job_parse_result_id``.
   The job feed itself (``EXCLUDED``) is not exported: it is scraped and scored again.
-* ``files/cv/<generated_cv id>/...``: the files of each generated CV (PDF, TeX, ...).
+* ``files/cv/<generated_cv id>/<name>.pdf``: the PDF of each generated CV (its other files,
+  TeX source and build leftovers, are not needed: the rest of the CV is in its row).
 * ``README.txt``.
 
 Restoring (``restore``) *replaces* the user's data with the archive's: what the archive
@@ -140,9 +141,15 @@ JOB_SNAPSHOT = (
 
 MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024
-MAX_MEMBERS = 100_000
+"""Unpacked size of the whole archive. CV PDFs never pass through memory (they are streamed
+from the ZIP to disk one at a time), so this bounds disk use, not RAM."""
+MAX_DATA_BYTES = 32 * 1024 * 1024
+"""Unpacked size of all the JSON files together, which are loaded into memory: far above a
+real account (mostly text), low enough for a small board (a Raspberry Pi has 1 GB)."""
+MAX_MEMBERS = 10_000
+COPY_CHUNK = 1024 * 1024
 
-_CV_FILE = re.compile(r"^files/cv/(\d+)/([A-Za-z0-9._-]+)$")
+_CV_FILE = re.compile(r"^files/cv/(\d+)/([A-Za-z0-9_-][A-Za-z0-9._-]*\.pdf)$")
 _DATA_FILE = re.compile(r"^data/([a-z_]+)\.json$")
 
 README = """\
@@ -173,7 +180,7 @@ data/<table>.json    one file per kind of data, one object per row, in id order:
   support_prompt          when the support prompt was first shown
 data/jobs.json       the jobs you applied to or generated a CV for
                      (applications and CVs point at them by job_parse_result_id)
-files/cv/<id>/       the files of the generated CV with that id
+files/cv/<id>/       the PDF of the generated CV with that id
 
 To restore, open Import / Export in Pica and choose "Restore…".
 A restore replaces the data in the account with the data in this archive.
@@ -265,13 +272,14 @@ def _account(session: Session) -> dict:
     return account
 
 
-def _cv_files(settings: Settings, cv_id: int) -> list[Path]:
-    folder = cv_dir(settings, cv_id)
-    if not folder.is_dir():
-        return []
-    return sorted(
-        p for p in folder.iterdir() if p.is_file() and not p.is_symlink() and _CV_FILE.match(_cv_member(cv_id, p.name))
-    )
+def _cv_pdf(settings: Settings, cv_id: int, pdf_path: str | None) -> Path | None:
+    """The CV's PDF when it is a regular file in the CV's own folder."""
+    if not pdf_path:
+        return None
+    path = Path(pdf_path)
+    if path.is_symlink() or not path.is_file() or path.resolve().parent != cv_dir(settings, cv_id):
+        return None
+    return path if _CV_FILE.match(_cv_member(cv_id, path.name)) else None
 
 
 def _cv_member(cv_id: int, name: str) -> str:
@@ -295,12 +303,11 @@ def write_archive(session: Session, settings: Settings, out: IO[bytes], now: dat
     cvs = data[GeneratedCV.__tablename__]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for cv in cvs:
-            files = {p.name: p for p in _cv_files(settings, cv["id"])}
-            for key in ("tex_path", "pdf_path"):
-                name = Path(cv[key]).name if cv.get(key) else None
-                cv[key] = _cv_member(cv["id"], name) if name in files else None
-            for name, path in files.items():
-                archive.write(path, _cv_member(cv["id"], name))
+            pdf = _cv_pdf(settings, cv["id"], cv.get("pdf_path"))
+            cv["tex_path"] = None
+            cv["pdf_path"] = _cv_member(cv["id"], pdf.name) if pdf else None
+            if pdf:
+                archive.write(pdf, cv["pdf_path"])
         for table, rows in data.items():
             archive.writestr(f"data/{table}.json", _dump(rows))
         archive.writestr(JOBS_FILE, _dump(jobs))
@@ -341,12 +348,28 @@ def current_counts(session: Session) -> dict[str, int]:
 
 @dataclass
 class Archive:
-    """A checked archive: everything ``restore`` needs, read into memory."""
+    """A checked archive: its JSON read into memory, its CV PDFs left in the ZIP (``raw``,
+    which must stay open until ``restore`` is done) and copied out one at a time."""
 
     manifest: dict
     data: dict[str, list[dict]]
     jobs: list[dict]
-    cv_files: dict[int, dict[str, bytes]] = field(default_factory=dict)
+    raw: IO[bytes]
+    cv_pdfs: dict[int, str] = field(default_factory=dict)
+    """Exported CV id -> its PDF's member name."""
+
+    def copy_pdf(self, cv_id: int, folder: Path) -> Path | None:
+        """Stream the CV's PDF into ``folder``; ``None`` when the archive has none."""
+        member = self.cv_pdfs.get(cv_id)
+        if member is None:
+            return None
+        target = folder / member.rsplit("/", 1)[1]
+        try:
+            with zipfile.ZipFile(self.raw) as archive, archive.open(member) as src, open(target, "wb") as out:
+                shutil.copyfileobj(src, out, COPY_CHUNK)
+        except (zipfile.BadZipFile, OSError, EOFError) as exc:
+            raise ArchiveError(f"{member} is damaged") from exc
+        return target
 
     def counts(self) -> dict[str, int]:
         """Rows per table a restore writes (``jobs``: the jobs applied to)."""
@@ -364,7 +387,10 @@ def _known_revision(revision: str | None) -> bool:
 
 
 def read_archive(raw: IO[bytes]) -> Archive:
-    """Open and check an uploaded archive (seekable ``raw``). Raises ``ArchiveError``."""
+    """Open and check an uploaded archive (seekable ``raw``, kept open by the caller until
+    the restore is done). Only the JSON files are read; sizes are checked against the ZIP's
+    directory first (reading never yields more than a member's stated size). Raises
+    ``ArchiveError``."""
     try:
         archive = zipfile.ZipFile(raw)
     except (zipfile.BadZipFile, OSError) as exc:
@@ -379,6 +405,8 @@ def read_archive(raw: IO[bytes]) -> Archive:
         for name in names:
             if name.startswith("/") or "\\" in name or ".." in name.split("/"):
                 raise ArchiveError(f"unsafe path in the archive: {name}")
+        if sum(m.file_size for m in members if not _CV_FILE.match(m.filename)) > MAX_DATA_BYTES:
+            raise ArchiveError("the archive's data files are too large")
         if "manifest.json" not in names:
             raise ArchiveError("no manifest.json: not an archive exported by Pica")
         manifest = _load(archive, "manifest.json")
@@ -394,7 +422,7 @@ def read_archive(raw: IO[bytes]) -> Archive:
 
         known = {model.__tablename__ for model in EXPORTED}
         data: dict[str, list[dict]] = {}
-        cv_files: dict[int, dict[str, bytes]] = {}
+        cv_pdfs: dict[int, str] = {}
         for name in sorted(names):
             if name in ("manifest.json", "account.json", "README.txt", JOBS_FILE):
                 continue
@@ -404,7 +432,9 @@ def read_archive(raw: IO[bytes]) -> Archive:
                     raise ArchiveError(f"unknown data file in the archive: {name}")
                 data[table] = _load_rows(archive, name)
             elif match := _CV_FILE.match(name):
-                cv_files.setdefault(int(match.group(1)), {})[match.group(2)] = archive.read(name)
+                if int(match.group(1)) in cv_pdfs:
+                    raise ArchiveError(f"more than one PDF for CV {match.group(1)}")
+                cv_pdfs[int(match.group(1))] = name
             else:
                 raise ArchiveError(f"unexpected file in the archive: {name}")
         jobs = _load_rows(archive, JOBS_FILE) if JOBS_FILE in names else []
@@ -413,7 +443,7 @@ def read_archive(raw: IO[bytes]) -> Archive:
             raise ArchiveError(f"data/{table}.json: every row needs an id")
     if any(not isinstance(job.get("id"), int) or not job.get("link") for job in jobs):
         raise ArchiveError(f"{JOBS_FILE}: every job needs an id and a link")
-    return Archive(manifest=manifest, data=data, jobs=jobs, cv_files=cv_files)
+    return Archive(manifest=manifest, data=data, jobs=jobs, raw=raw, cv_pdfs=cv_pdfs)
 
 
 def _load(archive: zipfile.ZipFile, name: str) -> Any:
@@ -731,19 +761,15 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
         cvs = r.insert(GeneratedCV, fix=cv)
         old_ids = {new: old for old, new in r.maps["generated_cvs"].items()}
         for generated in cvs:
-            files = archive.cv_files.get(old_ids[generated.id], {})
-            if not files:
+            old_id = old_ids[generated.id]
+            if old_id not in archive.cv_pdfs:
                 continue
             folder = cv_dir(settings, generated.id)
             stage = staging / str(generated.id)
             stage.mkdir(parents=True)
             staged[folder] = stage
-            for name, content in files.items():
-                (stage / name).write_bytes(content)
-            row = next(x for x in r.rows(GeneratedCV) if x["id"] == old_ids[generated.id])
-            for key in ("tex_path", "pdf_path"):
-                name = Path(row[key]).name if row.get(key) else None
-                setattr(generated, key, str(folder / name) if name in files else None)
+            pdf = archive.copy_pdf(old_id, stage)
+            generated.pdf_path = str(folder / pdf.name) if pdf else None
 
         def application(values: dict, row: dict) -> None:
             values["job_parse_result_id"] = r.ref(

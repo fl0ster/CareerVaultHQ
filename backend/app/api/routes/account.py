@@ -89,20 +89,18 @@ def _read_upload(file: UploadFile) -> IO[bytes]:
 def _restore(
     session: Session, settings: Settings, file: UploadFile, *, dry_run: bool
 ) -> tuple[account_export.Archive, dict]:
+    # The upload stays open through the restore, which streams the CV PDFs out of it.
     with _read_upload(file) as raw:
         try:
             archive = account_export.read_archive(raw)
+            current = account_export.current_counts(session)
+            restored = account_export.restore(session, settings, archive, dry_run=dry_run)
         except ArchiveError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    current = account_export.current_counts(session)
-    try:
-        restored = account_export.restore(session, settings, archive, dry_run=dry_run)
-    except ArchiveError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    except SQLAlchemyError as exc:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "the archive's data does not fit together; nothing was changed"
-        ) from exc
+        except SQLAlchemyError as exc:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "the archive's data does not fit together; nothing was changed"
+            ) from exc
     return archive, {"current": current, "restored": restored}
 
 
