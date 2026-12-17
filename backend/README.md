@@ -94,8 +94,10 @@ Natural keys (a job's link, a company id, a mail's message id) are unique per te
 
 The schema is managed by [Alembic](https://alembic.sqlalchemy.org/) (`app/migrations/`). The
 API, the worker and the scheduler upgrade the database to the latest revision on startup
-(`app.db.init_db`), so a deploy needs no separate migration step. Pre-Alembic databases are
-adopted by the baseline revision (`0001`), which only creates or patches what is missing.
+(`app.db.init_db`), so a deploy needs no separate migration step. The baseline revision
+(`0015`) creates the whole schema; it squashes the earlier revisions and keeps the id of the
+last one, so databases migrated before the squash stay current. Older databases are not
+upgraded: recreate them.
 
 Every change to `app/models.py` needs a revision; `tests/test_db.py` fails until the
 migrations produce the models' schema. From `backend/` (uses `DATABASE_URL`):
