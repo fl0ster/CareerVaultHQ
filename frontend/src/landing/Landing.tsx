@@ -529,7 +529,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             </Tile>
 
             <Tile size="sm" icon={FileJson} title="Take it with you">
-              Export your work history to a plain JSON file whenever you like.
+              Export all your data to plain JSON files whenever you like.
             </Tile>
 
             <Tile size="sm" icon={Code} title="Open source, or at home">

@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from app.api.auth import require_user
 from app.api.auth import router as auth_router
 from app.api.routes import (
+    account,
     admin,
     applications,
     candidate_details,
@@ -53,6 +54,7 @@ tenant_router.include_router(nav.router, prefix="/nav", tags=["nav"])
 tenant_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
 tenant_router.include_router(support.router, prefix="/support", tags=["support"])
 tenant_router.include_router(version.router, prefix="/version", tags=["version"])
+tenant_router.include_router(account.router, prefix="/account", tags=["account"])
 api_router.include_router(tenant_router)
 # The managed service's admin console: administrators only (it checks the sign-in itself).
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])

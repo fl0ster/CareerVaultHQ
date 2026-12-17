@@ -81,3 +81,56 @@ button.ie-danger {
     filter: brightness(1.1);
   }
 }
+
+.ie-warning {
+  color: var(--danger-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ie-section-text .ie-warning {
+  margin-top: 6px;
+}
+
+.ie-restore {
+  width: min(500px, calc(100vw - 32px));
+
+  .ie-warning {
+    margin-top: 14px;
+  }
+}
+
+.ie-compare {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th,
+  td {
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  th[scope='row'],
+  thead th:first-child {
+    text-align: left;
+    font-weight: 500;
+  }
+  thead th {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+}
+
+button.ie-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
