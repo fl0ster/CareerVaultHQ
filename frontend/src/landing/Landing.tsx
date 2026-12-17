@@ -1,4 +1,4 @@
-import { type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
@@ -260,13 +260,12 @@ function Tile({
   icon: typeof Tags
   title: string
   picture?: ReactNode
-  /** Only for those who host Pica themselves: set on the ink ground, with a label saying so. */
+  /** Only for those who host Pica themselves: set on the ink ground. */
   selfHosted?: boolean
   children: ReactNode
 }) {
   return (
     <li className={`bento-tile ${size}${selfHosted ? ' selfhosted' : ''}`}>
-      {selfHosted && <span className="bento-label">Self-hosted</span>}
       {picture && (
         <div className="bento-picture" aria-hidden="true">
           {picture}
@@ -280,20 +279,6 @@ function Tile({
   )
 }
 
-/**
- * Gives the bento tile under the pointer the pointer's position in its own box, as `--mx` and
- * `--my`, so it can light the spot under the pointer. The glow itself is CSS, clipped to the tile.
- */
-function lightTile(event: PointerEvent<HTMLUListElement>) {
-  if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return
-  const tile = event.target.closest<HTMLElement>('.bento-tile')
-  if (!tile) return
-  const box = tile.getBoundingClientRect()
-  tile.style.setProperty('--mx', `${event.clientX - box.left}px`)
-  tile.style.setProperty('--my', `${event.clientY - box.top}px`)
-}
-
-/** What the privacy box promises, one line each. */
 /** Set once the visitor has opened the self-host instructions, so the self-hosted features stay on later visits. */
 const EXPLORED_KEY = 'pica-landing-selfhost'
 
@@ -320,6 +305,7 @@ function useSelfHostExplored() {
   return [explored, explore] as const
 }
 
+/** What the privacy box promises, one line each. */
 const PROMISES = [
   'Every account is walled off in the database itself.',
   'No ads, no trackers, and your record is never sold.',
@@ -449,7 +435,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         <section id="features" className="landing-section landing-features" aria-labelledby="features-title">
           <h2 id="features-title">Everything you need to manage your career.</h2>
 
-          <ul className="bento" onPointerMove={lightTile}>
+          <ul className="bento">
             <li className="bento-tile lg">
               <LockKeyhole className="bento-disc" size={22} aria-hidden="true" />
               <h3>
