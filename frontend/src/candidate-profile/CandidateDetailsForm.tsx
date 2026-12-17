@@ -1,13 +1,7 @@
-import { type ChangeEvent, type FormEvent, useRef, useState } from 'react'
-import { ImageUp, Trash2, UserRound } from 'lucide-react'
-import { WORK_MODES } from '../applications/api.ts'
-import {
-  type CandidateDetails,
-  type CandidateDetailsInput,
-  candidateDetailsApi,
-  DEFAULT_GROWTH_REACH,
-  type LanguageEntry,
-} from './api.ts'
+import { type FormEvent, useState } from 'react'
+import { type CandidateDetails, type CandidateDetailsInput, candidateDetailsApi, type LanguageEntry } from './api.ts'
+import { EMPTY_LANGUAGE, toDetailsInput as toDraft } from './details.ts'
+import PhotoPicker from './PhotoPicker.tsx'
 import { setCandidateDetails, useCandidateDetails } from './store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
@@ -23,49 +17,6 @@ const SECTION_FIELDS: Record<DetailsSection, (keyof Draft)[]> = {
   languages: ['languages'],
 }
 
-const EMPTY_LANGUAGE: LanguageEntry = { language: '', level: '' }
-
-function toDraft(details: CandidateDetails | null): Draft {
-  return {
-    first_name: details?.first_name ?? '',
-    last_name: details?.last_name ?? '',
-    email: details?.email ?? '',
-    phone: details?.phone ?? '',
-    website: details?.website ?? '',
-    github: details?.github ?? '',
-    linkedin: details?.linkedin ?? '',
-    location: details?.location ?? '',
-    country: details?.country ?? '',
-    growth_reach: details?.growth_reach ?? DEFAULT_GROWTH_REACH,
-    // Kept in the WORK_MODES order so a re-checked box does not make the draft look dirty.
-    work_modes: WORK_MODES.map((m) => m.key).filter((m) => details?.work_modes.includes(m) ?? true),
-    photo: details?.photo ?? '',
-    languages: details?.languages.map((l) => ({ ...EMPTY_LANGUAGE, ...l })) ?? [],
-  }
-}
-
-/** Longest side of the stored picture; the menu shows it at 40px, the form at 96px. */
-const PHOTO_SIZE = 256
-
-/** Reads an image file and returns it centre-cropped to a square and scaled down, as a JPEG data URL. */
-async function toPhoto(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const side = Math.min(bitmap.width, bitmap.height)
-  const size = Math.min(PHOTO_SIZE, side)
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Your browser cannot process images')
-  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size)
-  bitmap.close()
-  return canvas.toDataURL('image/jpeg', 0.88)
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString()
-}
-
 export default function CandidateDetailsForm({ section }: { section: DetailsSection }) {
   // `undefined` until loaded; shown from the cache straight away and reloaded on entry.
   const query = useCandidateDetails(true)
@@ -73,8 +24,6 @@ export default function CandidateDetailsForm({ section }: { section: DetailsSect
   const [draft, setDraft] = useState<Draft>(() => toDraft(details ?? null))
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [photoError, setPhotoError] = useState<string | null>(null)
-  const photoInput = useRef<HTMLInputElement>(null)
 
   // Fresh details (the first load, a reload in the background) replace the form's values
   // unless it holds edits of its own.
@@ -99,18 +48,6 @@ export default function CandidateDetailsForm({ section }: { section: DetailsSect
       'languages',
       draft.languages.map((l, i) => (i === index ? { ...l, ...patch } : l)),
     )
-
-  const pickPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    setPhotoError(null)
-    try {
-      set('photo', await toPhoto(file))
-    } catch {
-      setPhotoError('Could not read that image. Try a PNG, JPEG or WebP file.')
-    }
-  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -144,53 +81,25 @@ export default function CandidateDetailsForm({ section }: { section: DetailsSect
   return (
     <form className="cp-form cd-form" onSubmit={submit}>
       <h2>{section === 'details' ? 'Personal details' : 'Languages'}</h2>
-      <p className="cp-status">
-        Printed on every generated CV.{' '}
-        {details ? `Last updated ${formatDate(details.updated_at)}.` : 'Not saved yet.'}
-      </p>
 
       {section === 'details' && (
         <>
-          <div className="cd-photo">
-            <span className="cd-photo-preview" aria-hidden="true">
-              {draft.photo ? <img src={draft.photo} alt="" /> : <UserRound size={40} strokeWidth={1.5} />}
-            </span>
-            <div className="cd-photo-body">
-              <span className="cd-photo-label">Profile picture</span>
-              <span className="cd-photo-hint">Shown in the menu. Cropped to a square.</span>
-              <div className="cd-photo-actions">
-                <button type="button" className="secondary small" onClick={() => photoInput.current?.click()}>
-                  <ImageUp size={15} strokeWidth={1.9} aria-hidden="true" />
-                  {draft.photo ? 'Change picture' : 'Upload picture'}
-                </button>
-                {draft.photo && (
-                  <button type="button" className="secondary small danger" onClick={() => set('photo', '')}>
-                    <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
-                    Remove
-                  </button>
-                )}
-              </div>
-              <input
-                ref={photoInput}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                hidden
-                onChange={pickPhoto}
-                aria-label="Profile picture"
-              />
-              {photoError && <p className="error">{photoError}</p>}
+          {/* Who the candidate is: the picture beside the name, set apart from the contact details. */}
+          <div className="cd-identity">
+            <PhotoPicker photo={draft.photo} onChange={(photo) => set('photo', photo)} />
+            <div className="cd-identity-names">
+              <label>
+                First name *
+                <input required value={draft.first_name} onChange={(e) => set('first_name', e.target.value)} />
+              </label>
+              <label>
+                Last name *
+                <input required value={draft.last_name} onChange={(e) => set('last_name', e.target.value)} />
+              </label>
             </div>
           </div>
 
           <div className="cd-grid">
-            <label>
-              First name *
-              <input required value={draft.first_name} onChange={(e) => set('first_name', e.target.value)} />
-            </label>
-            <label>
-              Last name *
-              <input required value={draft.last_name} onChange={(e) => set('last_name', e.target.value)} />
-            </label>
             <label>
               Email
               <input type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} />

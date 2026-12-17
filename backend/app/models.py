@@ -698,10 +698,10 @@ class CandidateDetails(TenantMixin, Base):
 
 
 class CVSettings(TenantMixin, Base):
-    """CV settings edited in Settings > CV Settings: the consent clause, the CV theme and
-    overrides of the timeline rules (``app.tasks.cv.history``). One row per tenant, created on first use
-    by ``app.services.cv_settings.get_cv_settings``. A ``None`` rule uses the ``cv_*``
-    default from ``app.config.Settings``."""
+    """CV settings edited in Settings > CV Settings: the consent clause, the CV theme, whether
+    the profile picture is printed and overrides of the timeline rules (``app.tasks.cv.history``).
+    One row per tenant, created on first use by ``app.services.cv_settings.get_cv_settings``. A
+    ``None`` rule uses the ``cv_*`` default from ``app.config.Settings``."""
 
     __tablename__ = "cv_settings"
 
@@ -720,6 +720,9 @@ class CVSettings(TenantMixin, Base):
     theme: Mapped[str | None] = mapped_column(String(32))
     """Key of the theme every CV is typeset in (``app.tasks.cv.themes``) unless an application's
     CV edits pick another; ``None``: the default theme."""
+    photo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    """Whether CVs print the profile picture (``CandidateDetails.photo``) in their header, unless
+    an application's CV edits say otherwise (``Application.cv_overrides["photo"]``)."""
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
@@ -788,6 +791,9 @@ class GeneratedCV(TenantMixin, Base):
     """Key of the theme the CV is typeset in (``app.tasks.cv.themes``), settled when it is queued:
     the application's CV edits' theme, else the one in CV settings. ``None``: the default theme
     (CVs from before themes)."""
+    photo: Mapped[bool | None] = mapped_column(Boolean)
+    """Whether the CV prints the profile picture, settled when it is queued like ``theme``.
+    ``None``: no picture (CVs from before the setting)."""
 
     job_parse_result: Mapped[JobParseResult] = relationship()
     base: Mapped[GeneratedCV | None] = relationship(remote_side=[id])
@@ -858,7 +864,7 @@ class Application(TenantMixin, Base):
     cv_overrides: Mapped[dict | None] = mapped_column(JSON)
     """The user's edits to how this application's CV is generated:
     ``{"headline_role"?: str, "summary"?: str, "roles"?: {"<work_history id>": "main" | "early" | "drop"},
-    "contexts"?: {"<work_history id>": str}, "techs"?: {"<work_history id>": [str]}, "theme"?: str}``
+    "contexts"?: {"<work_history id>": str}, "techs"?: {"<work_history id>": [str]}, "theme"?: str, "photo"?: bool}``
     (applied by ``app.tasks.cv.generate``); ``None``: no edits."""
     career_growth: Mapped[dict | None] = mapped_column(JSON)
     """The LLM's career-growth assessment of the offered role against the work history, made by

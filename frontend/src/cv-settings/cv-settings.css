@@ -445,3 +445,41 @@
     transition: none;
   }
 }
+
+/* "Profile picture": the picture (click to change, × to remove), whether CVs show it beside it. */
+.cs-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.cs-photo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+  }
+}
+
+.cs-photo-text {
+  display: grid;
+  gap: 2px;
+}
+
+.cs-photo-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.cs-photo-sub {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}

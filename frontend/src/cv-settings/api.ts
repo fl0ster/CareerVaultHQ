@@ -23,6 +23,8 @@ export type CvSettings = {
   /** Trim or drop overlapping roles so the CV never shows parallel employment; off, every
    * role keeps its own dates and overlaps are listed as they are. */
   trim_overlaps: boolean
+  /** Whether CVs print the profile picture, unless an application's CV edits say otherwise. */
+  photo: boolean
   /** The rules in effect: the overrides, or the defaults. */
   rules: TimelineRules
   defaults: TimelineRules
@@ -31,9 +33,12 @@ export type CvSettings = {
 }
 
 /** A `null` rule (or theme) goes back to its default. */
-export type CvSettingsInput = { consent_text: string; theme: string | null; trim_overlaps: boolean } & {
-  [K in RuleKey]: number | null
-}
+export type CvSettingsInput = {
+  consent_text: string
+  theme: string | null
+  trim_overlaps: boolean
+  photo: boolean
+} & { [K in RuleKey]: number | null }
 
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T

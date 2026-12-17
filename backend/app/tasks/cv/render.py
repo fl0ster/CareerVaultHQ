@@ -8,6 +8,8 @@ loudly when the template lacks one rather than producing a silently unchanged do
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 
 from app.tasks.cv.themes import load_theme
@@ -23,6 +25,7 @@ PLACEHOLDERS = (
     "__TECHNOLOGIES__",
     "__LANGUAGES__",
     "__CONSENT__",
+    "__PHOTO__",
 )
 
 SEPARATOR = r"\ \textperiodcentered\ \ "
@@ -281,6 +284,29 @@ def render_consent(text: str | None) -> str:
     return f"\\par\\vspace{{18pt}}\n\\begin{{cvblock}}\n  {{\\footnotesize\\color{{muted}} {body}\\par}}\n\\end{{cvblock}}"
 
 
+# --------------------------------------------------------------------------- photo
+
+PHOTO_FORMATS = {"jpeg": "jpg", "png": "png"}
+"""Image types of a profile picture pdflatex can include, by ``data:`` URL subtype -> file
+extension. The browser saves the picture as JPEG; a WebP one (only through the API) is left out."""
+
+_DATA_URL_RE = re.compile(r"^data:image/([a-z]+);base64,(.+)$", re.DOTALL)
+
+
+def photo_image(data_url: str | None) -> tuple[str, bytes] | None:
+    """The file name (``photo.jpg`` / ``photo.png``) and bytes of a profile picture stored as a
+    ``data:`` URL (``CandidateDetails.photo``); ``None`` when there is none, it cannot be
+    decoded or pdflatex cannot include its type."""
+    match = _DATA_URL_RE.match((data_url or "").strip())
+    if match is None or match.group(1) not in PHOTO_FORMATS:
+        return None
+    try:
+        data = base64.b64decode(match.group(2), validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    return (f"photo.{PHOTO_FORMATS[match.group(1)]}", data) if data else None
+
+
 # --------------------------------------------------------------------------- template
 
 
@@ -307,8 +333,10 @@ def render_cv(
     main: list[dict],
     early: list[dict],
     categories: list[tuple[str, list[str]]],
+    photo: str = "",
 ) -> str:
-    """The complete ``.tex`` document."""
+    """The complete ``.tex`` document. ``photo``: file name of the profile picture, next to the
+    ``.tex`` (see :func:`photo_image`), printed in the header; blank = none."""
     name = " ".join(part for part in (details.get("first_name", ""), details.get("last_name", "")) if part).strip()
     return fill_template(
         template,
@@ -323,6 +351,7 @@ def render_cv(
             "__TECHNOLOGIES__": render_technologies_section(categories),
             "__LANGUAGES__": render_languages(details.get("languages") or []),
             "__CONSENT__": render_consent(details.get("consent_text")),
+            "__PHOTO__": photo if re.fullmatch(r"[A-Za-z0-9.]+", photo) else "",
         },
     )
 

@@ -1,7 +1,10 @@
+import base64
 import io
 import re
 import shutil
+import struct
 import subprocess
+import zlib
 
 import pytest
 from pypdf import PdfReader
@@ -11,6 +14,7 @@ from app.tasks.cv.render import (
     collect_technologies,
     fill_template,
     load_template,
+    photo_image,
     render_consent,
     render_contacts,
     render_cv,
@@ -187,7 +191,7 @@ def test_fill_template_requires_every_placeholder():
         fill_template(" ".join(PLACEHOLDERS), {})
 
 
-def _render(theme=None, main=None):
+def _render(theme=None, main=None, photo=""):
     return render_cv(
         template=load_template(theme),
         details=DETAILS,
@@ -197,6 +201,7 @@ def _render(theme=None, main=None):
         main=MAIN + PROMOTED if main is None else main,
         early=EARLY,
         categories=[("Mobile", ["React Native"]), ("Languages", ["TypeScript"])],
+        photo=photo,
     )
 
 
@@ -247,6 +252,8 @@ CONTRACT = (
     r"\definecolor{muted}",
     r"\usepackage{scrextend}",  # addmargin
     r"\usepackage[hidelinks]{hyperref}",  # \href
+    r"\newenvironment{cvheader}",
+    r"\usepackage{graphicx}",  # the photo
 )
 
 
@@ -271,6 +278,32 @@ def test_render_cv_fills_every_theme(theme):
     assert all(p not in tex for p in PLACEHOLDERS)
     assert "Built CI/CD pipelines" not in tex.split("\\begin{document}")[0]
     assert "Jane Doe \\& Co" in tex.split("\\begin{document}")[1]
+
+
+def _png(width: int = 40, height: int = 40) -> bytes:
+    """A small solid-colour PNG (no image library needed)."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = b"".join(b"\x00" + b"\x4a\x6f\xa5" * width for _ in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def test_photo_image_decodes_png_and_jpeg_data_urls():
+    png = _png()
+    assert photo_image("data:image/png;base64," + base64.b64encode(png).decode()) == ("photo.png", png)
+    assert photo_image("data:image/jpeg;base64," + base64.b64encode(b"jpeg").decode()) == ("photo.jpg", b"jpeg")
+    # none, a type pdflatex cannot include, or not base64
+    for url in ("", None, "data:image/webp;base64,AAAA", "data:image/png;base64,***", "https://x/photo.png"):
+        assert photo_image(url) is None
+
+
+def test_render_cv_photo_is_a_plain_file_name_or_nothing():
+    assert "\\def\\cvphotofile{photo.jpg}" in _render(photo="photo.jpg")
+    assert "\\def\\cvphotofile{}" in _render()
+    assert "\\def\\cvphotofile{}" in _render(photo="../x}{.jpg")
 
 
 pdflatex_missing = shutil.which("pdflatex") is None
@@ -320,6 +353,15 @@ def test_rendered_cv_compiles(tmp_path, theme):
         assert expected in text, expected
     assert text.index("Senior Mobile Engineer") < text.index("Lead Engineer") < text.index("Junior Dev")
     assert pdf.metadata.author == "Jane Doe & Co"
+
+
+@pytest.mark.parametrize("theme", THEME_KEYS)
+def test_rendered_cv_with_photo_compiles(tmp_path, theme):
+    (tmp_path / "photo.png").write_bytes(_png())
+    pdf = _compile(tmp_path, theme, _render(theme, photo="photo.png"))
+    assert len(pdf.pages[0].images) == 1
+    text = _text(pdf)
+    assert text.index("Jane Doe & Co") < text.index("Senior React Native Engineer") < text.index("jane@example.com")
 
 
 @pytest.mark.parametrize("theme", THEME_KEYS)

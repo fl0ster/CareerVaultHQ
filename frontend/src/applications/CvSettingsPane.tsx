@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   type CvOverrides,
+  cvPhoto,
   cvTheme,
   describeError,
   isInProgress,
@@ -15,7 +16,7 @@ import { useLlm } from '../llm/store.ts'
 import { qk } from '../shell/queryClient.ts'
 import { type Application, applicationsApi } from './api.ts'
 
-/** The "CV Settings" tab: how the CV was generated, with every choice (theme, headline,
+/** The "CV Settings" tab: how the CV was generated, with every choice (picture, theme, headline,
  * summary, where each role goes) editable for this application only. Each edit is saved at
  * once; the CV section of the left column regenerates the CV with them (or removes them all). */
 export default function CvSettingsPane({
@@ -68,12 +69,20 @@ export default function CvSettingsPane({
     if (llm.available) await inOrder(() => applicationsApi.tailorCvRole(application.id, roleId, placement))
   }
 
+  // The look of the CV, at the end of the tab: the picture, then the theme.
   const themeField = (
-    <ThemeField
-      pending={application.cv_overrides}
-      busy={busy || generating}
-      onChange={(theme) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), theme })}
-    />
+    <>
+      <PhotoField
+        pending={application.cv_overrides}
+        busy={busy || generating}
+        onChange={(photo) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), photo })}
+      />
+      <ThemeField
+        pending={application.cv_overrides}
+        busy={busy || generating}
+        onChange={(theme) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), theme })}
+      />
+    </>
   )
 
   return (
@@ -98,6 +107,52 @@ export default function CvSettingsPane({
           beforeMore={themeField}
         />
       )}
+    </div>
+  )
+}
+
+/** Whether this application's CV prints the profile picture: as in CV settings, or set for
+ * this CV alone. */
+function PhotoField({
+  pending,
+  busy,
+  onChange,
+}: {
+  pending: CvOverrides | null
+  busy: boolean
+  onChange: (photo: boolean | null) => void
+}) {
+  const id = useId()
+  const settings = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) }).data
+  if (!settings) return null
+  const mine = pending?.photo ?? null
+  const value = mine === null ? '' : mine ? 'on' : 'off'
+
+  return (
+    <div className="pl-edit pl-photo">
+      <div className="pl-edit-head">
+        <label className="pl-field" htmlFor={id}>
+          Profile picture
+        </label>
+        {mine !== null && <span className="pl-edit-dot" title="Edited by you" aria-label="(edited)" />}
+      </div>
+      <div className="pl-theme-pick">
+        <select
+          id={id}
+          value={value}
+          disabled={busy}
+          onChange={(e) => onChange(e.target.value === '' ? null : e.target.value === 'on')}
+        >
+          <option value="">As in CV settings ({settings.photo ? 'shown' : 'not shown'})</option>
+          <option value="on">Shown in the header</option>
+          <option value="off">Not shown</option>
+        </select>
+        <span className="muted">
+          {cvPhoto(pending, settings.photo)
+            ? 'Your picture from personal details, beside your name.'
+            : 'The CV has no picture.'}
+        </span>
+      </div>
     </div>
   )
 }

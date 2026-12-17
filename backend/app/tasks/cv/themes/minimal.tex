@@ -5,7 +5,7 @@
 %
 % Build:  pdflatex cv.tex
 %
-% Requires (TeX Live):  carlito enumitem xcolor geometry hyperref microtype scrextend
+% Requires (TeX Live):  carlito enumitem xcolor geometry hyperref microtype scrextend graphics
 %
 % Every theme takes the same placeholders and defines the same macros as classic.tex (the
 % base theme; see its header for what each placeholder holds): only the look differs.
@@ -29,6 +29,7 @@
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 \usepackage{scrextend}
+\usepackage{graphicx}
 
 % -----------------------------------------------------------------------------
 % Colours
@@ -204,11 +205,31 @@
 % Drawn above every role except the first one in a section: white space only.
 \newcommand{\cvrule}{\vspace{\cvRoleGap}}
 
+% -----------------------------------------------------------------------------
+% Photo: the profile picture; \cvphotofile (set at the top of the document) holds its file
+% name, empty when there is none
+% -----------------------------------------------------------------------------
+\newlength{\cvPhotoSize}  \setlength{\cvPhotoSize}{2.7cm}
+% cvheader environment: the name, headline and contacts. With a photo they take the width
+% left of it and the photo sits on the right, centred against them.
+\newenvironment{cvheader}{%
+  \ifx\cvphotofile\empty\else
+    \begin{minipage}[c]{\dimexpr\linewidth-\cvPhotoSize-1.5em\relax}\raggedright
+  \fi
+}{%
+  \ifx\cvphotofile\empty\else
+    \end{minipage}\hfill
+    \begin{minipage}[c]{\cvPhotoSize}\includegraphics[width=\cvPhotoSize]{\cvphotofile}\end{minipage}\par
+  \fi
+}
+
 \begin{document}
+\def\cvphotofile{__PHOTO__}
 
 % -----------------------------------------------------------------------------
 % Header
 % -----------------------------------------------------------------------------
+\begin{cvheader}
 {\color{accent}\fontsize{30pt}{34pt}\selectfont __NAME__\par}
 \vspace{5pt}
 {\fontsize{12.5pt}{15pt}\selectfont\color{muted} __HEADLINE__\par}
@@ -216,6 +237,7 @@
 {\small
   __CONTACTS__
   \par}
+\end{cvheader}
 
 % -----------------------------------------------------------------------------
 % Summary

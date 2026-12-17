@@ -2,7 +2,7 @@
 %
 % Build:  pdflatex cv.tex
 %
-% Requires (TeX Live):  carlito enumitem xcolor geometry hyperref microtype scrextend
+% Requires (TeX Live):  carlito enumitem xcolor geometry hyperref microtype scrextend graphics
 %
 % Placeholders, written as the name between double underscores (every value is already
 % LaTeX-escaped; the names must not appear anywhere else in this file, comments included):
@@ -18,6 +18,7 @@
 %   TECHNOLOGIES  whole "Technologies" section block, or empty
 %   LANGUAGES     whole "Languages" section block, or empty
 %   CONSENT       consent clause block, or empty
+%   PHOTO         file name of the profile picture (next to the .tex), or empty: none
 %
 % * A role is typeset as an unbreakable block, so it never splits across pages;
 %   LaTeX moves the whole block to the next page if it does not fit.
@@ -37,6 +38,7 @@
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 \usepackage{scrextend}
+\usepackage{graphicx}
 
 % -----------------------------------------------------------------------------
 % Colours
@@ -211,11 +213,31 @@
 % Hairline drawn above every role except the first one in a section.
 \newcommand{\cvrule}{{\color{rule}\rule{\linewidth}{0.4pt}}\par\vspace{\cvRoleGap}}
 
+% -----------------------------------------------------------------------------
+% Photo: the profile picture; \cvphotofile (set at the top of the document) holds its file
+% name, empty when there is none
+% -----------------------------------------------------------------------------
+\newlength{\cvPhotoSize}  \setlength{\cvPhotoSize}{2.8cm}
+% cvheader environment: the name, headline and contacts. With a photo they take the width
+% left of it and the photo sits on the right, centred against them.
+\newenvironment{cvheader}{%
+  \ifx\cvphotofile\empty\else
+    \begin{minipage}[c]{\dimexpr\linewidth-\cvPhotoSize-1.5em\relax}\raggedright
+  \fi
+}{%
+  \ifx\cvphotofile\empty\else
+    \end{minipage}\hfill
+    \begin{minipage}[c]{\cvPhotoSize}\includegraphics[width=\cvPhotoSize]{\cvphotofile}\end{minipage}\par
+  \fi
+}
+
 \begin{document}
+\def\cvphotofile{__PHOTO__}
 
 % -----------------------------------------------------------------------------
 % Header
 % -----------------------------------------------------------------------------
+\begin{cvheader}
 {\color{accent}\fontsize{26pt}{30pt}\selectfont\bfseries __NAME__\par}
 \vspace{3pt}
 {\fontsize{13pt}{16pt}\selectfont\color{muted} __HEADLINE__\par}
@@ -223,6 +245,7 @@
 {\small
   __CONTACTS__
   \par}
+\end{cvheader}
 
 % -----------------------------------------------------------------------------
 % Summary

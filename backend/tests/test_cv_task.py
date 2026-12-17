@@ -316,6 +316,32 @@ def test_cv_is_typeset_in_its_theme(task_engine, requests_seen, rendered):
     assert tex.startswith('% CV theme "Elegant"')
 
 
+def test_cv_prints_the_photo_only_when_it_is_set_to(task_engine, requests_seen, rendered):
+    import base64
+    from pathlib import Path
+
+    base_id = _base(task_engine, requests_seen)
+    assert rendered["photo"] == ""  # off by default
+    with session_factory(task_engine)() as session:
+        session.scalars(select(models.CandidateDetails)).one().photo = (
+            "data:image/jpeg;base64," + base64.b64encode(b"jpeg bytes").decode()
+        )
+        session.commit()
+    cv_id = _edited(task_engine, base_id, photo=True)
+    with session_factory(task_engine)() as session:
+        session.get(models.GeneratedCV, cv_id).photo = True
+        session.commit()
+
+    assert generate_task.generate_cv(cv_id)["status"] == "finished"
+
+    assert requests_seen == []
+    assert rendered["photo"] == "photo.jpg"
+    with session_factory(task_engine)() as session:
+        tex_path = Path(session.get(models.GeneratedCV, cv_id).tex_path)
+    assert (tex_path.parent / "photo.jpg").read_bytes() == b"jpeg bytes"
+    assert "\\def\\cvphotofile{photo.jpg}" in tex_path.read_text(encoding="utf-8")
+
+
 TAILORED = "Shipped tailored features. Improved performance."
 
 

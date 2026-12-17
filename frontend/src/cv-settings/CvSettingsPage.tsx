@@ -6,6 +6,9 @@ import './cv-settings.css'
 import { type CvSettings, type CvSettingsInput, type RuleKey, type TimelineRules, cvSettingsApi } from './api.ts'
 import { DualSlider, Slider } from './RangeSlider.tsx'
 import { themePreview } from './themes.ts'
+import { savePhoto } from '../candidate-profile/details.ts'
+import PhotoPicker from '../candidate-profile/PhotoPicker.tsx'
+import { useCandidateDetails } from '../candidate-profile/store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
@@ -22,10 +25,10 @@ const SLIDER_SAVE_DELAY_MS = 600
 /** How long "Saved" stays next to a card's title. */
 const SAVED_SHOWN_MS = 2000
 
-type Draft = { consent_text: string; theme: string; trim_overlaps: boolean } & TimelineRules
+type Draft = { consent_text: string; theme: string; trim_overlaps: boolean; photo: boolean } & TimelineRules
 
 /** The cards that save on their own, each showing how its last save went. */
-type CardId = 'theme' | 'roles' | 'thresholds' | 'overlaps' | 'months' | 'consent'
+type CardId = 'theme' | 'photo' | 'roles' | 'thresholds' | 'overlaps' | 'months' | 'consent'
 type SaveState = { card: CardId; state: 'saving' | 'saved' | 'error'; message?: string }
 
 function toDraft(s: CvSettings): Draft {
@@ -33,6 +36,7 @@ function toDraft(s: CvSettings): Draft {
     consent_text: s.consent_text,
     theme: s.theme,
     trim_overlaps: s.trim_overlaps,
+    photo: s.photo,
     ...s.rules,
     min_months: Math.min(s.rules.min_months, MAX_MONTHS),
   }
@@ -44,6 +48,7 @@ function toInput(draft: Draft, defaults: TimelineRules): CvSettingsInput {
     consent_text: draft.consent_text,
     theme: draft.theme,
     trim_overlaps: draft.trim_overlaps,
+    photo: draft.photo,
   } as CvSettingsInput
   for (const key of RULE_KEYS) input[key] = draft[key] === defaults[key] ? null : draft[key]
   return input
@@ -112,12 +117,15 @@ function Card({
   )
 }
 
-/** Every change is saved on its own: the theme and a reset at once, a slider once it rests,
+/** Every change is saved on its own: the theme, the picture and a reset at once, a slider once it rests,
  * the consent clause with its own button. */
 export default function CvSettingsPage() {
   // Shown from the cache straight away and reloaded on entry.
   const query = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) })
   const saved = query.data
+  // The profile picture (`''`: none; `undefined` while the details load).
+  const details = useCandidateDetails().data
+  const picture = details === undefined ? undefined : (details?.photo ?? '')
   const [draft, setDraft] = useState<Draft | null>(() => (saved ? toDraft(saved) : null))
   const [consent, setConsent] = useState<string | null>(() => saved?.consent_text ?? null)
   const [save, setSave] = useState<SaveState | null>(null)
@@ -364,6 +372,21 @@ export default function CvSettingsPage() {
           </p>
         </Card>
       )}
+
+      <Card title="Profile picture" save={statusOf('photo')}>
+        <div className="cs-photo-row">
+          {picture !== undefined && <PhotoPicker photo={picture} onChange={savePhoto} size={64} />}
+          <label className="cs-photo">
+            <input type="checkbox" checked={draft.photo} onChange={(e) => change('photo', { photo: e.target.checked })} />
+            <span className="cs-photo-text">
+              <span className="cs-photo-label">Show photo in CV</span>
+              <span className="cs-photo-sub">
+                Not recommended: most companies prefer CVs without a photo.
+              </span>
+            </span>
+          </label>
+        </div>
+      </Card>
 
       <Card title="Consent clause" save={statusOf('consent')}>
         <form

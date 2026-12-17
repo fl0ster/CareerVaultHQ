@@ -1,5 +1,6 @@
 """CV settings: the consent clause printed at the end of every CV, the theme CVs are typeset
-in (``app.tasks.cv.themes``) and the timeline rules (see ``app.tasks.cv.history``).
+in (``app.tasks.cv.themes``), whether they print the profile picture (``photo``, off by
+default) and the timeline rules (see ``app.tasks.cv.history``).
 
 * ``GET /api/cv-settings`` returns the consent clause, the theme and every theme on offer, the
   rules in effect, the defaults and which rules are overridden.
@@ -7,7 +8,8 @@ in (``app.tasks.cv.themes``) and the timeline rules (see ``app.tasks.cv.history`
   never shows parallel employment; off, every role keeps its own dates.
 * ``PUT /api/cv-settings`` replaces them; a ``null`` rule (or one equal to its default)
   goes back to the default, and so does a ``null`` theme. An application's CV edits can pick
-  another theme for its CV (``cv_overrides.theme``).
+  another theme for its CV (``cv_overrides.theme``) and print the picture or not
+  (``cv_overrides.photo``).
 """
 
 from __future__ import annotations
@@ -49,6 +51,8 @@ class CvSettingsOut(BaseModel):
     """Every theme on offer, the default first."""
     trim_overlaps: bool
     """Trim or drop overlapping roles; off: every role keeps its own dates."""
+    photo: bool
+    """Whether CVs print the profile picture unless an application's CV edits say otherwise."""
     rules: TimelineRules
     """The rules in effect (overrides, or the defaults)."""
     defaults: TimelineRules
@@ -60,6 +64,7 @@ class CvSettingsIn(BaseModel):
     consent_text: str = ""
     theme: str | None = None
     """``None``: the default theme."""
+    photo: bool = False
     max_entries: int | None = Field(default=None, ge=1, le=20)
     min_entries: int | None = Field(default=None, ge=0, le=20)
     high_relevance: float | None = Field(default=None, ge=0, le=1)
@@ -76,6 +81,7 @@ def _out(row: CVSettings, settings: Settings) -> CvSettingsOut:
         theme=resolve_theme(row.theme),
         themes=[ThemeOut(key=t.key, label=t.label, description=t.description) for t in THEMES],
         trim_overlaps=row.trim_overlaps,
+        photo=row.photo,
         rules=TimelineRules(**timeline_rules(row, settings)),
         defaults=TimelineRules(**timeline_defaults(settings)),
         overridden=[name for name in TIMELINE_FIELDS if getattr(row, name) is not None],
@@ -108,6 +114,7 @@ def put_cv_settings(
     row.consent_text = payload.consent_text.strip()
     row.trim_overlaps = payload.trim_overlaps
     row.theme = None if payload.theme in (None, DEFAULT_THEME) else payload.theme
+    row.photo = payload.photo
     for name in TIMELINE_FIELDS:
         value = getattr(payload, name)
         setattr(row, name, None if value is None or value == defaults[name] else value)
