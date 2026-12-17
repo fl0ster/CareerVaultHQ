@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from careervault_scraper import config, db, repository
+from pica_scraper import config, db, repository
 
 INGEST_TOKEN = "ingest-secret"
 
@@ -73,7 +73,7 @@ def repo(settings, monkeypatch: pytest.MonkeyPatch) -> FakeRepository:
 @pytest.fixture(autouse=True)
 def no_page_delay(monkeypatch: pytest.MonkeyPatch):
     """Tests do not pace job-page fetches."""
-    from careervault_scraper import pipeline
+    from pica_scraper import pipeline
 
     monkeypatch.setattr(pipeline, "PAGE_DELAY", 0)
 
@@ -116,7 +116,7 @@ def write_source(directory: Path, key: str = "fake", links: list[str] | None = N
 
 @pytest.fixture
 def client(settings):
-    from careervault_scraper.api import create_app
+    from pica_scraper.api import create_app
 
     with TestClient(create_app(settings)) as c:
         yield c

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import httpx
 
-from careervault_jobsources.fetch import HEADERS
-from careervault_jobsources.sources._helpers import html_to_blocks, join_fields, resolve_rsc_ref, rsc_object, rsc_payload
+from pica_jobsources.fetch import HEADERS
+from pica_jobsources.sources._helpers import html_to_blocks, join_fields, resolve_rsc_ref, rsc_object, rsc_payload
 
 NAME = "JustJoin"
 BASE_URL = "https://justjoin.it"

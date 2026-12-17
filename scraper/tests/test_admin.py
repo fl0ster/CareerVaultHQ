@@ -2,9 +2,9 @@
 
 from datetime import UTC, datetime, timedelta
 
-from careervault_scraper import db
-from careervault_scraper.scheduler import Scheduler
-from careervault_scraper.store import Run, Source
+from pica_scraper import db
+from pica_scraper.scheduler import Scheduler
+from pica_scraper.store import Run, Source
 from tests.conftest import write_source
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
@@ -14,7 +14,7 @@ def test_page_is_served_without_token(client, settings, monkeypatch):
     monkeypatch.setattr(settings, "admin_token", "admin")
     for path in ("/", "/admin"):
         res = client.get(path)
-        assert res.status_code == 200 and "CareerVaultHQ scraper" in res.text
+        assert res.status_code == 200 and "Pica scraper" in res.text
 
 
 def test_admin_token_is_required_when_set(client, settings, monkeypatch):
@@ -71,7 +71,7 @@ def test_scheduler_skips_disabled_and_uses_source_interval(settings, sources_dir
     write_source(sources_dir, "fake")
     write_source(sources_dir, "off")
     ran = []
-    monkeypatch.setattr("careervault_scraper.scheduler.run_source", lambda s, key: ran.append(key))
+    monkeypatch.setattr("pica_scraper.scheduler.run_source", lambda s, key: ran.append(key))
     scheduler = Scheduler(db.session_factory(), settings)
     scheduler.tick(NOW)  # sync + plan
     with db.session_factory()() as s:

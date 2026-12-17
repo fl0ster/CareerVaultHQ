@@ -1,10 +1,10 @@
 """Extract-from-URL (``POST /v1/extract`` internals): the source owning the domain, then the
 generic parser (JSON-LD JobPosting, main content, document title) for what is left."""
 
-from careervault_jobsources import generic
-from careervault_jobsources.sources import skillshot
+from pica_jobsources import generic
+from pica_jobsources.sources import skillshot
 
-from careervault_job_repository import extract
+from pica_job_repository import extract
 
 UNKNOWN_PAGE = """
 <html><head>

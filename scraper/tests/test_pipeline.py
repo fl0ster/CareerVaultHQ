@@ -2,13 +2,13 @@ import sqlite3
 
 import httpx
 import pytest
-from careervault_jobsources import fetch
+from pica_jobsources import fetch
 from sqlalchemy import select
 
-from careervault_scraper import db
-from careervault_scraper.catalog import sync_sources
-from careervault_scraper.pipeline import run_source
-from careervault_scraper.store import Run, Source
+from pica_scraper import db
+from pica_scraper.catalog import sync_sources
+from pica_scraper.pipeline import run_source
+from pica_scraper.store import Run, Source
 from tests.conftest import write_source
 
 A = "https://jobs.example.com/a"

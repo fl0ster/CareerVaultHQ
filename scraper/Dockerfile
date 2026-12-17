@@ -1,4 +1,4 @@
-# CareerVaultHQ scraper. Build from the repository root:
+# Pica scraper. Build from the repository root:
 #   docker build -f scraper/Dockerfile -t careervaulthq-scraper .
 FROM python:3.12-slim
 
@@ -16,7 +16,7 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
     && pip install -r requirements.txt \
     && rm requirements.txt
 
-COPY scraper/careervault_scraper ./careervault_scraper
+COPY scraper/pica_scraper ./pica_scraper
 
 ENV SCRAPER_DB=sqlite:////data/scraper.db \
     JOB_SOURCES_DIR=/sources \
@@ -29,4 +29,4 @@ USER scraper
 VOLUME ["/data"]
 EXPOSE 8100
 HEALTHCHECK --interval=60s --timeout=5s CMD python -c "import urllib.request,os; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8100\")}/healthz', timeout=4)"
-CMD ["python", "-m", "careervault_scraper"]
+CMD ["python", "-m", "pica_scraper"]

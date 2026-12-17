@@ -1,6 +1,6 @@
 """Opt-in role categories of the job feed (``job_category_settings``, one row per tenant).
 
-The job repository files every posting under one ``careervault_jobparse.text.role_category``
+The job repository files every posting under one ``pica_jobparse.text.role_category``
 key. The candidate picks the categories they want on the Jobs page; only those postings
 are ingested (``app.tasks.ingest``). Until they pick, or after they skip, nothing is.
 
@@ -16,7 +16,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from careervault_jobparse.text.role_category import LABELS, OTHER, ROLE_CATEGORIES
+from pica_jobparse.text.role_category import LABELS, OTHER, ROLE_CATEGORIES
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 

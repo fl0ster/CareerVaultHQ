@@ -1,6 +1,6 @@
-# careervault-scraper
+# pica-scraper
 
-The CareerVaultHQ job scraper. On a schedule it fetches each job board's listing, asks the job
+The Pica job scraper. On a schedule it fetches each job board's listing, asks the job
 repository (`../job-repository`) which links are new, fetches those job pages and pushes them
 raw to the repository. The repository parses, stores and serves them. Pushing requires the
 repository's ingest token, so only the designated scraper can add jobs.
@@ -14,7 +14,7 @@ modules (`../packages/jobsources`) with the repository.
 ```sh
 pip install -e ../packages/jobparse -e ../packages/jobsources -e ".[dev]"
 SCRAPER_DB=sqlite:///./scraper.db SCRAPER_REPOSITORY_URL=http://localhost:8100 SCRAPER_INGEST_TOKEN=dev \
-  JOB_SOURCES_DIR=../sources PORT=8101 python -m careervault_scraper   # config page on :8101
+  JOB_SOURCES_DIR=../sources PORT=8101 python -m pica_scraper   # config page on :8101
 pytest && ruff check .
 ```
 
@@ -55,10 +55,10 @@ A source is a `<key>.py` module with `NAME`, `URL`, `fetch_jobs()` and
 `parse_title/company/description(html)`. It may also define `DOMAINS`, `fetch_page(url)`,
 `JOB_PAGE_DELAY`, `fetch_description(url)`, `parse_salary(html)` and `parse_work_mode(html)`.
 The scraper uses the fetch side and the repository the parse side. The full contract is in
-`../packages/jobsources/careervault_jobsources/sources/__init__.py`.
+`../packages/jobsources/pica_jobsources/sources/__init__.py`.
 
 There are two ways to add one:
-- **Built in:** put the file in `packages/jobsources/careervault_jobsources/sources/`. This
+- **Built in:** put the file in `packages/jobsources/pica_jobsources/sources/`. This
   needs a rebuild of both images.
 - **Drop-in:** put the file in `JOB_SOURCES_DIR` of the scraper and of the repository. It is
   picked up on the next scheduler tick, with no rebuild. A drop-in file with the same key as a

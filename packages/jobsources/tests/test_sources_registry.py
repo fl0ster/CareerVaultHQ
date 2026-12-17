@@ -1,5 +1,5 @@
-from careervault_jobsources.parse import parse_page
-from careervault_jobsources.sources import discover_sources, get_available_sources, load_source
+from pica_jobsources.parse import parse_page
+from pica_jobsources.sources import discover_sources, get_available_sources, load_source
 from tests.conftest import page, write_source
 
 

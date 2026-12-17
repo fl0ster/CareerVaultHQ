@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-SECRET_PLACEHOLDER = "__CAREERVAULT_SECRET__"
+SECRET_PLACEHOLDER = "__PICA_SECRET__"
 MAX_LOOKBACK_DAYS = 30
 """Same cap as ``MAX_LOOKBACK_DAYS`` in ``apps_script.gs``."""
 LABEL_PATTERN = r"^[\w .\/-]{1,128}$"

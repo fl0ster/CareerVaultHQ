@@ -1,9 +1,9 @@
 /**
- * CareerVaultHQ - Gmail rejection monitor bridge.
+ * Pica - Gmail rejection monitor bridge.
  *
  * Deploy as a web app (Deploy > New deployment > Web app):
  *   Execute as: Me    Who has access: Anyone
- * and paste the /exec URL into CareerVaultHQ > Settings > Gmail monitor.
+ * and paste the /exec URL into Pica > Settings > Gmail monitor.
  *
  * Every request must carry the secret below; anything else is refused. The script decides
  * what can be read, not the caller: it searches only unread inbox mails of the last
@@ -11,7 +11,7 @@
  * application mails (and not like password resets or sign-in codes). So even someone who
  * learns the secret cannot search the rest of the mailbox.
  */
-const SECRET = '__CAREERVAULT_SECRET__';
+const SECRET = '__PICA_SECRET__';
 const MAX_BODY_CHARS = 8000;
 const MAX_LOOKBACK_DAYS = 30;
 const MAX_MESSAGES = 50;

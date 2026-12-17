@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, text
 
-from careervault_job_repository.config import Settings
-from careervault_job_repository.ingest import same_company_offers
-from careervault_job_repository.store import Posting, Source
+from pica_job_repository.config import Settings
+from pica_job_repository.ingest import same_company_offers
+from pica_job_repository.store import Posting, Source
 from tests.conftest import INGEST, page, write_source
 
 A = "https://jobs.example.com/a"

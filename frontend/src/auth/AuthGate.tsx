@@ -405,7 +405,7 @@ function ForgotPassword({ managed, onClose }: { managed: boolean; onClose: () =>
             On the machine running Pica, in the folder with your <code>docker-compose.yml</code>, run:
           </p>
           <p className="update-command">
-            <code>docker compose exec careervaulthq python -m app.services.auth reset-password &lt;username&gt;</code>
+            <code>docker compose exec pica python -m app.services.auth reset-password &lt;username&gt;</code>
           </p>
           <p className="update-note muted">It prints a new password and signs every browser out. Sign in with it.</p>
         </>

@@ -1,10 +1,10 @@
 # Self-hosting on a Raspberry Pi:  cp .env.example .env  (once), then  docker compose up -d
 # Updating: docker compose pull && docker compose up -d (see README.md).
 services:
-  careervaulthq:
+  pica:
 
     image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
-    container_name: careervaulthq
+    container_name: pica
     restart: unless-stopped
     ports:
       - "8000:8000"
@@ -15,8 +15,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
       # Optional per-call LLM model overrides (defaults live in app/llm_calls.py). To use:
-      #   docker compose exec careervaulthq cp llm_models.example.toml /data/llm_models.toml
-      # edit it on the volume, then: docker compose restart careervaulthq worker
+      #   docker compose exec pica cp llm_models.example.toml /data/llm_models.toml
+      # edit it on the volume, then: docker compose restart pica worker
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
       JOB_REPOSITORY_URL: http://job-repository:8100
     volumes:
@@ -24,13 +24,13 @@ services:
     depends_on:
       - redis
     networks:
-      - careervaulthq-net
+      - pica-net
 
   # RQ worker: runs every background job enqueued by the API (LaTeX -> PDF compiles,
   # job feed syncs, parsing, evaluation) from one queue. Same image, same /data volume.
   worker:
     image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
-    container_name: careervaulthq-worker
+    container_name: pica-worker
     restart: unless-stopped
     command: ["python", "-m", "app.workers.worker"]
     environment:
@@ -46,14 +46,14 @@ services:
     depends_on:
       - redis
     networks:
-      - careervaulthq-net
+      - pica-net
 
   # Scheduler: enqueues periodic jobs (catch-up evaluation, cleanup, job feed syncs) on
   # the worker's queue. The Gmail scheduler keeps its plan in the SQLite database, so it
   # needs the same /data volume (but no API key).
   scheduler:
     image: ${IMAGE:-ghcr.io/fl0ster/careervaulthq:latest}
-    container_name: careervaulthq-scheduler
+    container_name: pica-scheduler
     restart: unless-stopped
     command: ["python", "-m", "app.scheduler.scheduler"]
     environment:
@@ -68,13 +68,13 @@ services:
       - worker
     # Must share the network with redis, otherwise the "redis" hostname does not resolve.
     networks:
-      - careervaulthq-net
+      - pica-net
 
   # Job repository (job-repository/): stores and parses the job pages the scraper pushes and
   # serves them as the feed the app pulls (not published: only the app reads it).
   job-repository:
     image: ${JOB_REPOSITORY_IMAGE:-ghcr.io/fl0ster/careervaulthq-job-repository:main}
-    container_name: careervaulthq-job-repository
+    container_name: pica-job-repository
     restart: unless-stopped
     environment:
       JOB_REPOSITORY_DB: sqlite:////data/scraper.db
@@ -88,14 +88,14 @@ services:
       - ./sources:/sources:ro
     mem_limit: 160m
     networks:
-      - careervaulthq-net
+      - pica-net
 
   # Job scraper (scraper/): scrapes the job boards and pushes the raw pages to the job
   # repository with its ingest token. Own SQLite (sources, runs) on its own volume; drop
   # extra source modules into ./sources (picked up without a rebuild).
   scraper:
     image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/careervaulthq-scraper:main}
-    container_name: careervaulthq-scraper
+    container_name: pica-scraper
     restart: unless-stopped
     # Config page (sources on/off, intervals, run now, recent runs): http://<pi>:8100/
     ports:
@@ -115,18 +115,19 @@ services:
       - job-repository
     mem_limit: 160m
     networks:
-      - careervaulthq-net
+      - pica-net
 
   redis:
     image: redis:alpine
-    container_name: careervaulthq-redis
+    container_name: pica-redis
     restart: unless-stopped
     volumes:
       - redis-data:/data
     networks:
-      - careervaulthq-net
+      - pica-net
 
 volumes:
+  # Kept under its pre-rename (CareerVaultHQ) name so existing installs keep their data.
   careervaulthq-data:
   redis-data:
   # The job repository's (named after the scraper that held it before the split).
@@ -134,5 +135,5 @@ volumes:
   scraper-state:
 
 networks:
-  careervaulthq-net:
+  pica-net:
     driver: bridge

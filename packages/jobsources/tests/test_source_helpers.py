@@ -1,5 +1,5 @@
-from careervault_jobsources import generic
-from careervault_jobsources.sources._helpers import (
+from pica_jobsources import generic
+from pica_jobsources.sources._helpers import (
     is_software_title,
     jobposting_page,
     jsonld_jobposting,

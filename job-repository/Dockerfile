@@ -1,4 +1,4 @@
-# CareerVaultHQ job repository. Build from the repository root:
+# Pica job repository. Build from the repository root:
 #   docker build -f job-repository/Dockerfile -t careervaulthq-job-repository .
 FROM python:3.12-slim
 
@@ -16,7 +16,7 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
     && pip install -r requirements.txt \
     && rm requirements.txt
 
-COPY job-repository/careervault_job_repository ./careervault_job_repository
+COPY job-repository/pica_job_repository ./pica_job_repository
 
 ENV JOB_REPOSITORY_DB=sqlite:////data/job-repository.db \
     JOB_SOURCES_DIR=/sources \
@@ -29,4 +29,4 @@ USER repository
 VOLUME ["/data"]
 EXPOSE 8100
 HEALTHCHECK --interval=60s --timeout=5s CMD python -c "import urllib.request,os; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8100\")}/healthz', timeout=4)"
-CMD ["python", "-m", "careervault_job_repository"]
+CMD ["python", "-m", "pica_job_repository"]

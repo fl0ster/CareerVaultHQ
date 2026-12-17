@@ -524,8 +524,8 @@ def get_openrouter(
 
 
 class OpenRouterLlm:
-    """``careervault_jobparse.enrich.LlmClient`` over an ``OpenRouterService``: the shared
-    extractions name their calls by key (``careervault_jobparse.enrich.llm``), which maps to
+    """``pica_jobparse.enrich.LlmClient`` over an ``OpenRouterService``: the shared
+    extractions name their calls by key (``pica_jobparse.enrich.llm``), which maps to
     the ``app.llm_calls`` constant of the same key, so the app's models and usage totals
     apply. ``private`` is part of that protocol; nothing is stored, so it changes nothing."""
 

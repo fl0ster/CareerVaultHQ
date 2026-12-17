@@ -3,7 +3,7 @@
 import json
 
 import httpx
-from careervault_jobparse.text.role_category import ROLE_CATEGORIES
+from pica_jobparse.text.role_category import ROLE_CATEGORIES
 from sqlalchemy import select
 
 from app.config import Settings, get_settings

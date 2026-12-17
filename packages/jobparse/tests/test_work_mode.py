@@ -1,6 +1,6 @@
 import pytest
 
-from careervault_jobparse.text.work_mode import work_mode_from_jobposting, work_mode_from_text
+from pica_jobparse.text.work_mode import work_mode_from_jobposting, work_mode_from_text
 
 
 @pytest.mark.parametrize(

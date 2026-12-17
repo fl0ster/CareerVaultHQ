@@ -1,6 +1,6 @@
 import pytest
 
-from careervault_jobparse.text.role_category import (
+from pica_jobparse.text.role_category import (
     LABELS,
     OTHER,
     ROLE_CATEGORIES,

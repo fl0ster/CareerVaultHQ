@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from careervault_jobparse.text.company import COMPANY_KEY_VERSION, company_key
-from careervault_jobparse.text.role_category import LABELS, ROLE_CATEGORIES
+from pica_jobparse.text.company import COMPANY_KEY_VERSION, company_key
+from pica_jobparse.text.role_category import LABELS, ROLE_CATEGORIES
 
 from app.integrations.scraper import ScraperError, ScraperUnavailable
 from app.integrations.scraper.models import (

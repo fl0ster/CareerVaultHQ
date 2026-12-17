@@ -301,26 +301,26 @@ class JobParseResult(TenantMixin, Base):
     """Plain-text job description."""
     interview_steps: Mapped[list[dict] | None] = mapped_column(JSON)
     """Interview rounds the description states, extracted by the LLM pipeline of
-    ``careervault_jobparse.enrich.extract_interview_steps`` (by the scraper for feed jobs):
+    ``pica_jobparse.enrich.extract_interview_steps`` (by the scraper for feed jobs):
     ``[{"number": 1, "title": "HR call", "duration_minutes": 30}, ...]``. ``[]`` when the
     description states none, ``None`` when the extraction did not run or failed. A new
     ``Application`` for the job starts with these as planned rounds."""
     technologies: Mapped[list[dict] | None] = mapped_column(JSON)
     """Technologies the description names, extracted by
-    ``careervault_jobparse.enrich.extract_technologies`` and verified against the text:
+    ``pica_jobparse.enrich.extract_technologies`` and verified against the text:
     ``[{"name": "React", "key": "react"}, ...]``. ``key`` is
-    ``careervault_jobparse.text.technologies.technology_key(name)``, unique within the list, and is what
+    ``pica_jobparse.text.technologies.technology_key(name)``, unique within the list, and is what
     ``match_technologies`` compares with ``WorkHistoryEntry.tech``. ``[]`` when none are
     named, ``None`` when the extraction did not run or failed."""
     salary: Mapped[dict | None] = mapped_column(JSON)
     """Salary stated by the job page (the scraper source's ``parse_salary`` hook) or else
-    ``careervault_jobparse.text.salary.salary_from_text(description)``:
+    ``pica_jobparse.text.salary.salary_from_text(description)``:
     ``{"min": 15000.0, "max": 20000.0, "currency": "PLN", "period": "month", "gross": True,
     "raw": "..."}`` (any value may be ``None``). ``None`` when no salary was found."""
     work_mode: Mapped[str | None] = mapped_column(String(16))
-    """``"remote"``, ``"hybrid"`` or ``"office"`` (``careervault_jobparse.text.work_mode.WORK_MODES``),
+    """``"remote"``, ``"hybrid"`` or ``"office"`` (``pica_jobparse.text.work_mode.WORK_MODES``),
     from the scraper source's ``parse_work_mode`` hook or else
-    ``careervault_jobparse.text.work_mode.work_mode_from_text(description)``. ``None`` when the page
+    ``pica_jobparse.text.work_mode.work_mode_from_text(description)``. ``None`` when the page
     does not say."""
     parsed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -333,7 +333,7 @@ class JobParseResult(TenantMixin, Base):
 
 class Company(TenantMixin, Base):
     """A hiring company (or a past employer from the work history). ``id`` is
-    ``careervault_jobparse.text.company.company_key`` of its name, the same id every scraper
+    ``pica_jobparse.text.company.company_key`` of its name, the same id every scraper
     assigns, so jobs from any job feed and local names (manual jobs, the career, e-mails)
     meet on the same row without any mapping. ``notes`` and ``tag`` are the user's."""
 
@@ -737,7 +737,7 @@ class JobCategorySettings(TenantMixin, Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), unique=True, index=True)
     selected: Mapped[list[str] | None] = mapped_column(JSON)
-    """Category keys (``careervault_jobparse.text.role_category``); ``None`` = never chosen
+    """Category keys (``pica_jobparse.text.role_category``); ``None`` = never chosen
     (the Jobs page asks), ``[]`` = skipped. Either way no postings are ingested."""
     scores: Mapped[dict[str, float] | None] = mapped_column(JSON)
     """Probability per category key that it fits the candidate (Jev, ``llm_calls.JOB_CATEGORY_FIT``)."""

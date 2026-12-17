@@ -1,9 +1,9 @@
 from datetime import UTC, datetime, timedelta
 from threading import Event
 
-from careervault_job_repository import db
-from careervault_job_repository.feed import category_counts, postings_page, prune, run_pruner
-from careervault_job_repository.store import Posting, Source
+from pica_job_repository import db
+from pica_job_repository.feed import category_counts, postings_page, prune, run_pruner
+from pica_job_repository.store import Posting, Source
 
 NOW = datetime(2026, 11, 30, tzinfo=UTC)
 

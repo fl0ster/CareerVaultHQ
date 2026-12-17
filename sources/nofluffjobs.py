@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import httpx
 
-from careervault_jobsources.fetch import HEADERS
-from careervault_jobsources.sources._helpers import html_to_text, join_fields, script_json
+from pica_jobsources.fetch import HEADERS
+from pica_jobsources.sources._helpers import html_to_text, join_fields, script_json
 
 NAME = "NoFluffJobs"
 BASE_URL = "https://nofluffjobs.com"

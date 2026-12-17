@@ -29,7 +29,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from careervault_jobparse.text.company import COMPANY_KEY_VERSION
+from pica_jobparse.text.company import COMPANY_KEY_VERSION
 from rq import get_current_job
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session

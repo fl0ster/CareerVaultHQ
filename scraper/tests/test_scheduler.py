@@ -1,9 +1,9 @@
 import random
 from datetime import UTC, datetime, timedelta
 
-from careervault_scraper import db
-from careervault_scraper.scheduler import Scheduler
-from careervault_scraper.store import Source
+from pica_scraper import db
+from pica_scraper.scheduler import Scheduler
+from pica_scraper.store import Source
 from tests.conftest import write_source
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
@@ -16,7 +16,7 @@ def _scheduler(settings):
 def test_plan_then_run_when_due(settings, sources_dir, session, monkeypatch):
     write_source(sources_dir, "fake")
     ran = []
-    monkeypatch.setattr("careervault_scraper.scheduler.run_source", lambda s, key: ran.append(key))
+    monkeypatch.setattr("pica_scraper.scheduler.run_source", lambda s, key: ran.append(key))
     scheduler = _scheduler(settings)
 
     actions = scheduler.tick(NOW)
@@ -30,7 +30,7 @@ def test_plan_then_run_when_due(settings, sources_dir, session, monkeypatch):
 
 def test_request_run_makes_source_due(settings, sources_dir, monkeypatch):
     write_source(sources_dir, "fake")
-    monkeypatch.setattr("careervault_scraper.scheduler.run_source", lambda s, key: None)
+    monkeypatch.setattr("pica_scraper.scheduler.run_source", lambda s, key: None)
     scheduler = _scheduler(settings)
     scheduler.tick(NOW)
     with db.session_factory()() as s:

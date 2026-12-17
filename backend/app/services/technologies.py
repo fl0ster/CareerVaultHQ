@@ -1,7 +1,7 @@
 """Matching a job's technologies against the work history.
 
 ``technology_key`` / ``dedupe_technologies`` live in the shared
-``careervault_jobparse.text.technologies`` (re-exported here). Technology names: one
+``pica_jobparse.text.technologies`` (re-exported here). Technology names: one
 comparison key per technology, without any technology list.
 
 ``technology_key`` only applies spelling rules that hold for any technology: case,
@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from careervault_jobparse.text.technologies import dedupe_technologies, technology_key
+from pica_jobparse.text.technologies import dedupe_technologies, technology_key
 
 __all__ = ["TechnologyMatch", "dedupe_technologies", "match_technologies", "technology_key"]
 

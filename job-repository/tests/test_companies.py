@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 
-from careervault_job_repository.companies import company_for
-from careervault_job_repository.store import Company
+from pica_job_repository.companies import company_for
+from pica_job_repository.store import Company
 
 
 def test_company_for_gets_or_creates_by_key(session):
