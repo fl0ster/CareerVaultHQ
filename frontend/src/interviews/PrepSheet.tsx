@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ClipboardList, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
+import { Check, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
 import { useLlm } from '../llm/store.ts'
 import { type Application, type ApplicationEvent, type PlannedRound, applicationsApi } from '../applications/api.ts'
@@ -14,12 +14,20 @@ type Props = {
   onChange: (updated: Application) => void
 }
 
+/** What a sheet holds, shown before the first one is made. */
+const CONTENTS = [
+  "the lines of the CV you sent that they'll probe, one question each",
+  "what the posting asks for that your record doesn't cover, and how to answer honestly",
+  'likely questions, answered from your journal notes',
+  'three questions to ask them',
+]
+
 /**
- * The prep sheet of an interview round, under its notes: questions the interviewers will ask
- * about the lines of the CV that was sent, the posting's requirements the record does not cover
- * (and how to answer honestly), likely questions answered from journal notes, and three
- * questions to ask them. Made by the worker on request, only once the round's type is set; the
- * result is the user's to edit.
+ * The prep sheet of an interview round, the body of its Prepare view: questions the
+ * interviewers will ask about the lines of the CV that was sent, the posting's requirements the
+ * record does not cover (and how to answer honestly), likely questions answered from journal
+ * notes, and three questions to ask them. Made by the worker on request, only once the round's
+ * type is set; the result is the user's to edit.
  */
 export default function PrepSheet({ application, event, held, onChange }: Props) {
   const sheet = event.prep_sheet
@@ -58,100 +66,67 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
       (ok) => ok && setEditing(false),
     )
 
-  if (held && !sheet?.text) return null
-
   const queued = sheet?.status === 'queued'
+  const failed = sheet?.status === 'failed'
   const text = sheet?.text ?? null
   const madeFor = sheet?.round_type ?? null
   const typeChanged = text != null && madeFor != null && roundType !== '' && madeFor !== roundType
   const listId = `prep-round-types-${event.id}`
 
-  // No round type yet: nothing to tailor the questions to, so no sheet.
-  if (!roundType && !text) {
-    return (
-      <div className="prep-sheet prep-sheet-empty">
-        <p className="prep-sheet-lead muted">
-          <ClipboardList size={14} aria-hidden="true" /> Set the round type to get a prep sheet for it.
-        </p>
-        <div className="prep-type-row">
-          <input
-            type="text"
-            value={typeDraft}
-            onChange={(e) => setTypeDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && setType()}
-            list={listId}
-            placeholder="e.g. Technical"
-            aria-label={`Type of round at ${application.job.company ?? 'this company'}`}
-            maxLength={128}
-            disabled={busy}
-          />
-          <datalist id={listId}>
-            {ROUND_TYPES.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-          <button type="button" className="secondary small" onClick={setType} disabled={busy || !typeDraft.trim()}>
-            Set type
-          </button>
-          <button
-            type="button"
-            className="small"
-            disabled
-            title="Set the round type first (e.g. Technical)"
-            aria-describedby={`${listId}-why`}
-          >
-            <Sparkles size={13} aria-hidden="true" /> Prep sheet
-          </button>
-          <span id={`${listId}-why`} className="sr-only">
-            Set the round type first
-          </span>
-        </div>
-        {error && <p className="error">{error}</p>}
-      </div>
-    )
-  }
-
-  const makeButton = (label: string) => (
-    <button
-      type="button"
-      className="secondary small"
-      onClick={make}
-      disabled={busy || queued || !llm.available || held || !roundType}
-      title={llm.message ?? undefined}
-    >
-      <RefreshCw size={13} aria-hidden="true" className={busy || queued ? 'spin' : undefined} />
-      {label}
-    </button>
-  )
-
   if (!text) {
+    if (held) return <p className="muted">No prep sheet was made for this round.</p>
     return (
-      <div className="prep-sheet prep-sheet-empty">
+      <div className="prep-start">
+        <p className="prep-start-lead">
+          {roundType
+            ? `A prep sheet for this ${roundType} round, from the CV you sent, your journal and the posting:`
+            : 'Set the round type first: the questions depend on it. The prep sheet then covers:'}
+        </p>
+        <ul className="prep-start-list">
+          {CONTENTS.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+        {!roundType && (
+          <div className="prep-type-row">
+            <input
+              type="text"
+              value={typeDraft}
+              onChange={(e) => setTypeDraft(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && setType()}
+              list={listId}
+              placeholder="Round type, e.g. Technical"
+              aria-label="Round type"
+              maxLength={128}
+              disabled={busy}
+            />
+            <datalist id={listId}>
+              {ROUND_TYPES.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+            <button type="button" className="secondary" onClick={setType} disabled={busy || !typeDraft.trim()}>
+              Set type
+            </button>
+          </div>
+        )}
+        {failed && <p className="error">Could not make the prep sheet{sheet?.error ? ` (${sheet.error})` : ''}.</p>}
         {queued ? (
-          <p className="prep-sheet-lead" role="status">
+          <p className="prep-start-lead" role="status">
             <span className="spinner" aria-hidden="true" /> Preparing your {roundType} round…
           </p>
         ) : (
-          <>
-            <p className="prep-sheet-lead muted">
-              <ClipboardList size={14} aria-hidden="true" /> Questions for this {roundType} round from the CV you sent,
-              your journal and the posting.
-            </p>
-            {sheet?.status === 'failed' && (
-              <p className="error">Could not make the prep sheet{sheet.error ? ` (${sheet.error})` : ''}.</p>
-            )}
-            <div className="prep-type-row">
-              <button
-                type="button"
-                className="small"
-                onClick={make}
-                disabled={busy || !llm.available}
-                title={llm.message ?? undefined}
-              >
-                <Sparkles size={13} aria-hidden="true" /> {sheet?.status === 'failed' ? 'Try again' : 'Prep sheet'}
-              </button>
-            </div>
-          </>
+          <div>
+            <button
+              type="button"
+              className="prep-make"
+              onClick={make}
+              disabled={busy || !roundType || !llm.available}
+              title={!roundType ? 'Set the round type first' : (llm.message ?? undefined)}
+            >
+              <Sparkles size={15} aria-hidden="true" /> {failed ? 'Try again' : 'Make the prep sheet'}
+            </button>
+          </div>
         )}
         {error && <p className="error">{error}</p>}
       </div>
@@ -159,65 +134,72 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
   }
 
   return (
-    <details className="prep-sheet" open>
-      <summary className="prep-sheet-head">
-        <span className="prep-sheet-title">
-          <ClipboardList size={14} aria-hidden="true" /> Prep sheet
-          {madeFor && <span className="muted"> · {madeFor}</span>}
-          {sheet?.edited && <span className="muted"> · edited</span>}
+    <div className="prep-sheet">
+      <div className="prep-sheet-bar">
+        <span className="prep-sheet-meta muted">
+          {madeFor && `Made for the ${madeFor} round`}
+          {sheet?.edited && ' · edited'}
         </span>
-      </summary>
-      <div className="prep-sheet-actions">
-        {queued ? (
-          <span className="muted" role="status">
-            <span className="spinner" aria-hidden="true" /> Making a new one…
-          </span>
-        ) : editing ? (
-          <>
-            <button type="button" className="small" onClick={save} disabled={busy}>
-              <Check size={13} aria-hidden="true" /> Save
-            </button>
-            <button type="button" className="secondary small" onClick={() => setEditing(false)} disabled={busy}>
-              <X size={13} aria-hidden="true" /> Cancel
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="secondary small"
-              onClick={() => {
-                setDraft(text)
-                setEditing(true)
-              }}
-            >
-              <Pencil size={13} aria-hidden="true" /> Edit
-            </button>
-            {!held && makeButton('Regenerate')}
-          </>
-        )}
+        <span className="prep-sheet-actions">
+          {queued ? (
+            <span className="muted" role="status">
+              <span className="spinner" aria-hidden="true" /> Making a new one…
+            </span>
+          ) : editing ? (
+            <>
+              <button type="button" className="small" onClick={save} disabled={busy}>
+                <Check size={13} aria-hidden="true" /> Save
+              </button>
+              <button type="button" className="secondary small" onClick={() => setEditing(false)} disabled={busy}>
+                <X size={13} aria-hidden="true" /> Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  setDraft(text)
+                  setEditing(true)
+                }}
+              >
+                <Pencil size={13} aria-hidden="true" /> Edit
+              </button>
+              {!held && (
+                <button
+                  type="button"
+                  className="secondary small"
+                  onClick={make}
+                  disabled={busy || !llm.available || !roundType}
+                  title={llm.message ?? undefined}
+                >
+                  <RefreshCw size={13} aria-hidden="true" className={busy ? 'spin' : undefined} /> Regenerate
+                </button>
+              )}
+            </>
+          )}
+        </span>
       </div>
       {typeChanged && !queued && !held && (
-        <p className="prep-sheet-hint muted">Made for a {madeFor} round; this round is now {roundType}.</p>
+        <p className="prep-sheet-hint muted">This round is now {roundType}: regenerate for questions that fit it.</p>
       )}
-      {sheet?.status === 'failed' && (
-        <p className="error">Could not make a new prep sheet{sheet.error ? ` (${sheet.error})` : ''}; this is the last one.</p>
+      {failed && (
+        <p className="error">Could not make a new prep sheet{sheet?.error ? ` (${sheet.error})` : ''}; this is the last one.</p>
       )}
       {editing ? (
         <textarea
           className="prep-sheet-edit"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          rows={16}
+          rows={24}
           disabled={busy}
           aria-label="Prep sheet (Markdown)"
         />
       ) : (
-        <div className="prep-sheet-body">
-          <PrepMarkdown text={text} />
-        </div>
+        <PrepMarkdown text={text} />
       )}
       {error && <p className="error">{error}</p>}
-    </details>
+    </div>
   )
 }

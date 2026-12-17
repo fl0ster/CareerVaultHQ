@@ -126,10 +126,10 @@ export function useApplicationList({ status, detailId, onCrumbsChange }: Applica
     queryFn: ({ signal }) => applicationsApi.get(openId!, signal),
     enabled: openId != null,
     placeholderData: applications?.find((a) => a.id === openId),
-    // Keep polling while its CV is being generated or a moved role tailored for one.
+    // Keep polling while the worker is doing something for it, or a moved role is tailored for its CV.
     refetchInterval: (query) => {
       const a = query.state.data
-      return a && ((a.cv != null && isInProgress(a.cv)) || isTailoring(a.cv_overrides)) ? CV_POLL_MS : false
+      return a && (workPending(a) || isTailoring(a.cv_overrides)) ? CV_POLL_MS : false
     },
   })
   const selected = openId == null ? null : (detailQuery.data ?? null)
