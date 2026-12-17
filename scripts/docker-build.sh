@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Cross-build the app and scraper images for Raspberry Pi 2 (ARMv7) and export them as tarballs.
 # Usage: scripts/docker-build.sh [tag]
-#   -> build/careervaulthq-<tag>.tar.gz and build/careervaulthq-scraper-<tag>.tar.gz
+#   -> build/picajob-<tag>.tar.gz and build/picajob-scraper-<tag>.tar.gz
 # On the Pi: docker load < <tarball>, then set IMAGE / SCRAPER_IMAGE in .env to the loaded tags.
 set -eu
 
@@ -23,5 +23,5 @@ build() {
   echo "Finished build: ${out}"
 }
 
-build careervaulthq Dockerfile
-build careervaulthq-scraper scraper/Dockerfile
+build picajob Dockerfile
+build picajob-scraper scraper/Dockerfile
