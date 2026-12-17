@@ -4,6 +4,7 @@ import './onboarding.css'
 import logo from '../assets/brand/logo.png'
 import ParallaxScene, { SIGN_IN_SCENE } from './ParallaxScene.tsx'
 import ThemeSwitch from '../shell/ThemeSwitch.tsx'
+import { PathLink } from '../auth/PathLink.tsx'
 import { usePrefersDark, useTheme } from '../shell/useTheme.ts'
 import { STEPS, type StepId, stepIndex } from './steps.ts'
 
@@ -11,29 +12,41 @@ import { STEPS, type StepId, stepIndex } from './steps.ts'
  * The setup wizard's two columns, also the sign-in screen's: the step's parallax scene on the
  * brand panel (painted for the theme showing), the progress and the step's card beside it, the
  * theme switch in its bottom left.
- * Signing in has its own scene and no progress.
+ * Signing in has its own scene and no progress. With `brandHref`, the mark links there.
  */
 export default function WizardFrame({
   step,
   complete = false,
+  brandHref,
   children,
 }: {
   step: StepId | 'sign-in'
   /** Setup is finished: the bar shows 100%. */
   complete?: boolean
+  /** Where the mark top left leads, if anywhere (a top-level path). */
+  brandHref?: string
   children: ReactNode
 }) {
   const [theme, setTheme] = useTheme()
   const prefersDark = usePrefersDark()
   const mode = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme
+  const brand = (
+    <>
+      <img src={logo} alt="" />
+      PICA
+    </>
+  )
   return (
     <main className={step === 'sign-in' ? 'auth wizard wizard-sign-in' : 'auth wizard'}>
       <aside className="auth-brand">
         <ParallaxScene step={step === 'sign-in' ? SIGN_IN_SCENE : stepIndex(step)} mode={mode} />
-        <p className="wizard-brand">
-          <img src={logo} alt="" />
-          PICA
-        </p>
+        {brandHref ? (
+          <PathLink to={brandHref} className="wizard-brand" aria-label="Pica, home">
+            {brand}
+          </PathLink>
+        ) : (
+          <p className="wizard-brand">{brand}</p>
+        )}
       </aside>
 
       <section className="auth-panel">
