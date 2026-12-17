@@ -409,13 +409,27 @@ def test_evaluate_pending_jobs_respects_limit(task_engine, requests_seen):
     assert len(requests_seen) == 2
 
 
-def test_evaluate_without_profile_raises(task_engine):
-    _seed(task_engine, profiles=(), jobs=1)
+def test_evaluate_without_work_history_scores_jobs_zero(task_engine, requests_seen):
+    """No work history and no profile: every job is still scored (0, no OpenRouter call)
+    against a placeholder profile, so it is listed on the Jobs tab."""
+    seeded = _seed(task_engine, profiles=(), jobs=2)
 
-    with pytest.raises(evaluate_task.NoCandidateProfile):
-        evaluate_task.evaluate_pending_jobs()
-    with pytest.raises(evaluate_task.NoCandidateProfile):
-        evaluate_task.evaluate_parse_results([1])
+    result = evaluate_task.evaluate_pending_jobs()
+
+    assert result["evaluated"] == 2
+    assert [e["match_probability"] for e in result["evaluations"]] == [0.0, 0.0]
+    assert requests_seen == []
+    with session_factory(task_engine)() as session:
+        profiles = session.scalars(select(models.CandidateProfile)).all()
+        assert [(p.content, p.work_history_id) for p in profiles] == [("", None)]
+        rows = session.scalars(select(models.JobEvaluation)).all()
+        assert sorted(r.job_parse_result_id for r in rows) == sorted(seeded["parsed_ids"])
+        assert all(r.candidate_profile_id == profiles[0].id and r.model is None for r in rows)
+
+    # A later run reuses the placeholder rather than adding another one.
+    assert evaluate_task.evaluate_parse_results(seeded["parsed_ids"])["pending"] == 0
+    with session_factory(task_engine)() as session:
+        assert len(session.scalars(select(models.CandidateProfile)).all()) == 1
 
 
 def _chat_or_decision(request: httpx.Request) -> httpx.Response:
