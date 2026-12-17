@@ -1,4 +1,4 @@
-# CareerVaultHQ backend
+# Pica backend
 
 FastAPI REST API that also serves the built React/Vite frontend.
 
@@ -14,7 +14,7 @@ cp .env.example .env
 
 User-independent parsing (salary, work mode, company-name normalisation, technology keys
 and the LLM extractions of technologies and interview steps) lives in the shared
-`packages/jobparse` (`careervault_jobparse`), which the job repository uses as well. It
+`packages/jobparse` (`pica_jobparse`), which the job repository uses as well. It
 has its own tests: `cd packages/jobparse && pytest`.
 
 ## Job feed (job repository)
@@ -30,7 +30,7 @@ repository" in the root README; the old `SCRAPER_URL` / `SCRAPER_TOKEN` names st
 On the next sync the app notices the new origin and resets its cursors. Company ids need
 nothing: they derive from the name with the same `company_key` everywhere. For local
 development, run the repository next to the API: `cd job-repository && python -m
-careervault_job_repository`.
+pica_job_repository`.
 
 ## Development
 
@@ -72,7 +72,7 @@ owned by an ordinary role (not a superuser, or RLS does not apply):
 
 ```bash
 pip install -e ".[postgres]"
-TEST_DATABASE_URL=postgresql+psycopg://careervault:careervault@localhost/careervault_test pytest
+TEST_DATABASE_URL=postgresql+psycopg://pica:pica@localhost/pica_test pytest
 ```
 
 ## Tenants

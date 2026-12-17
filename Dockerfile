@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# CareerVaultHQ (FastAPI API + built React/Vite frontend), for self-hosting on a Raspberry Pi.
+# Pica (FastAPI API + built React/Vite frontend), for self-hosting on a Raspberry Pi.
 # CI publishes it for arm/v7, arm64 and amd64; docker-compose.yml runs it.
 
 # ---------- Stage 1: build the frontend (runs natively on the build host) ----------
@@ -79,7 +79,7 @@ kpsewhich carlito.sty caladea.sty fontaxes.sty enumitem.sty >/dev/null
 EOF
 
 # The shared parsing package (packages/jobparse, pure Python) is installed first, so the
-# "careervault-jobparse" requirement below is already satisfied and never looked up on PyPI.
+# "pica-jobparse" requirement below is already satisfied and never looked up on PyPI.
 COPY packages/jobparse /opt/jobparse
 RUN pip install /opt/jobparse && rm -rf /opt/jobparse
 

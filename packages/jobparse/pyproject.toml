@@ -1,7 +1,7 @@
 [project]
-name = "careervault-jobparse"
+name = "pica-jobparse"
 version = "0.1.0"
-description = "User-independent job-posting parsing shared by the CareerVaultHQ app and its scraper"
+description = "User-independent job-posting parsing shared by the Pica app and its scraper"
 requires-python = ">=3.12"
 # Pure Python and standard library only, so it installs anywhere (including armv7).
 dependencies = []
@@ -14,7 +14,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["careervault_jobparse*"]
+include = ["pica_jobparse*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

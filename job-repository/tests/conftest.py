@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from careervault_job_repository import config, db
+from pica_job_repository import config, db
 
 INGEST_TOKEN = "ingest-secret"
 INGEST = {"Authorization": f"Bearer {INGEST_TOKEN}"}
@@ -81,7 +81,7 @@ def page(title: str, company: str, description: str = "We need a dev. Salary 10 
 
 @pytest.fixture
 def client(settings):
-    from careervault_job_repository.api import create_app
+    from pica_job_repository.api import create_app
 
     with TestClient(create_app(settings)) as c:
         yield c

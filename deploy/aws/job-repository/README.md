@@ -45,7 +45,7 @@ instead, add a `docker-compose.override.yml` next to it:
 
 ```yaml
 services:
-  careervaulthq:
+  pica:
     environment: &remote
       JOB_REPOSITORY_URL: <terraform output -raw url>
       JOB_REPOSITORY_TOKEN: <terraform output -raw read_token>
@@ -61,7 +61,7 @@ install that should read this feed gets the same URL and read token.
 This is the one scraper allowed to push. It runs anywhere with outbound HTTPS:
 
 ```sh
-docker run -d --name careervaulthq-scraper --restart unless-stopped -p 8100:8100 \
+docker run -d --name pica-scraper --restart unless-stopped -p 8100:8100 \
   -v scraper-state:/data -v "$PWD/sources:/sources:ro" \
   -e SCRAPER_REPOSITORY_URL="$(terraform output -raw url)" \
   -e SCRAPER_INGEST_TOKEN="$(terraform output -raw ingest_token)" \

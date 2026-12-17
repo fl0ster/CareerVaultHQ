@@ -2,14 +2,14 @@ import json
 
 import httpx
 import pytest
-from careervault_jobparse.text.role_category import ROLE_CATEGORIES
 from fastapi.testclient import TestClient
+from pica_jobparse.text.role_category import ROLE_CATEGORIES
 from sqlalchemy import func, select
 
-from careervault_job_repository import api, safe_fetch
-from careervault_job_repository.ingest import ingest_posting
-from careervault_job_repository.llm import OpenRouterClient
-from careervault_job_repository.store import LlmCall, Posting
+from pica_job_repository import api, safe_fetch
+from pica_job_repository.ingest import ingest_posting
+from pica_job_repository.llm import OpenRouterClient
+from pica_job_repository.store import LlmCall, Posting
 from tests.conftest import INGEST, page, write_source
 
 LINK = "https://jobs.example.com/a"
@@ -112,7 +112,7 @@ def test_enrich_is_computed_once_and_served_in_feed(client, scraped, settings, m
 
 
 def test_llm_calls_are_logged(scraped, session, settings, monkeypatch):
-    from careervault_job_repository.enrich import enrich_posting
+    from pica_job_repository.enrich import enrich_posting
 
     monkeypatch.setattr(settings, "openrouter_api_key", "sk-test")
     enrich_posting(session, scraped, OpenRouterClient(session, settings, transport=_openrouter([])))

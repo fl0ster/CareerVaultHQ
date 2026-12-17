@@ -1,9 +1,9 @@
-"""The scraper never imports the app (``app``); it may use the shared ``careervault_jobparse``."""
+"""The scraper never imports the app (``app``); it may use the shared ``pica_jobparse``."""
 
 import ast
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parents[1] / "careervault_scraper"
+PACKAGE = Path(__file__).resolve().parents[1] / "pica_scraper"
 
 
 def test_no_app_imports():

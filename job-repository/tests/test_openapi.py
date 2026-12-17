@@ -1,10 +1,10 @@
 """``openapi.json`` (checked in) is the feed contract the app's client is written against.
-Regenerate it after an intended change: ``python -m careervault_job_repository.openapi``."""
+Regenerate it after an intended change: ``python -m pica_job_repository.openapi``."""
 
 import json
 from pathlib import Path
 
-from careervault_job_repository.openapi import contract
+from pica_job_repository.openapi import contract
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "openapi.json"
 

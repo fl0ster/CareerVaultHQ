@@ -1,4 +1,4 @@
-# CareerVaultHQ
+# Pica
 Your job search organised. Fully Yours.
 
 ## Run it (Raspberry Pi / Docker Compose)
@@ -29,7 +29,7 @@ there is nothing to set in `.env`.
 Forgot the password? This prints a new one and signs out every browser:
 
 ```sh
-docker compose exec careervaulthq python -m app.services.auth reset-password <username>
+docker compose exec pica python -m app.services.auth reset-password <username>
 ```
 
 ### Adding a job board
@@ -38,7 +38,7 @@ Drop a `<key>.py` source module into `./sources`. It shows up on the scraper's c
 (`http://<pi>:8100/`), where sources are turned on or off, given their own interval and run on
 demand. The scraper uses its fetch hooks and the job repository its parse hooks, so both mount
 the folder. The module contract is in
-`packages/jobsources/careervault_jobsources/sources/__init__.py`. Its postings reach the Jobs
+`packages/jobsources/pica_jobsources/sources/__init__.py`. Its postings reach the Jobs
 page with the next sync.
 
 ### Running your own job repository
@@ -85,7 +85,7 @@ The image tags you can put in `IMAGE=`:
 | `main`, `edge` | every merge to main, released or not |
 
 To update automatically, run [Watchtower](https://containrrr.dev/watchtower/) next to it,
-e.g. `docker run -d --name watchtower -v /var/run/docker.sock:/var/run/docker.sock containrrr/watchtower careervaulthq careervaulthq-worker careervaulthq-scheduler`.
+e.g. `docker run -d --name watchtower -v /var/run/docker.sock:/var/run/docker.sock containrrr/watchtower pica pica-worker pica-scheduler`.
 
 ## Releases
 
@@ -144,7 +144,7 @@ Make the first administrator from the server. If the account doesn't exist yet, 
 creates it and prints its password:
 
 ```sh
-docker compose exec careervaulthq python -m app.services.auth create-admin <username>
+docker compose exec pica python -m app.services.auth create-admin <username>
 ```
 
 The console link then appears in the app's menu. Set `INVITE_ONLY=false` to open sign-up to

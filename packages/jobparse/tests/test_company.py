@@ -1,6 +1,6 @@
 import pytest
 
-from careervault_jobparse.text.company import company_key, normalize_company_name, similarity
+from pica_jobparse.text.company import company_key, normalize_company_name, similarity
 
 
 @pytest.mark.parametrize(

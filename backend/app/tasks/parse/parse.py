@@ -6,7 +6,7 @@ on a ``Job``, inserts a ``PendingJobParseRun`` and enqueues ``parse_job(pending_
 
 - copies ``title`` and ``description`` into the job's ``JobParseResult``;
 - fills ``salary`` and ``work_mode`` from the description with the shared
-  ``careervault_jobparse.text`` parsers (the same ones the scraper uses);
+  ``pica_jobparse.text`` parsers (the same ones the scraper uses);
 - links the company by its deterministic id (``app.services.companies.company_for``: the
   same id the scraper gives that name, so no call to it is needed);
 - marks the pending row ``COMPLETED`` and enqueues ``app.tasks.evaluate.evaluate_parse_results``
@@ -14,7 +14,7 @@ on a ``Job``, inserts a ``PendingJobParseRun`` and enqueues ``parse_job(pending_
 
 The LLM extractions (``extract_interview_steps`` into ``job_parse_results.interview_steps``,
 ``extract_technologies`` into ``job_parse_results.technologies``; both live in the shared
-``careervault_jobparse.enrich`` package and run here through the app's ``OpenRouterService``)
+``pica_jobparse.enrich`` package and run here through the app's ``OpenRouterService``)
 are not part of the parse: they only run once the job is shortlisted, in
 ``app.tasks.parse.enrich.enrich_job``.
 """
@@ -27,17 +27,17 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
 
-from careervault_jobparse.enrich.interview_steps import (  # noqa: F401 - re-exported
+from pica_jobparse.enrich.interview_steps import (  # noqa: F401 - re-exported
     FAITHFUL_QUESTION,
     INTERVIEW_STEPS_THRESHOLD,
     PRESENCE_QUESTION,
     InterviewStep,
     InterviewStepsResult,
 )
-from careervault_jobparse.enrich.interview_steps import extract_interview_steps as _extract_interview_steps
-from careervault_jobparse.enrich.technologies import extract_technologies as _extract_technologies
-from careervault_jobparse.text.salary import salary_from_text
-from careervault_jobparse.text.work_mode import WORK_MODES, work_mode_from_text
+from pica_jobparse.enrich.interview_steps import extract_interview_steps as _extract_interview_steps
+from pica_jobparse.enrich.technologies import extract_technologies as _extract_technologies
+from pica_jobparse.text.salary import salary_from_text
+from pica_jobparse.text.work_mode import WORK_MODES, work_mode_from_text
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -71,13 +71,13 @@ def extract_interview_steps(
     source: str | None = None,
     private: bool = False,
 ) -> InterviewStepsResult:
-    """``careervault_jobparse.enrich.extract_interview_steps`` through the app's
+    """``pica_jobparse.enrich.extract_interview_steps`` through the app's
     ``OpenRouterService`` (its models and ``openrouter_usage`` totals)."""
     return _extract_interview_steps(OpenRouterLlm(service), text, source=source, private=private)
 
 
 def extract_technologies(service: OpenRouterService, text: str | None) -> list[dict[str, str]]:
-    """``careervault_jobparse.enrich.extract_technologies`` through the app's
+    """``pica_jobparse.enrich.extract_technologies`` through the app's
     ``OpenRouterService``."""
     return _extract_technologies(OpenRouterLlm(service), text)
 

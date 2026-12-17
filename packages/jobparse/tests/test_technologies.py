@@ -2,9 +2,9 @@
 
 import pytest
 
-from careervault_jobparse.enrich import llm as calls
-from careervault_jobparse.enrich.technologies import extract_technologies
-from careervault_jobparse.text.technologies import dedupe_technologies, technology_key
+from pica_jobparse.enrich import llm as calls
+from pica_jobparse.enrich.technologies import extract_technologies
+from pica_jobparse.text.technologies import dedupe_technologies, technology_key
 
 TEXT = (
     "We are looking for a Backend Developer. Requirements: Python 3.11, Django, "

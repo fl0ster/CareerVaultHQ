@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "CareerVaultHQ"
+    app_name: str = "Pica"
     # The release this build is (``X.Y.Z``); CI bakes it into the image (``APP_VERSION``).
     # ``dev`` (a local build) or ``sha-*`` (an unreleased one) never sees updates.
     app_version: str = "dev"
@@ -111,7 +111,7 @@ class Settings(BaseSettings):
     openrouter_timeout: float = 120.0
     # Optional attribution headers shown on openrouter.ai rankings.
     openrouter_site_url: str = ""
-    openrouter_site_name: str = "CareerVaultHQ"
+    openrouter_site_name: str = "Pica"
     # Where calls go unless their model names a provider ("local:qwen3:14b"): "openrouter" or a
     # provider declared in the models file's [providers] table (see app/llm_providers.py).
     llm_default_provider: str = "openrouter"

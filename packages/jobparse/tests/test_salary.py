@@ -1,6 +1,6 @@
 import pytest
 
-from careervault_jobparse.text.salary import salary_from_jobposting, salary_from_text
+from pica_jobparse.text.salary import salary_from_jobposting, salary_from_text
 
 
 def _bounds(text, **kw):

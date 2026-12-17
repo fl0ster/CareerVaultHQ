@@ -15,8 +15,8 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Literal
 
-from careervault_jobparse.text.role_category import LABELS, ROLE_CATEGORIES
 from fastapi import APIRouter, Depends
+from pica_jobparse.text.role_category import LABELS, ROLE_CATEGORIES
 from pydantic import BaseModel
 from rq import Queue
 from sqlalchemy.orm import Session

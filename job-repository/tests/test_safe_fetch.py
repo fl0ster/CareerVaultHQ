@@ -3,8 +3,8 @@ import socket
 import httpx
 import pytest
 
-from careervault_job_repository import safe_fetch
-from careervault_job_repository.safe_fetch import FetchError, UnsafeURLError, fetch_public_html
+from pica_job_repository import safe_fetch
+from pica_job_repository.safe_fetch import FetchError, UnsafeURLError, fetch_public_html
 
 PUBLIC_IP = "93.184.216.34"
 

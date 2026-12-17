@@ -1,9 +1,9 @@
-"""The job repository never imports the app (``app``); it may use the shared ``careervault_jobparse``."""
+"""The job repository never imports the app (``app``); it may use the shared ``pica_jobparse``."""
 
 import ast
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parents[1] / "careervault_job_repository"
+PACKAGE = Path(__file__).resolve().parents[1] / "pica_job_repository"
 
 
 def test_no_app_imports():

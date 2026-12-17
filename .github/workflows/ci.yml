@@ -81,7 +81,7 @@ jobs:
         working-directory: backend
     env:
       OPENROUTER_API_KEY: ''
-      TEST_DATABASE_URL: postgresql+psycopg://careervault:careervault@localhost:5432/careervault_test
+      TEST_DATABASE_URL: postgresql+psycopg://pica:pica@localhost:5432/pica_test
     steps:
       - uses: actions/checkout@v6
 
@@ -96,8 +96,8 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE careervault LOGIN PASSWORD 'careervault' NOSUPERUSER NOBYPASSRLS" \
-            -c "CREATE DATABASE careervault_test OWNER careervault"
+            -c "CREATE ROLE pica LOGIN PASSWORD 'pica' NOSUPERUSER NOBYPASSRLS" \
+            -c "CREATE DATABASE pica_test OWNER pica"
 
       - name: Install
         run: |
@@ -193,18 +193,18 @@ jobs:
           - name: app
             suffix: ''
             dockerfile: Dockerfile
-            title: CareerVaultHQ
-            description: CareerVaultHQ REST API + React frontend
+            title: Pica
+            description: Pica REST API + React frontend
           - name: job-repository
             suffix: -job-repository
             dockerfile: job-repository/Dockerfile
-            title: CareerVaultHQ job repository
-            description: CareerVaultHQ job repository serving the job feed (/v1)
+            title: Pica job repository
+            description: Pica job repository serving the job feed (/v1)
           - name: scraper
             suffix: -scraper
             dockerfile: scraper/Dockerfile
-            title: CareerVaultHQ scraper
-            description: CareerVaultHQ job scraper pushing job pages to the job repository
+            title: Pica scraper
+            description: Pica job scraper pushing job pages to the job repository
 
     steps:
       - uses: actions/checkout@v6

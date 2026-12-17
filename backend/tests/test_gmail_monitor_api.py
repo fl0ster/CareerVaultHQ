@@ -77,7 +77,7 @@ def test_apps_script_embeds_secret_and_rotation_changes_it(client, db_session):
 
     hint = client.post(f"{BASE}/settings/rotate-secret").json()["secret_hint"]
     second = client.get(f"{BASE}/apps-script").text
-    assert second != first and "__CAREERVAULT_SECRET__" not in second
+    assert second != first and "__PICA_SECRET__" not in second
     assert second.split("const SECRET = '")[1].split("'")[0].endswith(hint.lstrip("…"))
 
 

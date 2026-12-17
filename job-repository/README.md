@@ -1,20 +1,20 @@
-# careervault-job-repository
+# pica-job-repository
 
-The CareerVaultHQ job repository. It ingests the raw job pages that the scraper (`../scraper`)
+The Pica job repository. It ingests the raw job pages that the scraper (`../scraper`)
 pushes, stores them, parses them with the source modules, and deduplicates and catalogues the
 postings (sources, companies). It enriches postings with an LLM on demand and serves them as
 a feed that clients read with a cursor. It does not scrape.
 
 It is one process: FastAPI on SQLite (`JOB_REPOSITORY_DB`). It never imports the app. It
-shares `careervault_jobparse` (`../packages/jobparse`) with the app and
-`careervault_jobsources` (`../packages/jobsources`) with the scraper.
+shares `pica_jobparse` (`../packages/jobparse`) with the app and
+`pica_jobsources` (`../packages/jobsources`) with the scraper.
 
 ## Run
 
 ```sh
 pip install -e ../packages/jobparse -e ../packages/jobsources -e ".[dev]"
 JOB_REPOSITORY_DB=sqlite:///./repository.db JOB_REPOSITORY_INGEST_TOKEN=dev JOB_SOURCES_DIR=../sources \
-  python -m careervault_job_repository   # :8100 (PORT=... to change it)
+  python -m pica_job_repository   # :8100 (PORT=... to change it)
 pytest && ruff check .
 ```
 
@@ -74,5 +74,5 @@ The scraper (ingest token):
 - **Retention:** a posting is pruned once no listing has shown it for `JOB_REPOSITORY_RETENTION_DAYS` (a background pass at start and then hourly, in batches of 500, so no request waits on it). A job that is still listed stays in the feed, and it is never published again as new.
 - **Truncation:** `truncated: true` means the cursor is older than postings that were already pruned. The client was away too long and missed some, and the UI should say so.
 - **Filtering:** `source=` can be repeated to filter by source. Keep one cursor per source so that subscribing to a new source backfills its retained postings.
-- **Role category:** each posting carries `role_category`, one of a fixed, coarse set shared by every board (`careervault_jobparse.text.role_category.ROLE_CATEGORIES`: engineering, data, infrastructure, qa, design, creative, management, marketing, sales, support, hr, finance, operations, other). It also carries `role_category_raw`, the board's own label. A source never chooses one of our categories. Its optional `parse_board_category` hook returns the board's label, which is always translated by `role_category_for`, using the source's `ROLE_CATEGORY_ALIASES` first, then keyword rules on the label, then on the title, then `other`. Without the hook, the page's JSON-LD `occupationalCategory` is used. `/v1/postings/by-category` uses the same cursor as the feed, so keep one cursor per set of categories. Postings stored before categories existed are categorised once at startup, from their stored page.
-- **Company:** each posting carries `company: {id, name}`. The `id` is deterministic: `careervault_jobparse.text.company.company_key` of the name, which normalises it (case, accents, punctuation) and drops a trailing legal form (`Sp. z o.o.`, `S.A.`, `Ltd`, `GmbH`, ...), for example `cd-projekt-red`. The app derives the same id from the same name without coordinating. There is no fuzzy matching, so a typo yields a different company. A change to the function bumps `company_key_version`.
+- **Role category:** each posting carries `role_category`, one of a fixed, coarse set shared by every board (`pica_jobparse.text.role_category.ROLE_CATEGORIES`: engineering, data, infrastructure, qa, design, creative, management, marketing, sales, support, hr, finance, operations, other). It also carries `role_category_raw`, the board's own label. A source never chooses one of our categories. Its optional `parse_board_category` hook returns the board's label, which is always translated by `role_category_for`, using the source's `ROLE_CATEGORY_ALIASES` first, then keyword rules on the label, then on the title, then `other`. Without the hook, the page's JSON-LD `occupationalCategory` is used. `/v1/postings/by-category` uses the same cursor as the feed, so keep one cursor per set of categories. Postings stored before categories existed are categorised once at startup, from their stored page.
+- **Company:** each posting carries `company: {id, name}`. The `id` is deterministic: `pica_jobparse.text.company.company_key` of the name, which normalises it (case, accents, punctuation) and drops a trailing legal form (`Sp. z o.o.`, `S.A.`, `Ltd`, `GmbH`, ...), for example `cd-projekt-red`. The app derives the same id from the same name without coordinating. There is no fuzzy matching, so a typo yields a different company. A change to the function bumps `company_key_version`.

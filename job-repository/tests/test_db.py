@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 
 from sqlalchemy import create_engine, inspect, text
 
-from careervault_job_repository import db
-from careervault_job_repository.feed import prune
-from careervault_job_repository.store import Posting, PostingHtml, Source
+from pica_job_repository import db
+from pica_job_repository.feed import prune
+from pica_job_repository.store import Posting, PostingHtml, Source
 
 OLD_POSTINGS = """
 CREATE TABLE postings (

@@ -2,8 +2,8 @@
 
 import pytest
 
-from careervault_jobparse.enrich import llm as calls
-from careervault_jobparse.enrich.interview_steps import (
+from pica_jobparse.enrich import llm as calls
+from pica_jobparse.enrich.interview_steps import (
     FAITHFUL_QUESTION,
     PRESENCE_QUESTION,
     InterviewStep,

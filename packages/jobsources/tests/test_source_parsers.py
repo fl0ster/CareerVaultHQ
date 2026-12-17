@@ -2,9 +2,9 @@
 
 import pytest
 
-from careervault_jobsources import generic
-from careervault_jobsources.parse import parse_page
-from careervault_jobsources.sources import skillshot
+from pica_jobsources import generic
+from pica_jobsources.parse import parse_page
+from pica_jobsources.sources import skillshot
 
 
 def test_generic_parse_salary_reads_jsonld_then_text():

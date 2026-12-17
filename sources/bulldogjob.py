@@ -7,11 +7,11 @@ listing 50 offers per page plus the total count, offer pages the full job object
 from __future__ import annotations
 
 import httpx
-from careervault_jobparse.text.salary import salary_from_text
-from careervault_jobparse.text.work_mode import work_mode_from_text
+from pica_jobparse.text.salary import salary_from_text
+from pica_jobparse.text.work_mode import work_mode_from_text
 
-from careervault_jobsources.fetch import HEADERS
-from careervault_jobsources.sources._helpers import html_to_text, join_fields, next_data_props
+from pica_jobsources.fetch import HEADERS
+from pica_jobsources.sources._helpers import html_to_text, join_fields, next_data_props
 
 NAME = "BulldogJob"
 BASE_URL = "https://bulldogjob.pl"

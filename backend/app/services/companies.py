@@ -1,6 +1,6 @@
 """Companies by deterministic id.
 
-A company's id is ``careervault_jobparse.text.company.company_key`` of its name: normalised
+A company's id is ``pica_jobparse.text.company.company_key`` of its name: normalised
 (case, accents, punctuation) with a trailing legal form dropped, e.g. ``"cd-projekt-red"``.
 The scraper uses the same function, so a posting's ``company.id`` from any job feed (bundled
 or managed) is the app's ``Company.id`` as is, and names seen locally (manual jobs, the work
@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Protocol
 
-from careervault_jobparse.text.company import company_key, normalize_company_name, similarity
+from pica_jobparse.text.company import company_key, normalize_company_name, similarity
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 

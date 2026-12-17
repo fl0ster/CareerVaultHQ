@@ -42,7 +42,7 @@ class FeedSource(_Model):
 
 class CompanyRef(_Model):
     id: str
-    """``careervault_jobparse.text.company.company_key`` of the name: the app's ``Company.id``."""
+    """``pica_jobparse.text.company.company_key`` of the name: the app's ``Company.id``."""
     name: str
 
 
@@ -66,7 +66,7 @@ class Posting(_Model):
     enrichment: Enrichment | None = None
     html: str | None = None
     role_category: str = "other"
-    """``careervault_jobparse.text.role_category`` key (``engineering``, ``data``, ...)."""
+    """``pica_jobparse.text.role_category`` key (``engineering``, ``data``, ...)."""
     role_category_raw: str | None = None
     """The board's own category label the key was derived from, when it had one."""
 

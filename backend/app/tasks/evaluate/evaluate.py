@@ -63,7 +63,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from careervault_jobparse.text.work_mode import WORK_MODES
+from pica_jobparse.text.work_mode import WORK_MODES
 from rq import Queue, get_current_job
 from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.exc import IntegrityError
