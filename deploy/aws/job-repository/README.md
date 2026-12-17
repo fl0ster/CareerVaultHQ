@@ -40,16 +40,21 @@ curl "$(terraform output -raw url)/healthz"          # {"status":"ok"}
 
 ## 3. Point the app at it
 
-In the app's `.env`, next to `docker-compose.yml`:
+The Pi's `docker-compose.yml` runs the bundled repository and scraper. To read this feed
+instead, add a `docker-compose.override.yml` next to it:
 
-```sh
-JOB_REPOSITORY_URL=<terraform output -raw url>
-JOB_REPOSITORY_TOKEN=<terraform output -raw read_token>
-COMPOSE_PROFILES=        # drop "scraper": no bundled repository and scraper
+```yaml
+services:
+  careervaulthq:
+    environment: &remote
+      JOB_REPOSITORY_URL: <terraform output -raw url>
+      JOB_REPOSITORY_TOKEN: <terraform output -raw read_token>
+  worker:
+    environment: *remote
 ```
 
-Then run `docker compose up -d --remove-orphans`. Every app install that should read this
-feed gets the same URL and read token.
+Then run `docker compose up -d` and `docker compose stop scraper job-repository`. Every app
+install that should read this feed gets the same URL and read token.
 
 ## 4. Point a scraper at it
 

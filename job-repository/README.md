@@ -23,7 +23,7 @@ Mount `/data` for the database and `/sources` for drop-in sources.
 
 ## Bundled or remote
 
-- **Bundled:** the `scraper` profile of the root `docker-compose.yml` runs it with the scraper,
+- **Bundled:** the root `docker-compose.yml` runs it with the scraper,
   on the private compose network. Its port is not published. It keeps the scraper's old
   volume and `scraper.db`, so the postings from before the split carry over. No ingest token
   needs configuring: one is generated into `/data/ingest-token`, and the scraper reads it
