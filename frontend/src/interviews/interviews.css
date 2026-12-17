@@ -184,14 +184,18 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px 6px 12px;
+  gap: 8px;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 8px 12px 8px 18px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--text-h);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
   cursor: pointer;
 
   &:hover {
@@ -209,6 +213,13 @@
     width: 12px;
     height: 12px;
   }
+}
+
+/* In the application's rounds: as tall as the duration and date fields beside it. */
+.app-round-fields .iv-prepare {
+  min-height: 0;
+  align-self: stretch;
+  padding-block: 0;
 }
 
 .iv-prepare-dot {

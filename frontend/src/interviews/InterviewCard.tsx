@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarClock, ChevronRight } from 'lucide-react'
+import { CalendarClock } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
 import {
   type Application,
@@ -14,6 +14,7 @@ import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import InterviewStepper from './InterviewStepper.tsx'
+import PrepareLink from './PrepareLink.tsx'
 import { type Round, formatWhen, interviewRounds, relativeDay } from './interviewRounds.ts'
 
 type Props = {
@@ -21,14 +22,12 @@ type Props = {
   statuses: ApplicationStatus[]
   onOpen: (id: number) => void
   onOpenCompany: (id: string) => void
-  /** Opens the Prepare view of a round. */
-  onPrepare: (applicationId: number, eventId: number) => void
   onChange: (updated: Application) => void
 }
 
 /** An application in the interview stage: the round it is at, its notes, and the way through
  * the rounds to the offer. */
-export default function InterviewCard({ application: a, statuses, onOpen, onOpenCompany, onPrepare, onChange }: Props) {
+export default function InterviewCard({ application: a, statuses, onOpen, onOpenCompany, onChange }: Props) {
   const { rounds, current } = interviewRounds(a)
   // Requests in flight (a note save can still be running when Mark held is clicked).
   const [inFlight, setInFlight] = useState(0)
@@ -89,7 +88,6 @@ export default function InterviewCard({ application: a, statuses, onOpen, onOpen
             total={rounds.length}
             busy={busy}
             onSaveNote={(note) => run(() => applicationsApi.updateEvent(a.id, current.event.id, { note }))}
-            onPrepare={() => onPrepare(a.id, current.event.id)}
           />
         ) : (
           <p className="iv-current muted">No interview round to show.</p>
@@ -107,14 +105,12 @@ function CurrentStep({
   total,
   busy,
   onSaveNote,
-  onPrepare,
 }: {
   application: Application
   round: Round
   total: number
   busy: boolean
   onSaveNote: (note: string) => Promise<boolean>
-  onPrepare: () => void
 }) {
   const { event } = round
   const [note, setNote] = useState(event.note)
@@ -139,18 +135,12 @@ function CurrentStep({
           <span className="iv-current-name">{kind ?? roundLabel(event, round.index)}</span>
         </div>
         {(!round.held || sheet?.text) && (
-          <button type="button" className="iv-prepare" onClick={onPrepare}>
-            {sheet?.status === 'queued' ? (
-              <span className="spinner" aria-hidden="true" />
-            ) : (
-              sheet?.text && <span className="iv-prepare-dot" aria-hidden="true" />
-            )}
-            Prepare
-            <span className="sr-only">
-              {sheet?.status === 'queued' ? ' (prep sheet in progress)' : sheet?.text ? ' (prep sheet ready)' : ''}
-            </span>
-            <ChevronRight size={16} aria-hidden="true" />
-          </button>
+          <PrepareLink
+            applicationId={application.id}
+            eventId={event.id}
+            sheet={sheet}
+            label={`round ${round.index + 1}`}
+          />
         )}
       </div>
       <p className="iv-current-when">

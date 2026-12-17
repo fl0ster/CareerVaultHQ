@@ -26,9 +26,6 @@ export default function InterviewsPage({ detailId, roundId = null, onOpen, onBac
     [onCrumbsChange, prepRound, detailId],
   )
   const list = useApplicationList({ status: INTERVIEW_STATUS, detailId, onBack, onCrumbsChange: onCrumbs })
-  const openPrep = useCallback((applicationId: number, eventId: number) => {
-    window.location.hash = `${pageHref('interviews', applicationId)}/${eventId}`
-  }, [])
 
   return (
     <ApplicationsLayout
@@ -56,7 +53,6 @@ export default function InterviewsPage({ detailId, roundId = null, onOpen, onBac
                 statuses={list.statuses}
                 onOpen={onOpen}
                 onOpenCompany={onOpenCompany}
-                onPrepare={openPrep}
                 onChange={list.replace}
               />
             </li>
