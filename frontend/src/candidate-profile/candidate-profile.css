@@ -144,7 +144,6 @@
   padding: 16px 18px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--accent-bg);
 }
 
 .cd-identity-names {
@@ -176,7 +175,7 @@
   place-items: center;
   border-radius: 50%;
   overflow: hidden;
-  background: var(--surface);
+  background: var(--accent-bg);
   color: var(--accent);
 
   img {
@@ -184,6 +183,57 @@
     height: 100%;
     object-fit: cover;
   }
+}
+
+/* Compact: the avatar is the button (an upload icon over it on hover), × in its corner removes. */
+.photo-picker-avatar {
+  position: relative;
+  display: block;
+}
+
+.photo-picker.compact .photo-picker-preview {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.photo-picker-hover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.photo-picker-preview:hover .photo-picker-hover,
+.photo-picker-preview:focus-visible .photo-picker-hover {
+  opacity: 1;
+}
+
+.photo-picker-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--text-h);
+  color: var(--surface);
+  cursor: pointer;
+}
+
+.photo-picker-remove:hover {
+  background: var(--danger-fg);
 }
 
 .photo-picker-actions {

@@ -446,12 +446,17 @@
   }
 }
 
-/* "Profile picture": the picture with its buttons, then whether CVs show it. */
+/* "Profile picture": the picture (click to change, × to remove), whether CVs show it beside it. */
+.cs-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
 .cs-photo {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-top: 6px;
   cursor: pointer;
 
   input {

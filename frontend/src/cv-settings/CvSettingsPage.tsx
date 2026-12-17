@@ -246,16 +246,18 @@ export default function CvSettingsPage() {
       </Card>
 
       <Card title="Profile picture" save={statusOf('photo')}>
-        {picture !== undefined && <PhotoPicker photo={picture} onChange={savePhoto} size={72} />}
-        <label className="cs-photo">
-          <input type="checkbox" checked={draft.photo} onChange={(e) => change('photo', { photo: e.target.checked })} />
-          <span className="cs-photo-text">
-            <span className="cs-photo-label">Show my profile picture in CV</span>
-            <span className="cs-photo-sub">
-              Not recommended: most companies prefer CVs without a photo. Each application’s CV can override this.
+        <div className="cs-photo-row">
+          {picture !== undefined && <PhotoPicker photo={picture} onChange={savePhoto} size={64} compact />}
+          <label className="cs-photo">
+            <input type="checkbox" checked={draft.photo} onChange={(e) => change('photo', { photo: e.target.checked })} />
+            <span className="cs-photo-text">
+              <span className="cs-photo-label">Show photo in CV</span>
+              <span className="cs-photo-sub">
+                Not recommended: most companies prefer CVs without a photo. Each application’s CV can override this.
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+        </div>
       </Card>
 
       <Card
