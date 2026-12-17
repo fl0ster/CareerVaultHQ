@@ -217,8 +217,8 @@ function PrivacyView({ onHost }: { onHost: () => void }) {
           Private <mark>by design</mark>.
         </h2>
         <p>
-          Your career record is the most personal thing you keep online, so the managed version of Pica treats it that
-          way. It is yours alone and serves only your own search: Pica works for you, and never behind your back.
+          Your career record is the most personal thing you keep online, so it’s treated this way. It is yours alone and
+          serves only your own search: Pica works for you, and never behind your back.
         </p>
         <ul className="landing-needs" aria-label="How your record is kept">
           {SAFEGUARDS.map(({ icon: Icon, title, body }) => (
