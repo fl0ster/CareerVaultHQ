@@ -48,6 +48,7 @@ These files are brand art under these terms. They are **not** licensed under the
 - `frontend/src/landing/art/`
 - `frontend/src/landing/clips/`: the videos and posters (`index.ts` is code, under the AGPL)
 - `frontend/src/onboarding/art/`
+- `docs/readme/`: the README's magpie and animations
 
 All other code that draws or animates the magpie is covered by the AGPL, for example `frontend/src/mascot/*.tsx`, `frontend/src/mascot/spine/` and `frontend/src/mascot/rig/mark.ts`. It is only the art it draws that is reserved.
 
