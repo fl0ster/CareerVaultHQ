@@ -8,7 +8,7 @@ Two kinds of call are supported:
   plus named typed questions (``noul``/``choice``/``score``/``box``) answered with
   probabilities instead of free text. See https://openrouter.ai/docs/guides/community/jev.
 
-Every request, successful or not, is added to the hourly totals in ``openrouter_usage``
+Every OpenRouter request, successful or not, is added to the hourly totals in ``openrouter_usage``
 (one upsert per call, keyed by hour, the caller's ``source`` label, kind, model and status):
 call count, tokens and the cost reported by the API (``usage.cost``; chat requests ask for
 it via ``usage: {"include": true}``, the decisions endpoint always returns it). Prompts and
@@ -36,6 +36,7 @@ deployment) and its ``openrouter_usage.source`` label.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Annotated, Any
@@ -47,7 +48,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.llm_calls import CALLS_BY_KEY, ChatCall, DecisionCall, LlmCall, resolve_model
+from app.llm_calls import CALLS_BY_KEY, ChatCall, DecisionCall, LlmCall, resolve_route
+from app.llm_providers import Provider, Route
 from app.models import OpenRouterUsage, utcnow
 from app.services.llm_access import llm_status
 
@@ -203,16 +205,17 @@ class OpenRouterService:
         full ``messages`` list. ``call`` sets the model and ``source`` label;
         ``source``/``model`` override them (API playground, label reuse)."""
         _check_kind(call, ChatCall)
+        route = resolve_route(call, self.settings, model)
         body = self._body(
-            model or resolve_model(call, self.settings),
+            route,
             self._messages(prompt, messages, system),
             temperature=temperature,
             max_tokens=max_tokens,
             extra=extra,
         )
-        url = f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions"
         raw, usage = self._call(
-            url,
+            route,
+            f"{route.provider.base_url}/chat/completions",
             body,
             source=source or call.source,
             kind=OpenRouterUsage.KIND_CHAT,
@@ -221,7 +224,7 @@ class OpenRouterService:
         )
         return ChatResult(
             text=self._content(raw),
-            model=raw.get("model", body["model"]),
+            model=self._model_label(route, raw),
             usage=usage,
             raw=raw,
         )
@@ -245,14 +248,15 @@ class OpenRouterService:
         _check_kind(call, DecisionCall)
         if not questions:
             raise ValueError("at least one question is required")
-        body: dict[str, Any] = {
-            "model": model or resolve_model(call, self.settings),
-            "state": state,
-            "questions": questions,
-        }
+        route = resolve_route(call, self.settings, model)
+        if not route.provider.is_openrouter:
+            return self._emulated_decision(route, state, questions, source=source or call.source)
+        body: dict[str, Any] = {"model": route.model, "state": state, "questions": questions}
         if extra:
             body.update(extra)
+        self._apply_privacy(body)
         raw, usage = self._call(
+            route,
             self.settings.openrouter_decisions_url,
             body,
             source=source or call.source,
@@ -262,7 +266,7 @@ class OpenRouterService:
         )
         return DecisionResult(
             answers=raw["answers"],
-            model=raw.get("model", body["model"]),
+            model=self._model_label(route, raw),
             usage=usage,
             raw=raw,
         )
@@ -277,28 +281,44 @@ class OpenRouterService:
             raise ValueError("either prompt or messages is required")
         return build_messages(prompt, system)
 
-    @staticmethod
     def _body(
-        model: str,
+        self,
+        route: Route,
         messages: list[Message],
         *,
         temperature: float | None,
         max_tokens: int | None,
         extra: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        body: dict[str, Any] = {
-            "model": model,
-            "messages": messages,
-            # Ask OpenRouter to include the cost of the call in the response.
-            "usage": {"include": True},
-        }
+        body: dict[str, Any] = {"model": route.model, "messages": messages}
         if temperature is not None:
             body["temperature"] = temperature
         if max_tokens is not None:
             body["max_tokens"] = max_tokens
         if extra:
             body.update(extra)
+        if route.provider.is_openrouter:
+            # Ask OpenRouter to include the cost of the call in the response.
+            body["usage"] = {"include": True}
+            self._apply_privacy(body)
         return body
+
+    def _apply_privacy(self, body: dict[str, Any]) -> None:
+        """Restrict OpenRouter's routing to providers that keep the prompt private
+        (``LLM_PRIVACY``). Applied last, so a caller's ``provider`` options cannot loosen it."""
+        privacy = self.settings.llm_privacy
+        if privacy == "off":
+            return
+        rules: dict[str, Any] = {"data_collection": "deny"}
+        if privacy == "zdr":
+            rules["zdr"] = True
+        body["provider"] = {**(body.get("provider") or {}), **rules}
+
+    @staticmethod
+    def _model_label(route: Route, raw: dict[str, Any] | None = None) -> str:
+        """Model as reported and stored in usage; self-hosted ones keep their provider prefix."""
+        model = (raw or {}).get("model") or route.model
+        return model if route.provider.is_openrouter else f"{route.provider.name}:{model}"
 
     @staticmethod
     def _content(raw: dict[str, Any]) -> str:
@@ -310,11 +330,13 @@ class OpenRouterService:
             content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
         return content if isinstance(content, str) else str(content)
 
-    def _headers(self) -> dict[str, str]:
-        headers = {
-            "Authorization": f"Bearer {self.settings.openrouter_api_key}",
-            "Content-Type": "application/json",
-        }
+    def _headers(self, provider: Provider) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        key = provider.api_key(self.settings)
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
+        if not provider.is_openrouter:
+            return headers
         if self.settings.openrouter_site_url:
             headers["HTTP-Referer"] = self.settings.openrouter_site_url
         if self.settings.openrouter_site_name:
@@ -323,6 +345,7 @@ class OpenRouterService:
 
     def _call(
         self,
+        route: Route,
         url: str,
         body: dict[str, Any],
         *,
@@ -335,14 +358,16 @@ class OpenRouterService:
         A successful response must carry ``result_key`` of type ``result_type``; anything
         else is recorded as a failed call and raised as :class:`OpenRouterError`."""
         access = llm_status(self.session, self.settings)
-        if access.reason == "no_key":
-            raise OpenRouterNotConfigured(access.message or "")
+        if access.reason == "no_key" or (route.provider.is_openrouter and not self.settings.openrouter_api_key):
+            raise OpenRouterNotConfigured(access.message or "OPENROUTER_API_KEY is not set")
         if access.reason == "allowance_exhausted":
             raise AllowanceExhausted(access.message or "")
 
         def record(status: str, raw: object = None) -> Usage:
             usage = Usage.from_response(raw) if isinstance(raw, dict) else Usage()
-            model = (raw.get("model") if isinstance(raw, dict) else None) or body["model"]
+            if not route.provider.is_openrouter:  # self-hosted: nothing to bill or track
+                return usage
+            model = self._model_label(route, raw if isinstance(raw, dict) else None)
             record_usage(self.session, source=source, kind=kind, model=model, status=status, usage=usage)
             return usage
 
@@ -350,10 +375,10 @@ class OpenRouterService:
         self.session.commit()
         try:
             with httpx.Client(timeout=self.settings.openrouter_timeout, transport=self._transport) as client:
-                response = client.post(url, json=body, headers=self._headers())
+                response = client.post(url, json=body, headers=self._headers(route.provider))
         except httpx.HTTPError as exc:
             record(OpenRouterUsage.STATUS_FAILED)
-            raise OpenRouterError(f"OpenRouter request failed: {exc}") from exc
+            raise OpenRouterError(f"{route.provider.name} request failed: {exc}") from exc
 
         try:
             raw = response.json()
@@ -363,7 +388,7 @@ class OpenRouterService:
             record(OpenRouterUsage.STATUS_FAILED, raw)
             detail = self._error_detail(raw, response.text)
             raise OpenRouterError(
-                f"OpenRouter returned HTTP {response.status_code}: {detail}",
+                f"{route.provider.name} returned HTTP {response.status_code}: {detail}",
                 status_code=response.status_code,
             )
         if not isinstance(raw.get(result_key), result_type):
@@ -375,6 +400,39 @@ class OpenRouterService:
 
         return raw, record(OpenRouterUsage.STATUS_OK, raw)
 
+    def _emulated_decision(
+        self,
+        route: Route,
+        state: str | dict[str, Any] | list[Any],
+        questions: dict[str, dict[str, Any]],
+        *,
+        source: str,
+    ) -> DecisionResult:
+        """The Decisions API exists only on OpenRouter: on a self-hosted model, ask the same
+        questions through chat for a JSON object and shape the reply like its ``answers``."""
+        body = self._body(
+            route,
+            build_messages(_decision_prompt(state, questions), DECISION_SYSTEM),
+            temperature=0,
+            max_tokens=None,
+            extra={"response_format": {"type": "json_object"}},
+        )
+        raw, usage = self._call(
+            route,
+            f"{route.provider.base_url}/chat/completions",
+            body,
+            source=source,
+            kind=OpenRouterUsage.KIND_DECISION,
+            result_key="choices",
+            result_type=list,
+        )
+        return DecisionResult(
+            answers=_parse_decision(self._content(raw), questions),
+            model=self._model_label(route, raw),
+            usage=usage,
+            raw=raw,
+        )
+
     @staticmethod
     def _error_detail(raw: object, text: str) -> str:
         if isinstance(raw, dict):
@@ -384,6 +442,48 @@ class OpenRouterService:
             if error:
                 return str(error)
         return text[:500]
+
+
+DECISION_SYSTEM = (
+    "You judge the content in STATE and answer each question in QUESTIONS. Reply with one JSON "
+    'object only, keyed by question name. noul: {"probability": <0..1 that the answer is yes/true>}. '
+    'choice: {"choice": <one of the options>}. score: {"score": <number in the given range>}.'
+)
+
+
+def _decision_prompt(state: object, questions: dict[str, dict[str, Any]]) -> str:
+    state_text = state if isinstance(state, str) else json.dumps(state, ensure_ascii=False, indent=2)
+    return f"STATE:\n{state_text}\n\nQUESTIONS:\n{json.dumps(questions, ensure_ascii=False, indent=2)}"
+
+
+def _parse_decision(text: str, questions: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Map the model's JSON reply onto Decisions API answers; raise on anything unusable."""
+    start, end = text.find("{"), text.rfind("}")
+    try:
+        reply = json.loads(text[start : end + 1]) if start != -1 else None
+    except ValueError:
+        reply = None
+    if not isinstance(reply, dict):
+        raise OpenRouterError("decision reply is not a JSON object")
+    answers: dict[str, dict[str, Any]] = {}
+    for name, question in questions.items():
+        kind = question.get("type")
+        item = reply.get(name)
+        value = item if not isinstance(item, dict) else next(iter(item.values()), None)
+        if kind == "noul":
+            if isinstance(value, bool):
+                value = 1.0 if value else 0.0
+            probability = _as_float(value)
+            if probability is None or not 0.0 <= probability <= 1.0:
+                raise OpenRouterError(f"question {name!r}: no probability in the decision reply")
+            answers[name] = {"type": "noul", "noul": probability}
+        elif kind == "choice" and isinstance(value, str):
+            answers[name] = {"type": "choice", "choice": value, "probabilities": {value: 1.0}}
+        elif kind == "score" and _as_float(value) is not None:
+            answers[name] = {"type": "score", "score": _as_float(value), "probabilities": {}, "legend": {}}
+        else:
+            raise OpenRouterError(f"question {name!r}: unsupported or missing {kind!r} answer")
+    return answers
 
 
 _COUNTERS = ("calls", "cost", "prompt_tokens", "completion_tokens", "total_tokens")

@@ -115,7 +115,7 @@ def llm_status(session: Session, settings: Settings, now: datetime | None = None
     limit = user.llm_allowance_usd if user else None
     spent = month_spend(session, now)
     reason: Reason | None = None
-    if not settings.openrouter_api_key:
+    if not settings.openrouter_api_key and settings.llm_default_provider == "openrouter":
         reason = "no_key"
     elif enabled and spent >= (limit or 0.0):
         reason = "allowance_exhausted"
@@ -135,7 +135,7 @@ def _token_status(session: Session, settings: Settings, user: User | None, now: 
     granted = user.llm_tokens_granted if user else 0
     used = tokens_used(session)
     reason: Reason | None = None
-    if not settings.openrouter_api_key:
+    if not settings.openrouter_api_key and settings.llm_default_provider == "openrouter":
         reason = "no_key"
     elif used >= granted:
         reason = "allowance_exhausted"

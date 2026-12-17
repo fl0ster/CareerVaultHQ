@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -112,6 +112,13 @@ class Settings(BaseSettings):
     # Optional attribution headers shown on openrouter.ai rankings.
     openrouter_site_url: str = ""
     openrouter_site_name: str = "CareerVaultHQ"
+    # Where calls go unless their model names a provider ("local:qwen3:14b"): "openrouter" or a
+    # provider declared in the models file's [providers] table (see app/llm_providers.py).
+    llm_default_provider: str = "openrouter"
+    # What OpenRouter may do with the private data in each call. "zdr": only providers with zero
+    # data retention; "deny_collection": only providers that neither store nor train on it;
+    # "off": no restriction. Self-hosted providers keep everything on your own machine anyway.
+    llm_privacy: Literal["zdr", "deny_collection", "off"] = "zdr"
 
     # --- Job evaluation (app.tasks.evaluate / app.scheduler) ---
     # How often the scheduler enqueues a catch-up ``evaluate_pending_jobs`` run (seconds).

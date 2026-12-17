@@ -31,6 +31,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
+from app.llm_providers import Route, route
+
 if TYPE_CHECKING:
     from app.config import Settings
 
@@ -374,3 +376,10 @@ def load_model_overrides(path: Path) -> dict[str, str]:
 def resolve_model(call: LlmCall, settings: Settings) -> str:
     """The model to use for ``call``: the override file's entry, else the default."""
     return load_model_overrides(settings.openrouter_models_file).get(call.key, call.model)
+
+
+def resolve_route(call: LlmCall, settings: Settings, model: str | None = None) -> Route:
+    """Provider and model for ``call``; ``model`` (an explicit override) wins over the file."""
+    overrides = load_model_overrides(settings.openrouter_models_file)
+    chosen = model or overrides.get(call.key)
+    return route(chosen or call.model, settings, overridden=chosen is not None)

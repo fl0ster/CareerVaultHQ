@@ -6,6 +6,18 @@
 # Unknown keys are an error. Model ids: https://openrouter.ai/models
 # ("decision" calls use the Jev Decisions API: https://openrouter.ai/docs/guides/community/jev)
 
+# --- Self-hosted models -------------------------------------------------------------------------
+# Any OpenAI-compatible server works (Ollama, vLLM, LM Studio, llama.cpp, LocalAI, or a LiteLLM
+# proxy in front of Bedrock/Vertex/...). Declare it here, then either name it per call below
+# ("local:qwen3:14b") or send every call to it with LLM_DEFAULT_PROVIDER=local (calls without an
+# override then use default_model). "decision" calls are answered through chat as JSON on these,
+# so pick a model that follows instructions well. Self-hosted calls are not logged in usage.
+#
+# [providers.local]
+#   base_url = "http://ollama:11434/v1"
+#   api_key_env = "LOCAL_LLM_API_KEY"  # optional: name of the env var holding its API key
+#   default_model = "qwen3:14b"
+
 [models]
 
 # Summarise the candidate's details and work history into the profile text that jobs are scored
