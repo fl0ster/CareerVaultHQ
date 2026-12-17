@@ -76,8 +76,7 @@ def test_self_hosted_chat_skips_openrouter_extras(db_session, models_file):
     assert "provider" not in body and "usage" not in body
     assert result.model == "local:qwen3:14b"
     db_session.expire_all()
-    [row] = db_session.scalars(select(OpenRouterUsage))
-    assert row.model == "local:qwen3:14b" and row.cost == 0 and row.total_tokens == 10
+    assert list(db_session.scalars(select(OpenRouterUsage))) == []
 
 
 def test_self_hosted_works_without_openrouter_key(db_session, models_file):
@@ -107,9 +106,6 @@ def test_decision_emulated_on_self_hosted(db_session, models_file):
     assert result.noul("is_match") == pytest.approx(0.7)
     body = json.loads(seen[0].content)
     assert body["model"] == "qwen3:14b" and body["response_format"] == {"type": "json_object"}
-    db_session.expire_all()
-    [row] = db_session.scalars(select(OpenRouterUsage))
-    assert row.kind == OpenRouterUsage.KIND_DECISION
 
 
 def test_decision_emulation_rejects_bad_reply(db_session, models_file):

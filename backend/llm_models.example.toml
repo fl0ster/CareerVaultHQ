@@ -11,7 +11,7 @@
 # proxy in front of Bedrock/Vertex/...). Declare it here, then either name it per call below
 # ("local:qwen3:14b") or send every call to it with LLM_DEFAULT_PROVIDER=local (calls without an
 # override then use default_model). "decision" calls are answered through chat as JSON on these,
-# so pick a model that follows instructions well. Self-hosted calls are counted with cost 0.
+# so pick a model that follows instructions well. Self-hosted calls are not logged in usage.
 #
 # [providers.local]
 #   base_url = "http://ollama:11434/v1"

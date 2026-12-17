@@ -8,7 +8,7 @@ Two kinds of call are supported:
   plus named typed questions (``noul``/``choice``/``score``/``box``) answered with
   probabilities instead of free text. See https://openrouter.ai/docs/guides/community/jev.
 
-Every request, successful or not, is added to the hourly totals in ``openrouter_usage``
+Every OpenRouter request, successful or not, is added to the hourly totals in ``openrouter_usage``
 (one upsert per call, keyed by hour, the caller's ``source`` label, kind, model and status):
 call count, tokens and the cost reported by the API (``usage.cost``; chat requests ask for
 it via ``usage: {"include": true}``, the decisions endpoint always returns it). Prompts and
@@ -365,6 +365,8 @@ class OpenRouterService:
 
         def record(status: str, raw: object = None) -> Usage:
             usage = Usage.from_response(raw) if isinstance(raw, dict) else Usage()
+            if not route.provider.is_openrouter:  # self-hosted: nothing to bill or track
+                return usage
             model = self._model_label(route, raw if isinstance(raw, dict) else None)
             record_usage(self.session, source=source, kind=kind, model=model, status=status, usage=usage)
             return usage
