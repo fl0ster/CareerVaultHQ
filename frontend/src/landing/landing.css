@@ -880,31 +880,38 @@ html:has(.landing) {
 /* The band eases to the height of the view that comes in (RESIZE_MS in Privacy.tsx), and keeps
    the zoomed, blurred views inside it while they change */
 .landing-privacy {
-  transition: height 0.45s var(--ease-out);
+  transition: height 0.5s cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 .landing-privacy.moving {
   overflow: clip;
 }
 
+/* The two views overlap while they change: the one leaving is lifted out of the flow, so the band
+   already measures the one coming in. The new one starts while the old is still fading. */
 .landing-privacy-view {
-  transform-origin: 50% 40%;
-  animation-fill-mode: both;
+  transform-origin: 50% 35%;
 
-  /* In: privacy zooms past the reader and blurs away, then self-hosting comes up from within */
-  &.leave-in {
-    animation: privacy-past 0.32s cubic-bezier(0.55, 0, 1, 0.45) both;
+  &.leaving {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
   }
-  &.enter-in {
-    animation: privacy-from-within 0.5s var(--ease-out) both;
+
+  /* In: privacy zooms past the reader and blurs away while self-hosting comes up from within */
+  &.leaving.in {
+    animation: privacy-past 0.28s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  &.entering.in {
+    animation: privacy-from-within 0.42s 0.06s var(--ease-out) both;
   }
 
   /* Out: the same in reverse, self-hosting sinks back in and privacy returns from in front */
-  &.leave-out {
-    animation: privacy-within 0.32s cubic-bezier(0.55, 0, 1, 0.45) both;
+  &.leaving.out {
+    animation: privacy-within 0.28s cubic-bezier(0.4, 0, 1, 1) both;
   }
-  &.enter-out {
-    animation: privacy-from-past 0.5s var(--ease-out) both;
+  &.entering.out {
+    animation: privacy-from-past 0.42s 0.06s var(--ease-out) both;
   }
 }
 

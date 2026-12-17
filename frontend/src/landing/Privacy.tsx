@@ -149,15 +149,11 @@ function Commands({ code, prompt }: { code: string; prompt: string }) {
 /** The two faces of the section: how the managed version keeps a record private, and hosting it yourself. */
 type View = 'privacy' | 'selfhost'
 
-/**
- * A switch between the views, in two halves: the one showing leaves, then the other enters. Going
- * in, privacy zooms past the reader and blurs away while self-hosting comes up from within it;
- * coming back runs the same in reverse.
- */
-type Motion = '' | 'leave-in' | 'enter-in' | 'leave-out' | 'enter-out'
+/** Which way a switch goes: in, from privacy to self-hosting, or back out. */
+type Direction = 'in' | 'out'
 
-/** How the height change between the views runs, in ms (matches `.landing-privacy`'s transition). */
-const RESIZE_MS = 450
+/** The longest the band's height eases to a new view's, in ms (`.landing-privacy`'s transition, with room). */
+const RESIZE_MS = 600
 
 /** What the managed version does to keep a record private, one point each. */
 const SAFEGUARDS = [
@@ -310,9 +306,11 @@ function SelfHostView({ onBack }: { onBack: () => void }) {
 /**
  * Privacy, set apart from the rest of the page on the app's ink ground: how the managed version
  * keeps a record private, and behind it the way to host Pica yourself, with the exact commands for
- * the visitor's system. The two swap in place, self-hosting coming up from within privacy, and only
- * self-hosting has the falling characters behind it. `onExplore` is told the first time (and every
- * time) self-hosting opens; `openRef` is given a way for the rest of the page to open it.
+ * the visitor's system. The two swap in place with a blur zoom that overlaps them: going in,
+ * privacy zooms past the reader while self-hosting comes up from within it; coming back runs in
+ * reverse. Meanwhile the band eases to the new view's height. Only self-hosting has the falling
+ * characters behind it. `onExplore` is told each time self-hosting opens; `openRef` is given a way
+ * for the rest of the page to open it.
  */
 export function Privacy({
   onExplore,
@@ -322,7 +320,8 @@ export function Privacy({
   openRef: RefObject<(() => void) | null>
 }) {
   const [view, setView] = useState<View>('privacy')
-  const [motion, setMotion] = useState<Motion>('')
+  // The view on its way out while the new one comes in, and which way they are going
+  const [leaving, setLeaving] = useState<{ view: View; direction: Direction } | null>(null)
   const section = useRef<HTMLElement>(null)
   const settle = useRef(0)
   // Set by a switch, so the new view takes the focus from the button that left with the old one
@@ -330,7 +329,7 @@ export function Privacy({
   useEffect(() => () => window.clearTimeout(settle.current), [])
 
   const go = (next: View) => {
-    if (next === view || motion) return
+    if (next === view) return
     if (next === 'selfhost') onExplore()
     switched.current = true
     const el = section.current
@@ -338,14 +337,14 @@ export function Privacy({
     if (el && el.getBoundingClientRect().top < 0) {
       el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
     }
-    if (reducedMotion() || !el) {
-      setView(next)
-      return
+    if (el && !reducedMotion()) {
+      // Hold the band at the height it has now (mid-ease if a switch is still running), to ease it
+      // to the new view's once that is in
+      window.clearTimeout(settle.current)
+      el.style.height = `${el.getBoundingClientRect().height}px`
+      setLeaving({ view, direction: next === 'selfhost' ? 'in' : 'out' })
     }
-    // Hold the band's height while the views change, to ease it to the new one after
-    window.clearTimeout(settle.current)
-    el.style.height = `${el.offsetHeight}px`
-    setMotion(next === 'selfhost' ? 'leave-in' : 'leave-out')
+    setView(next)
   }
 
   useEffect(() => {
@@ -355,14 +354,18 @@ export function Privacy({
     }
   })
 
-  // The new view is in: ease the held height to its own, then let it go
+  // The new view is in (the old one, lifted out of the flow, no longer counts): ease the held
+  // height to the new one's, then let it go
   useLayoutEffect(() => {
     const el = section.current
-    if (switched.current) el?.querySelector<HTMLElement>('.landing-text-button')?.focus({ preventScroll: true })
-    if (!el?.style.height) return
+    if (!el) return
+    if (switched.current) {
+      el.querySelector<HTMLElement>('.landing-privacy-view:not(.leaving) .landing-text-button')?.focus({ preventScroll: true })
+    }
+    if (!el.style.height) return
     const from = el.style.height
     el.style.height = ''
-    const to = el.offsetHeight
+    const to = el.getBoundingClientRect().height
     el.style.height = from
     void el.offsetHeight
     el.style.height = `${to}px`
@@ -372,31 +375,33 @@ export function Privacy({
   }, [view])
 
   const onAnimationEnd = (e: AnimationEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return
-    if (motion === 'leave-in') {
-      setView('selfhost')
-      setMotion('enter-in')
-    } else if (motion === 'leave-out') {
-      setView('privacy')
-      setMotion('enter-out')
-    } else {
-      setMotion('')
-    }
+    if (e.target === e.currentTarget) setLeaving(null)
   }
 
-  const raining = view === 'selfhost' && motion !== 'leave-out'
+  const shown = leaving ? [leaving.view, view] : [view]
 
   return (
     <section
       ref={section}
       id="privacy"
-      className={`landing-selfhost landing-privacy${motion ? ' moving' : ''}${raining ? ' raining' : ''}`}
+      className={`landing-selfhost landing-privacy${leaving ? ' moving' : ''}${view === 'selfhost' ? ' raining' : ''}`}
       aria-labelledby="privacy-title"
     >
-      <MatrixRain on={raining} />
-      <div className={`landing-privacy-view ${motion}`} onAnimationEnd={onAnimationEnd}>
-        {view === 'privacy' ? <PrivacyView onHost={() => go('selfhost')} /> : <SelfHostView onBack={() => go('privacy')} />}
-      </div>
+      <MatrixRain on={view === 'selfhost'} />
+      {shown.map((v) => {
+        const out = v !== view
+        const motion = leaving ? `${out ? 'leaving' : 'entering'} ${leaving.direction}` : ''
+        return (
+          <div
+            key={v}
+            className={`landing-privacy-view ${motion}`}
+            inert={out}
+            onAnimationEnd={out ? undefined : onAnimationEnd}
+          >
+            {v === 'privacy' ? <PrivacyView onHost={() => go('selfhost')} /> : <SelfHostView onBack={() => go('privacy')} />}
+          </div>
+        )
+      })}
     </section>
   )
 }
