@@ -247,10 +247,6 @@ LOCATION_QUESTIONS: dict[str, dict[str, Any]] = {
 }
 
 
-class NoCandidateProfile(RuntimeError):
-    """``candidate_profiles`` is empty, so there is nothing to evaluate against."""
-
-
 def _unevaluated_query(profile_id: int, *, now: datetime | None = None, limits: bool = True):
     """``JobParseResult`` rows without a ``JobEvaluation`` for ``profile_id``, oldest first.
     With ``limits`` only rows parsed within ``MAX_PARSE_AGE`` and not waiting out a failure
@@ -371,6 +367,16 @@ def evaluate_one(
     not accept candidates from there is still scored. The skill-fit
     question is worded for ``prefs.growth_reach``, which is stored on the row."""
     prefs = prefs or CandidatePreferences()
+    if not profile.content:
+        # The placeholder profile (no work history yet): nothing to match against, so the job
+        # is listed with a score of 0 without asking OpenRouter.
+        return JobEvaluation(
+            job_parse_result_id=parsed.id,
+            candidate_profile_id=profile.id,
+            growth_reach=prefs.growth_reach,
+            work_mode_excluded=prefs.excludes(parsed),
+            match_probability=0.0,
+        )
     pair = {
         "job_parse_result_id": parsed.id,
         "candidate_profile_id": profile.id,
@@ -436,12 +442,19 @@ def _clear_failure(session: Session, profile: CandidateProfile, parsed: JobParse
 
 
 def _current_profile(session: Session) -> CandidateProfile:
-    """The current profile, (re)generated from the work history first when needed."""
+    """The current profile, (re)generated from the work history first when needed.
+
+    With no work history and no profile yet, an empty placeholder profile is stored: jobs are
+    scored 0 against it (see :func:`evaluate_one`) so they still show up in the Jobs lists, and
+    become outdated - re-scored for real - once a work history produces a profile."""
     profile, created = current_profile(session, OpenRouterService(session))
     if created and profile is not None:
         log.info("Generated candidate profile %d from the work history", profile.id)
     if profile is None:
-        raise NoCandidateProfile("no candidate profile to evaluate jobs against")
+        profile = CandidateProfile(content="", work_history_id=None)
+        session.add(profile)
+        session.commit()
+        log.info("No work history: scoring jobs 0 against placeholder profile %d", profile.id)
     return profile
 
 

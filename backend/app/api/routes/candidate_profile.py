@@ -88,4 +88,5 @@ def latest_profile(
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     if created and profile is not None:
         enqueue_evaluation(queue, settings, profile)
-    return profile
+    # The empty placeholder jobs are scored 0 against while there is no work history.
+    return profile if profile is not None and profile.content else None
