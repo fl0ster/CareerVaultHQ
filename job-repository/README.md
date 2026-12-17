@@ -1,4 +1,4 @@
-# pica-job-repository
+# picajob-job-repository
 
 The Pica job repository. It ingests the raw job pages that the scraper (`../scraper`)
 pushes, stores them, parses them with the source modules, and deduplicates and catalogues the

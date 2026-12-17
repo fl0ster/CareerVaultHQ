@@ -1,5 +1,5 @@
 [project]
-name = "pica-scraper"
+name = "picajob-scraper"
 version = "0.1.0"
 description = "Pica job scraper: scrapes job boards and pushes the raw pages to the job repository"
 requires-python = ">=3.12"
@@ -12,15 +12,15 @@ dependencies = [
     "sqlalchemy>=2.0",
     "httpx>=0.27",
     # The source modules shared with the job repository (../packages/jobsources)
-    "pica-jobsources",
+    "picajob-jobsources",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
 
 [tool.uv.sources]
-pica-jobparse = { path = "../packages/jobparse", editable = true }
-pica-jobsources = { path = "../packages/jobsources", editable = true }
+picajob-jobparse = { path = "../packages/jobparse", editable = true }
+picajob-jobsources = { path = "../packages/jobsources", editable = true }
 
 [build-system]
 requires = ["setuptools>=68"]

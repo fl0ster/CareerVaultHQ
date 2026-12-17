@@ -168,7 +168,7 @@ wheels = [
 ]
 
 [[package]]
-name = "pica-jobparse"
+name = "picajob-jobparse"
 version = "0.1.0"
 source = { editable = "../packages/jobparse" }
 
@@ -180,33 +180,33 @@ requires-dist = [
 provides-extras = ["dev"]
 
 [[package]]
-name = "pica-jobsources"
+name = "picajob-jobsources"
 version = "0.1.0"
 source = { editable = "../packages/jobsources" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "httpx" },
-    { name = "pica-jobparse" },
+    { name = "picajob-jobparse" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "pica-jobparse", editable = "../packages/jobparse" },
+    { name = "picajob-jobparse", editable = "../packages/jobparse" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
 ]
 provides-extras = ["dev"]
 
 [[package]]
-name = "pica-scraper"
+name = "picajob-scraper"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
-    { name = "pica-jobsources" },
+    { name = "picajob-jobsources" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "sqlalchemy" },
@@ -223,7 +223,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "pica-jobsources", editable = "../packages/jobsources" },
+    { name = "picajob-jobsources", editable = "../packages/jobsources" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pydantic-settings", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },

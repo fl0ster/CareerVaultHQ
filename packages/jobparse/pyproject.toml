@@ -1,5 +1,5 @@
 [project]
-name = "pica-jobparse"
+name = "picajob-jobparse"
 version = "0.1.0"
 description = "User-independent job-posting parsing shared by the Pica app and its scraper"
 requires-python = ">=3.12"

@@ -79,7 +79,7 @@ kpsewhich carlito.sty caladea.sty fontaxes.sty enumitem.sty >/dev/null
 EOF
 
 # The shared parsing package (packages/jobparse, pure Python) is installed first, so the
-# "pica-jobparse" requirement below is already satisfied and never looked up on PyPI.
+# "picajob-jobparse" requirement below is already satisfied and never looked up on PyPI.
 COPY packages/jobparse /opt/jobparse
 RUN pip install /opt/jobparse && rm -rf /opt/jobparse
 

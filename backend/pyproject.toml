@@ -1,5 +1,5 @@
 [project]
-name = "pica-backend"
+name = "picajob-backend"
 version = "0.1.0"
 description = "Pica REST API that also serves the React/Vite frontend"
 requires-python = ">=3.12"
@@ -20,7 +20,7 @@ dependencies = [
     # CV import: PDF text extraction (pure Python, so it installs on armv7)
     "pypdf>=5",
     # User-independent parsing shared with the scraper (../packages/jobparse; pure Python)
-    "pica-jobparse",
+    "picajob-jobparse",
 ]
 
 [project.optional-dependencies]
@@ -37,7 +37,7 @@ dev = [
 ]
 
 [tool.uv.sources]
-pica-jobparse = { path = "../packages/jobparse", editable = true }
+picajob-jobparse = { path = "../packages/jobparse", editable = true }
 
 [build-system]
 requires = ["setuptools>=68"]

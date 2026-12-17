@@ -1,4 +1,4 @@
-# pica-jobparse
+# picajob-jobparse
 
 User-independent parsing of job postings, shared by the Pica app (`backend/`) and
 the scraper service. Pure Python with no dependencies: no database, no HTTP client, no settings.

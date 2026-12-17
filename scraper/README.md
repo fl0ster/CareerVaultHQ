@@ -1,4 +1,4 @@
-# pica-scraper
+# picajob-scraper
 
 The Pica job scraper. On a schedule it fetches each job board's listing, asks the job
 repository (`../job-repository`) which links are new, fetches those job pages and pushes them

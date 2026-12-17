@@ -111,7 +111,7 @@ wheels = [
 ]
 
 [[package]]
-name = "pica-jobparse"
+name = "picajob-jobparse"
 version = "0.1.0"
 source = { editable = "../jobparse" }
 
@@ -123,13 +123,13 @@ requires-dist = [
 provides-extras = ["dev"]
 
 [[package]]
-name = "pica-jobsources"
+name = "picajob-jobsources"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "httpx" },
-    { name = "pica-jobparse" },
+    { name = "picajob-jobparse" },
 ]
 
 [package.optional-dependencies]
@@ -142,7 +142,7 @@ dev = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "pica-jobparse", editable = "../jobparse" },
+    { name = "picajob-jobparse", editable = "../jobparse" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
 ]

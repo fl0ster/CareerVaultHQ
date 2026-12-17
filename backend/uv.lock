@@ -404,14 +404,14 @@ wheels = [
 ]
 
 [[package]]
-name = "pica-backend"
+name = "picajob-backend"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "fastapi" },
     { name = "httpx" },
-    { name = "pica-jobparse" },
+    { name = "picajob-jobparse" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pypdf" },
@@ -441,7 +441,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
-    { name = "pica-jobparse", editable = "../packages/jobparse" },
+    { name = "picajob-jobparse", editable = "../packages/jobparse" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pydantic-settings", specifier = ">=2.0" },
@@ -458,7 +458,7 @@ requires-dist = [
 provides-extras = ["postgres", "dev"]
 
 [[package]]
-name = "pica-jobparse"
+name = "picajob-jobparse"
 version = "0.1.0"
 source = { editable = "../packages/jobparse" }
 
