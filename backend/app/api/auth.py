@@ -54,60 +54,28 @@ class Credentials(BaseModel):
 
 class NewAccount(Credentials):
     password: str = Field(min_length=8, max_length=256)
-    invite_code: str | None = Field(default=None, max_length=64)
-    """Required while the managed service is invite only (``AuthState.invite_only``)."""
-
-
-class EarlyAccess(BaseModel):
-    email: str = Field(min_length=3, max_length=254)
 
 
 class AuthState(BaseModel):
     username: str | None
     """The signed-in user, or ``None``."""
     setup: bool
-    """Self-hosted and no account yet: the first visitor creates it."""
-    signup: bool
-    """Anyone can create an account (the managed service)."""
+    """No account yet: the first visitor creates it."""
     onboarded: bool = False
     """The signed-in user finished the first-run setup wizard; ``False`` when signed out."""
-    invite_only: bool = False
-    """Signing up needs an invite code; without one, people can ask for early access."""
-    admin: bool = False
-    """The signed-in user may open the admin console (managed service only)."""
 
 
-def _invite_only(settings: Settings) -> bool:
-    return settings.multitenant and settings.invite_only
-
-
-def _signed_in(user: User, settings: Settings) -> AuthState:
-    return AuthState(
-        username=user.username,
-        setup=False,
-        signup=settings.multitenant,
-        onboarded=user.onboarded_at is not None,
-        invite_only=_invite_only(settings),
-        admin=settings.multitenant and user.is_admin,
-    )
+def signed_in_state(user: User) -> AuthState:
+    return AuthState(username=user.username, setup=False, onboarded=user.onboarded_at is not None)
 
 
 @router.get("/state", response_model=AuthState)
-def state(
-    request: Request,
-    session: Annotated[Session, Depends(get_session)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> AuthState:
+def state(request: Request, session: Annotated[Session, Depends(get_session)]) -> AuthState:
     token = request.cookies.get(COOKIE)
     user = auth.user_for_token(session, token) if token else None
     if user is not None:
-        return _signed_in(user, settings)
-    return AuthState(
-        username=None,
-        setup=not settings.multitenant and not auth.has_users(session),
-        signup=settings.multitenant,
-        invite_only=_invite_only(settings),
-    )
+        return signed_in_state(user)
+    return AuthState(username=None, setup=not auth.has_users(session))
 
 
 @router.post("/register", response_model=AuthState, status_code=status.HTTP_201_CREATED)
@@ -118,42 +86,13 @@ def register(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AuthState:
-    """Create an account and sign it in: self-hosted only the first one, managed anyone (with an
-    unused invite code while the service is invite only, else ``403``)."""
+    """Create the install's one account and sign it in; ``403`` once it exists."""
     try:
-        user = auth.register(
-            session,
-            payload.username,
-            payload.password,
-            multitenant=settings.multitenant,
-            invite_only=settings.invite_only,
-            invite_code=payload.invite_code,
-        )
+        user = auth.register(session, payload.username, payload.password)
     except auth.RegistrationClosed as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "this install already has its account: sign in") from exc
-    except auth.InvalidInvite as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "that invite code is not valid or has already been used") from exc
-    except auth.UsernameTaken as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that username is taken") from exc
-    _sign_in(session, user, request, response, settings)
-    return _signed_in(user, settings)
-
-
-@router.post("/early-access", status_code=status.HTTP_202_ACCEPTED)
-def early_access(
-    payload: EarlyAccess,
-    session: Annotated[Session, Depends(get_session)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> dict[str, bool]:
-    """Leave an e-mail address for an invite (managed service only, else ``404``). The answer is
-    the same whether the address was new or already on the list."""
-    if not settings.multitenant:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
-    try:
-        auth.request_early_access(session, payload.email)
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return {"ok": True}
+    sign_in(session, user, request, response, settings)
+    return signed_in_state(user)
 
 
 @router.post("/login", response_model=AuthState)
@@ -167,18 +106,14 @@ def login(
     user = auth.authenticate(session, payload.username, payload.password)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong username or password")
-    _sign_in(session, user, request, response, settings)
-    return _signed_in(user, settings)
+    sign_in(session, user, request, response, settings)
+    return signed_in_state(user)
 
 
 @router.post("/onboarded", response_model=AuthState)
-def onboarded(
-    user: Annotated[User, Depends(require_user)],
-    session: Annotated[Session, Depends(get_session)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> AuthState:
+def onboarded(user: Annotated[User, Depends(require_user)], session: Annotated[Session, Depends(get_session)]) -> AuthState:
     """The user finished the first-run setup wizard: from now on the app opens on the dashboard."""
-    return _signed_in(auth.mark_onboarded(session, user.id), settings)
+    return signed_in_state(auth.mark_onboarded(session, user.id))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -190,7 +125,8 @@ def logout(request: Request, session: Annotated[Session, Depends(get_session)]) 
     return response
 
 
-def _sign_in(session: Session, user: User, request: Request, response: Response, settings: Settings) -> None:
+def sign_in(session: Session, user: User, request: Request, response: Response, settings: Settings) -> None:
+    """Start a session for ``user`` and set its cookie on ``response``."""
     token = auth.start_session(session, user, settings.session_days)
     response.set_cookie(
         COOKIE,
@@ -199,7 +135,7 @@ def _sign_in(session: Session, user: User, request: Request, response: Response,
         path="/",
         httponly=True,
         samesite="strict",
-        # The Pi is reached over plain http on the LAN; behind HTTPS (the managed service) the
-        # cookie is never sent unencrypted.
-        secure=request.url.scheme == "https" or settings.multitenant,
+        # The Pi is reached over plain http on the LAN, so by default the cookie is secure only
+        # when the request came over HTTPS; COOKIE_SECURE forces it (e.g. behind a TLS proxy).
+        secure=request.url.scheme == "https" if settings.cookie_secure is None else settings.cookie_secure,
     )

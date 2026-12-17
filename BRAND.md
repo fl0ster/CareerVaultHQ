@@ -37,7 +37,7 @@ Forks are welcome. The AGPL gives you the code. Before you publish a fork, or ho
 
 These files are brand art under these terms. They are **not** licensed under the AGPL:
 
-- `design/`, all of it (mascot sources and concepts, rig parts, sheets, the Spine bundle, `mascot-brand-guide.md`, `mascot/prompts.md`, landing art sources and `pica_logo.png`), **except**:
+- `design/`, all of it (mascot sources and concepts, rig parts, sheets, the Spine bundle, `mascot-brand-guide.md`, `mascot/prompts.md` and `pica_logo.png`), **except**:
   - `design/DESIGN.md`, the app's design system, and
   - the scripts (`design/**/tools/*.py` and `design/mascot/explore/backgrounds/assemble_bird.py`).
 
@@ -45,8 +45,6 @@ These files are brand art under these terms. They are **not** licensed under the
 - `frontend/public/favicon.png` and `frontend/public/apple-touch-icon.png`
 - `frontend/src/assets/brand/`
 - `frontend/src/mascot/rig/`: `magpie.png`, `magpie-mark.png`, `magpie.atlas` and `magpie.json` (the magpie's art and animation data)
-- `frontend/src/landing/art/`
-- `frontend/src/landing/clips/`: the videos and posters (`index.ts` is code, under the AGPL)
 - `frontend/src/onboarding/art/`
 - `docs/readme/`: the README's magpie and animations
 

@@ -14,11 +14,12 @@ from app.llm_calls import load_model_overrides
 from app.main import app
 from app.models import ScrapeSource
 from app.queue import TenantQueue, get_queue
+from app.services import auth
 from tests.fake_scraper import FakeScraper
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 """Run the tests on this Postgres database instead of temporary SQLite files (CI does both).
-Its role must own the database and not be a superuser, or row-level security is not tested."""
+Its role must own the database."""
 
 
 def ensure_source(session, key: str = "skillshot", **fields) -> ScrapeSource:
@@ -100,7 +101,7 @@ def engine(tmp_path, monkeypatch, migrated_db):
     redirected to it."""
     if TEST_DATABASE_URL:
         tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
-        with migrated_db.begin() as conn:  # TRUNCATE is not subject to row-level security
+        with migrated_db.begin() as conn:
             conn.exec_driver_sql(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
         monkeypatch.setattr("app.db.get_engine", lambda: migrated_db)
         return migrated_db
@@ -159,35 +160,26 @@ def add_company(session, name: str):
     return company_for(session, name)
 
 
+PASSWORD = "correct horse"
+
+
 @pytest.fixture
-def managed(client, monkeypatch):
-    """The API with ``MULTITENANT`` on (also for code reading the settings directly) and real
-    sign-in: use ``sign_up`` for each user."""
-    settings = app.dependency_overrides[get_settings]().model_copy(update={"multitenant": True})
-    app.dependency_overrides[get_settings] = lambda: settings
+def real_auth(client):
+    """``client`` with real sign-in (the shared fixture stands in a signed-in user): use
+    ``sign_in_as`` for a browser per account."""
     del app.dependency_overrides[require_user]
-    monkeypatch.setenv("MULTITENANT", "true")
-    get_settings.cache_clear()
     return client
 
 
-def make_invite(tokens: int = 0) -> str:
-    """A fresh invite code (``app.services.admin``) whose account starts with ``tokens``."""
-    from app.services import admin
-
+def sign_in_as(username: str, tenant: str | None = None) -> TestClient:
+    """A browser of its own (cookie jar), signed in as a new account ``username`` that owns a
+    tenant of its own (``tenant``, else named after the user)."""
     with session_factory()() as session:
-        return admin.create_invites(session, token_allowance=tokens)[0].code
-
-
-def sign_up(username: str, *, tokens: int = 0) -> TestClient:
-    """A browser of its own (cookie jar), signed up as ``username`` with a fresh invite code
-    worth ``tokens``. HTTPS: the managed service's session cookie is Secure."""
-    browser = TestClient(app, base_url="https://testserver")
-    res = browser.post(
-        "/api/auth/register",
-        json={"username": username, "password": "correct horse", "invite_code": make_invite(tokens)},
-    )
-    assert res.status_code == 201, res.text
+        auth.create_account(session, username, PASSWORD, tenant or username)
+        session.commit()
+    browser = TestClient(app)
+    res = browser.post("/api/auth/login", json={"username": username, "password": PASSWORD})
+    assert res.status_code == 200, res.text
     return browser
 
 

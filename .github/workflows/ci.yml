@@ -60,61 +60,13 @@ jobs:
       - name: Test
         run: pytest -q
 
-  # The backend suite again on Postgres (the managed service), which also tests row-level
-  # security. The app connects as an ordinary role: superusers bypass RLS.
-  test-backend-postgres:
-    name: Test backend on Postgres
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    defaults:
-      run:
-        working-directory: backend
-    env:
-      OPENROUTER_API_KEY: ''
-      TEST_DATABASE_URL: postgresql+psycopg://pica:pica@localhost:5432/pica_test
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: backend/pyproject.toml
-
-      - name: Create the app role and database
-        env:
-          PGPASSWORD: postgres
-        run: |
-          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE pica LOGIN PASSWORD 'pica' NOSUPERUSER NOBYPASSRLS" \
-            -c "CREATE DATABASE pica_test OWNER pica"
-
-      - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e "$GITHUB_WORKSPACE/packages/jobparse"
-          pip install -e ".[dev,postgres]"
-
-      - name: Test
-        run: pytest -q
-
   # Every merge to main is a release: the next semantic version is tagged (vX.Y.Z) and
   # published as a GitHub Release, which self-hosted installs check for updates. The merged
   # PR's label picks the bump: release:major, release:minor, release:patch (the default), or
   # skip-release for none.
   release:
     name: Tag release
-    needs: [test, test-backend-postgres]
+    needs: [test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -174,11 +126,11 @@ jobs:
 
   build-and-push:
     name: Build & push ${{ matrix.image.name }} image
-    needs: [test, test-backend-postgres, release]
+    needs: [test, release]
     # release is skipped for tag pushes and manual runs; build those all the same.
     if: >-
       always() && github.event_name != 'pull_request'
-      && needs.test.result == 'success' && needs.test-backend-postgres.result == 'success'
+      && needs.test.result == 'success'
       && (needs.release.result == 'success' || needs.release.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:

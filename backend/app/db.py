@@ -8,6 +8,7 @@ needs a new revision (``alembic revision --autogenerate -m "..."`` from ``backen
 from __future__ import annotations
 
 import fcntl
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
@@ -21,6 +22,15 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from app.config import get_settings
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
+
+_extra_version_locations: list[Path] = []
+
+
+def add_version_location(path: Path) -> None:
+    """Also run the Alembic revisions in ``path``: a separate branch whose first revision
+    ``depends_on`` one of ours (a deployment's own tables). ``init_db`` upgrades every head."""
+    if path not in _extra_version_locations:
+        _extra_version_locations.append(path)
 
 
 class Base(DeclarativeBase):
@@ -66,19 +76,14 @@ def init_db(engine: Engine | None = None) -> None:
                 connection.exec_driver_sql("SELECT pg_advisory_xact_lock(4242)")
             config = alembic_config()
             config.attributes["connection"] = connection
-            command.upgrade(config, "head")
+            command.upgrade(config, "heads")
             connection.commit()
             if not postgres:
                 # Planner statistics: without them SQLite may pick a tenant_id index (one value
-                # for every row when self-hosted) over a selective one.
+                # for every row) over a selective one.
                 connection.exec_driver_sql("PRAGMA analysis_limit=1000")
                 connection.exec_driver_sql("ANALYZE")
                 connection.commit()
-            if postgres and get_settings().multitenant and _bypasses_rls(connection):
-                raise RuntimeError(
-                    "DATABASE_URL connects as a superuser or a BYPASSRLS role, which ignores row-level"
-                    " security: connect as an ordinary role so tenants stay apart"
-                )
         finally:
             # Migrations run with foreign keys off (see migrations/env.py), and SQLite ignores
             # turning them back on inside the transaction a migration leaves open: discard the
@@ -87,15 +92,15 @@ def init_db(engine: Engine | None = None) -> None:
             connection.invalidate()
 
 
-def _bypasses_rls(connection) -> bool:
-    sql = "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"
-    return bool(connection.exec_driver_sql(sql).scalar())
-
-
-def alembic_config() -> Config:
-    """Alembic configuration of the migrations shipped in ``app/migrations``."""
+def alembic_config(*, extra: bool = True) -> Config:
+    """Alembic configuration of the migrations shipped in ``app/migrations`` (plus any added
+    with ``add_version_location``)."""
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    if extra and _extra_version_locations:
+        config.set_main_option("path_separator", "os")
+        locations = [MIGRATIONS_DIR / "versions", *_extra_version_locations]
+        config.set_main_option("version_locations", os.pathsep.join(str(p) for p in locations))
     return config
 
 

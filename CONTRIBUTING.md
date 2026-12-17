@@ -31,10 +31,10 @@ gh label create release:patch --color 0E8A16 --description "Next release bumps t
 gh label create skip-release  --color CCCCCC --description "Merging to main cuts no release"
 ```
 
-The README's animations in `docs/readme/` are the landing page's clips
-(`frontend/src/landing/clips/`), converted to animated WebP at 800px wide and 10 fps:
+The README's animations in `docs/readme/` are screen recordings converted to animated WebP at
+800px wide and 10 fps:
 
 ```sh
-ffmpeg -i frontend/src/landing/clips/jobs.mp4 -vf "fps=10,scale=800:-2:flags=lanczos" \
+ffmpeg -i jobs.mp4 -vf "fps=10,scale=800:-2:flags=lanczos" \
   -c:v libwebp_anim -q:v 60 -compression_level 6 -loop 0 docs/readme/jobs.webp
 ```

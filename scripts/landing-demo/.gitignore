@@ -1,4 +1,0 @@
-.state/
-node_modules/
-fixtures/*.aux
-fixtures/*.log

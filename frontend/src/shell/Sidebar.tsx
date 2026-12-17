@@ -1,7 +1,7 @@
-import { Coffee, ShieldCheck } from 'lucide-react'
-import { ADMIN } from '../auth/path.ts'
+import { Coffee } from 'lucide-react'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
+import { getExtensions } from '../extensions.ts'
 import Magpie from '../mascot/Magpie.tsx'
 import ProfileCard from './ProfileCard.tsx'
 import ThemeSwitch from './ThemeSwitch.tsx'
@@ -95,8 +95,9 @@ export default function Sidebar({
 }: Props) {
   // A group (My Profile, Settings) is one entry that opens its last-used tab; the tabs are in the page.
   const activeGroup = findPage(active).group?.id ?? null
-  // Administrators of the managed service get a way into the admin console.
-  const admin = useAuth()?.admin ?? false
+  // Entries a wrapping build adds (extensions.ts), each shown when it says so.
+  const auth = useAuth()
+  const extraLinks = getExtensions().sidebarLinks.filter((link) => link.show?.(auth) ?? true)
   // "Buy me a coffee" joins the menu once the first offer has been accepted.
   const { unlocked: supportUnlocked } = useSupport()
 
@@ -157,14 +158,14 @@ export default function Sidebar({
 
         <ul className="nav-list nav-bottom">
           <li>{groupLink(SETTINGS)}</li>
-          {admin && (
-            <li>
-              <PathLink to={ADMIN} className="nav-item">
-                <ShieldCheck className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span className="nav-label">Admin console</span>
+          {extraLinks.map((link) => (
+            <li key={link.to}>
+              <PathLink to={link.to} className="nav-item">
+                {link.icon}
+                <span className="nav-label">{link.label}</span>
               </PathLink>
             </li>
-          )}
+          ))}
           {supportUnlocked && (
             <li>
               <button

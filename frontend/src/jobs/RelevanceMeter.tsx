@@ -151,7 +151,7 @@ type Explanation = { relevance: number; text: string }
 /**
  * The gauge drawing alone: segments lit on the score's side up to `value` (-1 to 1) and the
  * needle, or `excludedIcon` in the needle's place. No data or behaviour of its own, so it can
- * also draw a still picture of a score (the landing page). Goes inside a `.relevance` span.
+ * also draw a still picture of a score (a marketing page, say). Goes inside a `.relevance` span.
  */
 export function RelevanceGauge({ value, excludedIcon: ExcludedIcon = null }: { value: number; excludedIcon?: LucideIcon | null }) {
   /** Segments lit on the score's side: at least one, even at the threshold (above side). */

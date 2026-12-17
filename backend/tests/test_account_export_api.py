@@ -35,11 +35,11 @@ from app.models import (
     WorkJournalEntry,
     WorkJournalMonth,
 )
-from app.services import account_export
+from app.services import account_export, auth
 from app.services.applications import ensure_statuses
 from app.tasks.cv.generate import cv_dir
 from app.tenancy import TenantMixin, tenant_context
-from tests.conftest import add_company, ensure_source, sign_up
+from tests.conftest import add_company, ensure_source
 
 
 def _settings():
@@ -382,33 +382,32 @@ def test_an_empty_account_round_trips(client, db_session):
     assert set(res.json()["restored"].values()) == {0}
 
 
-def test_a_tampered_account_file_grants_nothing(managed, db_session):
-    """``account.json`` is for reading only: editing it never makes the account an admin or
-    gives it tokens, and the users table cannot be smuggled in as a data file."""
-    alice = sign_up("alice", tokens=100)
-    alice.post("/api/work-history", json={"employer": "Acme", "role": "Dev", "date_start": "2020-01-01", "tech": []})
-    blob = alice.get("/api/account/export").content
+def test_a_tampered_account_file_changes_nothing(client, db_session):
+    """``account.json`` is for reading only: editing it never changes the account, and the
+    users table cannot be smuggled in as a data file."""
+    auth.register(db_session, "alice", "correct horse")
+    client.post("/api/work-history", json={"employer": "Acme", "role": "Dev", "date_start": "2020-01-01", "tech": []})
+    blob = _export(client)
     account = json.loads(_members(blob)["account.json"])
-    assert account["is_admin"] is False and account["llm_tokens_granted"] == 100
+    user = db_session.scalar(select(User).where(User.username == account["username"]))
+    assert user is not None
 
-    def promote(members):
-        tampered = account | {"is_admin": True, "llm_tokens_granted": 10**9, "username": "root"}
+    def rename(members):
+        tampered = account | {"username": "root", "llm_allowance_usd": 10**9}
         members["account.json"] = json.dumps(tampered).encode()
 
-    res = alice.post("/api/account/import", files={"file": ("export.zip", _rezip(blob, promote), "application/zip")})
-    assert res.status_code == 200, res.text
-    user = db_session.scalar(select(User).where(User.username == "alice"))
-    assert (user.is_admin, user.llm_tokens_granted) == (False, 100)
+    assert _upload(client, _rezip(blob, rename)).status_code == 200
+    db_session.expire_all()
+    assert db_session.get(User, user.id).username == account["username"]
     assert db_session.scalar(select(User).where(User.username == "root")) is None
-    assert alice.get("/api/admin/users").status_code == 403
 
     def smuggle(members):
-        members["data/users.json"] = json.dumps([{"id": user.id, "username": "alice", "is_admin": True}]).encode()
+        members["data/users.json"] = json.dumps([{"id": user.id, "username": "root"}]).encode()
 
-    res = alice.post("/api/account/import", files={"file": ("export.zip", _rezip(blob, smuggle), "application/zip")})
+    res = _upload(client, _rezip(blob, smuggle))
     assert res.status_code == 422 and "unknown data file" in res.json()["detail"]
     db_session.expire_all()
-    assert db_session.get(User, user.id).is_admin is False
+    assert db_session.get(User, user.id).username == account["username"]
 
 
 def test_a_large_cv_is_streamed_not_held_in_memory(client, db_session):

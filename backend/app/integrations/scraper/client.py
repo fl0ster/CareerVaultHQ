@@ -1,6 +1,6 @@
 """HTTP client of the scraper's ``/v1`` API (``Settings.scraper_url``, bearer
 ``Settings.scraper_token``). The app only ever talks to the scraper through this client,
-whether the scraper is bundled in docker-compose or a managed service."""
+whether the scraper is bundled in docker-compose or a remote service."""
 
 from __future__ import annotations
 

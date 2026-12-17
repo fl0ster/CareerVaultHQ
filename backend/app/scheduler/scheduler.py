@@ -15,13 +15,12 @@ from __future__ import annotations
 import logging
 import os
 import time
+from collections.abc import Callable
 
 from rq import Queue
-from sqlalchemy import select
 
 from app.config import get_settings
-from app.db import init_db, session_factory
-from app.models import Tenant
+from app.db import init_db
 from app.queue import get_queue
 from app.scheduler.cleanup import CLEANUP_JOB_ID, CLEANUP_TIMEOUT, CleanupScheduler
 from app.scheduler.common import ACTIVE_STATUSES
@@ -55,19 +54,19 @@ log = logging.getLogger(__name__)
 SCHEDULER_SLEEP_SECONDS = int(os.getenv("SCHEDULER_SLEEP_SECONDS") or 60)
 
 
+TenantsProvider = Callable[[], list[str]]
+"""The tenants to run the periodic jobs for."""
+
+
 def list_tenants() -> list[str]:
-    """Tenants to run the periodic jobs for: the registered ones in the managed service,
-    else the single self-hosted one."""
-    if not get_settings().multitenant:
-        return [DEFAULT_TENANT]
-    with session_factory()() as session:
-        return list(session.scalars(select(Tenant.id).order_by(Tenant.id)))
+    """The default ``TenantsProvider``: the install's single tenant."""
+    return [DEFAULT_TENANT]
 
 
-def tick_all(queue: Queue, schedulers: dict[str, list]) -> None:
+def tick_all(queue: Queue, schedulers: dict[str, list], tenants: TenantsProvider = list_tenants) -> None:
     """Tick every scheduled task of every tenant, as that tenant. ``schedulers`` keeps each
     tenant's instances (and so their backoff state) from one loop to the next."""
-    for tenant in list_tenants():
+    for tenant in tenants():
         tenant_schedulers = schedulers.setdefault(
             tenant,
             [EvaluationScheduler(queue), CleanupScheduler(queue), FeedSyncScheduler(queue), GmailMonitorScheduler(queue)],
@@ -80,19 +79,23 @@ def tick_all(queue: Queue, schedulers: dict[str, list]) -> None:
                     log.exception("Scheduler error in %s (tenant %s)", type(scheduled).__name__, tenant)
 
 
-def run_scheduler() -> None:
+def run_scheduler(tenants: TenantsProvider = list_tenants) -> None:
     init_db()  # the Gmail scheduler keeps its plan in the DB
     queue = get_queue()
     schedulers: dict[str, list] = {}
     while True:
         try:
-            tick_all(queue, schedulers)
+            tick_all(queue, schedulers, tenants)
         except Exception:
             log.exception("Scheduler error listing the tenants")
         time.sleep(SCHEDULER_SLEEP_SECONDS)
 
 
-if __name__ == "__main__":
+def main(tenants: TenantsProvider = list_tenants) -> None:
     logging.basicConfig(level=logging.DEBUG if get_settings().debug else logging.INFO)
     log.info("Starting scheduler (every %ds)", SCHEDULER_SLEEP_SECONDS)
-    run_scheduler()
+    run_scheduler(tenants)
+
+
+if __name__ == "__main__":
+    main()

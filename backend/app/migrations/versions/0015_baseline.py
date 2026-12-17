@@ -3,11 +3,6 @@
 It keeps the id ``0015`` so a database already migrated to the old ``0015`` counts as up to
 date and runs nothing. Older databases are no longer supported: recreate them.
 
-On Postgres every tenant table gets the ``tenant_isolation`` row-level security policy,
-forced on the table owner too: rows are visible and writable only while ``app.tenant_id``
-(set per transaction by ``app.tenancy``) names their tenant. A later data migration has to
-``set_config('app.tenant_id', ...)`` for each tenant it touches.
-
 Revision ID: 0015
 Revises:
 Create Date: 2026-12-17
@@ -22,36 +17,6 @@ revision: str = "0015"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
-
-RLS_TABLES = (
-    "application_events",
-    "application_statuses",
-    "applications",
-    "candidate_details",
-    "candidate_profiles",
-    "companies",
-    "cv_settings",
-    "feed_state",
-    "generated_cvs",
-    "gmail_interview_mails",
-    "gmail_monitor_settings",
-    "gmail_processed_mails",
-    "job_category_settings",
-    "job_decisions",
-    "job_evaluation_failures",
-    "job_evaluations",
-    "job_parse_results",
-    "jobs",
-    "openrouter_usage",
-    "pending_job_parse_runs",
-    "scrape_runs",
-    "scrape_sources",
-    "support_prompt",
-    "work_history",
-    "work_journal_entries",
-    "work_journal_months",
-)
-POLICY = "tenant_id = current_setting('app.tenant_id', true)"
 
 
 def upgrade() -> None:
@@ -671,12 +636,6 @@ def upgrade() -> None:
     with op.batch_alter_table("work_journal_months", schema=None) as batch_op:
         batch_op.create_index(batch_op.f("ix_work_journal_months_tenant_id"), ["tenant_id"], unique=False)
         batch_op.create_index(batch_op.f("ix_work_journal_months_work_history_id"), ["work_history_id"], unique=False)
-
-    if op.get_bind().dialect.name == "postgresql":
-        for table in RLS_TABLES:
-            op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
-            op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
-            op.execute(f"CREATE POLICY tenant_isolation ON {table} USING ({POLICY}) WITH CHECK ({POLICY})")
 
 
 def downgrade() -> None:

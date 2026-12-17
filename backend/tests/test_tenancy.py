@@ -1,5 +1,5 @@
-"""Tenants are kept apart: the API, ORM queries, settings rows, RQ jobs, the scheduler and, on
-Postgres, row-level security (see ``app.tenancy``)."""
+"""Tenants are kept apart: the API, ORM queries, settings rows, RQ jobs and the scheduler
+(see ``app.tenancy``)."""
 
 from datetime import date
 
@@ -7,8 +7,7 @@ import pytest
 from fakeredis import FakeStrictRedis
 from rq import Queue
 from rq.exceptions import NoSuchJobError
-from sqlalchemy import delete, func, select, text, update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import delete, func, select, update
 
 from app import queue as app_queue
 from app.config import Settings, get_settings
@@ -22,7 +21,7 @@ from app.services.cv_settings import get_cv_settings
 from app.services.openrouter import Usage, record_usage
 from app.tasks.cv.generate import Llm
 from app.tenancy import current_tenant, tenant_context
-from tests.conftest import sign_up, work_history_entry
+from tests.conftest import sign_in_as, work_history_entry
 
 ENTRY = {"date_start": "2021-03-01", "date_end": None, "employer": "Acme", "role": "Dev", "tech": []}
 
@@ -32,8 +31,8 @@ def whoami() -> str:
     return current_tenant.get()
 
 
-def test_tenants_see_only_their_own_data(managed, db_session):
-    alice, bob = sign_up("alice"), sign_up("bob")
+def test_tenants_see_only_their_own_data(real_auth, db_session):
+    alice, bob = sign_in_as("alice"), sign_in_as("bob")
     created = alice.post("/api/work-history", json=ENTRY)
     assert created.status_code == 201, created.text
     entry_id = created.json()["id"]
@@ -102,17 +101,17 @@ def test_jobs_run_as_the_tenant_that_enqueued_them():
         assert fetch_tenant_job(job.id, queue).id == job.id
 
 
-def test_queue_status_lists_only_the_tenants_jobs(managed, fake_queue, db_session):
-    alice, bob = sign_up("alice"), sign_up("bob")
+def test_queue_status_lists_only_the_tenants_jobs(real_auth, fake_queue, db_session):
+    alice, bob = sign_in_as("alice"), sign_in_as("bob")
     with tenant_context(db_session.scalar(select(User.tenant_id).where(User.username == "alice"))):
         fake_queue.enqueue(whoami)
     assert alice.get("/api/queue").json()["pending_count"] == 1
     assert bob.get("/api/queue").json() == {"current": None, "pending": [], "pending_count": 0}
 
 
-def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, db_session, monkeypatch):
+def test_queue_status_pages_through_other_tenants_jobs(real_auth, fake_queue, db_session, monkeypatch):
     monkeypatch.setattr(app_queue, "CHUNK", 2)
-    bob = sign_up("bob")
+    bob = sign_in_as("bob")
     bobs = db_session.scalar(select(User.tenant_id).where(User.username == "bob"))
     # Enqueued before tenants existed (no meta): the default tenant's.
     Queue("jobs", connection=fake_queue.connection).enqueue(whoami, job_id="old")
@@ -127,21 +126,15 @@ def test_queue_status_pages_through_other_tenants_jobs(managed, fake_queue, db_s
     assert app_queue.own_job_ids(fake_queue, fake_queue.get_job_ids(), "default") == ["old"]
 
 
-def test_scheduler_ticks_every_registered_tenant(engine, monkeypatch):
-    assert scheduler.list_tenants() == ["default"]  # self-hosted
+def test_scheduler_ticks_every_tenant_it_is_given(engine, monkeypatch):
+    assert scheduler.list_tenants() == ["default"]  # the install's one tenant
 
-    monkeypatch.setenv("MULTITENANT", "true")
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")  # else the evaluations are paused
     get_settings.cache_clear()
-    with session_factory(engine)() as session:
-        session.add_all([Tenant(id="a"), Tenant(id="b")])
-        # Managed accounts need tokens, else their evaluations are paused too.
-        session.add_all([User(username=t, password_hash="-", tenant_id=t, llm_tokens_granted=1000) for t in ("a", "b")])
-        session.commit()
     queue = TenantQueue("jobs", connection=FakeStrictRedis())
     schedulers: dict[str, list] = {}
 
-    scheduler.tick_all(queue, schedulers)
+    scheduler.tick_all(queue, schedulers, lambda: ["a", "b"])
 
     assert set(schedulers) == {"a", "b"}
     ids = set(queue.job_ids)
@@ -158,27 +151,3 @@ def test_cv_llm_threads_record_usage_for_the_tenant(engine):
         Llm(Settings(cors_origins=[])).run_all([call, call])
     with tenant_context("a"), session_factory(engine)() as session:
         assert session.scalar(select(OpenRouterUsage.calls)) == 2
-
-
-def test_row_level_security_isolates_raw_sql(engine):
-    if engine.dialect.name != "postgresql":
-        pytest.skip("row-level security is a Postgres feature")
-    _add_entry(engine, "a")
-    _add_entry(engine, "b")
-
-    def count(tenant_id: str | None) -> int:
-        with engine.begin() as conn:
-            if tenant_id:
-                conn.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": tenant_id})
-            return conn.execute(text("SELECT count(*) FROM work_history")).scalar()
-
-    assert count("a") == 1
-    assert count(None) == 0  # no tenant: nothing
-    with pytest.raises(DBAPIError, match="row-level security"), engine.begin() as conn:
-        conn.execute(text("SELECT set_config('app.tenant_id', 'b', true)"))
-        conn.execute(
-            text(
-                "INSERT INTO work_history (tenant_id, kind, date_start, employer, role, tech, created_at, updated_at)"
-                " VALUES ('a', 'job', '2020-01-01', 'X', 'Y', '[]', now(), now())"
-            )
-        )

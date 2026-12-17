@@ -1,7 +1,7 @@
 # Sign-in and setup wizard: light (Sunrise) art
 
 Model: Nano Banana 3 (`google/gemini-nano-banana-3` on OpenRouter), 9:16 at 2K. Each layer was
-painted from the wizard's dark layer as image 1, with the landing page's light scene as image 2
+painted from the wizard's dark layer as image 1, with a light golden-hour scene as image 2
 for the palette. The middle and foreground layers went in on a flat pale lilac ground
 (`#D6D6EE`), which `tools/build_light.py` keys out.
 

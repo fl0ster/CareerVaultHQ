@@ -4,13 +4,11 @@ The LLM is unavailable when ``OPENROUTER_API_KEY`` is empty, or when the user's 
 used up. Usage comes from ``openrouter_usage``, which is kept per tenant, and each user owns
 one tenant. While it is unavailable every LLM feature is off (``OpenRouterService`` refuses
 the call, routes answer 503, background jobs are not queued) but the rest of the app works as
-usual. There are two kinds of allowance:
+usual.
 
-* self-hosted, a monthly cap in USD, which the user sets (off by default) and which starts
-  again from zero each calendar month (UTC);
-* managed (``MULTITENANT``), a token allowance (``User.llm_tokens_granted``) against every
-  token the account has used. It never renews: the invite code sets the starting amount and
-  only an administrator adds to it (``app.services.admin``).
+The allowance is a monthly cap in USD, which the user sets (off by default) and which starts
+again from zero each calendar month (UTC). A deployment with a different kind of allowance
+replaces the whole computation with ``set_status_policy``.
 
 The check runs before each call, so calls already in flight when the allowance runs out (CV
 generation runs a few at once) may overshoot it by their own usage.
@@ -18,9 +16,10 @@ generation runs a few at once) may overshoot it by their own usage.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -31,7 +30,6 @@ from app.models import OpenRouterUsage, User, utcnow
 from app.tenancy import current_tenant
 
 Reason = Literal["no_key", "allowance_exhausted"]
-Mode = Literal["monthly_usd", "tokens"]
 
 NO_KEY_MESSAGE = "OPENROUTER_API_KEY is not set"
 
@@ -65,10 +63,9 @@ def current_user(session: Session) -> User | None:
     return session.scalar(select(User).where(User.tenant_id == current_tenant.get()))
 
 
-def can_edit_allowance(settings: Settings, user: User | None) -> bool:
-    """Self-hosted, the user sets their own allowance. Managed, only an administrator grants
-    tokens, from the admin console, never the user from their own settings."""
-    return user is not None and not settings.multitenant
+def key_missing(settings: Settings) -> bool:
+    """No OpenRouter key, while calls go to OpenRouter."""
+    return not settings.openrouter_api_key and settings.llm_default_provider == "openrouter"
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,77 +77,58 @@ class LlmStatus:
     spent_usd: float
     resets_at: datetime
     editable: bool
-    mode: Mode = "monthly_usd"
-    tokens_granted: int | None = None
-    """Managed (``mode == "tokens"``): every token the account may use."""
-    tokens_used: int = 0
-    """Managed: every token the account has used."""
-
-    @property
-    def message(self) -> str | None:
-        """Why the LLM is unavailable, for the user; ``None`` when it is available."""
-        if self.reason == "no_key":
-            return NO_KEY_MESSAGE
-        if self.reason == "allowance_exhausted" and self.mode == "tokens":
-            return (
-                f"Your LLM token allowance ({self.tokens_granted or 0:,} tokens) is used up: AI features are paused "
-                "until the administrator grants more"
-            )
-        if self.reason == "allowance_exhausted":
-            resets = self.resets_at
-            return (
-                f"This month's LLM allowance (${self.limit_usd or 0:.2f}) is used up: AI features are paused "
-                f"until {resets.day} {resets:%b %Y} (UTC) or until the allowance is raised in Settings → Cost"
-            )
-        return None
+    """The user may change the allowance from Settings → Cost (``set_allowance``)."""
+    message: str | None = None
+    """Why the LLM is unavailable, for the user; ``None`` when it is available."""
+    extra: dict[str, Any] = field(default_factory=dict)
+    """Whatever else a custom status policy wants the client to see."""
 
 
-def llm_status(session: Session, settings: Settings, now: datetime | None = None) -> LlmStatus:
-    """The LLM's availability for the current tenant. A missing key wins over the allowance."""
-    now = now or utcnow()
+StatusPolicy = Callable[[Session, Settings, datetime], LlmStatus]
+"""Computes the current tenant's ``LlmStatus`` (session, settings, now)."""
+
+
+def monthly_status(session: Session, settings: Settings, now: datetime) -> LlmStatus:
+    """The default policy: the user's own monthly cap in USD. A missing key wins over it."""
     user = current_user(session)
-    if settings.multitenant:
-        return _token_status(session, settings, user, now)
     enabled = bool(user and user.llm_allowance_enabled and user.llm_allowance_usd is not None)
     limit = user.llm_allowance_usd if user else None
     spent = month_spend(session, now)
+    resets = next_month_start(now)
     reason: Reason | None = None
-    if not settings.openrouter_api_key and settings.llm_default_provider == "openrouter":
-        reason = "no_key"
+    message: str | None = None
+    if key_missing(settings):
+        reason, message = "no_key", NO_KEY_MESSAGE
     elif enabled and spent >= (limit or 0.0):
         reason = "allowance_exhausted"
+        message = (
+            f"This month's LLM allowance (${limit or 0:.2f}) is used up: AI features are paused "
+            f"until {resets.day} {resets:%b %Y} (UTC) or until the allowance is raised in Settings → Cost"
+        )
     return LlmStatus(
         available=reason is None,
         reason=reason,
         allowance_enabled=enabled,
         limit_usd=limit,
         spent_usd=spent,
-        resets_at=next_month_start(now),
-        editable=can_edit_allowance(settings, user),
+        resets_at=resets,
+        editable=user is not None,
+        message=message,
     )
 
 
-def _token_status(session: Session, settings: Settings, user: User | None, now: datetime) -> LlmStatus:
-    """Managed: the account's token allowance, which never renews."""
-    granted = user.llm_tokens_granted if user else 0
-    used = tokens_used(session)
-    reason: Reason | None = None
-    if not settings.openrouter_api_key and settings.llm_default_provider == "openrouter":
-        reason = "no_key"
-    elif used >= granted:
-        reason = "allowance_exhausted"
-    return LlmStatus(
-        available=reason is None,
-        reason=reason,
-        allowance_enabled=True,
-        limit_usd=None,
-        spent_usd=month_spend(session, now),
-        resets_at=next_month_start(now),
-        editable=False,
-        mode="tokens",
-        tokens_granted=granted,
-        tokens_used=used,
-    )
+_policy: StatusPolicy = monthly_status
+
+
+def set_status_policy(policy: StatusPolicy | None) -> None:
+    """Replace how the LLM status is computed (``None`` restores ``monthly_status``)."""
+    global _policy
+    _policy = policy or monthly_status
+
+
+def llm_status(session: Session, settings: Settings, now: datetime | None = None) -> LlmStatus:
+    """The LLM's availability for the current tenant."""
+    return _policy(session, settings, now or utcnow())
 
 
 def llm_available(session: Session, settings: Settings) -> bool:
@@ -158,16 +136,15 @@ def llm_available(session: Session, settings: Settings) -> bool:
 
 
 class AllowanceNotEditable(Exception):
-    """The allowance cannot be changed from the app (managed: an administrator sets it)."""
+    """The allowance cannot be changed from the app (the status policy says it is not editable)."""
 
 
 def set_allowance(session: Session, settings: Settings, *, enabled: bool, limit_usd: float | None) -> None:
     """Turn the current user's monthly allowance on or off and set its amount (committed). A
     ``None`` amount keeps the stored one, so switching the cap off and on restores it."""
     user = current_user(session)
-    if not can_edit_allowance(settings, user):
+    if user is None or not llm_status(session, settings).editable:
         raise AllowanceNotEditable
-    assert user is not None
     if limit_usd is not None:
         user.llm_allowance_usd = limit_usd
     if enabled and user.llm_allowance_usd is None:

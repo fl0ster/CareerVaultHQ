@@ -5,13 +5,15 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import COOKIE, require_user
+from app.config import get_settings
 from app.main import app
-from app.models import User, UserSession, utcnow
+from app.models import Tenant, User, UserSession, utcnow
 from app.services import auth
-from tests.conftest import make_invite, sign_up
+from tests.conftest import sign_in_as
 
 ADMIN = {"username": "Admin", "password": "correct horse"}
 
@@ -30,10 +32,7 @@ def test_the_api_needs_a_sign_in(browser):
     assert browser.get("/api/auth/state").json() == {
         "username": None,
         "setup": True,
-        "signup": False,
         "onboarded": False,
-        "invite_only": False,
-        "admin": False,
     }
 
 
@@ -48,10 +47,7 @@ def test_the_first_visit_creates_the_only_account(browser, db_session):
     assert browser.get("/api/auth/state").json() == {
         "username": "admin",
         "setup": False,
-        "signup": False,
         "onboarded": False,
-        "invite_only": False,
-        "admin": False,  # self-hosted has no admin console
     }
     assert db_session.scalar(select(User.tenant_id)) == "default"  # the existing data
 
@@ -60,10 +56,7 @@ def test_the_first_visit_creates_the_only_account(browser, db_session):
     assert stranger.get("/api/auth/state").json() == {
         "username": None,
         "setup": False,
-        "signup": False,
         "onboarded": False,
-        "invite_only": False,
-        "admin": False,
     }
     assert stranger.get("/api/work-history").status_code == 401
 
@@ -113,28 +106,26 @@ def test_password_hashes_are_salted_scrypt():
     assert not auth.verify_password("pw", "garbage")
 
 
-def test_managed_sign_ups_get_a_tenant_each(managed, db_session):
-    alice = sign_up("alice")
-    assert alice.get("/api/auth/state").json() == {
-        "username": "alice",
-        "setup": False,
-        "signup": True,
-        "onboarded": False,
-        "invite_only": True,
-        "admin": False,
-    }
-    assert (
-        "Secure"
-        in alice.post("/api/auth/login", json={"username": "alice", "password": "correct horse"}).headers["set-cookie"]
-    )
-    sign_up("bob")
-    taken = TestClient(app, base_url="https://testserver").post(
-        "/api/auth/register", json={**ADMIN, "username": "bob", "invite_code": make_invite()}
-    )
-    assert taken.status_code == 409
+def test_a_secure_cookie_over_https_or_when_forced(browser, monkeypatch):
+    browser.post("/api/auth/register", json=ADMIN)
+    https = TestClient(app, base_url="https://testserver")
+    assert "Secure" in https.post("/api/auth/login", json=ADMIN).headers["set-cookie"]
 
-    tenants = list(db_session.scalars(select(User.tenant_id)))
-    assert len(set(tenants)) == 2 and "default" not in tenants
+    settings = app.dependency_overrides[get_settings]().model_copy(update={"cookie_secure": True})
+    app.dependency_overrides[get_settings] = lambda: settings
+    assert "Secure" in browser.post("/api/auth/login", json=ADMIN).headers["set-cookie"]
+
+
+def test_accounts_sharing_the_database_get_a_tenant_each(browser, db_session):
+    """``create_account`` (the building block under ``register``) gives each account its own
+    tenant; a taken username is refused."""
+    sign_in_as("alice")
+    sign_in_as("bob")
+    with pytest.raises(IntegrityError):
+        auth.create_account(db_session, "bob", "correct horse", "other")
+    db_session.rollback()
+    assert sorted(db_session.scalars(select(User.tenant_id))) == ["alice", "bob"]
+    assert db_session.scalar(select(func.count()).select_from(Tenant)) == 2
 
 
 def test_finishing_the_setup_wizard_is_remembered(browser):
@@ -160,8 +151,8 @@ def test_finishing_again_keeps_the_first_time(browser, db_session):
     assert db_session.scalar(select(User.onboarded_at)) == first
 
 
-def test_each_managed_user_finishes_the_wizard_on_their_own(managed):
-    alice, bob = sign_up("alice"), sign_up("bob")
+def test_each_user_finishes_the_wizard_on_their_own(real_auth):
+    alice, bob = sign_in_as("alice"), sign_in_as("bob")
     alice.post("/api/auth/onboarded")
     assert alice.get("/api/auth/state").json()["onboarded"] is True
     assert bob.get("/api/auth/state").json()["onboarded"] is False

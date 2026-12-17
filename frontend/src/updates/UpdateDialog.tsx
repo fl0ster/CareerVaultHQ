@@ -11,7 +11,7 @@ const STEPS: { label: string; command: string }[] = [
 
 /**
  * "New version available": how to update a self-hosted install. Opened from the ribbon on the
- * dashboard card; the check itself runs on the server (`/api/version`), never on the managed service.
+ * dashboard card; the check itself runs on the server (`/api/version`).
  */
 export default function UpdateDialog() {
   const { info, open } = useUpdates()

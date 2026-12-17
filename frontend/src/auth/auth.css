@@ -120,73 +120,10 @@
   color: var(--text);
 }
 
-/* The new password's strength: three segments that fill and warm up as it gets stronger. */
-.auth-strength {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.auth-strength-bar {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  width: 96px;
-
-  span {
-    height: 5px;
-    border-radius: 999px;
-    background: var(--neutral-bg);
-    transition: background-color var(--t-med) ease;
-  }
-}
-
-.strength-0,
-.strength-1 {
-  color: var(--danger-fg);
-  .auth-strength-bar span:nth-child(-n + 1) {
-    background: var(--danger-solid);
-  }
-}
-.strength-2 {
-  color: var(--warn-fg);
-  .auth-strength-bar span:nth-child(-n + 2) {
-    background: var(--warn-solid);
-  }
-}
-.strength-3 {
-  color: var(--success-fg);
-  .auth-strength-bar span {
-    background: var(--success-solid);
-  }
-}
-/* Too short fills nothing yet. */
-.strength-0 .auth-strength-bar span:nth-child(1) {
-  background: var(--neutral-bg);
-}
-
-.auth-mismatch {
-  color: var(--danger-fg);
-}
-
-.auth-card input[aria-invalid='true'] {
-  border-color: var(--danger-solid);
-}
-
 .auth-submit {
   margin-top: 4px;
   padding: 12px 18px;
   font-size: 15px;
-}
-
-.auth-switch {
-  margin: 4px 0 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--text);
 }
 
 .auth-link {
@@ -241,60 +178,4 @@
   margin: -8px 0 0;
   text-align: center;
   font-size: 13px;
-}
-
-/* Invite codes are read out and typed by hand: monospaced, upper case. */
-.auth-card input.auth-code {
-  font-family: var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-/* "No invite code yet?" under the sign-up form: the way in for everyone else. */
-.auth-early {
-  display: grid;
-  gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-  text-align: center;
-
-  p {
-    margin: 0;
-    font-size: 14px;
-    color: var(--text);
-  }
-}
-
-.early-access-dialog {
-  form {
-    display: grid;
-    gap: 14px;
-  }
-
-  .early-access-field {
-    display: grid;
-    gap: 6px;
-    font-weight: 600;
-    color: var(--text-h);
-
-    input {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 11px 14px;
-      font-size: 15px;
-    }
-  }
-
-  .error {
-    margin: 0;
-    padding: 10px 14px;
-    font-size: 14px;
-    border-radius: var(--r-sm);
-    background: var(--danger-bg);
-  }
-
-  .update-buttons {
-    gap: 8px;
-    margin-top: 6px;
-  }
 }

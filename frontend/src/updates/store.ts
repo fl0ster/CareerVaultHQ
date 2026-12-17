@@ -1,6 +1,6 @@
 import { createStore, useStore } from '../shell/store.ts'
 
-/** `GET /api/version`: this build and the latest release (self-hosted only; 404 when managed). */
+/** `GET /api/version`: this build and the latest release. */
 export type UpdateInfo = {
   current: string
   latest: string | null
@@ -9,7 +9,7 @@ export type UpdateInfo = {
 }
 
 type Updates = {
-  /** Null until loaded, and for good when there is nothing to offer (managed service, no check). */
+  /** Null until loaded, and for good when there is nothing to offer (no check, or no answer). */
   info: UpdateInfo | null
   open: boolean
 }
