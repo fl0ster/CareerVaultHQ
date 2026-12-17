@@ -71,6 +71,13 @@
   }
 }
 
+/* As a link it stays the mark: white, no underline, on hover too */
+a.wizard-brand,
+a.wizard-brand:hover {
+  color: #fff;
+  text-decoration: none;
+}
+
 /* The step's scenes are stacked; the one on screen fades in. */
 div.parallax-layer img {
   opacity: 0;
