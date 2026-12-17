@@ -861,12 +861,160 @@ html:has(.landing) {
   z-index: -1;
   width: 100%;
   height: 100%;
-  opacity: 0.22;
+  opacity: 0;
+  transition: opacity 0.8s ease;
   pointer-events: none;
   mask-image:
     linear-gradient(90deg, rgba(0, 0, 0, 0.35), #000 60%),
     linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
   mask-composite: intersect;
+}
+
+/* Only behind the self-host instructions */
+.landing-privacy.raining .landing-rain {
+  opacity: 0.22;
+}
+
+/* ---- Privacy ⇄ self-host: a blur zoom, self-hosting coming up from within privacy ---- */
+
+/* The band eases to the height of the view that comes in (RESIZE_MS in Privacy.tsx), and keeps
+   the zoomed, blurred views inside it while they change */
+.landing-privacy {
+  transition: height 0.45s var(--ease-out);
+}
+
+.landing-privacy.moving {
+  overflow: clip;
+}
+
+.landing-privacy-view {
+  transform-origin: 50% 40%;
+  animation-fill-mode: both;
+
+  /* In: privacy zooms past the reader and blurs away, then self-hosting comes up from within */
+  &.leave-in {
+    animation: privacy-past 0.32s cubic-bezier(0.55, 0, 1, 0.45) both;
+  }
+  &.enter-in {
+    animation: privacy-from-within 0.5s var(--ease-out) both;
+  }
+
+  /* Out: the same in reverse, self-hosting sinks back in and privacy returns from in front */
+  &.leave-out {
+    animation: privacy-within 0.32s cubic-bezier(0.55, 0, 1, 0.45) both;
+  }
+  &.enter-out {
+    animation: privacy-from-past 0.5s var(--ease-out) both;
+  }
+}
+
+@keyframes privacy-past {
+  to {
+    opacity: 0;
+    scale: 1.2;
+    filter: blur(16px);
+  }
+}
+
+@keyframes privacy-from-within {
+  from {
+    opacity: 0;
+    scale: 0.84;
+    filter: blur(16px);
+  }
+}
+
+@keyframes privacy-within {
+  to {
+    opacity: 0;
+    scale: 0.84;
+    filter: blur(16px);
+  }
+}
+
+@keyframes privacy-from-past {
+  from {
+    opacity: 0;
+    scale: 1.2;
+    filter: blur(16px);
+  }
+}
+
+/* A button that reads as a link with arrows: the way into self-hosting, and back out */
+.landing-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--sun);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 750;
+  cursor: pointer;
+
+  svg:last-child {
+    transition: translate var(--t-fast) var(--ease-out);
+  }
+
+  &:hover svg:last-child {
+    translate: 4px 0;
+  }
+
+  &.back {
+    margin-top: 32px;
+    font-size: 15px;
+    color: var(--text);
+
+    svg:first-child {
+      transition: translate var(--t-fast) var(--ease-out);
+    }
+
+    &:hover {
+      color: var(--text-h);
+    }
+
+    &:hover svg:first-child {
+      translate: -4px 0;
+    }
+  }
+}
+
+/* What the managed version does, each point by its icon on a quiet card */
+.landing-safeguards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 18px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: clamp(20px, 2.2vw, 26px);
+    border-radius: var(--r-lg);
+    background: rgba(0, 0, 0, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(151, 140, 220, 0.16);
+    font-size: 15px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  svg {
+    color: var(--accent);
+  }
+
+  strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-h);
+  }
 }
 
 .landing-selfhost-inner {
@@ -1291,6 +1439,49 @@ html:has(.landing) {
   font-size: 13px;
 }
 
+/* The self-hosted features, shown once the visitor has opened the self-host instructions: on the
+   self-host band's ink, labelled, and rising into place the first time */
+.bento-tile.selfhosted {
+  border-color: rgba(151, 140, 220, 0.22);
+  background: var(--sidebar);
+  animation: bento-arrive 0.6s var(--ease-out) both;
+
+  &:nth-last-child(3) {
+    animation-delay: 80ms;
+  }
+  &:nth-last-child(2) {
+    animation-delay: 160ms;
+  }
+  &:nth-last-child(1) {
+    animation-delay: 240ms;
+  }
+}
+
+.bento-label {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@keyframes bento-arrive {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-tile.selfhosted {
+    animation: none;
+  }
+}
+
 /* ---------------- The boxes' little pictures ---------------- */
 
 .vg-offers {
@@ -1660,6 +1851,9 @@ html:has(.landing) {
   .landing-foot-links {
     grid-template-columns: 1fr 1fr;
   }
+  .landing-safeguards {
+    grid-template-columns: minmax(0, 1fr);
+  }
   /* One column: every box the full width (enough weight to beat the spans above) */
   .bento > li.bento-tile.bento-tile.bento-tile {
     grid-column: 1 / -1;
@@ -1773,8 +1967,21 @@ html:has(.landing) {
     border-block-color: var(--border);
   }
 
-  .landing-rain {
+  .landing-privacy.raining .landing-rain {
     opacity: 0.32;
+  }
+
+  .landing-safeguards li {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .landing-text-button:not(.back) {
+    color: var(--accent-fill);
+  }
+
+  .bento-tile.selfhosted {
+    border-color: var(--border-strong);
   }
 
   .landing-selfhost-steps p code {
