@@ -6,18 +6,20 @@ const CELL = 18
 const FRAME_MS = 70
 
 /**
- * Columns of characters falling down the ink, faintly, behind the self-host section: a nod to
+ * Columns of characters falling down the ink, faintly, behind the self-host instructions: a nod to
  * the terminal for the people who will open one. Drawn on a transparent canvas that fades its own
- * trails, so the band's ground shows through; still for anyone who asks for less motion, and
- * paused while off screen.
+ * trails, so the band's ground shows through; falls only while `on`, still for anyone who asks for
+ * less motion, and paused while off screen. Turned off, the last frame stays for the CSS to fade out.
  */
-export function MatrixRain() {
+export function MatrixRain({ on }: { on: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const canvas = ref.current
     const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!on || !canvas || !ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // A fresh start each time it is turned on, not the frame it was left at
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
 
     let drops: number[] = []
     let raf = 0
@@ -33,7 +35,8 @@ export function MatrixRain() {
       const { width, height } = canvas.getBoundingClientRect()
       const w = Math.round(width * dpr)
       const h = Math.round(height * dpr)
-      if (w === canvas.width && h === canvas.height) return
+      const columns = Math.ceil(width / CELL)
+      if (w === canvas.width && h === canvas.height && drops.length === columns) return
 
       let snapshot: HTMLCanvasElement | null = null
       if (canvas.width && canvas.height) {
@@ -51,7 +54,6 @@ export function MatrixRain() {
       ctx.textAlign = 'center'
 
       const rows = height / CELL
-      const columns = Math.ceil(width / CELL)
       drops = Array.from({ length: columns }, (_, i) => drops[i] ?? -Math.random() * rows)
     }
 
@@ -103,7 +105,7 @@ export function MatrixRain() {
       watcher.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [])
+  }, [on])
 
   return <canvas ref={ref} className="landing-rain" aria-hidden="true" />
 }

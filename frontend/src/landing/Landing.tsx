@@ -1,10 +1,13 @@
-import { type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
   Coins,
   Code,
+  Cpu,
+  Feather,
   FileJson,
+  HardDrive,
   Link2,
   LockKeyhole,
   Mail,
@@ -32,7 +35,7 @@ import ThemeSwitch from '../shell/ThemeSwitch.tsx'
 import { canRevealTheme, usePrefersDark, useTheme } from '../shell/useTheme.ts'
 import { DISCORD_URL, GITHUB_URL } from './links.ts'
 import { OutLink } from './OutLink.tsx'
-import { SelfHost } from './SelfHost.tsx'
+import { Privacy } from './Privacy.tsx'
 import { Tour } from './Tour.tsx'
 import './landing.css'
 
@@ -157,7 +160,7 @@ function useScrolled() {
 /** The bar's links, in page order, by the id of the section each one jumps to. */
 const SECTIONS = [
   { id: 'how-it-works', label: 'How it works' },
-  { id: 'install', label: 'Install' },
+  { id: 'privacy', label: 'Privacy' },
   { id: 'features', label: 'Features' },
 ] as const
 
@@ -250,16 +253,19 @@ function Tile({
   icon: Icon,
   title,
   picture,
+  selfHosted = false,
   children,
 }: {
   size: 'md' | 'sm'
   icon: typeof Tags
   title: string
   picture?: ReactNode
+  /** Only for those who host Pica themselves: set on the ink ground. */
+  selfHosted?: boolean
   children: ReactNode
 }) {
   return (
-    <li className={`bento-tile ${size}`}>
+    <li className={`bento-tile ${size}${selfHosted ? ' selfhosted' : ''}`}>
       {picture && (
         <div className="bento-picture" aria-hidden="true">
           {picture}
@@ -273,17 +279,30 @@ function Tile({
   )
 }
 
+/** Set once the visitor has opened the self-host instructions, so the self-hosted features stay on later visits. */
+const EXPLORED_KEY = 'pica-landing-selfhost'
+
 /**
- * Gives the bento tile under the pointer the pointer's position in its own box, as `--mx` and
- * `--my`, so it can light the spot under the pointer. The glow itself is CSS, clipped to the tile.
+ * Whether the visitor has opened the self-host instructions, on this visit or an earlier one,
+ * and a way to note that they have.
  */
-function lightTile(event: PointerEvent<HTMLUListElement>) {
-  if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return
-  const tile = event.target.closest<HTMLElement>('.bento-tile')
-  if (!tile) return
-  const box = tile.getBoundingClientRect()
-  tile.style.setProperty('--mx', `${event.clientX - box.left}px`)
-  tile.style.setProperty('--my', `${event.clientY - box.top}px`)
+function useSelfHostExplored() {
+  const [explored, setExplored] = useState(() => {
+    try {
+      return localStorage.getItem(EXPLORED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const explore = () => {
+    setExplored(true)
+    try {
+      localStorage.setItem(EXPLORED_KEY, '1')
+    } catch {
+      // Private browsing: remembered for this visit only
+    }
+  }
+  return [explored, explore] as const
 }
 
 /** What the privacy box promises, one line each. */
@@ -315,6 +334,8 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
   }
   const scrolled = useScrolled()
   const current = useCurrentSection()
+  const [explored, explore] = useSelfHostExplored()
+  const openSelfHost = useRef<(() => void) | null>(null)
 
   return (
     <div className={`landing ${mode}${switched ? ' switched' : ''}`}>
@@ -409,12 +430,12 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
           </section>
         </div>
 
-        <SelfHost />
+        <Privacy onExplore={explore} openRef={openSelfHost} />
 
         <section id="features" className="landing-section landing-features" aria-labelledby="features-title">
           <h2 id="features-title">Everything you need to manage your career.</h2>
 
-          <ul className="bento" onPointerMove={lightTile}>
+          <ul className="bento">
             <li className="bento-tile lg">
               <LockKeyhole className="bento-disc" size={22} aria-hidden="true" />
               <h3>
@@ -512,8 +533,40 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             </Tile>
 
             <Tile size="sm" icon={Code} title="Open source, or at home">
-              Every line is public under the AGPL-3.0. Run it on your own hardware: <a href="#install">here’s how</a>.
+              Every line is public under the AGPL-3.0. Run it on your own hardware:{' '}
+              <a
+                href="#privacy"
+                onClick={(e) => {
+                  if (!openSelfHost.current) return
+                  e.preventDefault()
+                  openSelfHost.current()
+                }}
+              >
+                here’s how
+              </a>
+              .
             </Tile>
+
+            {explored && (
+              <>
+                <Tile size="sm" icon={Cpu} title="Your own AI models" selfHosted>
+                  Pick the model for each AI task in one file, or point Pica at any OpenAI-compatible endpoint, one on
+                  your own machine included.
+                </Tile>
+
+                <Tile size="sm" icon={Feather} title="Light as a feather" selfHosted>
+                  A Raspberry Pi 2 runs it comfortably, with images for amd64, arm64 and armv7.
+                </Tile>
+
+                <Tile size="sm" icon={Code} title="Open source, every line" selfHosted>
+                  Read it, change it and build your own under the AGPL-3.0. Nothing is held back.
+                </Tile>
+
+                <Tile size="sm" icon={HardDrive} title="Your disk, your rules" selfHosted>
+                  Your record is one database file on your own disk: back it up, move it, keep it off the internet.
+                </Tile>
+              </>
+            )}
           </ul>
         </section>
       </main>
@@ -567,7 +620,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                   <a href="#how-it-works">How it works</a>
                 </li>
                 <li>
-                  <a href="#install">Install</a>
+                  <a href="#privacy">Privacy</a>
                 </li>
                 <li>
                   <a href="#features">Features</a>
