@@ -1,30 +1,135 @@
-# Pica
-Your job search organised. Fully Yours.
+<p align="center">
+  <img src="docs/readme/magpie.webp" alt="The Pica magpie, flying with a gold coin marked JOB" width="200">
+</p>
 
-## Run it (Raspberry Pi / Docker Compose)
+<h1 align="center">Pica</h1>
+
+<p align="center"><strong>Your job search organised. Fully Yours.</strong></p>
+
+<p align="center">
+  A career record that keeps everything, and a job search that runs on top of it.<br>
+  Open source, and it runs on your own computer or a Raspberry Pi.
+</p>
+
+---
+
+Most job trackers only exist while you are applying. Pica keeps your whole career: every
+position, achievement and note, long after the search ends. When you look for work again, it
+finds listings that fit you, writes a CV for each one and tracks every application to an offer.
+All of it lives in one database file on your own disk.
+
+## What it does
+
+### Start with the CV you already have
+
+Drop in your CV and Pica reads it into a timeline of your positions, education and certificates.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/import-light.webp">
+  <img src="docs/readme/import.webp" alt="A CV is dropped on an empty My Career page and read into a timeline of positions, education and a certificate." width="800">
+</picture>
+
+### Find the right jobs for you
+
+Pica scrapes job boards for you. New listings arrive scored against your history and goals,
+and each score comes with its reasons. Swipe to keep or pass.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/jobs-light.webp">
+  <img src="docs/readme/jobs.webp" alt="New listings are scored one by one, then land in the jobs inbox, where a score's reasons are shown and listings are swiped through." width="800">
+</picture>
+
+### Apply with a custom-made CV
+
+Each application gets a CV written for that listing from your full history. Each position's
+tailored text sits beside the work history it came from. Trim or drop roles, rewrite the
+headline and regenerate. The CV is compiled to PDF with LaTeX.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/cv-light.webp">
+  <img src="docs/readme/cv.webp" alt="An application's CV: tailored text beside the work history it came from, a role trimmed and another dropped, then the headline rewritten and the CV regenerated." width="800">
+</picture>
+
+### Track every application right to an offer
+
+Add interview rounds, move the application to Offer, then weigh it against your other offers,
+with an AI recommendation for each.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/tracking-light.webp">
+  <img src="docs/readme/tracking.webp" alt="An interview round is added, the application moves to Offer, and the Offers page compares it with another offer." width="800">
+</picture>
+
+### Keep growing your career record
+
+Once you land the job, log what you did in a line, right from the dashboard. Pica files it on
+the position and works it into that month's summary, ready for the next search.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/journal-light.webp">
+  <img src="docs/readme/journal.webp" alt="A journal note is logged from the dashboard, then shown on the position and in that month's summary." width="800">
+</picture>
+
+### And also
+
+- **Gmail, if you want it.** Rejection emails mark the application for you, through a script in your own Google account.
+- **AI costs in plain sight.** Every AI call is logged with what it cost, under a monthly limit you set.
+- **Companies you remember.** Tag companies and keep notes on them, so you never apply blind twice.
+- **Offers side by side.** Pay on one monthly scale, the tech stack, and a 1 to 10 score for each as a career move.
+- **Any job by link.** Paste a listing's link from any site and Pica reads it in.
+- **Only the roles you want.** Pick role categories, each rated by how well it fits your history.
+- **Your own AI models.** Pick the model for each AI task, or use any OpenAI-compatible server, including one on your own machine.
+- **Take it with you.** Export all your data to plain JSON files whenever you like.
+
+## Install
+
+### What you need
+
+- **A computer with [Docker](https://docs.docker.com/get-started/get-docker/).** Linux, macOS or
+  Windows. A Raspberry Pi 2 is enough: there are images for amd64, arm64 and armv7.
+- **An [OpenRouter key](https://openrouter.ai/keys)** for the AI parts. OpenRouter charges for
+  what you use, and Pica shows every cost on its Cost settings page.
+
+### Linux and Raspberry Pi
 
 ```sh
-cp .env.example .env          # set OPENROUTER_API_KEY
-docker compose up -d          # app on :8000
+mkdir pica && cd pica
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/.env.example
+nano .env               # paste your key after OPENROUTER_API_KEY=, save with Ctrl+O, close with Ctrl+X
+docker compose up -d
 ```
 
-The stack: the app (API and UI), its RQ worker and scheduler, Redis, the **job repository**
-and the **scraper**. The scraper (`scraper/`) scrapes the job boards and pushes the raw pages
-to the job repository (`job-repository/`), with a secret only it holds. The repository parses
-and catalogues them and publishes them as a feed. The app pulls that feed every 15 minutes
-and only does the work that depends on you: scoring, decisions, applications and CVs. Images
-are published by CI for `amd64`, `arm64` and `arm/v7` (Raspberry Pi 2):
+### macOS
 
-- `ghcr.io/fl0ster/careervaulthq`
-- `ghcr.io/fl0ster/careervaulthq-job-repository`
-- `ghcr.io/fl0ster/careervaulthq-scraper`
+```sh
+mkdir pica && cd pica
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/.env.example
+open -e .env            # paste your key after OPENROUTER_API_KEY= and save
+docker compose up -d
+```
 
-### Signing in
+### Windows (PowerShell)
 
-Anyone on your Wi-Fi can reach the Pi, so the app has a sign-in. The first visit to
-`http://<pi>:8000` creates the account. Visit it right after installing or upgrading, because
-until then the first visitor gets to create it. After that the account is the only one, and
-there is nothing to set in `.env`.
+Type `curl.exe` in full: plain `curl` means something else in PowerShell.
+
+```powershell
+mkdir pica; cd pica
+curl.exe -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/docker-compose.yml
+curl.exe -fsSL -o .env https://raw.githubusercontent.com/fl0ster/CareerVaultHQ/main/.env.example
+notepad .env            # paste your key after OPENROUTER_API_KEY= and save
+docker compose up -d
+```
+
+### Create your account right away
+
+Open `http://localhost:8000`, or `http://<pi-address>:8000` from another computer. The first
+start takes a few minutes while the images download.
+
+**Create your account on that first visit.** Anyone on your network can reach Pica, and until
+the account exists, the first visitor gets to make it. After that it is the only account. A
+setup wizard then walks you through your CV and details.
 
 Forgot the password? This prints a new one and signs out every browser:
 
@@ -32,133 +137,86 @@ Forgot the password? This prints a new one and signs out every browser:
 docker compose exec pica python -m app.services.auth reset-password <username>
 ```
 
-### Adding a job board
+## Update
 
-Drop a `<key>.py` source module into `./sources`. It shows up on the scraper's config page
-(`http://<pi>:8100/`), where sources are turned on or off, given their own interval and run on
-demand. The scraper uses its fetch hooks and the job repository its parse hooks, so both mount
-the folder. The module contract is in
-`packages/jobsources/pica_jobsources/sources/__init__.py`. Its postings reach the Jobs
-page with the next sync.
-
-### Running your own job repository
-
-Run the repository image anywhere with two secrets: a read token for the apps and an ingest
-token for the one scraper that fills it. Then run that scraper anywhere, pointed at it:
+When a new release is out, a **New version** ribbon appears on the dashboard card in the menu.
+Then, in the folder with `docker-compose.yml`:
 
 ```sh
-docker run -d -p 8100:8100 -v job-repository-data:/data \
-  -e JOB_REPOSITORY_TOKEN=<read secret> -e JOB_REPOSITORY_INGEST_TOKEN=<ingest secret> \
-  -e OPENROUTER_API_KEY=<key for enrichment> \
-  ghcr.io/fl0ster/careervaulthq-job-repository:main
-
-docker run -d -p 8101:8100 -v scraper-state:/data \
-  -e SCRAPER_REPOSITORY_URL=https://<repository> -e SCRAPER_INGEST_TOKEN=<ingest secret> \
-  -e SCRAPER_ADMIN_TOKEN=<secret for its config page> \
-  ghcr.io/fl0ster/careervaulthq-scraper:main
-```
-
-Put the repository behind HTTPS when it is reachable from outside. The Terraform in
-`deploy/aws/job-repository` does all of this on AWS, Caddy included. See
-`job-repository/README.md` and `scraper/README.md` for all the settings.
-
-### Updating
-
-When a newer release is out, a "New version" ribbon appears on the dashboard card in the
-menu; click it for these steps. The server asks GitHub for the latest release every few
-hours. Set `UPDATE_CHECK=false` in `.env` to turn that off.
-
-```sh
-cd <the folder with docker-compose.yml>
 docker compose pull      # download the new images
-docker compose up -d     # restart on them; the data volume is kept, migrations run on start
+docker compose up -d     # restart on them: your data is kept, upgrades run on start
 docker image prune -f    # optional: free the space of the old images
 ```
 
-The image tags you can put in `IMAGE=`:
+The server asks GitHub for the latest release every few hours. To stop that, set
+`UPDATE_CHECK=false` in `.env`.
 
-| Tag | Follows |
-| --- | --- |
-| `latest` (default) | every release |
-| `1.2` | patch releases of 1.2 only |
-| `1.2.3` | that release, never moves |
-| `main`, `edge` | every merge to main, released or not |
-
-To update automatically, run [Watchtower](https://containrrr.dev/watchtower/) next to it,
-e.g. `docker run -d --name watchtower -v /var/run/docker.sock:/var/run/docker.sock containrrr/watchtower pica pica-worker pica-scheduler`.
-
-## Releases
-
-Every merge to `main` is a release. CI tags the next semantic version (`vX.Y.Z`), publishes a
-GitHub Release with generated notes, and pushes the images as `X.Y.Z`, `X.Y`, `X` (not for
-0.x) and `latest`. The merged PR's label picks the bump:
-
-| Label | Bump |
-| --- | --- |
-| `release:major` | breaking change: `1.4.2` to `2.0.0` |
-| `release:minor` | new feature: `1.4.2` to `1.5.0` |
-| `release:patch` or no label | fix: `1.4.2` to `1.4.3` |
-| `skip-release` | no release (images still go to `main` and `edge`) |
-
-The first release is `v0.1.0`. Create the labels once:
+To update automatically, run [Watchtower](https://containrrr.dev/watchtower/) next to Pica:
 
 ```sh
-gh label create release:major --color B60205 --description "Next release bumps the major version"
-gh label create release:minor --color FBCA04 --description "Next release bumps the minor version"
-gh label create release:patch --color 0E8A16 --description "Next release bumps the patch version (the default)"
-gh label create skip-release  --color CCCCCC --description "Merging to main cuts no release"
+docker run -d --name watchtower -v /var/run/docker.sock:/var/run/docker.sock \
+  containrrr/watchtower pica pica-worker pica-scheduler
 ```
 
-## Run it as a managed service (multi-tenant, Postgres)
+To stay on one version, set `IMAGE=` in `.env`:
 
-The self-hosted install above is a single user on SQLite, and stays that way. The same image
-can also serve many users from one Postgres database. Each user is a tenant, every row carries
-its `tenant_id`, and Postgres row-level security keeps tenants apart even if a query forgot
-to filter. Each tenant pulls and matches the job feed on its own.
+- `ghcr.io/fl0ster/careervaulthq:latest` (the default) follows every release.
+- `ghcr.io/fl0ster/careervaulthq:1.2` gets only the patch releases of 1.2.
+- `ghcr.io/fl0ster/careervaulthq:1.2.3` stays on that release.
+- `ghcr.io/fl0ster/careervaulthq:main` follows every change, released or not.
 
-- `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is not in
-  the Pi image; install the `postgres` extra (`pip install -e ".[postgres]"`).
-- The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
-  `MULTITENANT=true`, it refuses to start otherwise.
-- `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own, and the
-  scheduler runs the periodic jobs for every tenant. The session cookie is marked Secure, so
-  the service must be served over HTTPS. Put a TLS-terminating reverse proxy in front of it,
-  which is why the override file publishes no port.
-- Upgrading a self-hosted database moves all existing data to the `default` tenant, which is
-  what a single-tenant install uses.
+## Your data
 
-### Invites, early access and the admin console
+Everything about you is in one SQLite file on the `careervaulthq-data` Docker volume. Back it
+up, move it, or keep it off the internet. **Settings → Import & Export** saves all of it as JSON.
 
-Sign-up is invite only (`INVITE_ONLY=true`, the default with `MULTITENANT=true`). A new account
-needs a single-use invite code. People without one can leave their e-mail on the sign-up page
-("Sign me up for early access"). The admin console at `/admin` lists those requests. It also
-generates invite codes and manages accounts: it shows each account's token use and cost, grants
-more tokens and deletes an account with all its data.
+Only public job postings come in from outside. Nothing about you leaves your machine except the
+AI calls to the model provider you chose.
 
-Each account has an LLM token allowance. Its invite code sets the starting amount, and only an
-administrator adds to it. The allowance never renews. When it runs out, AI features pause, and
-the rest of the app keeps working. Accounts from before this change start with no tokens, so
-grant them some from the console.
+## How it works
 
-Make the first administrator from the server. If the account doesn't exist yet, the command
-creates it and prints its password:
+`docker compose up -d` starts a few small containers:
+
+- **pica**: the app you open on port 8000.
+- **worker** and **scheduler**: run the background work, such as scoring jobs, writing CVs and checking Gmail.
+- **scraper**: visits the job boards on a schedule. Its settings page is at `http://<pi-address>:8100`.
+- **job repository**: reads the pages the scraper fetched and hands the listings to the app.
+- **redis**: the queue between them.
+
+## Optional extras
+
+### Add a job board
+
+Drop a `<key>.py` source module into the `sources` folder next to `docker-compose.yml`. It
+appears on the scraper's settings page (`http://<pi-address>:8100`), where you turn sources on
+or off, set how often each runs, or run one now. Its postings reach the Jobs page with the next
+sync. The module contract is in
+[`packages/jobsources/pica_jobsources/sources/__init__.py`](packages/jobsources/pica_jobsources/sources/__init__.py).
+
+Set `SCRAPER_ADMIN_TOKEN` in `.env` to put a password on that page.
+
+### Choose your AI models
+
+Every AI task has a default OpenRouter model. To change them, or to send them to your own
+OpenAI-compatible server (Ollama, LM Studio, vLLM and others):
 
 ```sh
-docker compose exec pica python -m app.services.auth create-admin <username>
+docker compose exec pica cp llm_models.example.toml /data/llm_models.toml
+# edit /data/llm_models.toml on the volume, then:
+docker compose restart pica worker
 ```
 
-The console link then appears in the app's menu. Set `INVITE_ONLY=false` to open sign-up to
-everyone. Accounts created that way start with no tokens.
+The example file explains every setting.
 
-## Development
+### Run the job repository somewhere else
 
-- Backend: `backend/README.md`
-- Job repository: `job-repository/README.md`
-- Scraper: `scraper/README.md`
-- Shared parsing package: `packages/jobparse/README.md`
-- Shared source modules: `packages/jobsources/README.md`
-- AWS deployment of the job repository: `deploy/aws/job-repository/README.md`
-- Frontend: `frontend/` (`npm run dev`)
+The scraper and the job repository can also run on another server, for example so that one
+feed serves several machines. See [`job-repository/README.md`](job-repository/README.md) and
+[`scraper/README.md`](scraper/README.md).
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for running Pica from source and how releases work.
 
 ## Licence
 

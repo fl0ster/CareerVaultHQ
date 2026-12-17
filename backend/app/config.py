@@ -149,7 +149,7 @@ class Settings(BaseSettings):
 
     # --- Job feed (the job repository, app.integrations.scraper / app.tasks.ingest) ---
     # Base URL of the job repository's API (JOB_REPOSITORY_URL; SCRAPER_URL from before the
-    # split still works): the bundled container by default, or a remote one (e.g. on AWS).
+    # split still works): the bundled container by default, or a remote one.
     scraper_url: str = Field(
         "http://job-repository:8100", validation_alias=AliasChoices("JOB_REPOSITORY_URL", "SCRAPER_URL")
     )

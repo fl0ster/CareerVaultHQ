@@ -29,10 +29,9 @@ Mount `/data` for the database and `/sources` for drop-in sources.
   needs configuring: one is generated into `/data/ingest-token`, and the scraper reads it
   from the shared volume.
 - **Remote:** run it where the apps can reach it, behind HTTPS, with `JOB_REPOSITORY_TOKEN`
-  (for the apps) and `JOB_REPOSITORY_INGEST_TOKEN` (for the scraper) set. The cheapest AWS
-  setup is in `../deploy/aws/job-repository`. Each app sets `JOB_REPOSITORY_URL` and
-  `JOB_REPOSITORY_TOKEN`. With `OPENROUTER_API_KEY` set, enrichment runs once per posting on
-  the repository's key, and every client shares it.
+  (for the apps) and `JOB_REPOSITORY_INGEST_TOKEN` (for the scraper) set. Each app sets
+  `JOB_REPOSITORY_URL` and `JOB_REPOSITORY_TOKEN`. With `OPENROUTER_API_KEY` set, enrichment
+  runs once per posting on the repository's key, and every client shares it.
 
 ## Configuration (environment)
 
