@@ -4,7 +4,7 @@ Your job search organised. Fully Yours.
 ## Run it (Raspberry Pi / Docker Compose)
 
 ```sh
-cp .env.example .env          # set OPENROUTER_API_KEY; COMPOSE_PROFILES=scraper is the default
+cp .env.example .env          # set OPENROUTER_API_KEY
 docker compose up -d          # app on :8000
 ```
 
@@ -18,17 +18,6 @@ are published by CI for `amd64`, `arm64` and `arm/v7` (Raspberry Pi 2):
 - `ghcr.io/fl0ster/careervaulthq`
 - `ghcr.io/fl0ster/careervaulthq-job-repository`
 - `ghcr.io/fl0ster/careervaulthq-scraper`
-
-### Compose profiles (`COMPOSE_PROFILES` in `.env`)
-
-| Profile | Services | Default |
-|---|---|---|
-| `scraper` | the bundled job repository and scraper (own volumes, `./sources` for drop-in sources) | on |
-| `tools` | `sqlite-web` (:8080) and `redis-commander` (:8081) for debugging | off, to save memory on the Pi |
-
-For one-off debugging, run `docker compose --profile tools up -d`, then `docker compose --profile tools down`.
-The tools have no sign-in and expose the whole database to anyone on your network, so keep
-them off.
 
 ### Signing in
 
@@ -51,30 +40,6 @@ demand. The scraper uses its fetch hooks and the job repository its parse hooks,
 the folder. The module contract is in
 `packages/jobsources/careervault_jobsources/sources/__init__.py`. Its postings reach the Jobs
 page with the next sync.
-
-### Switching to a remote job repository
-
-The app talks to the job repository only over HTTP (`/v1`), so the bundled one and a remote
-one are interchangeable. Running one on AWS for about $5/month: `deploy/aws/job-repository/README.md`.
-
-1. In `.env`, set the repository and its read token:
-   ```sh
-   JOB_REPOSITORY_URL=https://jobs.example.com
-   JOB_REPOSITORY_TOKEN=<read token of the repository>
-   ```
-   (`SCRAPER_URL` and `SCRAPER_TOKEN`, from before the repository was split out, still work.)
-2. Remove `scraper` from `COMPOSE_PROFILES` (for example, leave it empty), then run
-   `docker compose up -d --remove-orphans`.
-3. Press **Sync** on the Jobs page. A notice appears there only if something is wrong, for
-   example an unreachable repository or a rejected token.
-
-On its next sync the app notices the new origin and reads the new feed from the start. Jobs it
-already has are skipped. Company IDs are derived from the name (`company_key`), so companies,
-tags and notes carry over unchanged. Only public job postings come from the repository;
-nothing about you is sent to it.
-
-To switch back, clear `JOB_REPOSITORY_URL` and `JOB_REPOSITORY_TOKEN`, add `scraper` to
-`COMPOSE_PROFILES` again, and run `docker compose up -d`.
 
 ### Running your own job repository
 
@@ -151,15 +116,10 @@ can also serve many users from one Postgres database. Each user is a tenant, eve
 its `tenant_id`, and Postgres row-level security keeps tenants apart even if a query forgot
 to filter. Each tenant pulls and matches the job feed on its own.
 
-```sh
-# .env: POSTGRES_PASSWORD=<secret>  APP_DB_PASSWORD=<another secret>
-docker compose -f docker-compose.yml -f docker-compose.managed.yml up -d
-```
-
-- `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is in the
-  amd64 and arm64 images (it has no armv7 wheels). Locally, use `pip install -e ".[postgres]"`.
+- `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is not in
+  the Pi image; install the `postgres` extra (`pip install -e ".[postgres]"`).
 - The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
-  `MULTITENANT=true`, it refuses to start otherwise. `scripts/postgres-init.sh` creates one.
+  `MULTITENANT=true`, it refuses to start otherwise.
 - `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own, and the
   scheduler runs the periodic jobs for every tenant. The session cookie is marked Secure, so
   the service must be served over HTTPS. Put a TLS-terminating reverse proxy in front of it,

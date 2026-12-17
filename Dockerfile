@@ -1,12 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
-# Multi-arch image for CareerVaultHQ (FastAPI API + built React/Vite frontend).
-# Targets linux/arm/v7 (Raspberry Pi 2) but builds for any platform.
-#
-# Build on your workstation and run on the Pi:
-#   docker buildx build --platform linux/arm/v7 -t careervaulthq:latest --load .
-#   docker save careervaulthq:latest | gzip > careervaulthq.tar.gz
-#   scp careervaulthq.tar.gz pi@raspberrypi:~ && ssh pi@raspberrypi 'gunzip -c careervaulthq.tar.gz | docker load'
+# CareerVaultHQ (FastAPI API + built React/Vite frontend), for self-hosting on a Raspberry Pi.
+# CI publishes it for arm/v7, arm64 and amd64; docker-compose.yml runs it.
 
 # ---------- Stage 1: build the frontend (runs natively on the build host) ----------
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
@@ -29,12 +24,9 @@ WORKDIR /app
 # TeX Live for the LaTeX -> PDF jobs run by the worker (app/workers/worker.py, app/tasks/latex.py).
 # Only base + recommended: that covers geometry, hyperref, xcolor, microtype and
 # koma-script (scrextend). The few packages the CV themes need from the >1 GB
-# texlive-latex-extra / texlive-fonts-extra (enumitem, fontaxes, carlito, caladea) are pulled
-# straight from CTAN below instead. Override with
-#   docker build --build-arg TEXLIVE_PACKAGES="..." .
-ARG TEXLIVE_PACKAGES="texlive-latex-base texlive-latex-recommended"
+# texlive-latex-extra / texlive-fonts-extra are pulled straight from CTAN below instead.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ${TEXLIVE_PACKAGES} \
+    && apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-recommended \
     && rm -rf /var/lib/apt/lists/*
 
 # Extra LaTeX packages fetched from CTAN into TEXMFLOCAL (Python, already in the image,
@@ -97,11 +89,6 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
     && pip install -r requirements.txt \
     && rm requirements.txt
 
-# The Postgres driver (the "postgres" extra) for the managed service, where DATABASE_URL is
-# postgresql+psycopg://...; it has no armv7 wheels, and the Pi runs on SQLite anyway.
-ARG TARGETARCH
-RUN if [ "$TARGETARCH" != "arm" ]; then pip install "psycopg[binary]>=3.2"; fi
-
 COPY backend/app ./app
 COPY backend/llm_models.example.toml ./
 COPY --from=frontend /src/dist ./frontend/dist
@@ -110,14 +97,11 @@ COPY --from=frontend /src/dist ./frontend/dist
 ENV HOST=0.0.0.0 \
     PORT=8000 \
     FRONTEND_DIST=/app/frontend/dist \
-    CORS_ORIGINS="" \
     REDIS_URL=redis://redis:6379/0 \
     LATEX_UPLOAD_ROOT=/data/static/uploads/latex \
     LATEX_JOBS_ROOT=/data/static/jobs/latex \
     CV_ROOT=/data/cv \
-    CV_IMPORT_UPLOAD_ROOT=/data/cv_import \
-    OPENROUTER_CHAT_MODEL=openai/gpt-4o-mini \
-    OPENROUTER_DECISION_MODEL=typesafe/jev-1.14
+    CV_IMPORT_UPLOAD_ROOT=/data/cv_import
 
 RUN useradd --system --uid 1001 --create-home appuser \
     && mkdir -p /data && chown appuser:appuser /data
@@ -132,6 +116,5 @@ ENV APP_VERSION=${APP_VERSION}
 
 EXPOSE 8000
 
-# Default: the API. The background worker runs from the same image with
-#   command: ["python", "-m", "app.workers.worker"]   (see docker-compose.yml)
+# Default: the API. The worker and scheduler run from the same image (docker-compose.yml).
 CMD ["sh", "-c", "uvicorn app.main:app --host ${HOST} --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

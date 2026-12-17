@@ -160,19 +160,9 @@ tests/
 
 ## Docker (Raspberry Pi 2 / ARMv7)
 
-The `Dockerfile` at the repo root builds the frontend in a Node stage (natively on
-your workstation) and packages it with the API in a `python:3.12-slim` image for
-`linux/arm/v7`. See the comments in `Dockerfile`, `docker-compose.yml` and
-`build-pi.sh` at the repo root.
-
-```bash
-# on your workstation (Docker Desktop with buildx)
-./build-pi.sh                       # -> careervaulthq-latest.tar.gz
-scp careervaulthq-latest.tar.gz pi@raspberrypi:~
-# on the Pi
-gunzip -c careervaulthq-latest.tar.gz | docker load
-docker compose up -d                # copy docker-compose.yml to the Pi first
-```
+The `Dockerfile` at the repo root builds the frontend in a Node stage and packages it
+with the API in a `python:3.12-slim` image. CI publishes it for `arm/v7`, `arm64` and
+`amd64`; on the Pi, `docker compose up -d` pulls it (see the root `README.md`).
 
 The SQLite database lives in the `/data` volume. `uvicorn[standard]` extras
 (uvloop, httptools, watchfiles) are dev-only because they have no ARMv7 wheels.
