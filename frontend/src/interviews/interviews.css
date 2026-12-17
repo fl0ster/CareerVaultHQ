@@ -171,6 +171,229 @@
   font-size: 12px;
 }
 
+/* The round's name, with its Prepare button on the right. */
+.iv-current-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Opens the round's Prepare view; a dot once its prep sheet is ready. */
+.iv-prepare {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* As tall as the card's open button (the chevron circle in its top right). */
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 12px 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+  }
+  svg {
+    color: var(--text);
+    transition: transform 0.15s ease;
+  }
+  &:hover svg {
+    transform: translateX(2px);
+  }
+  .spinner {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.iv-prepare-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+}
+
+/* The Prepare view: the round on top, its prep sheet below. */
+.iv-prep-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.iv-prep-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    margin: 0;
+    font-size: 22px;
+  }
+  p {
+    margin: 0;
+  }
+}
+
+.iv-prep-job {
+  font-size: 14px;
+}
+
+/* Before the first sheet: what it will hold, the round type if missing, and the button. */
+.prep-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 62ch;
+
+  p,
+  .error {
+    margin: 0;
+  }
+}
+
+.prep-start-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-h);
+}
+
+.prep-start-list {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.prep-type-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+}
+
+.prep-make {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prep-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .error {
+    margin: 0;
+  }
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+
+  /* The edit box: as tall as the sheet usually is, Markdown in a monospace face. */
+  textarea.prep-sheet-edit {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 480px;
+    resize: vertical;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.prep-sheet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.prep-sheet-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  button,
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+}
+
+.prep-sheet-hint {
+  margin: 0;
+  font-size: 13px;
+}
+
+.prep-md {
+  line-height: 1.5;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+  max-width: 75ch;
+
+  h4 {
+    margin: 22px 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+
+    &:first-child {
+      margin-top: 2px;
+    }
+  }
+  p,
+  ul,
+  ol {
+    margin: 6px 0;
+  }
+  ul,
+  ol {
+    padding-left: 20px;
+  }
+  li + li {
+    margin-top: 3px;
+  }
+  .prep-cite {
+    color: var(--accent);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  /* Where the candidate has to bring a story of their own. */
+  .prep-yours {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
 /* Body: the rounds down the left, the current step beside them. */
 .iv-card-body {
   display: grid;

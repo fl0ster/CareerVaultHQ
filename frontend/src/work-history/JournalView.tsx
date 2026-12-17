@@ -33,8 +33,18 @@ function Pills({ names, label }: { names: string[]; label: string }) {
   )
 }
 
-/** One raw note, editable in place. */
-function Note({ roleId, note, onChanged }: { roleId: number; note: JournalNote; onChanged: () => void }) {
+/** One raw note, editable in place; `focused` marks the note a link opened the journal at. */
+function Note({
+  roleId,
+  note,
+  focused,
+  onChanged,
+}: {
+  roleId: number
+  note: JournalNote
+  focused: boolean
+  onChanged: () => void
+}) {
   const [editing, setEditing] = useState(false)
   const [body, setBody] = useState(note.body)
   const [busy, setBusy] = useState(false)
@@ -55,7 +65,7 @@ function Note({ roleId, note, onChanged }: { roleId: number; note: JournalNote; 
   }
 
   return (
-    <li className="journal-note">
+    <li id={`journal-note-${note.id}`} className={`journal-note${focused ? ' focused' : ''}`}>
       <div className="journal-note-head">
         <time dateTime={note.logged_on}>{dayLabel(note.logged_on)}</time>
         {!editing && (
@@ -119,14 +129,17 @@ function Month({
   month,
   notes,
   refreshing,
+  focusNoteId,
   onChanged,
 }: {
   roleId: number
   month: JournalMonth
   notes: JournalNote[]
   refreshing: boolean
+  focusNoteId: number | null
   onChanged: () => void
 }) {
+  const holdsFocus = notes.some((n) => n.id === focusNoteId)
   return (
     <section className="journal-month" aria-labelledby={`journal-month-${month.month}`}>
       <h3 id={`journal-month-${month.month}`}>{monthTitle(month.month)}</h3>
@@ -160,13 +173,13 @@ function Month({
           <p className="muted">{refreshing ? 'Summarising…' : 'Not summarised yet.'}</p>
         )}
       </div>
-      <details className="journal-notes" open={!month.summary}>
+      <details className="journal-notes" open={!month.summary || holdsFocus}>
         <summary>
           Your notes <span className="muted">({notes.length})</span>
         </summary>
         <ul>
           {notes.map((note) => (
-            <Note key={note.id} roleId={roleId} note={note} onChanged={onChanged} />
+            <Note key={note.id} roleId={roleId} note={note} focused={note.id === focusNoteId} onChanged={onChanged} />
           ))}
         </ul>
       </details>
@@ -179,7 +192,16 @@ function Month({
  * polished monthly log and description the LLM builds from them. Whatever is out of date is
  * regenerated on the worker when the journal is opened.
  */
-export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; onBack: () => void }) {
+export default function JournalView({
+  role,
+  focusNoteId = null,
+  onBack,
+}: {
+  role: WorkHistoryEntry
+  /** A note to scroll to and highlight (cited by an interview prep sheet). */
+  focusNoteId?: number | null
+  onBack: () => void
+}) {
   const roleId = role.id
   // Shown from the cache straight away (e.g. the Employment card's copy), reloaded on entry and
   // after changes, and polled while the worker is regenerating the summaries.
@@ -223,6 +245,13 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
     if (wasRefreshing.current && !refreshing) window.dispatchEvent(new Event(WORK_HISTORY_CHANGED))
     wasRefreshing.current = refreshing
   }, [refreshing])
+
+  // Opened at a note (a prep sheet's citation): bring it into view once it is on the page.
+  const hasFocusNote = journal?.entries.some((n) => n.id === focusNoteId) ?? false
+  useEffect(() => {
+    if (!hasFocusNote) return
+    document.getElementById(`journal-note-${focusNoteId}`)?.scrollIntoView({ block: 'center' })
+  }, [hasFocusNote, focusNoteId])
 
   const overrides = [journal?.context_overridden && 'description', journal?.tech_overridden && 'technologies'].filter(
     Boolean,
@@ -315,6 +344,7 @@ export default function JournalView({ role, onBack }: { role: WorkHistoryEntry; 
             month={month}
             notes={notesOf(month.month)}
             refreshing={refreshing}
+            focusNoteId={focusNoteId}
             onChanged={() => void load()}
           />
         ))}

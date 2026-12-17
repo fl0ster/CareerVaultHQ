@@ -137,8 +137,9 @@ export function findPage(id: PageId): { group: NavGroup | null; item: NavItem } 
   throw new Error(`Unknown page ${id}`)
 }
 
-/** Where the app is: a page and, for pages with detail views, the open item's id. */
-export type Route = { page: PageId; detail: string | null }
+/** Where the app is: a page and, for pages with detail views, the open item's id, plus
+ * optionally a part of that item to show (`anchor`, e.g. one journal note of a position). */
+export type Route = { page: PageId; detail: string | null; anchor: string | null }
 
 /** Extra breadcrumb entries a page shows after its own name (e.g. the open item's title). */
 export type Crumb = {
@@ -148,11 +149,16 @@ export type Crumb = {
   heading?: string
 }
 
-/** Parses `#/<page>` and `#/<page>/<id>`; anything unknown falls back to the default page. */
+/** Parses `#/<page>`, `#/<page>/<id>` and `#/<page>/<id>/<anchor>`; anything unknown falls
+ * back to the default page. */
 export function routeFromHash(hash: string): Route {
-  const [id, detail] = hash.replace(/^#\/?/, '').split('/')
-  if (!NAV_ITEMS.some((i) => i.id === id)) return { page: DEFAULT_PAGE, detail: null }
-  return { page: id as PageId, detail: detail ? decodeURIComponent(detail) : null }
+  const [id, detail, anchor] = hash.replace(/^#\/?/, '').split('/')
+  if (!NAV_ITEMS.some((i) => i.id === id)) return { page: DEFAULT_PAGE, detail: null, anchor: null }
+  return {
+    page: id as PageId,
+    detail: detail ? decodeURIComponent(detail) : null,
+    anchor: detail && anchor ? decodeURIComponent(anchor) : null,
+  }
 }
 
 export const pageHref = (page: PageId, detail?: string | number | null) =>

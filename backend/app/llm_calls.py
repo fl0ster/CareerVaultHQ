@@ -174,6 +174,18 @@ OFFER_CAREER_GROWTH = ChatCall(
     used_in="app.tasks.career_growth",
 )
 
+INTERVIEW_PREP = ChatCall(
+    key="interview_prep",
+    source="tasks.interview_prep",
+    model=DEFAULT_CHAT_MODEL,
+    purpose=(
+        "Write the prep sheet of a planned interview round: questions on the sent CV's lines, honest answers to "
+        "the posting's requirements the work history does not cover, likely questions answered from journal "
+        "notes, and questions to ask (run in the worker when the user asks for it on the interview card)."
+    ),
+    used_in="app.tasks.interview_prep",
+)
+
 # --- Work history ---------------------------------------------------------------------------
 
 WORK_HISTORY_PREFILL = ChatCall(
@@ -326,6 +338,7 @@ ALL_CALLS: tuple[LlmCall, ...] = (
     JOB_LOCATION,
     JOB_SCORE_EXPLANATION,
     OFFER_CAREER_GROWTH,
+    INTERVIEW_PREP,
     WORK_HISTORY_PREFILL,
     JOURNAL_MONTH_SUMMARY,
     JOURNAL_ROLE_CONTEXT,

@@ -64,6 +64,13 @@
 # kind: chat | used in: app.tasks.career_growth
 # offer_career_growth = "openai/gpt-4o-mini"
 
+# Write the prep sheet of a planned interview round: questions on the sent CV's lines, honest
+# answers to the posting's requirements the work history does not cover, likely questions answered
+# from journal notes, and questions to ask (run in the worker when the user asks for it on the
+# interview card).
+# kind: chat | used in: app.tasks.interview_prep
+# interview_prep = "openai/gpt-4o-mini"
+
 # Prefill a new work history entry (description, technologies) from the accepted job's
 # description.
 # kind: chat | used in: app.tasks.work_history.prefill

@@ -135,6 +135,7 @@ function App() {
         return (
           <InterviewsPage
             detailId={detailOf('interviews')}
+            roundId={route.page === 'interviews' ? route.anchor : null}
             onOpen={openIn('interviews')}
             onBack={backTo('interviews')}
             onCrumbsChange={onInterviewCrumbs}
@@ -187,6 +188,7 @@ function App() {
         return (
           <EmploymentPage
             detailId={detailOf('employment')}
+            noteId={route.page === 'employment' ? route.anchor : null}
             onOpen={openIn('employment')}
             onBack={backTo('employment')}
             onCrumbsChange={onEmploymentCrumbs}

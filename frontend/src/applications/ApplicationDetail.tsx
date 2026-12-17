@@ -40,6 +40,8 @@ import WorkMode from './WorkMode.tsx'
 import StatusBadge from './StatusBadge.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from './OfferActions.tsx'
 import { pageHref } from '../shell/nav.ts'
+import { ROUND_TYPES } from '../interviews/interviewRounds.ts'
+import PrepareLink from '../interviews/PrepareLink.tsx'
 import '../offers/offers.css'
 import CareerGrowth from '../offers/CareerGrowth.tsx'
 
@@ -76,18 +78,6 @@ function useAction() {
   return { busy, error, run }
 }
 
-/** Suggestions for the kind of an interview round. */
-const ROUND_TYPES = [
-  'HR screening',
-  'Culture match',
-  'Technical',
-  'Live coding',
-  'System design',
-  'Home assignment',
-  'Hiring manager',
-  'Team meeting',
-  'Final',
-]
 const ROUND_TYPES_ID = 'interview-round-types'
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240]
@@ -505,7 +495,14 @@ function EventRow({
             )}
           </span>
         </div>
-        <span className="iv-step-when">{dateLine}</span>
+        {isRound && event.prep_sheet?.text ? (
+          <div className="app-form-row app-round-fields">
+            <span className="iv-step-when">{dateLine}</span>
+            <PrepareLink applicationId={application.id} eventId={event.id} sheet={event.prep_sheet} label={name} />
+          </div>
+        ) : (
+          <span className="iv-step-when">{dateLine}</span>
+        )}
         {event.note && <p className="app-note">{event.note}</p>}
         {error && <p className="error">{error}</p>}
       </div>
@@ -685,6 +682,14 @@ function PlannedEventRow({
             title="Scheduled for (optional)"
             disabled={busy}
           />
+          {(!final || event.prep_sheet?.text) && (
+            <PrepareLink
+              applicationId={application.id}
+              eventId={event.id}
+              sheet={event.prep_sheet}
+              label={`round ${index + 1}`}
+            />
+          )}
         </div>
         <textarea
           value={note}

@@ -64,7 +64,10 @@ export type ApplicationList = {
 }
 
 /** Something the worker is still doing for the application: keep polling it. */
-const workPending = (a: Application) => (a.cv != null && isInProgress(a.cv)) || a.career_growth?.status === 'queued'
+const workPending = (a: Application) =>
+  (a.cv != null && isInProgress(a.cv)) ||
+  a.career_growth?.status === 'queued' ||
+  [...a.events, ...a.planned_events].some((e) => e.prep_sheet?.status === 'queued')
 
 /** Applies a change to an application to every cached copy of it (each list, its detail). */
 function updateCached(id: number, update: (a: Application) => Application) {
@@ -123,10 +126,10 @@ export function useApplicationList({ status, detailId, onCrumbsChange }: Applica
     queryFn: ({ signal }) => applicationsApi.get(openId!, signal),
     enabled: openId != null,
     placeholderData: applications?.find((a) => a.id === openId),
-    // Keep polling while its CV is being generated or a moved role tailored for one.
+    // Keep polling while the worker is doing something for it, or a moved role is tailored for its CV.
     refetchInterval: (query) => {
       const a = query.state.data
-      return a && ((a.cv != null && isInProgress(a.cv)) || isTailoring(a.cv_overrides)) ? CV_POLL_MS : false
+      return a && (workPending(a) || isTailoring(a.cv_overrides)) ? CV_POLL_MS : false
     },
   })
   const selected = openId == null ? null : (detailQuery.data ?? null)

@@ -14,6 +14,7 @@ import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import InterviewStepper from './InterviewStepper.tsx'
+import PrepareLink from './PrepareLink.tsx'
 import { type Round, formatWhen, interviewRounds, relativeDay } from './interviewRounds.ts'
 
 type Props = {
@@ -117,6 +118,7 @@ function CurrentStep({
   const when = event.occurred_at ? serverDate(event.occurred_at) : null
   const duration = formatDuration(event.duration_minutes)
   const kind = event.title || null
+  const sheet = event.prep_sheet
 
   const saveNote = () => {
     if (note === event.note) return
@@ -125,11 +127,21 @@ function CurrentStep({
 
   return (
     <section className={`iv-current${round.held ? ' held' : ''}`} aria-label="Current interview step" data-no-open>
-      <div className="iv-current-head">
-        <span className="iv-current-eyebrow">
-          {round.held ? 'Last round' : 'Next round'} · {round.index + 1} of {total}
-        </span>
-        <span className="iv-current-name">{kind ?? roundLabel(event, round.index)}</span>
+      <div className="iv-current-top">
+        <div className="iv-current-head">
+          <span className="iv-current-eyebrow">
+            {round.held ? 'Last round' : 'Next round'} · {round.index + 1} of {total}
+          </span>
+          <span className="iv-current-name">{kind ?? roundLabel(event, round.index)}</span>
+        </div>
+        {(!round.held || sheet?.text) && (
+          <PrepareLink
+            applicationId={application.id}
+            eventId={event.id}
+            sheet={sheet}
+            label={`round ${round.index + 1}`}
+          />
+        )}
       </div>
       <p className="iv-current-when">
         <CalendarClock size={14} aria-hidden="true" />

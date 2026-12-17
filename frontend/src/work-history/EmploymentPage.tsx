@@ -22,6 +22,8 @@ import LoadingState from '../shell/LoadingState.tsx'
 type Props = {
   /** The position whose journal is open (`#/employment/<id>`). */
   detailId?: string | null
+  /** A note of that journal to show (`#/employment/<id>/<note id>`, e.g. cited by a prep sheet). */
+  noteId?: string | null
   onOpen: (id: number) => void
   onBack: () => void
   onCrumbsChange: (crumbs: Crumb[]) => void
@@ -29,7 +31,7 @@ type Props = {
 
 /** The positions currently held, one card each (styled like the interview cards), each with
  * its work journal: a box to log a note, and the full journal a click on the card away. */
-export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrumbsChange }: Props) {
+export default function EmploymentPage({ detailId = null, noteId = null, onOpen, onBack, onCrumbsChange }: Props) {
   const query = useWorkHistory()
   const entries = query.data ?? null
   // Company popup: its tag and application stats.
@@ -52,7 +54,10 @@ export default function EmploymentPage({ detailId = null, onOpen, onBack, onCrum
   }
 
   if (openId != null) {
-    if (open) return <JournalView key={open.id} role={open} onBack={onBack} />
+    if (open) {
+      const focus = noteId != null && /^\d+$/.test(noteId) ? Number(noteId) : null
+      return <JournalView key={open.id} role={open} focusNoteId={focus} onBack={onBack} />
+    }
     return (
       <p className="muted">
         This position no longer exists.{' '}
