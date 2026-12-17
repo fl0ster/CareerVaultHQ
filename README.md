@@ -116,8 +116,8 @@ can also serve many users from one Postgres database. Each user is a tenant, eve
 its `tenant_id`, and Postgres row-level security keeps tenants apart even if a query forgot
 to filter. Each tenant pulls and matches the job feed on its own.
 
-- `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is in the
-  amd64 and arm64 images (it has no armv7 wheels). Locally, use `pip install -e ".[postgres]"`.
+- `DATABASE_URL=postgresql+psycopg://...` switches the database. The Postgres driver is not in
+  the Pi image; install the `postgres` extra (`pip install -e ".[postgres]"`).
 - The app must connect as an ordinary role, not a superuser and not `BYPASSRLS`. With
   `MULTITENANT=true`, it refuses to start otherwise.
 - `MULTITENANT=true` opens sign-up. Each new account gets a tenant of its own, and the
