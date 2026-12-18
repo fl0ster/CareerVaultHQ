@@ -31,13 +31,6 @@
       outline: 2px solid var(--accent);
       outline-offset: -5px;
     }
-    /* The card moves under the pointer: while hovered the half reaches past the card's edge, so a
-       pointer resting on that edge does not lose it and make the card flutter. */
-    &:hover::after {
-      content: '';
-      position: absolute;
-      inset: 0 0 -10px;
-    }
   }
 
   > :first-child {
@@ -48,9 +41,6 @@
     &:is(:hover, :focus-visible) {
       background: var(--data-coral-bg);
       color: var(--data-coral-fg);
-    }
-    &:hover::after {
-      left: -10px;
     }
   }
 
@@ -63,32 +53,19 @@
       background: var(--data-teal-solid);
       color: var(--on-data-solid);
     }
-    &:hover::after {
-      right: -10px;
-    }
   }
 }
 
-/* The card answers the decision under the pointer: it rises, its edge teal, toward Accept and sinks back,
-   its edge coral, for Decline. No shadow: the system is flat, so the move and the edge carry it. */
+/* The card's edge answers the decision under the pointer: teal for Accept, coral for Decline.
+   Offer cards also move (offers.css); the swipe card keeps still. */
 .decision-card {
-  transition:
-    border-color var(--t-med) ease,
-    translate var(--t-slow) var(--ease-out),
-    scale var(--t-slow) var(--ease-out);
+  transition: border-color var(--t-med) ease;
 
   &:has(.decision-bar > :last-child:is(:hover, :focus-visible)) {
     border-color: var(--edge-accept);
-    translate: 0 -4px;
   }
   &:has(.decision-bar > :first-child:is(:hover, :focus-visible)) {
     border-color: var(--edge-decline);
-    scale: 0.988;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    translate: none !important;
-    scale: none !important;
   }
 }
 
