@@ -46,8 +46,8 @@
   ``POST /api/applications/{id}/events/{event_id}/prep-sheet`` queues one for any planned round,
   replacing its sheet (``?if_missing=true``: only if it never had one): ``409`` for a held round
   or one without a type. The round's ``prep_sheet`` is ``queued``, then ``done``
-  with its Markdown ``text`` (or ``failed``, keeping the previous text). ``PATCH
-  .../events/{event_id}`` with ``{"prep_sheet_text": "..."}`` saves the user's edits to it.
+  with its Markdown ``text`` (or ``failed``, keeping the previous text). ``changed`` lists what
+  it was made from that is different now, which is when making it again is worth it.
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
@@ -68,8 +68,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from functools import cache
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -152,7 +154,14 @@ from app.tasks.cv.themes import resolve_theme
 from app.tasks.interview_prep import DONE as PREP_DONE
 from app.tasks.interview_prep import FAILED as PREP_FAILED
 from app.tasks.interview_prep import QUEUED as PREP_QUEUED
-from app.tasks.interview_prep import enqueue_prep_sheet, enqueue_upcoming_prep, reconcile_prep_sheets
+from app.tasks.interview_prep import (
+    enqueue_prep_sheet,
+    enqueue_upcoming_prep,
+    journal_id,
+    journal_notes,
+    prep_changes,
+    reconcile_prep_sheets,
+)
 from app.tasks.parse.enrich import enqueue_enrichment
 from app.tasks.work_history import enqueue_prefill
 
@@ -207,9 +216,11 @@ class PrepSheetOut(BaseModel):
     text: str | None = None
     """Markdown; kept while a new sheet is queued or after one failed."""
     edited: bool = False
-    """The user changed ``text`` since it was made."""
+    """The user changed ``text`` since it was made (possible in earlier versions)."""
     sources: PrepSourcesOut | None = None
     """``None`` for a sheet made before they were recorded."""
+    changed: list[Literal["round", "cv", "posting", "history", "journal", "unknown"]] = []
+    """What is different since it was made (``interview_prep.prep_changes``)."""
     error: str | None = None
     """Why the last attempt failed (``failed`` only)."""
     generated_at: datetime | None = None
@@ -432,8 +443,6 @@ class EventUpdate(BaseModel):
     """Only applied when sent; ``null`` clears it."""
     planned: Literal[False] | None = None
     """``false`` marks a planned round as held."""
-    prep_sheet_text: str | None = Field(default=None, max_length=50_000)
-    """The user's edit of the round's prep sheet (``409`` without one, or while a new one is queued)."""
 
     _utc = field_validator("occurred_at")(_to_utc)
 
@@ -479,7 +488,7 @@ def _reject_fixed_status(key: str) -> None:
         raise _http_error(exc) from exc
 
 
-def _prep_sheet_out(sheet: dict | None) -> PrepSheetOut | None:
+def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | None:
     if not sheet or sheet.get("status") not in (PREP_QUEUED, PREP_DONE, PREP_FAILED):
         return None
     return PrepSheetOut(
@@ -488,12 +497,13 @@ def _prep_sheet_out(sheet: dict | None) -> PrepSheetOut | None:
         text=sheet.get("text"),
         edited=bool(sheet.get("edited")),
         sources=sheet.get("sources"),
+        changed=changed,
         error=sheet.get("error") if sheet["status"] == PREP_FAILED else None,
         generated_at=sheet.get("generated_at"),
     )
 
 
-def _event_out(e: ApplicationEvent) -> EventOut:
+def _event_out(e: ApplicationEvent, prep_changed: list[str]) -> EventOut:
     return EventOut(
         id=e.id,
         status=StatusOut.model_validate(e.status),
@@ -503,7 +513,7 @@ def _event_out(e: ApplicationEvent) -> EventOut:
         occurred_at=e.occurred_at,
         source=e.source or ApplicationEvent.SOURCE_MANUAL,
         stage_entry=bool(e.stage_entry),
-        prep_sheet=_prep_sheet_out(e.prep_sheet),
+        prep_sheet=_prep_sheet_out(e.prep_sheet, prep_changed),
         created_at=e.created_at,
     )
 
@@ -551,6 +561,8 @@ class _HistoryContext:
     work_history_id: str | None
     """Hash of the work history (``candidate_profile.work_history_id``), to tell whether a
     career-growth assessment is outdated."""
+    journal_id: Callable[[], str]
+    """Hash of the journal notes prep sheets are made from, read once and only if asked for."""
 
 
 def _history_context(session: Session) -> _HistoryContext:
@@ -560,6 +572,7 @@ def _history_context(session: Session) -> _HistoryContext:
     return _HistoryContext(
         tech=[e.effective_tech for e in entries],
         work_history_id=work_history_id(work_history_payload(entries)),
+        journal_id=cache(lambda: journal_id(journal_notes(session))),
     )
 
 
@@ -609,8 +622,11 @@ def _to_out(
         created_at=application.created_at,
         updated_at=application.updated_at,
         status=StatusOut.model_validate(current.status) if current else None,
-        events=[_event_out(e) for e in application.history],
-        planned_events=[_event_out(e) for e in application.plan],
+        events=[_event_out(e, []) for e in application.history],
+        planned_events=[
+            _event_out(e, prep_changes(session, application, e, history.work_history_id, history.journal_id))
+            for e in application.plan
+        ],
         job=ApplicationJobOut(
             id=job.id,
             title=parsed.title,
@@ -1066,14 +1082,6 @@ def update_event(
             raise _http_error(exc) from exc
     if payload.note is not None:
         event.note = payload.note
-    if payload.prep_sheet_text is not None:
-        sheet = event.prep_sheet or {}
-        if sheet.get("text") is None:
-            raise HTTPException(status.HTTP_409_CONFLICT, "this round has no prep sheet")
-        if sheet.get("status") == PREP_QUEUED:
-            raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet is being made again")
-        if payload.prep_sheet_text != sheet["text"]:
-            event.prep_sheet = {**sheet, "text": payload.prep_sheet_text, "edited": True}
     if "occurred_at" in sent and (payload.occurred_at is not None or event.planned):
         event.occurred_at = payload.occurred_at  # null only clears a planned round's schedule
     if payload.title is not None:

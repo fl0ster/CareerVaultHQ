@@ -21,9 +21,7 @@ type Props = {
 export default function PrepBoard({ application, sheet, model }: Props) {
   return (
     <div className="prep-board">
-      <MagpieSays>
-        {model.brief ?? 'These are the questions I would expect. Open one for an answer and the line it comes from.'}
-      </MagpieSays>
+      {model.brief && <MagpieSays>{model.brief}</MagpieSays>}
       <MadeFrom application={application} sheet={sheet} model={model} />
 
       <div className="prep-cols">
@@ -102,10 +100,8 @@ function MadeFrom({ application, sheet, model }: Props) {
           sources && <Source missing>No journal notes yet</Source>
         )}
       </ul>
-      {sheet.edited ? (
-        <p className="muted">You have edited this sheet since.</p>
-      ) : (
-        sources?.posting && <p className="muted">Quotes from the posting are checked against its text.</p>
+      {sources?.posting && !sheet.edited && (
+        <p className="muted">Quotes from the posting are checked against its text.</p>
       )}
     </div>
   )
@@ -156,26 +152,28 @@ function Questions({ model, checked }: { model: PrepBoardModel; checked: boolean
   if (!shown) return null
   return (
     <section className="prep-questions" aria-labelledby="prep-questions">
-      <div className="prep-questions-head">
+      <header className="prep-questions-head">
         <InterviewerAvatar />
         <h3 id="prep-questions">What they’ll ask you</h3>
         {tabs.length > 1 && (
-          <div className="segmented" role="group" aria-label="Show questions">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                className={t === shown ? 'tab active' : 'tab'}
-                aria-pressed={t === shown}
-                onClick={() => setTab(t.key)}
-              >
-                {t.label} <span className="prep-count">{t.questions.length}</span>
-              </button>
-            ))}
+          <div className="prep-tabs">
+            <div className="segmented" role="group" aria-label="Show questions">
+              {tabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  className={t === shown ? 'tab active' : 'tab'}
+                  aria-pressed={t === shown}
+                  onClick={() => setTab(t.key)}
+                >
+                  {t.label} <span className="prep-count">{t.questions.length}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
-      </div>
-      <ul className="prep-list" key={shown.key}>
+      </header>
+      <ul key={shown.key}>
         {shown.questions.map((q, i) => (
           <li key={i}>
             <QuestionCard question={q} open={i === 0} checked={checked} />

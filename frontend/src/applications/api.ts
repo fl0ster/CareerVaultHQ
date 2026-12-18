@@ -46,10 +46,14 @@ export type PrepSheet = {
   /** Markdown (### sections, **bold**, _italic_, lists, links to journal notes); kept while a
    * new sheet is queued or after one failed. */
   text: string | null
-  /** The user changed `text` since it was made. */
+  /** The user changed `text` since it was made (possible in earlier versions). */
   edited: boolean
   /** What it was made from; null for a sheet made before that was recorded. */
   sources: { cv_lines: number; posting: boolean; journal_notes: number } | null
+  /** What is different since it was made: the round's type or a record it was made from.
+   * `unknown` for a sheet made before that was recorded; empty while it is up to date, and when
+   * it cannot be made again (a held round, a closed application). */
+  changed: ('round' | 'cv' | 'posting' | 'history' | 'journal' | 'unknown')[]
   /** Why the last attempt failed. */
   error: string | null
   generated_at: string | null
@@ -222,8 +226,6 @@ export type EventUpdate = {
   duration_minutes?: number | null
   /** `false` marks a planned round as held. */
   planned?: false
-  /** The user's edit of the round's prep sheet. */
-  prep_sheet_text?: string
 }
 
 /** The API stores UTC timestamps without an offset; read those as UTC, not local time. */

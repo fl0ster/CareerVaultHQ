@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Pencil, RefreshCw, X } from 'lucide-react'
 import { describeError, isInProgress } from '../cv/api.ts'
 import { useLlm, useLlmStatus } from '../llm/store.ts'
 import {
@@ -29,8 +28,7 @@ type Props = {
  * interviewers will ask about the lines of the CV that was sent, the posting's requirements the
  * record does not cover (and how to answer honestly), likely questions answered from journal
  * notes, and three questions to ask them. Made by the worker once the round's type is set: by
- * itself when the round has none yet, and after that only when the user asks, so nothing they
- * have is ever replaced. The result is the user's to edit.
+ * itself when the round has none yet, and after that only when the user asks (RegeneratePrep).
  */
 export default function PrepSheet({ application, event, held, onChange }: Props) {
   const sheet = event.prep_sheet
@@ -38,8 +36,6 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
   const llm = useLlm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
   const [typeDraft, setTypeDraft] = useState('')
   const model = sheet?.text ? parsePrepSheet(sheet.text) : null
 
@@ -64,17 +60,14 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
     setError(null)
     try {
       onChange(await fn())
-      return true
     } catch (e) {
       setError(describeError(e))
-      return false
     } finally {
       setBusy(false)
     }
   }
 
   const make = () => {
-    if (sheet?.edited && !window.confirm('Replace your edited prep sheet with a new one?')) return
     // With no sheet on screen there is none to replace: one made meanwhile stays.
     void run(() => applicationsApi.makePrepSheet(application.id, event.id, { ifMissing: !sheet }))
   }
@@ -82,16 +75,10 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
     const title = typeDraft.trim()
     if (title) void run(() => applicationsApi.updateEvent(application.id, event.id, { title }))
   }
-  const save = () =>
-    void run(() => applicationsApi.updateEvent(application.id, event.id, { prep_sheet_text: draft })).then(
-      (ok) => ok && setEditing(false),
-    )
 
   const queued = sheet?.status === 'queued'
   const failed = sheet?.status === 'failed'
   const text = sheet?.text ?? null
-  const madeFor = sheet?.round_type ?? null
-  const typeChanged = text != null && madeFor != null && roundType !== '' && madeFor !== roundType
   const listId = `prep-round-types-${event.id}`
 
   if (!text) {
@@ -164,75 +151,14 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
 
   return (
     <div className="prep-sheet">
-      <div className="prep-sheet-bar">
-        <span className="prep-sheet-meta muted">
-          {madeFor && `Made for the ${madeFor} round`}
-          {sheet?.generated_at &&
-            ` on ${new Date(sheet.generated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}
-          {sheet?.edited && ' · edited'}
-        </span>
-        <span className="prep-sheet-actions">
-          {queued ? (
-            <span className="muted" role="status">
-              <span className="spinner" aria-hidden="true" /> Making a new one…
-            </span>
-          ) : editing ? (
-            <>
-              <button type="button" className="small" onClick={save} disabled={busy}>
-                <Check size={13} aria-hidden="true" /> Save
-              </button>
-              <button type="button" className="secondary small" onClick={() => setEditing(false)} disabled={busy}>
-                <X size={13} aria-hidden="true" /> Cancel
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="secondary small"
-                onClick={() => {
-                  setDraft(text)
-                  setEditing(true)
-                }}
-              >
-                <Pencil size={13} aria-hidden="true" /> Edit
-              </button>
-              {!held && (
-                <button
-                  type="button"
-                  className="secondary small"
-                  onClick={make}
-                  disabled={busy || !llm.available || !roundType}
-                  title={llm.message ?? undefined}
-                >
-                  <RefreshCw size={13} aria-hidden="true" className={busy ? 'spin' : undefined} /> Regenerate
-                </button>
-              )}
-            </>
-          )}
-        </span>
-      </div>
-      {typeChanged && !queued && !held && (
-        <p className="prep-sheet-hint muted">This round is now {roundType}: regenerate for questions that fit it.</p>
-      )}
       {failed && (
         <p className="error">Could not make a new prep sheet{sheet?.error ? ` (${sheet.error})` : ''}; this is the last one.</p>
       )}
-      {editing ? (
-        <textarea
-          className="prep-sheet-edit"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          rows={24}
-          disabled={busy}
-          aria-label="Prep sheet (Markdown)"
-        />
-      ) : model ? (
+      {model ? (
         <PrepBoard application={application} sheet={sheet!} model={model} />
       ) : (
         <PrepMarkdown text={text} />
       )}
-      {error && <p className="error">{error}</p>}
     </div>
   )
 }

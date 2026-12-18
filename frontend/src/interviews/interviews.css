@@ -232,8 +232,10 @@
 
 .iv-prep-head {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
 
@@ -243,6 +245,30 @@
   }
   p {
     margin: 0;
+  }
+}
+
+.iv-prep-round {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Right of the round: why its sheet is out of date, and the button to make it again. */
+.iv-prep-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    /* As big as the Back button above the card. */
+    padding: 9px 18px 9px 14px;
   }
 }
 
@@ -298,49 +324,6 @@
   .error {
     margin: 0;
   }
-  .spin {
-    animation: spin 1s linear infinite;
-  }
-
-  /* The edit box: as tall as the sheet usually is, Markdown in a monospace face. */
-  textarea.prep-sheet-edit {
-    width: 100%;
-    box-sizing: border-box;
-    min-height: 480px;
-    resize: vertical;
-    padding: 10px 12px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 13px;
-    line-height: 1.5;
-  }
-}
-
-.prep-sheet-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.prep-sheet-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-
-  button,
-  > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-}
-
-.prep-sheet-hint {
-  margin: 0;
-  font-size: 13px;
 }
 
 .prep-md {
@@ -497,36 +480,57 @@
     flex-direction: column;
     gap: 12px;
   }
-  /* As tall as the questions' heading beside it, so the two columns start level. */
-  section:first-child h3 {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-
-    @media (max-width: 900px) {
-      min-height: 0;
-    }
-  }
 }
 
+/* The questions: one box, the interviewer standing in its header. */
 .prep-questions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+  /* Rows of the box rather than cards of their own. */
+  .prep-card {
+    border: 0;
+    border-radius: 0;
+
+    summary {
+      border-radius: 0;
+
+      &:focus-visible {
+        box-shadow: inset var(--focus-ring);
+      }
+    }
+  }
 }
 
 .prep-questions-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 0 12px;
+  padding: 0 14px 0 16px;
+  background: var(--neutral-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.prep-tabs {
+  margin-left: auto;
 
   .segmented {
-    margin: 0 0 0 auto;
+    margin: 0;
+  }
 
-    @media (max-width: 600px) {
-      margin-left: 0;
-    }
+  /* A strip of their own under the interviewer, who keeps standing on an edge. */
+  @media (max-width: 600px) {
+    flex: 0 0 100%;
+    box-sizing: content-box;
+    margin: 0 -14px 0 -16px;
+    padding: 8px 14px 8px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
   }
 }
 
@@ -538,18 +542,16 @@
 
 .prep-interviewer {
   flex: none;
+  align-self: flex-end;
+  display: block;
+  margin-top: 8px;
 
-  .ground {
-    fill: var(--neutral-bg);
-  }
-  .jacket {
+  .jacket,
+  .tie {
     fill: var(--neutral-fg);
   }
   .shirt {
     fill: var(--surface);
-  }
-  .tie {
-    fill: var(--neutral-fg);
   }
   .head {
     fill: var(--neutral-solid);

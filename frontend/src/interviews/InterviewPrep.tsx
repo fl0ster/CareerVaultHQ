@@ -5,6 +5,7 @@ import LoadingState from '../shell/LoadingState.tsx'
 import { prepHref, prepReturn } from './prepReturn.ts'
 import { formatWhen, interviewRounds, relativeDay } from './interviewRounds.ts'
 import PrepSheet from './PrepSheet.tsx'
+import RegeneratePrep from './RegeneratePrep.tsx'
 
 type Props = {
   /** The application, once loaded. */
@@ -57,26 +58,29 @@ export default function InterviewPrep({ application, error, roundId, application
       {back}
       <div className="detail-card iv-prep-card">
         <header className="iv-prep-head">
-          <span className="iv-current-eyebrow">
-            Prepare · round {round.index + 1} of {rounds.length}
-          </span>
-          <h2 id={`iv-prep-${event.id}`}>{roundLabel(event, round.index)}</h2>
-          <p className="iv-prep-job">
-            <a href={pageHref('interviews', application.id)}>{job.title ?? job.link}</a>
-            {job.company && <span className="muted"> · {job.company}</span>}
-          </p>
-          <p className="iv-current-when">
-            <CalendarClock size={14} aria-hidden="true" />
-            {when ? (
-              <>
-                <span>{formatWhen(when)}</span>
-                <span className="muted">({relativeDay(when)})</span>
-              </>
-            ) : (
-              <span className="muted">Not scheduled</span>
-            )}
-            {duration && <span className="muted">· {duration}</span>}
-          </p>
+          <div className="iv-prep-round">
+            <span className="iv-current-eyebrow">
+              Prepare · round {round.index + 1} of {rounds.length}
+            </span>
+            <h2 id={`iv-prep-${event.id}`}>{roundLabel(event, round.index)}</h2>
+            <p className="iv-prep-job">
+              <a href={pageHref('interviews', application.id)}>{job.title ?? job.link}</a>
+              {job.company && <span className="muted"> · {job.company}</span>}
+            </p>
+            <p className="iv-current-when">
+              <CalendarClock size={14} aria-hidden="true" />
+              {when ? (
+                <>
+                  <span>{formatWhen(when)}</span>
+                  <span className="muted">({relativeDay(when)})</span>
+                </>
+              ) : (
+                <span className="muted">Not scheduled</span>
+              )}
+              {duration && <span className="muted">· {duration}</span>}
+            </p>
+          </div>
+          <RegeneratePrep application={application} event={event} onChange={onChange} />
         </header>
         <PrepSheet key={event.id} application={application} event={event} held={round.held} onChange={onChange} />
       </div>

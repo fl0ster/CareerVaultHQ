@@ -176,33 +176,93 @@ def test_the_worker_makes_the_sheet(with_key, db_session, fake_queue, llm):
     assert "1. How is on-call shared?" in text and "3. Who reviews design changes?" in text
 
 
-def test_the_sheet_can_be_edited_and_regenerating_keeps_it_meanwhile(
-    with_key,
-    db_session,
-    fake_queue,
-    llm,
-):
+def test_regenerating_keeps_the_sheet_until_the_new_one_is_made(with_key, db_session, fake_queue, llm):
     app_id, round_id, note_id = _setup(with_key, db_session)
     url = f"{BASE}/{app_id}/events/{round_id}"
-    # Nothing to edit yet.
-    assert with_key.patch(url, json={"prep_sheet_text": "x"}).status_code == 409
-
     llm["reply"] = _reply(note_id)
     with_key.post(f"{url}/prep-sheet")
-    assert with_key.patch(url, json={"prep_sheet_text": "x"}).status_code == 409  # still being made
     _run(db_session, llm, fake_queue)
+    text = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]["text"]
 
-    body = with_key.patch(url, json={"prep_sheet_text": "My own prep"}).json()
-    sheet = _round(body, round_id)["prep_sheet"]
-    assert (sheet["text"], sheet["edited"]) == ("My own prep", True)
-
-    # Regenerating shows the edited sheet until the new one is made; a failure keeps it.
     sheet = _round(with_key.post(f"{url}/prep-sheet").json(), round_id)["prep_sheet"]
-    assert (sheet["status"], sheet["text"]) == ("queued", "My own prep")
+    assert (sheet["status"], sheet["text"]) == ("queued", text)
+    # A failure keeps it too.
     llm["status"] = 500
     _run(db_session, llm, fake_queue)
     sheet = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
-    assert sheet["status"] == "failed" and sheet["error"] and sheet["text"] == "My own prep"
+    assert sheet["status"] == "failed" and sheet["error"] and sheet["text"] == text
+
+
+def test_the_sheet_cannot_be_edited(with_key, db_session, fake_queue, llm):
+    app_id, round_id, note_id = _setup(with_key, db_session)
+    url = f"{BASE}/{app_id}/events/{round_id}"
+    llm["reply"] = _reply(note_id)
+    with_key.post(f"{url}/prep-sheet")
+    _run(db_session, llm, fake_queue)
+    sheet = _round(with_key.patch(url, json={"prep_sheet_text": "My own prep"}).json(), round_id)["prep_sheet"]
+    assert sheet["text"].startswith("### They'll probe") and sheet["edited"] is False
+
+
+def test_the_sheet_says_what_changed_since_it_was_made(with_key, db_session, fake_queue, llm):
+    app_id, round_id, note_id = _setup(with_key, db_session)
+    url = f"{BASE}/{app_id}/events/{round_id}"
+    llm["reply"] = _reply(note_id)
+
+    def make():
+        with_key.post(f"{url}/prep-sheet")
+        _run(db_session, llm, fake_queue)
+        db_session.expire_all()
+
+    def changed() -> list[str]:
+        one = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]["changed"]
+        [listed] = with_key.get(BASE).json()["items"]
+        assert _round(listed, round_id)["prep_sheet"]["changed"] == one
+        return one
+
+    make()
+    assert changed() == []
+    # The round's own details are not what the questions are about; its type is.
+    with_key.patch(url, json={"note": "x", "occurred_at": "2030-01-02T10:00:00Z", "duration_minutes": 45})
+    assert changed() == []
+    with_key.patch(url, json={"title": "Final"})
+    assert changed() == ["round"]
+    make()
+
+    application = db_session.get(Application, app_id)
+    application.generated_cv.summary = "Backend developer who led a payments team."
+    application.job_parse_result.description = "Now with Kafka"
+    db_session.query(WorkHistoryEntry).one().context = "Ran the payments team."
+    db_session.get(WorkJournalEntry, note_id).body = "Fixed the March outage in an hour"
+    db_session.commit()
+    assert changed() == ["cv", "posting", "history", "journal"]
+    make()
+    assert changed() == []
+
+    # While the CV is being made again there is nothing to offer yet.
+    application = db_session.get(Application, app_id)
+    application.generated_cv.status = GeneratedCV.STATUS_RUNNING
+    db_session.commit()
+    assert "cv" not in changed()
+
+    # A held round is not prepared for again.
+    with_key.patch(f"{BASE}/{app_id}/events/{round_id}", json={"title": "Technical"})
+    assert changed() == ["round"]
+    with_key.patch(url, json={"planned": False})
+    assert changed() == []
+
+
+def test_a_sheet_made_before_changes_were_recorded_can_be_made_again(with_key, db_session):
+    app_id, round_id, _ = _setup(with_key, db_session)
+    db_session.get(ApplicationEvent, round_id).prep_sheet = {
+        "status": "done",
+        "round_type": "Technical",
+        "text": "### Likely questions",
+    }
+    db_session.commit()
+    url = f"{BASE}/{app_id}"
+    assert _round(with_key.get(url).json(), round_id)["prep_sheet"]["changed"] == ["unknown"]
+    with_key.post(f"{url}/events", json={"status": "REJECTED"})
+    assert _round(with_key.get(url).json(), round_id)["prep_sheet"]["changed"] == []
 
 
 @pytest.mark.parametrize(
@@ -373,11 +433,11 @@ def test_if_missing_never_replaces_a_sheet(with_key, db_session, fake_queue, llm
     assert len(_jobs(fake_queue)) == before + 1
     llm["reply"] = _reply(note_id)
     _run(db_session, llm, fake_queue)
-    with_key.patch(url, json={"prep_sheet_text": "My own prep"})
+    with_key.patch(url, json={"title": "Technical"})  # out of date, but there
 
     res = with_key.post(f"{url}/prep-sheet?if_missing=true")
     sheet = _round(res.json(), later)["prep_sheet"]
-    assert res.status_code == 202 and (sheet["status"], sheet["text"]) == ("done", "My own prep")
+    assert res.status_code == 202 and (sheet["status"], sheet["round_type"]) == ("done", "Final")
     assert len(_jobs(fake_queue)) == before + 1
 
 

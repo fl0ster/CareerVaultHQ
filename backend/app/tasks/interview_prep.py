@@ -25,18 +25,21 @@ checked: citations of notes or CV lines that were not given are dropped, and so 
 not in the posting (:func:`_quote`), so a sheet never points to something that does not exist.
 
 The sheet is stored as Markdown (:func:`render`), its citations linking to the note in its position's
-journal (``#/employment/<position>/<note>``); the user may edit it afterwards (``edited``). The
-Prepare view reads that Markdown back into its sections (``frontend/src/interviews/prepSheetModel.ts``),
-so change the two together, and keep sheets made in earlier formats readable: they are never made
-again by themselves.
+journal (``#/employment/<position>/<note>``). The Prepare view reads that Markdown back into its
+sections (``frontend/src/interviews/prepSheetModel.ts``), so change the two together, and keep sheets
+made in earlier formats readable: they are never made again by themselves. Along with it goes a hash
+of each record it was made from (``basis``), so :func:`prep_changes` can tell when one changed and
+making the sheet again is worth offering.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -52,8 +55,8 @@ from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import Application, ApplicationEvent, GeneratedCV, WorkHistoryEntry, WorkJournalEntry
 from app.queue import get_queue
-from app.services.applications import INTERVIEW_STATUS
-from app.services.candidate_profile import _work_history_payload, started_positions
+from app.services.applications import FINAL_STATUSES, INTERVIEW_STATUS
+from app.services.candidate_profile import _work_history_payload, started_positions, work_history_id
 from app.services.llm_access import llm_available
 from app.services.openrouter import OpenRouterError, OpenRouterService
 
@@ -241,6 +244,60 @@ def journal_notes(session: Session) -> list[Note]:
                     Note(row.id, position.id, row.logged_on, position.employer, position.role, body[:MAX_NOTE_CHARS])
                 )
     return notes[:MAX_NOTES]
+
+
+# --------------------------------------------------------------------------- what a sheet was made from
+
+
+def _hash(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False).encode()).hexdigest()
+
+
+def journal_id(notes: list[Note]) -> str:
+    """Hash of the journal notes a sheet is made from. Without their ids, which an import changes."""
+    return _hash([[n.logged_on.isoformat(), n.role, n.employer, n.body] for n in notes])
+
+
+def _cv_id(points: list[CvPoint]) -> str:
+    return _hash([[p.where, p.text] for p in points])
+
+
+def _posting_id(application: Application) -> str:
+    return _hash([application.job_parse_result.title, posting_text(application)])
+
+
+def prep_changes(
+    session: Session,
+    application: Application,
+    event: ApplicationEvent,
+    history_id: str | None,
+    current_journal_id: Callable[[], str],
+) -> list[str]:
+    """What changed since the sheet of ``event`` was made: ``round`` (its type), ``cv``,
+    ``posting``, ``history`` or ``journal``; ``unknown`` alone for a sheet made before that was
+    recorded. Empty while the sheet is up to date, and whenever making it again is not an option
+    (no sheet, a held round, a closed application). ``history_id`` is the current
+    ``work_history_id``; the journal's hash is only asked for when needed."""
+    sheet = event.prep_sheet or {}
+    current = application.current_event
+    if not sheet.get("text") or not event.planned or (current is not None and current.status.key in FINAL_STATUSES):
+        return []
+    round_type = (event.title or "").strip()
+    changes = ["round"] if round_type and round_type != sheet.get("round_type") else []
+    basis = sheet.get("basis")
+    if not basis:
+        return changes or ["unknown"]
+    # A CV that is being made again (or failed) has no points: nothing to make a better sheet from.
+    points = cv_points(session, application)
+    if points and _cv_id(points) != basis["cv"]:
+        changes.append("cv")
+    if _posting_id(application) != basis["posting"]:
+        changes.append("posting")
+    if history_id != basis["history"]:
+        changes.append("history")
+    if current_journal_id() != basis["journal"]:
+        changes.append("journal")
+    return changes
 
 
 # --------------------------------------------------------------------------- prompt and reply
@@ -455,7 +512,7 @@ def _passage(quote: str) -> str:
 
 
 def render(sheet: dict[str, Any], points: list[CvPoint], notes: dict[int, Note]) -> str:
-    """The sheet as the Markdown the user edits and the Prepare view reads back: ``###``
+    """The sheet as the Markdown the Prepare view reads back: ``###``
     sections, ``**bold**``, ``_italic_``, ``- `` and ``1. `` lists and links to journal notes."""
     out: list[str] = []
     if sheet["brief"]:
@@ -520,8 +577,9 @@ def remap_note_links(text: str, positions: dict[int, int], notes: dict[int, int]
 def _round_of(session: Session, rq_job_id: str) -> ApplicationEvent | None:
     """The round whose sheet ``rq_job_id`` makes. Looked up by the job rather than by the round's
     id, as reordering the rounds moves their sheets between rows (``reorder_plan``)."""
-    rounds = session.scalars(select(ApplicationEvent).where(ApplicationEvent.prep_sheet.is_not(None)))
-    return next((e for e in rounds if (e.prep_sheet or {}).get("rq_job_id") == rq_job_id), None)
+    return session.scalar(
+        select(ApplicationEvent).where(ApplicationEvent.prep_sheet["rq_job_id"].as_string() == rq_job_id).limit(1)
+    )
 
 
 def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> ApplicationEvent | None:
@@ -541,7 +599,15 @@ def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> App
         points = cv_points(session, application)
         notes = journal_notes(session)
         by_id = {n.id: n for n in notes}
-        prompt = build_prompt(application, round_type, points, _work_history_payload(session), notes)
+        work_history = _work_history_payload(session)
+        # Taken before the call, as a record may change while the model is answering.
+        basis = {
+            "cv": _cv_id(points),
+            "posting": _posting_id(application),
+            "history": work_history_id(work_history),
+            "journal": journal_id(notes),
+        }
+        prompt = build_prompt(application, round_type, points, work_history, notes)
         try:
             reply = service.chat(prompt, system=SYSTEM, temperature=0.3, max_tokens=5000, call=llm_calls.INTERVIEW_PREP).text
         except OpenRouterError as exc:
@@ -560,6 +626,7 @@ def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> App
                     "text": render(sheet, points, by_id),
                     "edited": False,
                     "sources": {"cv_lines": len(points), "posting": bool(posting), "journal_notes": len(notes)},
+                    "basis": basis,
                     "generated_at": datetime.now(UTC).isoformat(),
                     "error": None,
                 }
