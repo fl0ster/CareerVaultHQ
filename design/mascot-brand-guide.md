@@ -102,8 +102,8 @@ The bird is the app's **status character**. Its mood always means something.
 | Inline empty state (one line) | 48px **still** `weekend` frame, cropped to head and shirt | 28px |
 | Page error state | 64px, the `error` mood | 84px `stage-danger` |
 | Inline error state (one line) | 36px **still** `error` frame, cropped to head, beak and stars | 28px `stage-danger` |
-| Pica speaks (AI-written advice) | 72px **still** `idle` frame, facing right, cropped to head, chest and shoulder | 40px, left of its bubble |
-| Pica speaks, compact or in an ink popup | 50px, the same crop | 28px |
+| Pica speaks (AI-written advice) | 64px **still** `idle` frame, facing right, cropped to head, chest and shoulder | 40px, left of its bubble |
+| Pica speaks, compact or in an ink popup | 45px, the same crop | 28px |
 | Weekend work log (dashboard) | 84px, the `weekend` scene | 84px |
 
 - It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
@@ -112,7 +112,7 @@ The bird is the app's **status character**. Its mood always means something.
 - **The inline weekend bust** is a cropped bird: `<Magpie mood="weekend" still size={48} />` in the 28px disc, offset so the head, beak and the top of the shirt fill it and the sky shows above the crown. It's a still frame (the `still` prop: one frame, never ticking), so several can share a screen and they don't count toward the two animated birds. The crop lives in `.empty-state.inline` in `mascot.css`. The other two crops are the Pica speaks bust (below) and the inline error bust: a still 36px `error` frame in the 28px rose disc, showing the head, open beak, crossed-out eye and stars (`.error-state.inline`). Don't crop the bird anywhere else.
 - **Pica speaks** (`MagpieSays`) is how AI-written advice is shown. It replaces the usual sparkle icon: never mark AI content with sparkles.
   - The bust faces **right**, toward its words, and its bubble's tail points back at the beak. This is the only place the bird is mirrored and the only speech bubble, so both always mean "Pica says". The mirror and the crop live in `.magpie-says` in `mascot.css`; don't repeat them elsewhere.
-  - Show the chest, the white shoulder and the wing running into the disc's edge, never the head mark: a bare head on a disc looks severed. The disc carries the bubble's `accent-border` hairline, so the white shoulder doesn't melt into a white card.
+  - Show the bird down to its chest and wing, never the head mark: a bare head on a disc looks severed. The disc has no border. Only the black chest and blue wing reach its edge; the white shoulder stays inside, because white at the edge melts into a white card and leaves a nick in the circle.
   - It says only text addressed to the user: the offer recommendation, why a job scored as it did, what a prep sheet will hold. Text in the user's own voice, such as a role description for the CV, stays plain, and the bird may add a compact remark on where it came from.
   - Errors, retries and "this is outdated" notes are never in the bubble.
   - The bubble is `accent-bg` with an `accent-border` hairline, or plain `surface` inside a box that is already tinted. The bird is a still frame, so several may share a screen, one per component, and they don't count toward the two animated birds.
@@ -156,7 +156,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - **The weather follows the worker's mood**, switched by the `mood-waiting`, `mood-error` and `mood-hungry` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`; error states always use `--stage-danger`.
 - **A `hungry` bird always stands on `--stage-danger`**, wherever it appears: running out of LLM credits is an error the user has to act on, so it gets the error's rose dusk.
 
-**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground. **The Pica speaks bust** stands on a `--stage` disc too, 40px or 28px, with a hairline ring.
+**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground. **The Pica speaks bust** stands on a `--stage` disc too, 40px or 28px.
 
 **Forbidden:**
 - Any dark stage: ink, black, near-black, or a dark tint of a status colour. The black bird disappears on it.

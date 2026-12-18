@@ -512,10 +512,11 @@
   gap: 14px;
   min-width: 0;
 
-  /* Sizes: 72px on the 40px disc, 50px on the 28px one (MagpieSays.tsx). The offsets put the head up and
-   * left of the disc's centre, so the beak fits and the chest and wing run into its lower edge. */
+  /* Sizes: 64px on the 40px disc, 45px on the 28px one (MagpieSays.tsx). The offsets level the beak with the
+   * tail and let only the black chest and blue wing reach the disc's edge: the white shoulder stays inside
+   * it, as white would melt into a white card and leave a nick in the circle. */
   .magpie {
-    margin: calc(var(--says-disc) * -0.05) 0 0 calc(var(--says-disc) * -0.63);
+    margin: calc(var(--says-disc) * 0.075) 0 0 calc(var(--says-disc) * -0.375);
     transform: scaleX(-1);
   }
 }
@@ -523,11 +524,8 @@
 .magpie-says-stage {
   flex: none;
   overflow: hidden;
-  box-sizing: border-box;
   width: var(--says-disc);
   height: var(--says-disc);
-  /* The bubble's hairline: closes the circle where the white shoulder would melt into a white card. */
-  border: 1px solid var(--accent-border);
   border-radius: 50%;
   background: var(--stage);
 }

@@ -24,7 +24,7 @@ export default function MagpieSays({ children, label, compact = false, bare = fa
   return (
     <Tag className={`magpie-says${compact ? ' compact' : ''}${bare ? ' bare' : ''} ${className}`}>
       <span className="magpie-says-stage" aria-hidden="true">
-        <Magpie mood="idle" still size={compact ? 50 : 72} />
+        <Magpie mood="idle" still size={compact ? 45 : 64} />
       </span>
       <Tag className="magpie-says-bubble">
         {label && <span className="magpie-says-label">{label}</span>}
