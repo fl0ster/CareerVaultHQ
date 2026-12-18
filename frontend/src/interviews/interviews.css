@@ -315,6 +315,10 @@
 }
 
 .iv-prep-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   font-size: 14px;
 }
 
@@ -418,7 +422,7 @@
   }
 }
 
-/* The sheet as a board: the brief, then the questions beside what to watch out for and what
+/* The sheet as a board: the brief over the questions, beside what to watch out for and what
  * to ask. */
 .prep-board {
   display: flex;
@@ -429,9 +433,6 @@
   h3 {
     margin: 0;
     font-size: 17px;
-  }
-  > .magpie-says {
-    max-width: 76ch;
   }
   ul,
   ol {
@@ -467,6 +468,12 @@
   @media (max-width: 900px) {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.prep-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .prep-side {

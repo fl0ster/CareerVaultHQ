@@ -20,15 +20,16 @@ type Props = {
   onSaveOwn: (question: OwnQuestion) => Promise<unknown>
 }
 
-/** A prep sheet as a board to take in at a glance: what the round is about on top, then the
- * questions to expect, what to watch out for and what to ask. Answers open on demand. */
+/** A prep sheet as a board to take in at a glance: what the round is about over the
+ * questions to expect, and beside them what to watch out for and what to ask. Answers open on demand. */
 export default function PrepBoard({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
   return (
     <div className="prep-board">
-      {model.brief && <MagpieSays>{model.brief}</MagpieSays>}
-
       <div className="prep-cols">
-        <Questions sheet={sheet} model={model} onSaveAnswer={onSaveAnswer} onSaveOwn={onSaveOwn} />
+        <div className="prep-main">
+          {model.brief && <MagpieSays>{model.brief}</MagpieSays>}
+          <Questions sheet={sheet} model={model} onSaveAnswer={onSaveAnswer} onSaveOwn={onSaveOwn} />
+        </div>
         <div className="prep-side">
           {/* Without a description there was nothing to compare the record with. */}
           {(model.watchOut || model.gaps.length > 0 || (model.noGaps && sheet.sources?.posting !== false)) && (

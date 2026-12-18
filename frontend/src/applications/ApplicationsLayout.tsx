@@ -26,8 +26,9 @@ type Props = {
   renderActions?: (application: Application) => ReactNode
   /** Replaces the default row list (e.g. with cards); gets the company popup opener. */
   renderList?: (applications: Application[], onOpenCompany: (id: string) => void) => ReactNode
-  /** Shown in place of the application view while a detail is open (e.g. a round's Prepare view). */
-  detail?: ReactNode
+  /** Shown in place of the application view while a detail is open (e.g. a round's Prepare view);
+   * gets the company popup opener. */
+  renderDetail?: (onOpenCompany: (id: string) => void) => ReactNode
 }
 
 /** The frame shared by the application list pages: toolbar, list, the open application in
@@ -40,7 +41,7 @@ export default function ApplicationsLayout({
   emptyText,
   renderActions,
   renderList,
-  detail,
+  renderDetail,
 }: Props) {
   const { applications, detailOpen } = list
   // Company popup; also opens over the application view.
@@ -51,7 +52,10 @@ export default function ApplicationsLayout({
   return (
     <div className="app-page">
       {list.celebrations > 0 && <Confetti key={list.celebrations} />}
-      {detailOpen && (detail ?? <ApplicationDetailPane list={list} onOpenCompany={setCompanyId} onBack={onBack} />)}
+      {detailOpen &&
+        (renderDetail?.(setCompanyId) ?? (
+          <ApplicationDetailPane list={list} onOpenCompany={setCompanyId} onBack={onBack} />
+        ))}
 
       {/* The list stays mounted under an open application so its filters and search survive. */}
       <div hidden={detailOpen}>
