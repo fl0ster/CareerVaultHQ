@@ -556,23 +556,37 @@
   opacity: 0.75;
 }
 
-.prep-interviewer {
+/* A button without a button's box: the figure itself is what is pressed. */
+.prep-questions .prep-interviewer {
   flex: none;
   align-self: flex-end;
   display: block;
   margin-top: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: none;
 
-  /* The theme's neutrals only, so it belongs to its box. The skin is the lighter of the two in both
+  /* They stand on the header's edge, so they don't shrink off it. */
+  &:active {
+    transform: none;
+  }
+  svg {
+    display: block;
+  }
+
+  /* The blue of buttons, as it is pressed like one. The skin is the lighter of the two in both
    * themes: swapped, the dark one would look like a photo negative. */
-  --skin: light-dark(var(--neutral-solid), var(--neutral-fg));
-  --cloth: light-dark(var(--neutral-fg), var(--neutral-solid));
+  --cloth: var(--accent-fill);
+  --skin: color-mix(in srgb, var(--accent-fill) 28%, #fff);
+  --cloth-shade: color-mix(in srgb, var(--cloth) 78%, light-dark(var(--text-h), var(--sidebar)));
 
   .jacket,
   .hair {
     fill: var(--cloth);
   }
   .lapel {
-    fill: color-mix(in srgb, var(--cloth) 80%, light-dark(var(--text-h), var(--sidebar)));
+    fill: var(--cloth-shade);
   }
   .skin {
     fill: var(--skin);
@@ -581,8 +595,69 @@
   .skin-shade {
     fill: color-mix(in srgb, var(--skin) 70%, var(--cloth));
   }
-  .shirt {
-    fill: light-dark(var(--surface), var(--text-h));
+  .shirt,
+  .paper {
+    fill: #fff;
+  }
+
+  .paper {
+    stroke: var(--cloth);
+    stroke-width: 1.5;
+  }
+  .mark {
+    fill: none;
+    stroke: var(--cloth);
+    stroke-width: 2.8;
+    stroke-linecap: round;
+  }
+  .mark-dot {
+    fill: var(--cloth);
+  }
+  .frame {
+    fill: none;
+    stroke: var(--cloth-shade);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  .lens {
+    fill: #fff;
+  }
+  .glint {
+    fill: none;
+    stroke: var(--skin);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+  }
+
+  /* Below the header's edge, which crops it. */
+  .quiz-card {
+    transform: translateY(34px);
+    transition: transform var(--t-slow) var(--ease-out);
+  }
+  .glasses {
+    opacity: 0;
+    transform: translateY(-12px);
+    transition:
+      transform var(--t-slow) var(--ease-spring),
+      opacity var(--t-fast) ease;
+  }
+  @media (hover: hover) {
+    &:hover .quiz-card {
+      transform: translateY(14px);
+    }
+  }
+  &:focus-visible .quiz-card {
+    transform: translateY(14px);
+  }
+  &[aria-pressed='true'] {
+    .quiz-card {
+      transform: none;
+      transition-timing-function: var(--ease-spring);
+    }
+    .glasses {
+      opacity: 1;
+      transform: none;
+    }
   }
 }
 
@@ -666,6 +741,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px 14px 12px 16px;
+    scroll-margin: calc(var(--topbar-h, 0px) + 8px) 0 8px;
     border-radius: var(--r-md);
     list-style: none;
     cursor: pointer;

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { type ToggleEvent, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ChevronDown, Plus } from 'lucide-react'
 import type { OwnQuestion, PrepSheet } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
@@ -21,7 +22,7 @@ type Props = {
 }
 
 /** A prep sheet as a board to take in at a glance: what the round is about over the
- * questions to expect, and beside them what to watch out for and what to ask. Answers open on demand. */
+ * questions to expect, and beside them what to watch out for and what to ask. */
 export default function PrepBoard({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
   return (
     <div className="prep-board">
@@ -50,7 +51,8 @@ export default function PrepBoard({ sheet, model, onSaveAnswer, onSaveOwn }: Pro
 }
 
 /** What the interviewers will ask: the round's likely questions, and one per line of the CV, each
- * followed by those the user added. */
+ * followed by those the user added. All are open, until the interviewer is pressed: in quiz mode they
+ * are closed, and opening one closes the rest. */
 function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
   const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
   const tabs = ([
@@ -59,11 +61,38 @@ function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
   ] as const).filter((t) => t.key === 'likely' || t.questions.length + t.own.length > 0)
   const [tab, setTab] = useState<OwnQuestion['section']>(model.likely.length > 0 ? 'likely' : 'probes')
   const shown = tabs.find((t) => t.key === tab) ?? tabs[0]
+  const [quiz, setQuiz] = useState(false)
+  // The cards the user opened or closed themselves; the others are as the mode has them.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
+
+  const toggleQuiz = () => {
+    setQuiz(!quiz)
+    setToggled({})
+  }
+  const card = (id: string) => {
+    const open = toggled[id] ?? !quiz
+    return {
+      open,
+      onToggle: (e: ToggleEvent<HTMLDetailsElement>) => {
+        const el = e.currentTarget
+        // Also fires for cards that were opened or closed from here.
+        if (el.open === open) return
+        if (!quiz) return setToggled((all) => ({ ...all, [id]: el.open }))
+        flushSync(() => setToggled({ [id]: el.open }))
+        // A long answer closing above can take the question off the screen.
+        if (el.open) el.querySelector('summary')?.scrollIntoView({ block: 'nearest' })
+      },
+    }
+  }
+  const addOwn = () => {
+    const id = add(shown.key)
+    if (quiz) setToggled({ [id]: true })
+  }
 
   return (
     <section className="prep-questions" aria-labelledby="prep-questions">
       <header className="prep-questions-head">
-        <InterviewerAvatar />
+        <InterviewerAvatar quiz={quiz} onToggle={toggleQuiz} />
         <h3 id="prep-questions">What they’ll ask you</h3>
         {tabs.length > 1 && (
           <div className="prep-tabs">
@@ -87,6 +116,7 @@ function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
         {shown.questions.map((q, i) => (
           <li key={i}>
             <QuestionCard
+              {...card(`${shown.key}-${i}`)}
               question={q}
               answer={sheet.answers[q.question]}
               checked={sheet.sources != null && !sheet.edited}
@@ -98,11 +128,11 @@ function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
         ))}
         {shown.own.map((q) => (
           <li key={q.id}>
-            <OwnQuestionCard question={q} onSave={save} />
+            <OwnQuestionCard {...card(q.id)} question={q} onSave={save} />
           </li>
         ))}
       </ul>
-      <AddQuestion onAdd={() => add(shown.key)} />
+      <AddQuestion onAdd={addOwn} />
     </section>
   )
 }
@@ -193,15 +223,22 @@ function AskItem({
   )
 }
 
-/** Works like a flash card: only the question until it opens to the point to land, a sample answer
+type CardProps = {
+  open: boolean
+  onToggle: (e: ToggleEvent<HTMLDetailsElement>) => void
+}
+
+/** Works like a flash card: closed, only the question; open, also the point to land, a sample answer
  * and what they rest on. The point and the sample are one text, which the user can make their own. */
 function QuestionCard({
+  open,
+  onToggle,
   question: q,
   answer,
   checked,
   locked,
   onSave,
-}: {
+}: CardProps & {
   question: Question
   /** The user's own answer, if any. */
   answer: string | undefined
@@ -212,7 +249,7 @@ function QuestionCard({
   const { state, track } = useSaveState()
   const original = [q.key, q.answer].filter(Boolean).join('\n')
   return (
-    <details className="prep-card">
+    <details className="prep-card" open={open} onToggle={onToggle}>
       <summary>
         <CardTitle state={state}>
           <span className="prep-q">{q.question}</span>
@@ -239,13 +276,17 @@ function QuestionCard({
 }
 
 /** A question the user added. Once open, both its question and its answer are edited in place. */
-function OwnQuestionCard({ question: q, onSave }: { question: OwnQuestion; onSave: (q: OwnQuestion) => Promise<unknown> }) {
+function OwnQuestionCard({
+  open,
+  onToggle,
+  question: q,
+  onSave,
+}: CardProps & { question: OwnQuestion; onSave: (q: OwnQuestion) => Promise<unknown> }) {
   const [isNew] = useState(!q.question)
-  const [open, setOpen] = useState(isNew)
   const card = useRef<HTMLDetailsElement>(null)
   const { state, track } = useSaveState()
   return (
-    <details ref={card} className="prep-card" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details ref={card} className="prep-card" open={open} onToggle={onToggle}>
       <summary>
         <CardTitle state={state} editing={open}>
           {open ? (
