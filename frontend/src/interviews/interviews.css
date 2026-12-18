@@ -547,19 +547,31 @@
   display: block;
   margin-top: 8px;
 
-  .jacket,
-  .tie {
-    fill: var(--neutral-fg);
+  /* The colours of a drawing, not of the UI: the same in both themes, and clear on either ground. */
+  .jacket {
+    fill: #4a5dcc;
+  }
+  .lapel {
+    fill: #3848ab;
   }
   .shirt {
-    fill: var(--surface);
+    fill: #e3e2f3;
   }
-  .head {
-    fill: var(--neutral-solid);
+  .collar {
+    fill: #fff;
   }
-  /* A shade under the head, so the two read as separate shapes. */
-  .neck {
-    fill: color-mix(in srgb, var(--neutral-solid) 70%, var(--neutral-fg));
+  .skin {
+    fill: #f2c3a5;
+  }
+  /* The ears and the shade under the chin. */
+  .skin-shade {
+    fill: #dda184;
+  }
+  .hair {
+    fill: #8a5244;
+  }
+  .hair-light {
+    fill: #a16652;
   }
 }
 
