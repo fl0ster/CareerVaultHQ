@@ -552,14 +552,19 @@
   --skin: light-dark(var(--neutral-solid), var(--neutral-fg));
   --cloth: light-dark(var(--neutral-fg), var(--neutral-solid));
 
-  .cloth {
+  .jacket,
+  .hair {
     fill: var(--cloth);
   }
-  .wing {
+  .lapel {
     fill: color-mix(in srgb, var(--cloth) 80%, light-dark(var(--text-h), var(--sidebar)));
   }
   .skin {
     fill: var(--skin);
+  }
+  /* The ears and the shade under the chin. */
+  .skin-shade {
+    fill: color-mix(in srgb, var(--skin) 70%, var(--cloth));
   }
   .shirt {
     fill: light-dark(var(--surface), var(--text-h));
