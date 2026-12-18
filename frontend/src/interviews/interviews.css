@@ -398,6 +398,10 @@
   li + li {
     margin-top: 3px;
   }
+}
+
+/* Marks in the sheet's text and in answers. */
+:is(.prep-md, .prep-answer) {
   .prep-cite {
     color: var(--accent);
     font-size: 13px;
@@ -649,10 +653,65 @@
   color: var(--text-h);
 }
 
-.prep-key {
-  margin: 0;
-  font-weight: 650;
+/* Edited where it stands (EditableText): a dotted underline on hover says so, the caret does the
+ * rest. No field, border or fill: the card is boxed enough. */
+.editable-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: underline dotted transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:read-write {
+    cursor: text;
+  }
+  &:read-write:hover:not(:focus) {
+    text-decoration-color: var(--text);
+  }
+  &:focus {
+    outline: none;
+  }
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text);
+    font-weight: 400;
+  }
+}
+
+.prep-answer {
+  max-width: 75ch;
+  line-height: 1.5;
   color: var(--text-h);
+}
+
+/* The point to land, on top of its answer. */
+.prep-key {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+
+/* At the end of the questions, on the box's tint: no box of its own. */
+.prep-questions .prep-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 12px;
+  padding: 6px 10px 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+
+  &:hover {
+    background: var(--accent-bg);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
 }
 
 .prep-chevron {

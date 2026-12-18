@@ -50,6 +50,8 @@
   or one without a type. The round's ``prep_sheet`` is ``queued``, then ``done``
   with its Markdown ``text`` (or ``failed``, keeping the previous text). ``changed`` lists what
   it was made from that is different now, which is when making it again is worth it.
+  ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions (until the
+  sheet is made again) and ``PUT .../prep-sheet/questions/{id}`` a question they added (kept).
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
@@ -76,7 +78,7 @@ from datetime import UTC, date, datetime
 from functools import cache
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from rq import Queue
 from sqlalchemy import func, select
@@ -211,6 +213,35 @@ class PrepSourcesOut(BaseModel):
     journal_notes: int
 
 
+MAX_OWN_QUESTIONS = 100
+
+PrepSection = Literal["likely", "probes"]
+"""The round's likely questions, or those about the CV."""
+
+
+class OwnQuestionIn(BaseModel):
+    section: PrepSection
+    question: str = Field(max_length=1000)
+    """Blank removes the question."""
+    answer: str = Field(default="", max_length=10_000)
+
+
+class OwnQuestionOut(BaseModel):
+    """A question the user added to a prep sheet."""
+
+    id: str
+    section: PrepSection
+    question: str
+    answer: str = ""
+
+
+class PrepAnswerIn(BaseModel):
+    question: str = Field(min_length=1, max_length=5000)
+    """The question as the sheet's ``text`` has it."""
+    answer: str = Field(max_length=10_000)
+    """Blank goes back to the sheet's own answer."""
+
+
 class PrepSheetOut(BaseModel):
     """The prep sheet of a planned interview round (``app.tasks.interview_prep``)."""
 
@@ -225,6 +256,10 @@ class PrepSheetOut(BaseModel):
     """``None`` for a sheet made before they were recorded."""
     changed: list[Literal["round", "cv", "posting", "history", "journal", "unknown"]] = []
     """What is different since it was made (``interview_prep.prep_changes``)."""
+    answers: dict[str, str] = {}
+    """The user's own answers to the questions in ``text``, by question; shown instead of its."""
+    own_questions: list[OwnQuestionOut] = []
+    """Questions the user added, oldest first."""
     error: str | None = None
     """Why the last attempt failed (``failed`` only)."""
     generated_at: datetime | None = None
@@ -506,6 +541,8 @@ def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | No
         edited=bool(sheet.get("edited")),
         sources=sheet.get("sources"),
         changed=changed,
+        answers=sheet.get("answers") or {},
+        own_questions=sheet.get("own_questions") or [],
         error=sheet.get("error") if sheet["status"] == PREP_FAILED else None,
         generated_at=sheet.get("generated_at"),
     )
@@ -1144,6 +1181,65 @@ def make_prep_sheet(
         raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
     require_llm(session, settings)
     enqueue_prep_sheet(session, queue, application, event, settings)
+    return _reload_out(session, application_id, request, queue)
+
+
+def _written_sheet_or_409(event: ApplicationEvent) -> dict:
+    sheet = event.prep_sheet or {}
+    if not sheet.get("text"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "this round has no prep sheet")
+    return sheet
+
+
+@router.put("/{application_id}/events/{event_id}/prep-sheet/answers", response_model=ApplicationOut)
+def set_prep_answer(
+    application_id: int,
+    event_id: int,
+    payload: PrepAnswerIn,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+) -> ApplicationOut:
+    """Store the user's own answer to a question of the round's prep sheet; a blank one goes back
+    to the sheet's. ``409`` when the sheet does not have the question (it was made again)."""
+    event = _event_or_404(_get_or_404(session, application_id), event_id)
+    sheet = _written_sheet_or_409(event)
+    if payload.question not in sheet["text"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet no longer has this question")
+    answers = {q: a for q, a in (sheet.get("answers") or {}).items() if q != payload.question}
+    if payload.answer.strip():
+        answers[payload.question] = payload.answer.strip()
+    event.prep_sheet = {**sheet, "answers": answers}
+    session.commit()
+    return _reload_out(session, application_id, request, queue)
+
+
+@router.put("/{application_id}/events/{event_id}/prep-sheet/questions/{question_id}", response_model=ApplicationOut)
+def set_own_question(
+    application_id: int,
+    event_id: int,
+    question_id: Annotated[str, Path(max_length=64)],
+    payload: OwnQuestionIn,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+) -> ApplicationOut:
+    """Add a question of the user's own to the round's prep sheet, or change the one with this id
+    (the client picks it, so sending it twice adds it once); a blank question removes it."""
+    event = _event_or_404(_get_or_404(session, application_id), event_id)
+    sheet = _written_sheet_or_409(event)
+    own = list(sheet.get("own_questions") or [])
+    at = next((i for i, q in enumerate(own) if q["id"] == question_id), len(own))
+    question = payload.question.strip()
+    own[at : at + 1] = (
+        [{"id": question_id, "section": payload.section, "question": question, "answer": payload.answer.strip()}]
+        if question
+        else []
+    )
+    if len(own) > MAX_OWN_QUESTIONS:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"a round can have {MAX_OWN_QUESTIONS} questions of your own")
+    event.prep_sheet = {**sheet, "own_questions": own}
+    session.commit()
     return _reload_out(session, application_id, request, queue)
 
 

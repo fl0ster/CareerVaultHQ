@@ -56,10 +56,16 @@ export type PrepSheet = {
    * `unknown` for a sheet made before that was recorded; empty while it is up to date, and when
    * it cannot be made again (a held round, a closed application). */
   changed: ('round' | 'cv' | 'posting' | 'history' | 'journal' | 'unknown')[]
+  /** The user's own answers to the questions in `text`, by question; shown instead of its. */
+  answers: Record<string, string>
+  own_questions: OwnQuestion[]
   /** Why the last attempt failed. */
   error: string | null
   generated_at: string | null
 }
+
+/** A question the user added to a prep sheet: to the likely ones, or to those about the CV. */
+export type OwnQuestion = { id: string; section: 'likely' | 'probes'; question: string; answer: string }
 
 export type EventSource = 'manual' | 'gmail'
 
@@ -334,6 +340,14 @@ export const applicationsApi = {
    * for asking without the user, whose copy of the round may be out of date. */
   makePrepSheet: (id: number, eventId: number, { ifMissing = false } = {}) =>
     fetch(`${API}/${id}/events/${eventId}/prep-sheet${ifMissing ? '?if_missing=true' : ''}`, { method: 'POST' }).then((r) => parse<Application>(r)),
+  /** Stores the user's own answer to a question of the prep sheet; an empty one goes back to the sheet's. */
+  savePrepAnswer: (id: number, eventId: number, question: string, answer: string) =>
+    fetch(`${API}/${id}/events/${eventId}/prep-sheet/answers`, json('PUT', { question, answer })).then((r) => parse<Application>(r)),
+  /** Adds or changes a question of the user's own (they pick its id); without a `question` it is removed. */
+  savePrepQuestion: (id: number, eventId: number, { id: questionId, ...question }: OwnQuestion) =>
+    fetch(`${API}/${id}/events/${eventId}/prep-sheet/questions/${questionId}`, json('PUT', question)).then((r) =>
+      parse<Application>(r),
+    ),
   setStartDate: (id: number, startDate: string | null) =>
     fetch(`${API}/${id}`, json('PATCH', { start_date: startDate })).then((r) => parse<Application>(r)),
   /** Accepts the offer: the application becomes `ACCEPTED` and the position is added to My
