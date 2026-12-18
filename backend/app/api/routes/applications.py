@@ -215,8 +215,8 @@ class PrepSourcesOut(BaseModel):
 
 MAX_OWN_QUESTIONS = 100
 
-PrepSection = Literal["likely", "probes"]
-"""The round's likely questions, or those about the CV."""
+PrepSection = Literal["likely", "probes", "ask"]
+"""The round's likely questions, those about the CV, or those to ask the interviewers (no answer)."""
 
 
 class OwnQuestionIn(BaseModel):
@@ -257,7 +257,8 @@ class PrepSheetOut(BaseModel):
     changed: list[Literal["round", "cv", "posting", "history", "journal", "unknown"]] = []
     """What is different since it was made (``interview_prep.prep_changes``)."""
     answers: dict[str, str] = {}
-    """The user's own answers to the questions in ``text``, by question; shown instead of its."""
+    """The user's own answers to the questions in ``text``, by question, and their own wording
+    of those to ask, by the original; shown instead of its."""
     own_questions: list[OwnQuestionOut] = []
     """Questions the user added, oldest first."""
     error: str | None = None
@@ -1200,8 +1201,9 @@ def set_prep_answer(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ApplicationOut:
-    """Store the user's own answer to a question of the round's prep sheet; a blank one goes back
-    to the sheet's. ``409`` when the sheet does not have the question (it was made again)."""
+    """Store the user's own answer to a question of the round's prep sheet, or their wording of one
+    to ask the interviewers; a blank one goes back to the sheet's. ``409`` when the sheet does not
+    have the question (it was made again)."""
     event = _event_or_404(_get_or_404(session, application_id), event_id)
     sheet = _written_sheet_or_409(event)
     if payload.question not in sheet["text"]:

@@ -249,6 +249,10 @@ def test_the_users_own_questions(with_key, db_session, fake_queue, llm):
         ("b", "Notice period?", ""),
     ]
     assert [q["id"] for q in put("a", question=" ")] == ["b"]
+    assert put("c", question="How do you decide?", section="ask")[-1]["section"] == "ask"
+    # One of the sheet's questions to ask, reworded.
+    body = with_key.put(f"{url}/answers", json={"question": ASK[0], "answer": "Who is on call?"}).json()
+    assert _round(body, round_id)["prep_sheet"]["answers"] == {ASK[0]: "Who is on call?"}
 
 
 def test_a_new_sheet_drops_own_answers_but_keeps_own_questions(with_key, db_session, fake_queue, llm):

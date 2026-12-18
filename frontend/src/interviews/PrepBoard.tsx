@@ -7,12 +7,14 @@ import EditableText from './EditableText.tsx'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown, { PrepAnswer } from './PrepMarkdown.tsx'
 import type { Evidence, PrepBoardModel, Question } from './prepSheetModel.ts'
+import { useOwnQuestions } from './useOwnQuestions.ts'
 import { useSaveState } from './useSaveState.ts'
 
 type Props = {
   sheet: PrepSheet
   model: PrepBoardModel
-  /** Stores the user's own answer to a question of the sheet; an empty one goes back to the sheet's. */
+  /** Stores the user's own answer to a question of the sheet, or their wording of one to ask; an
+   * empty one goes back to the sheet's. */
   onSaveAnswer: (question: string, answer: string) => Promise<unknown>
   /** Adds or changes a question of the user's own; one without a question is removed. */
   onSaveOwn: (question: OwnQuestion) => Promise<unknown>
@@ -32,19 +34,7 @@ export default function PrepBoard({ sheet, model, onSaveAnswer, onSaveOwn }: Pro
           {(model.watchOut || model.gaps.length > 0 || (model.noGaps && sheet.sources?.posting !== false)) && (
             <WatchOut model={model} making={sheet.status === 'queued'} />
           )}
-          {model.askThem.length > 0 && (
-            <section aria-labelledby="prep-ask-them">
-              <h3 id="prep-ask-them">Ask them</h3>
-              <ol className="prep-ask-them">
-                {model.askThem.map((q, i) => (
-                  <li key={i}>
-                    <span className="prep-q">{q.question}</span>
-                    {q.posting && <Quote source="Posting">{q.posting}</Quote>}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          <AskThem sheet={sheet} model={model} onSaveAnswer={onSaveAnswer} onSaveOwn={onSaveOwn} />
         </div>
       </div>
 
@@ -61,27 +51,13 @@ export default function PrepBoard({ sheet, model, onSaveAnswer, onSaveOwn }: Pro
 /** What the interviewers will ask: the round's likely questions, and one per line of the CV, each
  * followed by those the user added. */
 function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
-  // Added here: shown until the sheet has them, and dropped when left without a question.
-  const [added, setAdded] = useState<OwnQuestion[]>([])
-  const own = [...sheet.own_questions, ...added.filter((a) => !sheet.own_questions.some((q) => q.id === a.id))]
+  const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
   const tabs = ([
     { key: 'likely', label: 'Most likely', questions: model.likely, own: own.filter((q) => q.section === 'likely') },
     { key: 'probes', label: 'About your CV', questions: model.probes, own: own.filter((q) => q.section === 'probes') },
   ] as const).filter((t) => t.key === 'likely' || t.questions.length + t.own.length > 0)
   const [tab, setTab] = useState<OwnQuestion['section']>(model.likely.length > 0 ? 'likely' : 'probes')
   const shown = tabs.find((t) => t.key === tab) ?? tabs[0]
-
-  const add = () => {
-    // Leaving the text being edited saves it, or drops a question left empty.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
-    setAdded((qs) => [...qs, { id, section: shown.key, question: '', answer: '' }])
-  }
-  const saveOwn = (q: OwnQuestion) => {
-    setAdded((qs) => (q.question ? qs.map((a) => (a.id === q.id ? q : a)) : qs.filter((a) => a.id !== q.id)))
-    // One that was never stored needs no removing.
-    return q.question || sheet.own_questions.some((s) => s.id === q.id) ? onSaveOwn(q) : Promise.resolve()
-  }
 
   return (
     <section className="prep-questions" aria-labelledby="prep-questions">
@@ -121,15 +97,98 @@ function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
         ))}
         {shown.own.map((q) => (
           <li key={q.id}>
-            <OwnQuestionCard question={q} onSave={saveOwn} />
+            <OwnQuestionCard question={q} onSave={save} />
           </li>
         ))}
       </ul>
-      {/* Pressing it does not take the focus, which could move it from under the pointer. */}
-      <button type="button" className="prep-add" onMouseDown={(e) => e.preventDefault()} onClick={add}>
-        <Plus size={16} aria-hidden="true" /> Add your own question
-      </button>
+      <AddQuestion onAdd={() => add(shown.key)} />
     </section>
+  )
+}
+
+function AddQuestion({ onAdd }: { onAdd: () => void }) {
+  return (
+    // Pressing it does not take the focus, which could move it from under the pointer.
+    <button type="button" className="prep-add" onMouseDown={(e) => e.preventDefault()} onClick={onAdd}>
+      <Plus size={16} aria-hidden="true" /> Add your own question
+    </button>
+  )
+}
+
+/** What to ask the interviewers: the sheet's questions, which can be reworded, then the user's. */
+function AskThem({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
+  const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
+  return (
+    <section aria-labelledby="prep-ask-them">
+      <h3 id="prep-ask-them">Ask them</h3>
+      <ol className="prep-ask-them">
+        {model.askThem.map((q, i) => (
+          <AskItem
+            key={i}
+            value={sheet.answers[q.question] ?? q.question}
+            original={q.question}
+            posting={q.posting}
+            locked={sheet.status === 'queued'}
+            onSave={(text) => onSaveAnswer(q.question, text === q.question ? '' : text)}
+          />
+        ))}
+        {own
+          .filter((q) => q.section === 'ask')
+          .map((q) => (
+            <AskItem
+              key={q.id}
+              value={q.question}
+              onSave={(question) => save({ ...q, question })}
+              onEmpty={() => void save({ ...q, question: '' })}
+            />
+          ))}
+      </ol>
+      <AddQuestion onAdd={() => add('ask')} />
+    </section>
+  )
+}
+
+function AskItem({
+  value,
+  original,
+  posting,
+  locked,
+  onSave,
+  onEmpty,
+}: {
+  value: string
+  /** The sheet's wording, which an emptied question goes back to; the user's own have none. */
+  original?: string
+  posting?: string | null
+  locked?: boolean
+  onSave: (question: string) => Promise<unknown>
+  onEmpty?: () => void
+}) {
+  const [isNew] = useState(!value)
+  const { state, track } = useSaveState()
+  return (
+    <li>
+      <CardTitle state={state}>
+        <EditableText
+          className="prep-q"
+          value={value}
+          fallback={original}
+          label="Question to ask them"
+          placeholder={
+            original ? 'Write your own question, or leave it empty to get the suggested one back' : 'What do you want to ask?'
+          }
+          singleLine
+          autoFocus={isNew && !value}
+          disabled={locked}
+          onSave={(text) => track(onSave(text))}
+          onEmpty={onEmpty}
+        >
+          {(text) => text}
+        </EditableText>
+      </CardTitle>
+      <SaveAnnouncement state={state} />
+      {posting && <Quote source="Posting">{posting}</Quote>}
+    </li>
   )
 }
 

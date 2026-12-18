@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import type { SaveState } from './useSaveState.ts'
 
-/** The title of a question's card. While an answer is saved it slides aside for a spinner, then a
+/** The title of a question's card, or a question to ask. While it or its answer is saved it slides aside for a spinner, then a
  * check. It slides into room kept free for it, so its lines never break anew. */
 export default function CardTitle({ state, editing = false, children }: { state: SaveState; editing?: boolean; children: ReactNode }) {
   return (

@@ -512,6 +512,10 @@
   }
 }
 
+.prep-board .prep-questions .prep-add {
+  margin: 0 12px 12px;
+}
+
 .prep-questions-head {
   display: flex;
   flex-wrap: wrap;
@@ -751,12 +755,13 @@
   font-weight: 650;
 }
 
-/* At the end of the questions, on the box's tint: no box of its own. */
-.prep-questions .prep-add {
+/* At the end of a list of questions: no box of its own. */
+.prep-board .prep-add {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0 12px 12px;
+  align-self: flex-start;
+  margin: 0 0 0 -5px;
   padding: 6px 10px 6px 8px;
   border: 0;
   background: none;
