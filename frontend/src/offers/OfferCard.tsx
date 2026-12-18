@@ -13,6 +13,7 @@ import { AcceptOfferButton, DeclineOfferButton } from '../applications/OfferActi
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
+import '../shell/decision.css'
 import CareerGrowth from './CareerGrowth.tsx'
 import { type Lead, salaryOf } from './offerComparison.ts'
 
@@ -76,7 +77,7 @@ export default function OfferCard({
   const techTotal = tech ? tech.matched.length + tech.missing.length : 0
 
   return (
-    <article className="iv-card offer-card clickable-card" onClick={openOnClick(() => onOpen(a.id))}>
+    <article className="iv-card offer-card decision-card clickable-card" onClick={openOnClick(() => onOpen(a.id))}>
       <header className="iv-card-head">
         <div className="iv-card-title">
           <button type="button" className="iv-card-job item-title" onClick={() => onOpen(a.id)}>
@@ -143,7 +144,7 @@ export default function OfferCard({
 
       {/* The decision fills the foot of the card, under the facts it weighs. */}
       {isOffer && (
-        <footer className="offer-decision" data-no-open>
+        <footer className="decision-bar" data-no-open>
           <DeclineOfferButton application={a} onDeclined={onDeclined} />
           <AcceptOfferButton application={a} onAccepted={onAccepted} onError={onError} />
         </footer>

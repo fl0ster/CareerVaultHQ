@@ -888,6 +888,24 @@ button.detail-back {
   }
 }
 
+/* The row answers the decision under the pointer with its whole edge, like an offer card. The ring
+   overlaps the hairlines around the row (its neighbour's or the list's), so nothing shifts. */
+.job-item:has(.job-decide)::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color var(--t-med) ease;
+}
+.job-item:has(.decide.accept:is(:hover, :focus-visible))::after {
+  border-color: var(--edge-accept);
+}
+.job-item:has(.decide.reject:is(:hover, :focus-visible))::after {
+  border-color: var(--edge-decline);
+}
+
 .job-item > .error {
   margin: 6px 0 0;
   font-size: 13px;
@@ -1284,7 +1302,7 @@ button.detail-back {
 .swipe-stack {
   --step: 12px;
   position: relative;
-  width: min(100%, 520px);
+  width: min(100%, 440px);
   padding-bottom: calc(var(--depth, 0) * var(--step));
 }
 
@@ -1307,18 +1325,19 @@ button.detail-back {
 .swipe-card.top {
   position: relative;
   z-index: 1;
+  --decision-radius: 17px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 220px;
-  padding: 28px 56px;
+  min-height: 340px;
   text-align: center;
   background: var(--bg);
   touch-action: pan-y;
   user-select: none;
-  transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    border-color var(--t-med) ease,
+    translate var(--t-slow) var(--ease-out),
+    scale var(--t-slow) var(--ease-out);
 
   &.dragging {
     cursor: grabbing;
@@ -1339,6 +1358,17 @@ button.detail-back {
   &:hover:not(.dragging):not(:has(:is([data-no-open], [data-no-drag]):hover)) .item-title {
     color: var(--accent);
   }
+}
+
+/* What the job is, centred in the room above the decision. */
+.swipe-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 56px;
 
   > .error {
     margin: 4px 0 0;
@@ -1379,7 +1409,8 @@ button.detail-back {
 /* "Apply" / "Pass" stamps fade in with how far the card leans. */
 .swipe-stamp {
   position: absolute;
-  top: 50%;
+  /* Centred in the body, above the 52px decision bar. */
+  top: calc(50% - 26px);
   margin-top: -14px;
   padding: 3px 10px;
   border: 2px solid currentColor;
@@ -1407,40 +1438,13 @@ button.detail-back {
   opacity: var(--lean, 0);
 }
 
-.swipe-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.swipe-btn {
+.swipe-undo {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 999px;
-  font-size: 20px;
-  line-height: 1;
-
-  &.undo {
-    width: 40px;
-    height: 40px;
-  }
-  &.accept {
-    background: var(--data-teal-solid);
-    border-color: var(--data-teal-solid);
-    color: var(--on-data-solid);
-  }
-  &.accept:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
-    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
-  }
-  &.reject:hover:not(:disabled) {
-    color: var(--danger-fg);
-    border-color: var(--danger-fg);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1533,7 +1537,7 @@ button.detail-back {
 
 /* Narrow cards: room above the gauge so the sender line does not run into it. */
 @media (max-width: 600px) {
-  .swipe-card.top {
+  .swipe-body {
     padding-top: 64px;
   }
 }

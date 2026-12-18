@@ -1,0 +1,100 @@
+/* A yes / no decision filling the foot of a card, edge to edge: Decline (first child) on the left
+   half, Accept (last child) on the right. Used by offer cards and the jobs swipe card. The card
+   takes `.decision-card` and sets `--decision-radius` to its own inner corner radius. */
+.decision-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--border);
+
+  > * {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 52px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    font-size: 15px;
+    font-weight: 600;
+    transition:
+      background-color var(--t-med) ease,
+      color var(--t-med) ease;
+
+    &:active:not(:disabled) {
+      transform: none;
+    }
+    &:focus-visible {
+      box-shadow: none;
+      outline: 2px solid var(--accent);
+      outline-offset: -5px;
+    }
+    /* The card moves under the pointer: while hovered the half reaches past the card's edge, so a
+       pointer resting on that edge does not lose it and make the card flutter. */
+    &:hover::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 -10px;
+    }
+  }
+
+  > :first-child {
+    border-bottom-left-radius: var(--decision-radius);
+    background: var(--surface-2);
+    color: var(--text);
+
+    &:is(:hover, :focus-visible) {
+      background: var(--data-coral-bg);
+      color: var(--data-coral-fg);
+    }
+    &:hover::after {
+      left: -10px;
+    }
+  }
+
+  > :last-child {
+    border-bottom-right-radius: var(--decision-radius);
+    background: var(--data-teal-bg);
+    color: var(--data-teal-fg);
+
+    &:is(:hover, :focus-visible) {
+      background: var(--data-teal-solid);
+      color: var(--on-data-solid);
+    }
+    &:hover::after {
+      right: -10px;
+    }
+  }
+}
+
+/* The card answers the decision under the pointer: it rises, its edge teal, toward Accept and sinks back,
+   its edge coral, for Decline. No shadow: the system is flat, so the move and the edge carry it. */
+.decision-card {
+  transition:
+    border-color var(--t-med) ease,
+    translate var(--t-slow) var(--ease-out),
+    scale var(--t-slow) var(--ease-out);
+
+  &:has(.decision-bar > :last-child:is(:hover, :focus-visible)) {
+    border-color: var(--edge-accept);
+    translate: 0 -4px;
+  }
+  &:has(.decision-bar > :first-child:is(:hover, :focus-visible)) {
+    border-color: var(--edge-decline);
+    scale: 0.988;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    translate: none !important;
+    scale: none !important;
+  }
+}
+
+/* The edge colours an item takes while one of its decision buttons is hovered or focused. */
+.decision-card,
+.job-item {
+  --edge-accept: color-mix(in srgb, var(--data-teal-solid) 55%, var(--border));
+  --edge-decline: color-mix(in srgb, var(--data-coral-solid) 45%, var(--border));
+}
