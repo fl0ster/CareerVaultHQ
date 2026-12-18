@@ -155,7 +155,7 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
         <p className="error">Could not make a new prep sheet{sheet?.error ? ` (${sheet.error})` : ''}; this is the last one.</p>
       )}
       {model ? (
-        <PrepBoard application={application} sheet={sheet!} model={model} />
+        <PrepBoard sheet={sheet!} model={model} />
       ) : (
         <PrepMarkdown text={text} />
       )}

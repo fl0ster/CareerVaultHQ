@@ -422,8 +422,8 @@
   }
 }
 
-/* The sheet as a board: the brief and its sources, then the questions beside what to watch out
- * for and what to ask. */
+/* The sheet as a board: the brief, then the questions beside what to watch out for and what
+ * to ask. */
 .prep-board {
   display: flex;
   flex-direction: column;
@@ -462,53 +462,6 @@
   }
 }
 
-.prep-made-from {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  font-size: 13px;
-
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-}
-
-.prep-made-from-label {
-  font-weight: 650;
-  color: var(--text-h);
-}
-
-.prep-source {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-
-  &:is(a):hover {
-    border-color: var(--accent-border);
-  }
-  &.missing {
-    background: var(--neutral-bg);
-    color: var(--neutral-fg);
-  }
-  svg {
-    flex: none;
-  }
-}
-
-.prep-source-detail {
-  font-weight: 500;
-}
-
 .prep-cols {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
@@ -532,26 +485,27 @@
   }
 }
 
-/* The questions: one box, the interviewer standing in its header. */
+/* The questions: one tinted box, the interviewer standing in its header and each question a box of
+ * its own on the tint. */
 .prep-questions {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
+  background: var(--neutral-bg);
 
-  li + li {
-    border-top: 1px solid var(--border);
+  .prep-list {
+    gap: 10px;
+    padding: 12px;
   }
-  /* Rows of the box rather than cards of their own. */
-  .prep-card {
-    border: 0;
-    border-radius: 0;
+  .prep-card[open] {
+    background: var(--surface);
 
     summary {
-      border-radius: 0;
-
-      &:focus-visible {
-        box-shadow: inset var(--focus-ring);
-      }
+      border-radius: var(--r-md) var(--r-md) 0 0;
+    }
+    .prep-card-body {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
     }
   }
 }
@@ -562,8 +516,7 @@
   align-items: center;
   gap: 0 12px;
   padding: 0 14px 0 16px;
-  background: var(--neutral-bg);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .prep-tabs {

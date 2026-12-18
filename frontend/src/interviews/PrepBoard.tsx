@@ -1,28 +1,23 @@
-import { type ReactNode, useState } from 'react'
-import { BriefcaseBusiness, ChevronDown, FileText, Milestone, NotebookPen } from 'lucide-react'
-import type { Application, PrepSheet } from '../applications/api.ts'
-import { cvApi } from '../cv/api.ts'
+import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import type { PrepSheet } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown from './PrepMarkdown.tsx'
 import type { Evidence, PrepBoardModel, Question } from './prepSheetModel.ts'
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-
 type Props = {
-  application: Application
   sheet: PrepSheet
   model: PrepBoardModel
 }
 
-/** A prep sheet as a board to take in at a glance: what the round is about and what the sheet was
- * made from on top, then the questions to expect, what to watch out for and what to ask. Answers
- * and the lines they rest on open on demand. */
-export default function PrepBoard({ application, sheet, model }: Props) {
+/** A prep sheet as a board to take in at a glance: what the round is about on top, then the
+ * questions to expect, what to watch out for and what to ask. Answers and the lines they rest on
+ * open on demand. */
+export default function PrepBoard({ sheet, model }: Props) {
   return (
     <div className="prep-board">
       {model.brief && <MagpieSays>{model.brief}</MagpieSays>}
-      <MadeFrom application={application} sheet={sheet} model={model} />
 
       <div className="prep-cols">
         <Questions model={model} checked={sheet.sources != null && !sheet.edited} />
@@ -52,92 +47,6 @@ export default function PrepBoard({ application, sheet, model }: Props) {
         </section>
       )}
     </div>
-  )
-}
-
-/** The records the sheet was made from, so it is clear that nothing in it is made up. A sheet made
- * before they were recorded shows the ones it cites. */
-function MadeFrom({ application, sheet, model }: Props) {
-  const { sources } = sheet
-  const questions = [...model.likely, ...model.probes]
-  const cited = {
-    cv: questions.some((q) => q.cv),
-    notes: questions.some((q) => q.notes.length > 0),
-    posting: model.gaps.length > 0 || model.noGaps,
-  }
-  const cvId = application.cv?.status === 'finished' ? application.cv.id : null
-  return (
-    <div className="prep-made-from">
-      <span className="prep-made-from-label">Made from</span>
-      <ul>
-        {(sources ? sources.cv_lines > 0 : cited.cv) ? (
-          <Source
-            icon={<FileText size={14} aria-hidden="true" />}
-            href={cvId != null ? cvApi.pdfUrl(cvId) : undefined}
-            detail={sources && `${count(sources.cv_lines, 'line')} read`}
-          >
-            Your CV for this role
-          </Source>
-        ) : (
-          sources && <Source missing>No finished CV for this role</Source>
-        )}
-        {(sources ? sources.posting : cited.posting) ? (
-          <Source icon={<BriefcaseBusiness size={14} aria-hidden="true" />} href={application.job.link}>
-            This job’s posting
-          </Source>
-        ) : (
-          sources && <Source missing>The posting has no description</Source>
-        )}
-        {sources && <Source icon={<Milestone size={14} aria-hidden="true" />}>Your career history</Source>}
-        {(sources ? sources.journal_notes > 0 : cited.notes) ? (
-          <Source
-            icon={<NotebookPen size={14} aria-hidden="true" />}
-            detail={sources && `${count(sources.journal_notes, 'note')} read`}
-          >
-            Your journal
-          </Source>
-        ) : (
-          sources && <Source missing>No journal notes yet</Source>
-        )}
-      </ul>
-      {sources?.posting && !sheet.edited && (
-        <p className="muted">Quotes from the posting are checked against its text.</p>
-      )}
-    </div>
-  )
-}
-
-function Source({
-  icon,
-  href,
-  detail,
-  missing = false,
-  children,
-}: {
-  icon?: ReactNode
-  href?: string
-  detail?: string | null
-  /** The sheet had to do without it. */
-  missing?: boolean
-  children: ReactNode
-}) {
-  const content = (
-    <>
-      {icon}
-      <span>{children}</span>
-      {detail && <span className="prep-source-detail">· {detail}</span>}
-    </>
-  )
-  return (
-    <li>
-      {href ? (
-        <a className="prep-source" href={href} target="_blank" rel="noreferrer">
-          {content}
-        </a>
-      ) : (
-        <span className={`prep-source${missing ? ' missing' : ''}`}>{content}</span>
-      )}
-    </li>
   )
 }
 
@@ -173,7 +82,7 @@ function Questions({ model, checked }: { model: PrepBoardModel; checked: boolean
           </div>
         )}
       </header>
-      <ul key={shown.key}>
+      <ul key={shown.key} className="prep-list">
         {shown.questions.map((q, i) => (
           <li key={i}>
             <QuestionCard question={q} open={i === 0} checked={checked} />
