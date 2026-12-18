@@ -516,7 +516,7 @@
    * tail and let only the black chest and blue wing reach the disc's edge: the white shoulder stays inside
    * it, as white would melt into a white card and leave a nick in the circle. */
   .magpie {
-    margin: calc(var(--says-disc) * 0.075) 0 0 calc(var(--says-disc) * -0.375);
+    margin: calc(var(--says-disc) * 0.075) 0 0 calc(var(--says-disc) * -0.45);
     transform: scaleX(-1);
   }
 }
