@@ -254,18 +254,18 @@ export default function SwipeDeck({
               onClick={() => decide('rejected')}
               disabled={locked}
               title="Not interested (←)"
-              aria-label={`Decline ${top.title ?? 'this job'}`}
+              aria-label={`Pass on ${top.title ?? 'this job'}`}
             >
-              <span aria-hidden="true">✕</span> Decline
+              <span aria-hidden="true">✕</span> Pass
             </button>
             <button
               type="button"
               onClick={() => decide('accepted')}
               disabled={locked}
               title="Create an application (→)"
-              aria-label={`Accept ${top.title ?? 'this job'} and create an application`}
+              aria-label={`Apply to ${top.title ?? 'this job'}: create an application`}
             >
-              <span aria-hidden="true">✓</span> Accept
+              <span aria-hidden="true">✓</span> Apply
             </button>
           </footer>
         </div>

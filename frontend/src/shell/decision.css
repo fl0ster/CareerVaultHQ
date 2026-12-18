@@ -1,5 +1,5 @@
 /* A yes / no decision filling the foot of a card, edge to edge: Decline (first child) on the left
-   half, Accept (last child) on the right. Used by offer cards and the jobs swipe card. The card
+   half, Accept (last child) on the right. Used by offer cards and the jobs swipe card (Pass / Apply). The card
    takes `.decision-card` and sets `--decision-radius` to its own inner corner radius. */
 .decision-bar {
   display: grid;
