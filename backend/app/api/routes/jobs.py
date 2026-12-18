@@ -179,6 +179,8 @@ class EvaluatedJobOut(BaseModel):
     company_filtered_out: bool = False
     """The company is filtered out: its jobs never enter the inbox."""
     parsed_at: datetime
+    found_at: datetime
+    """When the sync that brought the job in ran; for a job without one (added by hand), ``parsed_at``."""
     evaluation: EvaluationOut
     application_id: int | None = None
     """``applications.id`` when an application was already created for the job."""
@@ -248,6 +250,7 @@ def _evaluated(
         "company_tag": parsed.company.tag if parsed.company is not None else None,
         "company_filtered_out": bool(parsed.company is not None and parsed.company.filtered_out),
         "parsed_at": parsed.parsed_at,
+        "found_at": job.scrape_run.started_at if job.scrape_run is not None else parsed.parsed_at,
         "evaluation": _evaluation_out(evaluation, threshold, current_ids),
         "application_id": application_id,
         "decision": decision,
@@ -280,6 +283,7 @@ def _evaluated_query() -> Select:
         .where(JobEvaluation.id.in_(newest_ids))
         .options(
             joinedload(Job.source),
+            joinedload(Job.scrape_run),
             joinedload(JobParseResult.company),
         )
     )

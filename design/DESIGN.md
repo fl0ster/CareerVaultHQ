@@ -371,6 +371,9 @@ Rounded, confident, and colour-coded by job.
 - **Hover:** the chevron turns feather and moves 2px right. A row also takes a `hover-tint` wash over its own background, so an inbox match or the active role still shows through (career rows use their position's colour), and its title turns feather. A card keeps its background, border and title as they are; only its chevron button lights up in feather mist.
 - **Regions that do their own thing:** inline controls (buttons, links, the status picker, company pills) never open the item. Areas with their own work, like a note being written, the journal composer or an offer's decision bar, don't open it and don't show the hover. Keyboard users open the item with its title link or chevron button. In code, this is `shell/clickable.css`, `shell/OpenChevron.tsx` and `shell/openOnClick.ts`.
 
+### Lists by Day
+Applications (by the day sent) and Jobs (by the day found, both "To decide" in list mode and the feed) are split into days, newest first, each its own list under a quiet 13px line: "2 days ago", the date and, right, how many (left out while more of that day may load). In code, this is `shell/DayGroup.tsx` and `shell/days.ts`.
+
 ### Inputs / Fields
 - **Style:** `surface` fill, 1px `border-strong`, 10px radius, 7px 11px padding, 14px heading-ink text. Selects draw their chevron from two gradient triangles in the text colour.
 - **Focus:** border turns feather and the feather focus ring appears; hover shows `accent-border`.

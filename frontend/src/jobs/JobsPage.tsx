@@ -23,8 +23,10 @@ import { jobCategoriesStore, loadJobCategories } from './categories.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
-import { APPLICATIONS_CHANGED, applicationsApi, notifyApplicationsChanged } from '../applications/api.ts'
+import { APPLICATIONS_CHANGED, applicationsApi, notifyApplicationsChanged, serverDate } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
+import DayGroup from '../shell/DayGroup.tsx'
+import { groupByDay } from '../shell/days.ts'
 import type { Crumb } from '../shell/nav.ts'
 import { useDetailScroll } from '../shell/useDetailScroll.ts'
 import { useStore } from '../shell/store.ts'
@@ -780,6 +782,20 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       onOpenCompany={setCompanyId}
     />
   )
+  /** Jobs under the day they were found. With `more` to load, the last day may be incomplete:
+   * it has no count yet. */
+  const renderByDay = (jobs: EvaluatedJob[], inInbox: (job: EvaluatedJob) => boolean, level: 2 | 3, more: boolean) =>
+    groupByDay(jobs, (j) => serverDate(j.found_at)).map(({ day, items }, i, days) => (
+      <DayGroup
+        key={day.getTime()}
+        day={day}
+        verb="Found"
+        level={level}
+        count={more && i === days.length - 1 ? null : items.length}
+      >
+        <ul className="job-list">{items.map((job) => renderRow(job, inInbox(job)))}</ul>
+      </DayGroup>
+    ))
 
   return (
     <>
@@ -894,7 +910,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                     onCleared={() => setCleared(true)}
                   />
                 ) : (
-                  <ul className="job-list">{shownInbox.map((job) => renderRow(job, true))}</ul>
+                  renderByDay(shownInbox, () => true, 3, false)
                 )}
               </section>
             )}
@@ -933,8 +949,13 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                   {p.error && <p className="error">{p.error}</p>}
                 </li>
               ))}
-              {(searching ? ordered : feed).map((job) => renderRow(job, searching && inboxIds.has(job.id)))}
             </ul>
+            {renderByDay(
+              searching ? ordered : feed,
+              (job) => searching && inboxIds.has(job.id),
+              2,
+              searching ? resultsHasMore : hasMore,
+            )}
           </>
         )}
 
