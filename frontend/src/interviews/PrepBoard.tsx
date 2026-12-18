@@ -166,7 +166,7 @@ function WatchOut({ model }: { model: PrepBoardModel }) {
   return (
     <section aria-labelledby="prep-watch-out">
       <h3 id="prep-watch-out">Watch out for</h3>
-      <MagpieSays compact>
+      <MagpieSays compact tip>
         {n === 0
           ? 'Nothing important: your record covers what the posting asks for.'
           : `They ask for ${n === 1 ? 'this, and your record doesn’t show it' : 'these, and your record doesn’t show them'}. Don’t claim ${n === 1 ? 'it' : 'them'}: open ${n === 1 ? 'it' : 'one'} for an honest answer.`}

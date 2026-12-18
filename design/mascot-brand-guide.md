@@ -57,8 +57,8 @@ In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the 
 - `<ErrorState errors={…} onRetry={…}>` gives the error state for anything that failed to load: the `error` bird on a `--stage-danger` disc. `variant="page"` (the default) for a page or detail with nothing to show, `variant="inline"` for one part of a page or a dialog, `variant="screen"` when the whole app can't load. Pass every load error of the area at once: they are listed together under one bird. With `onRetry`, a roomy "Try again" button sits under the messages, to the right of the bird.
 - Loading states don't use the bird: a page or detail opened for the first time (nothing cached yet) shows `<LoadingState>` from `src/shell/`, shimmering skeleton blocks like the dashboard's skeleton tiles (screen readers hear "Loading"). It fades in after 250ms, so a quick load never flashes it. While it shows, the page's search box and filters stay hidden. Refetches of data already on screen don't use it.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
-- `<MagpieTip />` gives the tip mark: a 28px-wide scene whose bottom square fills a 28px stage disc and whose bulb rises 8px above it. In practice, use it through `<EmptyState variant="tip">`.
-- `<MagpieSays>…</MagpieSays>` gives Pica speaks: a still bust, facing right, beside a speech bubble holding AI-written advice. `compact` is the one-line size, and `bare` drops the bubble inside an ink popup, which already is one.
+- `<MagpieTip />` gives the tip mark: a 28px-wide scene whose bottom square fills a 28px stage disc and whose bulb rises 8px above it. In practice, use it through `<EmptyState variant="tip">` or `<MagpieSays compact tip>`.
+- `<MagpieSays>…</MagpieSays>` gives Pica speaks: a still bust, facing right, beside a speech bubble holding AI-written advice. `compact` is the one-line size, `tip` swaps the bust for the tip mark, mirrored to face its words (only the interview prep board's "Watch out for"), and `bare` drops the bubble inside an ink popup, which already is one.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels
@@ -81,7 +81,7 @@ The head means **"something is here for you"**. It is static and never animated 
 
 The plain one-line empty state isn't a mark any more: it shows the `weekend` bird, cropped (Level 2).
 
-- Put it only beside a count of **new** things, or (as the tip mark) in a one-line empty state that explains. It never decorates headings, buttons or menus.
+- Put it only beside a count of **new** things, or (as the tip mark) in a one-line empty state that explains or the prep board's "Watch out for" remark. It never decorates headings, buttons or menus.
 - **The tip mark** means **"good to know"**: a one-line empty state whose copy tells the user something, such as when it fills in or what to do next ("The flow appears once you have applied somewhere."). A plain "nothing here" line uses the inline weekend bust (Level 2).
   - A flat sun (`--sun`) bulb sits straight above the head's crown, with four short sun glow rays, a small white highlight and a magpie-black screw base. No outlines, gradients or "i", like the bird itself.
   - The head is 18px tall on the 28px disc, with its crown just above the middle, so the eye and beak read at a glance. The disc's round edge crops its chin. The head leans 2px right of the disc's centre so the whole beak stays on the stage.
