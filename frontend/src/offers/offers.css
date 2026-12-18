@@ -72,22 +72,19 @@
   }
 }
 
-/* The card answers the decision under the pointer: it rises, tinted teal, toward Accept and sinks back,
-   tinted coral, for Decline. No shadow: the system is flat, so the move and the tint carry it. */
+/* The card answers the decision under the pointer: it rises, its edge teal, toward Accept and sinks back,
+   its edge coral, for Decline. No shadow: the system is flat, so the move and the edge carry it. */
 .offer-card {
   transition:
-    background-color var(--t-med) ease,
     border-color var(--t-med) ease,
     translate var(--t-slow) var(--ease-out),
     scale var(--t-slow) var(--ease-out);
 
   &:has(.accept-offer:is(:hover, :focus-visible)) {
-    background: color-mix(in srgb, var(--data-teal-solid) 9%, var(--surface));
     border-color: color-mix(in srgb, var(--data-teal-solid) 55%, var(--border));
     translate: 0 -4px;
   }
   &:has(.decline-offer:is(:hover, :focus-visible)) {
-    background: color-mix(in srgb, var(--data-coral-solid) 8%, var(--surface));
     border-color: color-mix(in srgb, var(--data-coral-solid) 45%, var(--border));
     scale: 0.988;
   }
