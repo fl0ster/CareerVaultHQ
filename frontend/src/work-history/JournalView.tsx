@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Pencil, ShieldAlert, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Check, Pencil, ShieldAlert, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import '../jobs/jobs.css'
 import { pageHref } from '../shell/nav.ts'
@@ -8,6 +8,7 @@ import JournalComposer from './JournalComposer.tsx'
 import { shortReason, useLlmStatus } from '../llm/store.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import MagpieSays from '../mascot/MagpieSays.tsx'
 
 /** How often the view checks on a refresh running on the worker, in ms. */
 const POLL_INTERVAL = 2_000
@@ -318,22 +319,20 @@ export default function JournalView({
 
         {journal && (journal.journal_context || journal.journal_tech.length > 0) && (
           <section className="journal-context" aria-labelledby={`journal-context-${roleId}`}>
-            <h3 id={`journal-context-${roleId}`}>
-              <Sparkles size={14} aria-hidden="true" /> Role description from your journal
-            </h3>
+            <h3 id={`journal-context-${roleId}`}>Role description from your journal</h3>
             {journal.journal_context && <p>{journal.journal_context}</p>}
             <Pills names={journal.journal_tech} label="Technologies from your journal" />
-            <p className="journal-hint muted">
-              <ShieldCheck size={13} aria-hidden="true" /> Built only from your notes and checked against them.{' '}
+            <MagpieSays compact>
+              I built this only from your notes and checked it against them.{' '}
               {overrides.length > 0 ? (
                 <>
                   Overridden by your own {overrides.join(' and ')} in{' '}
                   <a href={pageHref('work-history', roleId)}>My Career</a>; clear it there to use the journal's version.
                 </>
               ) : (
-                'Used for your CVs and work history while you have not written your own.'
+                'It goes into your CVs and work history while you have not written your own.'
               )}
-            </p>
+            </MagpieSays>
           </section>
         )}
 

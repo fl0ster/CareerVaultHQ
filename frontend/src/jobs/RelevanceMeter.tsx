@@ -7,6 +7,7 @@ import { useCompanyFilteredOut } from '../companies/tags.ts'
 import { GROWTH_REACH_LABELS } from '../candidate-profile/api.ts'
 import { WORK_MODES, type WorkMode } from '../applications/api.ts'
 import { useLlm } from '../llm/store.ts'
+import MagpieSays from '../mascot/MagpieSays.tsx'
 import { MODE_ICONS } from './workModeIcons.ts'
 
 /** How often a re-scored job is checked, in ms. */
@@ -16,17 +17,19 @@ const RESCORE_TIMEOUT_MS = 3 * 60_000
 /** Width of the hover popup in px (keep in sync with `.relevance-tip` in jobs.css). */
 const TIP_WIDTH = 240
 /** Width of the popup holding a score explanation in px (`.relevance-tip.wide`). */
-const TIP_WIDTH_WIDE = 320
+const TIP_WIDTH_WIDE = 360
 /** Room the popup needs below the meter before it opens above it instead, in px. */
 const TIP_ROOM_BELOW = 160
+/** The same for the popup holding a score explanation, which runs to some nine lines. */
+const TIP_ROOM_BELOW_WIDE = 260
 /** Gap between the meter and the popup, and the popup and the viewport edge, in px. */
 const TIP_GAP = 8
 
 /** Fixed-position style placing the popup under (or, near the bottom, above) `anchor`,
  * horizontally kept inside the viewport. */
-function tipPosition(anchor: DOMRect, width: number): CSSProperties {
+function tipPosition(anchor: DOMRect, width: number, roomBelow: number): CSSProperties {
   const left = Math.max(TIP_GAP, Math.min(anchor.left - TIP_GAP, window.innerWidth - width - TIP_GAP))
-  return anchor.bottom + TIP_ROOM_BELOW > window.innerHeight
+  return anchor.bottom + roomBelow > window.innerHeight
     ? { left, bottom: window.innerHeight - anchor.top + TIP_GAP }
     : { left, top: anchor.bottom + TIP_GAP }
 }
@@ -345,7 +348,9 @@ export default function RelevanceMeter({
   }
 
   const position = (el: HTMLElement) =>
-    tipPosition(el.getBoundingClientRect(), explainMode ? TIP_WIDTH_WIDE : TIP_WIDTH)
+    explainMode
+      ? tipPosition(el.getBoundingClientRect(), TIP_WIDTH_WIDE, TIP_ROOM_BELOW_WIDE)
+      : tipPosition(el.getBoundingClientRect(), TIP_WIDTH, TIP_ROOM_BELOW)
 
   /** The explanation failed: "Click to try again" is shown, on the meter and the popup. */
   const retryable = explainMode && !running && error !== null && !explained
@@ -402,9 +407,13 @@ export default function RelevanceMeter({
         <strong>{score}</strong>
         {basis && <span className="relevance-tip-basis">{excluded ? basis : `${basis} · set in Personal details`}</span>}
         {explained ? (
-          <span className="relevance-tip-explanation">{explained}</span>
+          <MagpieSays compact bare className="relevance-tip-says">
+            <span className="relevance-tip-explanation">{explained}</span>
+          </MagpieSays>
         ) : running ? (
-          <span className="relevance-tip-loading">Working out why this job scored like this…</span>
+          <MagpieSays compact bare className="relevance-tip-says">
+            <span className="relevance-tip-loading">Working out why this job scored like this…</span>
+          </MagpieSays>
         ) : error ? (
           <>
             <span className="relevance-tip-error">Could not explain the score: {error}</span>

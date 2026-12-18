@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { RefreshCw, Sparkles, TrendingUp } from 'lucide-react'
+import { RefreshCw, TrendingUp } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
 import { useLlm } from '../llm/store.ts'
 import { type Application, applicationsApi } from '../applications/api.ts'
+import MagpieSays from '../mascot/MagpieSays.tsx'
 
 type Props = {
   application: Application
@@ -11,12 +12,14 @@ type Props = {
   onChange: (updated: Application) => void
 }
 
-const SEGMENTS = 10
+/** The call the recommendation opens with, as the worker's prompt asks: "Recommended:",
+ * "Not recommended:", "Recommended with caution as a second role:"... */
+const CALL = /^(?:not )?recommended\b[^:.]{0,50}:/i
 
 /**
- * The offered role assessed as a career move: a 1-10 score with its verdict and a short
- * recommendation, made by the worker when the application reached the offer stage. Shown as
- * a recommendation to weigh, not a judgement.
+ * The offered role assessed as a career move: a 1-10 score with its direction ("Step up") and a
+ * short recommendation, made by the worker when the application reached the offer stage. Said by the
+ * magpie, as a recommendation to weigh, not a judgement.
  */
 export default function CareerGrowth({ application, leads, onChange }: Props) {
   const growth = application.career_growth
@@ -39,6 +42,8 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
   const queued = growth?.status === 'queued'
   const hasResult = growth?.score != null
   const stale = hasResult && (growth.outdated || queued)
+  const recommendation = growth?.recommendation ?? ''
+  const call = CALL.exec(recommendation)?.[0] ?? ''
 
   const action = (label: string) => (
     <button
@@ -59,42 +64,31 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
         <TrendingUp size={13} aria-hidden="true" />
         Career growth
         {leads && <span className="offer-lead">Highest</span>}
+        {hasResult && (
+          <span className="offer-growth-score">
+            <span className="offer-growth-number">
+              {growth.score}
+              <span className="offer-growth-of">/10</span>
+            </span>
+            {growth.verdict}
+          </span>
+        )}
       </dt>
       <dd>
         {hasResult ? (
-          <>
-            <div className="offer-growth-score">
-              <span className="offer-growth-number">
-                {growth.score}
-                <span className="offer-growth-of">/10</span>
-              </span>
-              <span className="offer-growth-verdict">{growth.verdict}</span>
-              <span
-                className="offer-growth-meter"
-                role="meter"
-                aria-valuemin={1}
-                aria-valuemax={SEGMENTS}
-                aria-valuenow={growth.score!}
-                aria-label={`Career growth ${growth.score} of ${SEGMENTS}`}
-              >
-                {Array.from({ length: SEGMENTS }, (_, i) => (
-                  <span key={i} className={i < growth.score! ? 'on' : undefined} />
-                ))}
-              </span>
-            </div>
+          <MagpieSays>
             <p className="offer-growth-text">
-              <span className="offer-growth-kicker">
-                <Sparkles size={12} aria-hidden="true" />
-                Recommendation
-              </span>
-              {growth.recommendation}
+              {call && <strong className="offer-growth-call">{call}</strong>}
+              {recommendation.slice(call.length)}
             </p>
-          </>
+          </MagpieSays>
         ) : queued ? (
-          <p className="offer-growth-pending" aria-live="polite">
-            <span className="offer-growth-skeleton" aria-hidden="true" />
-            Assessing this role against your work history…
-          </p>
+          <MagpieSays>
+            <p className="offer-growth-pending" aria-live="polite">
+              Weighing this role against your work history…
+              <span className="offer-growth-skeleton" aria-hidden="true" />
+            </p>
+          </MagpieSays>
         ) : null}
 
         <p className="offer-growth-foot muted">
@@ -115,8 +109,6 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
               <span>No assessment yet.</span>
               {action('Assess')}
             </>
-          ) : hasResult ? (
-            <span>An AI recommendation based on your work history, to weigh alongside your own view.</span>
           ) : null}
         </p>
         {error && <p className="error">{error}</p>}

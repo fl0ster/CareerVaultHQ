@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowRightLeft, BookOpen, EyeOff, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, BookOpen, EyeOff, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import '../jobs/jobs.css'
 import { pageHref } from '../shell/nav.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { formatDay } from '../applications/api.ts'
+import MagpieSays from '../mascot/MagpieSays.tsx'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
 import { nextRoleDraft } from './draft.ts'
 import { isPoint, KINDS } from './kinds.ts'
@@ -345,13 +346,11 @@ export default function EntryDetail({
               </section>
             ) : entry.journal_context ? (
               <section className="wh-detail-section">
-                <h3>
-                  {KINDS[entry.kind].contextLabel}{' '}
-                  <span className="wh-journal-chip" title="Built from your work journal; write your own to replace it">
-                    <Sparkles size={11} aria-hidden="true" /> From your journal
-                  </span>
-                </h3>
+                <h3>{KINDS[entry.kind].contextLabel}</h3>
                 <p className="wh-detail-context">{entry.journal_context}</p>
+                <MagpieSays compact className="wh-journal-says">
+                  I wrote this from your work journal. Write your own to replace it.
+                </MagpieSays>
               </section>
             ) : (
               !filling && (

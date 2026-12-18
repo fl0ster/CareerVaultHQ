@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client'
 import '../index.css'
 import Magpie, { type Mood } from './Magpie.tsx'
 import EmptyState from './EmptyState.tsx'
+import MagpieSays from './MagpieSays.tsx'
 import rigJson from './rig/magpie.json?raw'
 import rigAtlas from './rig/magpie.atlas?raw'
 import rigImage from './rig/magpie.png'
@@ -167,6 +168,20 @@ function Usage() {
         </span>
         <EmptyState>Page empty state: the weekend bird on an 84px stage.</EmptyState>
         <EmptyState variant="inline">Inline empty state: a still weekend bust on a 28px stage.</EmptyState>
+      </Level>
+      <Level n={2} title="Pica speaks (a still bust facing right, AI-written advice only)">
+        <div style={{ display: 'grid', gap: 14, maxWidth: 560, padding: 20, borderRadius: 24, background: 'var(--surface)' }}>
+          <MagpieSays>
+            Recommended: you would lead a team for the first time, on a stack you already know well. It adds little new
+            technology to your CV.
+          </MagpieSays>
+          <MagpieSays compact>I wrote this from your work journal. Write your own to replace it.</MagpieSays>
+          <div style={{ width: 320, padding: '9px 12px', borderRadius: 8, background: 'var(--tip-bg)', color: 'var(--tip-strong)' }}>
+            <MagpieSays compact bare>
+              Your backend work matches most of what they ask for. Kubernetes is the one thing missing.
+            </MagpieSays>
+          </div>
+        </div>
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">
         <span style={{ background: 'var(--surface)', borderRadius: 24, padding: 24, display: 'grid', justifyItems: 'center', gap: 8 }}>
