@@ -10,6 +10,10 @@
   gap: 8px;
   margin: 4px 0 4px;
   padding: 0 18px;
+  /* The same at either heading level. */
+  font-family: var(--heading);
+  letter-spacing: normal;
+  line-height: 1.3;
   font-size: 13px;
   font-weight: 500;
   color: var(--text);
