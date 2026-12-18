@@ -4,6 +4,7 @@ import { pageHref } from '../shell/nav.ts'
 import LoadingState from '../shell/LoadingState.tsx'
 import { prepHref, prepReturn } from './prepReturn.ts'
 import { formatWhen, interviewRounds, relativeDay } from './interviewRounds.ts'
+import BookmarkRound from './BookmarkRound.tsx'
 import PrepSheet from './PrepSheet.tsx'
 import RegeneratePrep from './RegeneratePrep.tsx'
 
@@ -80,7 +81,8 @@ export default function InterviewPrep({ application, error, roundId, application
               {duration && <span className="muted">· {duration}</span>}
             </p>
           </div>
-          <RegeneratePrep application={application} event={event} onChange={onChange} />
+          <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} onChange={onChange} />
+          <BookmarkRound key={`bookmark-${event.id}`} application={application} event={event} onChange={onChange} />
         </header>
         <PrepSheet key={event.id} application={application} event={event} held={round.held} onChange={onChange} />
       </div>

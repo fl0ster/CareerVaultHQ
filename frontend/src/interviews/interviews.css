@@ -231,6 +231,7 @@
 }
 
 .iv-prep-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -253,6 +254,24 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  /* Clear of the bookmark in the corner */
+  padding-right: 40px;
+}
+
+/* In the card's top right corner, the icon level with the card's edge. */
+.iv-bookmark {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+
+  .icon-button[aria-pressed='true'],
+  .icon-button[aria-pressed='true']:hover {
+    color: var(--accent);
+  }
 }
 
 /* Right of the round: why its sheet is out of date, and the button to make it again. */

@@ -4,7 +4,8 @@
 how many applications there are in total and in the interview / offer stages, and how
 many entries the work history holds (the onboarding checklist needs at least one). The
 frontend polls it, so the badges follow changes made by background tasks (scrapes,
-evaluations, the Gmail monitor) as well as those made in the UI.
+evaluations, the Gmail monitor) as well as those made in the UI. It also lists the
+bookmarked interview rounds, which the menu links to.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from app.api.routes.jobs import inbox_count
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import WorkHistoryEntry
-from app.services.applications import application_count, current_stage_counts
+from app.services.applications import application_count, bookmarked_rounds, current_stage_counts
 from app.services.work_journal import overdue_role_ids
 
 router = APIRouter()
@@ -29,6 +30,19 @@ router = APIRouter()
 SHORTLISTED_STATUS = "SHORTLISTED"
 INTERVIEW_STATUS = "INTERVIEW"
 OFFER_STATUS = "OFFER"
+
+
+class InterviewBookmark(BaseModel):
+    """A bookmarked interview round (``#/interviews/<application_id>/<event_id>``)."""
+
+    application_id: int
+    event_id: int
+    number: int
+    """Its place among the application's rounds, from 1."""
+    title: str
+    """The kind of round; may be empty."""
+    job_title: str | None
+    company: str | None
 
 
 class NavCounts(BaseModel):
@@ -47,6 +61,8 @@ class NavCounts(BaseModel):
     """Positions held now: started, with no end date."""
     journal_overdue: int
     """Positions held now without a work-journal note for a week (see ``app.services.work_journal``)."""
+    interview_bookmarks: list[InterviewBookmark]
+    """Newest application first, then in round order."""
 
 
 @router.get("/counts", response_model=NavCounts)
@@ -73,4 +89,16 @@ def nav_counts(
         )
         or 0,
         journal_overdue=len(overdue_role_ids(session)),
+        interview_bookmarks=[
+            InterviewBookmark(
+                application_id=event.application_id,
+                event_id=event.id,
+                number=number,
+                title=event.title or "",
+                job_title=parsed.title,
+                company=parsed.company.name if parsed.company is not None else None,
+            )
+            for event, number in bookmarked_rounds(session)
+            for parsed in (event.application.job_parse_result,)
+        ],
     )

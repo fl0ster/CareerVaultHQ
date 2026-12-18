@@ -238,6 +238,8 @@ function App() {
             magpie: true,
           },
         }}
+        bookmarks={counts?.interview_bookmarks ?? []}
+        openRound={page === 'interviews' ? route.anchor : null}
         mobileOpen={menuOpen}
         onCloseMobile={() => setMenuOpen(false)}
         theme={theme}

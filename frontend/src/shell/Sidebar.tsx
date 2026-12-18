@@ -1,11 +1,13 @@
-import { Coffee } from 'lucide-react'
+import { ChevronRight, Coffee } from 'lucide-react'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
 import { getExtensions } from '../extensions.ts'
 import Magpie from '../mascot/Magpie.tsx'
 import ProfileCard from './ProfileCard.tsx'
 import ThemeSwitch from './ThemeSwitch.tsx'
+import { prepHref } from '../interviews/prepReturn.ts'
 import { openSupport, useSupport } from '../support/store.ts'
+import type { InterviewBookmark } from './api.ts'
 import {
   DASHBOARD_PAGE,
   NAV_SECTIONS,
@@ -16,6 +18,7 @@ import {
   findPage,
   isGroup,
 } from './nav.ts'
+import { useStoredState } from './useStoredState.ts'
 import type { Theme } from './useTheme.ts'
 
 type Badges = Partial<
@@ -36,6 +39,10 @@ type Props = {
   /** Opens a group (My Profile, Settings) on its last-used tab. */
   onOpenGroup: (id: NavGroup['id']) => void
   badges: Badges
+  /** The bookmarked interview rounds, listed under Interviews. */
+  bookmarks: InterviewBookmark[]
+  /** Id of the interview round on screen (from the URL), if one is. */
+  openRound: string | null
   mobileOpen: boolean
   onCloseMobile: () => void
   theme: Theme
@@ -61,7 +68,7 @@ function PageLink({
     <a
       href={`#/${item.id}`}
       className={`nav-item${active ? ' active' : ''}${marked ? ' bookmark' : ''}`}
-      aria-current={active ? 'page' : undefined}
+      aria-current={marked ? 'page' : active ? 'true' : undefined}
       onClick={(e) => {
         e.preventDefault()
         onNavigate(item.id)
@@ -84,12 +91,86 @@ function PageLink({
   )
 }
 
+/** The Interviews entry with the bookmarked rounds under it, which its chevron shows or hides.
+ * The open round carries the bookmark tab while the list shows it, else the entry does. */
+function InterviewsEntry({
+  item,
+  active,
+  badge,
+  bookmarks,
+  openRound,
+  onNavigate,
+  onCloseMobile,
+}: {
+  item: NavItem
+  active: boolean
+  badge?: Badges[PageId]
+  bookmarks: InterviewBookmark[]
+  openRound: string | null
+  onNavigate: (id: PageId) => void
+  onCloseMobile: () => void
+}) {
+  const [state, setState] = useStoredState('pica-interview-bookmarks', ['open', 'closed'], 'open')
+  const open = state === 'open' && bookmarks.length > 0
+  const isOpenRound = (b: InterviewBookmark) => String(b.event_id) === openRound
+  const roundMarked = open && bookmarks.some(isOpenRound)
+  return (
+    <li className="nav-expandable">
+      <PageLink item={item} active={active} marked={active && !roundMarked} badge={badge} onNavigate={onNavigate} />
+      {bookmarks.length > 0 && (
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-label="Bookmarked rounds"
+          aria-expanded={open}
+          title={open ? 'Hide bookmarked rounds' : 'Show bookmarked rounds'}
+          onClick={() => setState(open ? 'closed' : 'open')}
+        >
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      )}
+      {open && (
+        <ul className="nav-sub" aria-label="Bookmarked rounds">
+          {bookmarks.map((b) => {
+            const current = isOpenRound(b)
+            const label = b.title || `Round ${b.number}`
+            const job = b.company ?? b.job_title
+            return (
+              <li key={b.event_id}>
+                <a
+                  href={prepHref(b.application_id, b.event_id)}
+                  className={`nav-item${current ? ' active bookmark' : ''}`}
+                  aria-current={current ? 'page' : undefined}
+                  title={[label, b.job_title, b.company].filter(Boolean).join(' · ')}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) return
+                    onCloseMobile()
+                    window.scrollTo({ top: 0 })
+                  }}
+                >
+                  <span className="nav-label">
+                    {label}
+                    {job && <span className="nav-sub-job">{job}</span>}
+                  </span>
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </li>
+  )
+}
+
 export default function Sidebar({
   active,
   onNavigate,
   onOpenGroup,
   badges,
+  bookmarks,
+  openRound,
   mobileOpen,
+  onCloseMobile,
   theme,
   onThemeChange,
 }: Props) {
@@ -137,6 +218,20 @@ export default function Sidebar({
             </h2>
             <ul className="nav-list">
               {section.nodes.map((node) => {
+                if (node.id === 'interviews') {
+                  return (
+                    <InterviewsEntry
+                      key={node.id}
+                      item={node}
+                      active={node.id === active}
+                      badge={badges[node.id]}
+                      bookmarks={bookmarks}
+                      openRound={openRound}
+                      onNavigate={onNavigate}
+                      onCloseMobile={onCloseMobile}
+                    />
+                  )
+                }
                 if (!isGroup(node)) {
                   return (
                     <li key={node.id}>

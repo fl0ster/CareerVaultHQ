@@ -34,6 +34,8 @@ export type ApplicationEvent = {
   stage_entry: boolean
   /** The round's prep sheet (planned rounds; it stays once the round is held); null when never made. */
   prep_sheet: PrepSheet | null
+  /** The round is bookmarked: the side menu links to it. */
+  bookmarked: boolean
   created_at: string
 }
 
@@ -226,6 +228,7 @@ export type EventUpdate = {
   duration_minutes?: number | null
   /** `false` marks a planned round as held. */
   planned?: false
+  bookmarked?: boolean
 }
 
 /** The API stores UTC timestamps without an offset; read those as UTC, not local time. */

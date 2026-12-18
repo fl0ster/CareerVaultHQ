@@ -22,6 +22,7 @@
   schedule and note can be edited like any event. Recording ``INTERVIEW`` fills the first
   planned round; ``PATCH .../events/{id}`` with ``{"planned": false}`` holds a specific one.
   Deleting a planned round drops it; deleting a held one makes it planned again.
+  ``PATCH .../events/{id}`` with ``{"bookmarked": true}`` bookmarks a round, for the menu.
   ``PUT .../planned-order`` with ``{"event_ids": [...]}`` reorders the planned rounds. Planned
   rounds stay (not held) while the application is ``OFFER``/``REJECTED``/``CLOSED`` but cannot be held
   then (``409``).
@@ -241,6 +242,8 @@ class EventOut(BaseModel):
     """The ``INTERVIEW`` state that entered the interview stage; not a round."""
     prep_sheet: PrepSheetOut | None = None
     """The round's prep sheet; ``None`` when never made."""
+    bookmarked: bool = False
+    """The round is bookmarked: the menu links to it (``GET /api/nav/counts``)."""
     created_at: datetime
 
 
@@ -443,6 +446,8 @@ class EventUpdate(BaseModel):
     """Only applied when sent; ``null`` clears it."""
     planned: Literal[False] | None = None
     """``false`` marks a planned round as held."""
+    bookmarked: bool | None = None
+    """Bookmarks an interview round, or removes its bookmark."""
 
     _utc = field_validator("occurred_at")(_to_utc)
 
@@ -514,6 +519,7 @@ def _event_out(e: ApplicationEvent, prep_changed: list[str]) -> EventOut:
         source=e.source or ApplicationEvent.SOURCE_MANUAL,
         stage_entry=bool(e.stage_entry),
         prep_sheet=_prep_sheet_out(e.prep_sheet, prep_changed),
+        bookmarked=bool(e.bookmarked),
         created_at=e.created_at,
     )
 
@@ -1065,6 +1071,8 @@ def update_event(
     application = _get_or_404(session, application_id)
     event = _event_or_404(application, event_id)
     sent = payload.model_fields_set
+    if payload.bookmarked and (event.status.key != INTERVIEW_STATUS or event.stage_entry):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "only an interview round can be bookmarked")
     if payload.status is not None and payload.status.upper() != event.status.key:
         if event.planned:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "a planned round is always INTERVIEW")
@@ -1088,6 +1096,8 @@ def update_event(
         event.title = payload.title.strip()
     if "duration_minutes" in sent:
         event.duration_minutes = payload.duration_minutes or None
+    if payload.bookmarked is not None:
+        event.bookmarked = payload.bookmarked
     if payload.planned is False and event.planned:
         _reject_if_final(application)
         event.occurred_at = held_at(event)

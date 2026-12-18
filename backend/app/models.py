@@ -919,6 +919,8 @@ class ApplicationEvent(TenantMixin, Base):
     "basis": {"cv": hash, "posting": hash, "history": hash, "journal": hash}}``. ``text`` is
     Markdown (``edited``: changed by the user in an earlier version); its journal citations link to
     ``#/employment/<work_history id>/<journal entry id>``. ``None``: never made."""
+    bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    """The user bookmarked this interview round: the menu links to its Prepare view."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     SOURCE_MANUAL = "manual"

@@ -16,7 +16,37 @@ def test_counts_are_zero_on_an_empty_database(client):
         "work_history": 0,
         "employment": 0,
         "journal_overdue": 0,
+        "interview_bookmarks": [],
     }
+
+
+def test_bookmarked_rounds_are_listed(client, db_session):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session, 0).id}).json()["id"]
+    url = f"{BASE}/{app_id}"
+    client.post(f"{url}/events", json={"status": "APPLIED"})
+    entered = client.post(f"{url}/events", json={"status": "INTERVIEW"}).json()["events"][-1]["id"]
+    first, second = (e["id"] for e in client.patch(url, json={"interview_rounds": 2}).json()["planned_events"])
+
+    def bookmarks():
+        return [(b["event_id"], b["number"], b["title"]) for b in client.get(URL).json()["interview_bookmarks"]]
+
+    body = client.patch(f"{url}/events/{second}", json={"title": "Final", "bookmarked": True}).json()
+    assert [e["bookmarked"] for e in body["planned_events"]] == [False, True]
+    assert bookmarks() == [(second, 2, "Final")]
+    assert client.get(URL).json()["interview_bookmarks"][0]["application_id"] == app_id
+
+    # The bookmark follows its round: moved to another slot, then held.
+    client.put(f"{url}/planned-order", json={"event_ids": [second, first]})
+    assert bookmarks() == [(first, 1, "Final")]
+    client.patch(f"{url}/events/{first}", json={"planned": False})
+    assert bookmarks() == [(first, 1, "Final")]
+
+    # Only rounds can be bookmarked, not the state that entered the interview stage.
+    assert client.patch(f"{url}/events/{entered}", json={"bookmarked": True}).status_code == 422
+
+    client.patch(f"{url}/events/{first}", json={"bookmarked": False})
+    assert bookmarks() == []
 
 
 def test_jobs_inbox_count_matches_the_inbox(client, db_session):
