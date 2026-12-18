@@ -171,6 +171,7 @@ def test_the_worker_makes_the_sheet(with_key, db_session, fake_queue, llm):
     link = f"[12 Mar 2024 · Acme](#/employment/{position.id}/{note_id})"
     assert text.count(link) == 2 and "424242" not in text
     assert "- **Kubernetes:** I have run Docker in production, not Kubernetes." in text
+    assert "### Watch out for" not in text  # the reply had none
     # A likely answer with no note to cite asks for the candidate's own example.
     assert f"Describe it briefly. {YOUR_EXAMPLE}" in text
     assert "1. How is on-call shared?" in text and "3. Who reviews design changes?" in text
@@ -331,7 +332,11 @@ def test_the_sheet_says_what_it_is_based_on(with_key, db_session, fake_queue, ll
     app_id, round_id, note_id = _setup(with_key, db_session)
     db_session.get(Application, app_id).job_parse_result.description = POSTING
     db_session.commit()
-    reply = _reply(note_id, brief="Expect depth on the migration; Kubernetes is the gap.")
+    reply = _reply(
+        note_id,
+        brief="Expect depth on the migration; Kubernetes is the gap.",
+        watch_out="They run Kubernetes on-call.\nSay how your Docker work at Acme carries over.",
+    )
     reply["probes"][0]["key"] = "Lead with the team"
     reply["gaps"][0]["posting"] = "run our Kubernetes clusters"
     reply["likely"][0] |= {"key": "Own the outage", "posting": "On-call, shared by the team", "point": 2}
@@ -344,6 +349,7 @@ def test_the_sheet_says_what_it_is_based_on(with_key, db_session, fake_queue, ll
     assert sheet["sources"] == {"cv_lines": 3, "posting": True, "journal_notes": 1}
     text = sheet["text"]
     assert text.startswith("### The round in short\n\nExpect depth on the migration; Kubernetes is the gap.\n")
+    assert "\n### Watch out for\n\nThey run Kubernetes on-call. Say how your Docker work at Acme carries over.\n" in text
     assert "- **Q:** Why Python?\n- **In short:** Lead with the team\n- **A:** I chose it" in text
     assert "not Kubernetes. _Posting:_ “run our Kubernetes clusters”\n" in text
     assert "**Q: Tell me about an incident.**\n_In short:_ Own the outage\nThe outage in March. _Your notes:_" in text

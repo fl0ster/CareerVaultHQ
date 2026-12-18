@@ -32,6 +32,8 @@ export type AskThem = { question: string; posting: string | null }
 
 export type PrepBoardModel = {
   brief: string | null
+  /** The trap in this round; `null` in sheets made before they named one. */
+  watchOut: string | null
   likely: Question[]
   /** One question per line of the CV. */
   probes: Question[]
@@ -43,10 +45,11 @@ export type PrepBoardModel = {
   rest: string
 }
 
-type Section = 'brief' | 'probes' | 'gaps' | 'likely' | 'ask' | 'rest'
+type Section = 'brief' | 'watchOut' | 'probes' | 'gaps' | 'likely' | 'ask' | 'rest'
 
 const SECTIONS: [RegExp, Section][] = [
   [/^the round in short$/i, 'brief'],
+  [/^watch out for$/i, 'watchOut'],
   [/^they.ll probe these lines$/i, 'probes'],
   [/^gaps\b/i, 'gaps'],
   [/^likely questions$/i, 'likely'],
@@ -109,6 +112,7 @@ const newQuestion = (question: string, cv: CvLine | null = null): Question => ({
 export function parsePrepSheet(markdown: string): PrepBoardModel | null {
   const model: PrepBoardModel = {
     brief: null,
+    watchOut: null,
     likely: [],
     probes: [],
     gaps: [],
@@ -118,6 +122,7 @@ export function parsePrepSheet(markdown: string): PrepBoardModel | null {
   }
   const rest: string[] = []
   const brief: string[] = []
+  const watchOut: string[] = []
   let section: Section = 'rest'
   // The probed CV line, until its question is read.
   let cvLine: { raw: string; cv: CvLine; used: boolean } | null = null
@@ -143,6 +148,8 @@ export function parsePrepSheet(markdown: string): PrepBoardModel | null {
     }
     if (section === 'brief') {
       brief.push(line)
+    } else if (section === 'watchOut') {
+      watchOut.push(line)
     } else if (section === 'probes') {
       if ((m = line.match(CV_LINE))) {
         leaveCvLine()
@@ -194,6 +201,7 @@ export function parsePrepSheet(markdown: string): PrepBoardModel | null {
 
   for (const item of [...model.likely, ...model.probes, ...model.gaps]) item.answer = item.answer.trim()
   model.brief = brief.join('\n').trim() || null
+  model.watchOut = watchOut.join('\n').trim() || null
   model.rest = rest.join('\n').trim()
   const read = model.likely.length + model.probes.length + model.gaps.length + model.askThem.length
   return read > 0 ? model : null

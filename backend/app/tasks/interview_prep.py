@@ -17,8 +17,8 @@ model:
 * the work history and the journal notes (:func:`journal_notes`), each note with its id;
 * the job posting.
 
-It answers with a brief (what the round will centre on), probes (one per CV point), gaps (what the
-posting asks for that the record does not cover, and how to answer honestly without claiming it),
+It answers with a brief (what the round will centre on), the trap to watch out for in it, probes (one per CV point),
+gaps (what the posting asks for that the record does not cover, and how to answer honestly without claiming it),
 likely questions whose answers cite journal notes (or say ``[your example]`` where the notes have
 nothing) and three questions to ask the interviewers. Each says what it is based on, and that is
 checked: citations of notes or CV lines that were not given are dropped, and so are quotes that are
@@ -316,9 +316,16 @@ Prepare the candidate for their next interview round.
 Round type: {round_type}
 {focus}
 
-Answer with a JSON object {{"brief": ..., "probes": [...], "gaps": [...], "likely": [...], "ask_them": [...]}} where
+Answer with a JSON object {{"brief": ..., "watch_out": ..., "probes": [...], "gaps": [...], "likely": [...],
+"ask_them": [...]}} where
 - "brief" is one or two sentences to the candidate ("you", under 35 words): what this round will centre on given
-  this job and this CV, and the one thing to watch out for.
+  this job and this CV.
+- "watch_out" is one or two sentences to the candidate ("you", under 40 words): the one trap most likely to cost
+  them this particular round, and what to do about it. Find it by holding this posting against these records: a
+  central requirement they barely show, a CV line that invites a follow-up they may struggle with, a mismatch in
+  seniority, domain, stack or way of working, or a short stay or a gap between jobs. Name the actual technology,
+  CV line, employer or requirement. No advice that would fit any interview ("be honest", "prepare examples",
+  "don't claim what you don't know"), and do not repeat the brief or list the gaps.
 - "probes" has one object {{"point": <number>, "question": ..., "key": ..., "answer": ..., "journal": [<note ids>]}}
   for every numbered line of the CV below: the question an interviewer in this round is most likely to ask to probe
   that line, and a short answer outline in the candidate's voice ("I ...") built from the work history and the
@@ -433,7 +440,7 @@ def posting_text(application: Application) -> str:
 
 
 def parse_reply(reply: str, *, point_count: int, note_ids: set[int], posting: str = "") -> dict[str, Any] | None:
-    """The sheet read from the model's reply: ``brief``, ``probes`` (one per known CV point,
+    """The sheet read from the model's reply: ``brief``, ``watch_out``, ``probes`` (one per known CV point,
     first wins), ``gaps``, ``likely`` and ``ask_them`` (the first ``ASK_THEM``), with citations
     of unknown notes and CV points and quotes that are not in ``posting`` dropped, and
     ``[your example]`` added to a likely answer left without any note. ``None`` when the reply
@@ -487,6 +494,7 @@ def parse_reply(reply: str, *, point_count: int, note_ids: set[int], posting: st
         return None
     return {
         "brief": _text(data.get("brief")),
+        "watch_out": _text(data.get("watch_out")),
         "probes": [probes[p] for p in sorted(probes)],
         "gaps": gaps,
         "likely": likely[:MAX_LIKELY],
@@ -517,6 +525,8 @@ def render(sheet: dict[str, Any], points: list[CvPoint], notes: dict[int, Note])
     out: list[str] = []
     if sheet["brief"]:
         out += ["### The round in short", "", _escape(sheet["brief"]), ""]
+    if sheet["watch_out"]:
+        out += ["### Watch out for", "", _escape(sheet["watch_out"]), ""]
     if sheet["probes"]:
         out.append("### They'll probe these lines")
         for probe in sheet["probes"]:

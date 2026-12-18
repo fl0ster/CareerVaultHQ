@@ -4,7 +4,7 @@ import type { PrepSheet } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown from './PrepMarkdown.tsx'
-import type { Evidence, PrepBoardModel, Question } from './prepSheetModel.ts'
+import type { Evidence, Gap, PrepBoardModel, Question } from './prepSheetModel.ts'
 
 type Props = {
   sheet: PrepSheet
@@ -23,7 +23,7 @@ export default function PrepBoard({ sheet, model }: Props) {
         <Questions model={model} checked={sheet.sources != null && !sheet.edited} />
         <div className="prep-side">
           {/* Without a description there was nothing to compare the record with. */}
-          {(model.gaps.length > 0 || (model.noGaps && sheet.sources?.posting !== false)) && <WatchOut model={model} />}
+          {(model.watchOut || model.gaps.length > 0 || (model.noGaps && sheet.sources?.posting !== false)) && <WatchOut model={model} />}
           {model.askThem.length > 0 && (
             <section aria-labelledby="prep-ask-them">
               <h3 id="prep-ask-them">Ask them</h3>
@@ -160,36 +160,47 @@ function Quote({ source, children }: { source: string; children: string }) {
   )
 }
 
-/** What the posting asks for that the record does not show, each with an honest answer. */
+/** The remark for a sheet that names no trap of its own (made before sheets did): its own gaps. */
+function gapsRemark(gaps: Gap[]): string {
+  if (gaps.length === 0) return 'Nothing important: your record covers what the posting asks for.'
+  // Up to three by name, the rest counted.
+  const names = gaps.slice(0, 3).map((g) => `“${g.requirement}”`)
+  if (gaps.length > 3) names.push(`${gaps.length - 3} more`)
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
+  return `Be ready for questions on ${list}. Open ${gaps.length === 1 ? 'it' : 'each'} for an honest answer.`
+}
+
+/** The trap in this round, then what the posting asks for that the record does not show, each
+ * with an honest answer. */
 function WatchOut({ model }: { model: PrepBoardModel }) {
-  const n = model.gaps.length
   return (
     <section aria-labelledby="prep-watch-out">
       <h3 id="prep-watch-out">Watch out for</h3>
       <MagpieSays compact tip>
-        {n === 0
-          ? 'Nothing important: your record covers what the posting asks for.'
-          : `They ask for ${n === 1 ? 'this, and your record doesn’t show it' : 'these, and your record doesn’t show them'}. Don’t claim ${n === 1 ? 'it' : 'them'}: open ${n === 1 ? 'it' : 'one'} for an honest answer.`}
+        {model.watchOut ?? gapsRemark(model.gaps)}
       </MagpieSays>
-      {n > 0 && (
-        <ul className="prep-list">
-          {model.gaps.map((g, i) => (
-            <li key={i}>
-              <details className="prep-card gap">
-                <summary>
-                  <span className="prep-card-main">
-                    <span className="prep-q">{g.requirement}</span>
-                    {g.posting && <Quote source="Posting">{g.posting}</Quote>}
-                  </span>
-                  <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
-                </summary>
-                <div className="prep-card-body">
-                  <PrepMarkdown text={g.answer} />
-                </div>
-              </details>
-            </li>
-          ))}
-        </ul>
+      {model.gaps.length > 0 && (
+        <>
+          <p className="prep-gaps-label">They ask for it, your record doesn’t show it</p>
+          <ul className="prep-list">
+            {model.gaps.map((g, i) => (
+              <li key={i}>
+                <details className="prep-card gap">
+                  <summary>
+                    <span className="prep-card-main">
+                      <span className="prep-q">{g.requirement}</span>
+                      {g.posting && <Quote source="Posting">{g.posting}</Quote>}
+                    </span>
+                    <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
+                  </summary>
+                  <div className="prep-card-body">
+                    <PrepMarkdown text={g.answer} />
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   )
