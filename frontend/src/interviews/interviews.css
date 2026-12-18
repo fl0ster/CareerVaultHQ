@@ -579,14 +579,14 @@
    * themes: swapped, the dark one would look like a photo negative. */
   --cloth: var(--accent-fill);
   --skin: color-mix(in srgb, var(--accent-fill) 28%, #fff);
-  --ink: light-dark(var(--text-h), var(--sidebar));
+  --cloth-shade: color-mix(in srgb, var(--cloth) 78%, light-dark(var(--text-h), var(--sidebar)));
 
   .jacket,
   .hair {
     fill: var(--cloth);
   }
   .lapel {
-    fill: color-mix(in srgb, var(--cloth) 78%, var(--ink));
+    fill: var(--cloth-shade);
   }
   .skin {
     fill: var(--skin);
@@ -615,23 +615,23 @@
   }
   .frame {
     fill: none;
-    stroke: var(--ink);
+    stroke: var(--cloth-shade);
     stroke-width: 1.8;
     stroke-linecap: round;
   }
   .lens {
-    fill: var(--sun);
+    fill: #fff;
   }
   .glint {
     fill: none;
-    stroke: #fff;
+    stroke: var(--skin);
     stroke-width: 1.3;
     stroke-linecap: round;
   }
 
   /* Below the header's edge, which crops it. */
   .quiz-card {
-    transform: translateY(52px);
+    transform: translateY(34px);
     transition: transform var(--t-slow) var(--ease-spring);
   }
   .glasses {
@@ -643,11 +643,11 @@
   }
   @media (hover: hover) {
     &:hover .quiz-card {
-      transform: translateY(16px);
+      transform: translateY(14px);
     }
   }
   &:focus-visible .quiz-card {
-    transform: translateY(16px);
+    transform: translateY(14px);
   }
   &[aria-pressed='true'] {
     .quiz-card {
