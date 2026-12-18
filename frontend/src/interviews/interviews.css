@@ -547,31 +547,33 @@
   display: block;
   margin-top: 8px;
 
-  /* The colours of a drawing, not of the UI: the same in both themes, and clear on either ground. */
-  .jacket {
-    fill: #4a5dcc;
+  /* The theme's neutrals only, so it belongs to its box. The skin is the lighter of the two in both
+   * themes: swapped, the dark one would look like a photo negative. */
+  --skin: light-dark(var(--neutral-solid), var(--neutral-fg));
+  --cloth: light-dark(var(--neutral-fg), var(--neutral-solid));
+
+  .jacket,
+  .hair {
+    fill: var(--cloth);
   }
   .lapel {
-    fill: #3848ab;
+    fill: color-mix(in srgb, var(--cloth) 80%, light-dark(var(--text-h), var(--sidebar)));
   }
-  .shirt {
-    fill: #e3e2f3;
-  }
-  .collar {
-    fill: #fff;
+  .hair-light {
+    fill: color-mix(in srgb, var(--cloth) 82%, var(--skin));
   }
   .skin {
-    fill: #f2c3a5;
+    fill: var(--skin);
   }
   /* The ears and the shade under the chin. */
   .skin-shade {
-    fill: #dda184;
+    fill: color-mix(in srgb, var(--skin) 70%, var(--cloth));
   }
-  .hair {
-    fill: #8a5244;
+  .collar {
+    fill: light-dark(var(--surface), var(--text-h));
   }
-  .hair-light {
-    fill: #a16652;
+  .shirt {
+    fill: light-dark(var(--neutral-bg), var(--text));
   }
 }
 
