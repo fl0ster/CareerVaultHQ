@@ -168,12 +168,9 @@
 /* Career growth: the score and its direction in the top row, then the recommendation. */
 .offer-growth {
   gap: 8px;
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
 
   .offer-fact-label {
     flex-wrap: wrap;
-    color: var(--accent);
   }
   /* The top right corner is the score's: "Highest" sits by the label. */
   .offer-lead {
@@ -191,7 +188,7 @@
     gap: 10px;
   }
 
-  /* This box is tinted already: the magpie's bubble is plain surface on it. */
+  /* On the tile's surface-2 the magpie's bubble is plain surface: its hairline is enough. */
   .magpie-says {
     --says-tint: transparent;
   }
