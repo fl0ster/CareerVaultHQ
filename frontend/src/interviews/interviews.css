@@ -497,6 +497,12 @@
     gap: 10px;
     padding: 12px;
   }
+  .prep-card .prep-q {
+    transition: color var(--t-fast);
+  }
+  .prep-card summary:hover .prep-q {
+    color: var(--accent);
+  }
   .prep-card[open] {
     background: var(--surface);
 
@@ -593,16 +599,18 @@
     &::-webkit-details-marker {
       display: none;
     }
-    &:hover {
-      background: var(--hover-tint);
-    }
+    /* As on list rows (shell/clickable.css), the chevron nudging the way the box will move. */
     &:hover .prep-chevron {
       color: var(--accent);
+      translate: 0 2px;
     }
     &:focus-visible {
       outline: none;
       box-shadow: var(--focus-ring);
     }
+  }
+  &[open] summary:hover .prep-chevron {
+    translate: 0 -2px;
   }
   &.gap {
     border-color: var(--sun);
@@ -649,7 +657,10 @@
   flex: none;
   margin-top: 1px;
   color: var(--text);
-  transition: transform var(--t-fast) ease;
+  transition:
+    transform var(--t-fast) ease,
+    translate var(--t-fast) ease,
+    color var(--t-fast);
 
   .prep-card[open] & {
     transform: rotate(180deg);
