@@ -180,27 +180,23 @@ function WatchOut({ model }: { model: PrepBoardModel }) {
         {model.watchOut ?? gapsRemark(model.gaps)}
       </MagpieSays>
       {model.gaps.length > 0 && (
-        <>
-          <p className="prep-gaps-label">They ask for it, your record doesn’t show it</p>
-          <ul className="prep-list">
-            {model.gaps.map((g, i) => (
-              <li key={i}>
-                <details className="prep-card gap">
-                  <summary>
-                    <span className="prep-card-main">
-                      <span className="prep-q">{g.requirement}</span>
-                      {g.posting && <Quote source="Posting">{g.posting}</Quote>}
-                    </span>
-                    <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
-                  </summary>
-                  <div className="prep-card-body">
-                    <PrepMarkdown text={g.answer} />
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="prep-list">
+          {model.gaps.map((g, i) => (
+            <li key={i}>
+              <details className="prep-card gap">
+                <summary>
+                  <span className="prep-card-main">
+                    <span className="prep-q">{g.requirement}</span>
+                  </span>
+                  <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
+                </summary>
+                <div className="prep-card-body">
+                  <PrepMarkdown text={g.answer} />
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

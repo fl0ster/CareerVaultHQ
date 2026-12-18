@@ -577,13 +577,6 @@
   gap: 8px;
 }
 
-/* Says what the gaps under the watch-out remark are. */
-.prep-gaps-label {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text);
-}
-
 /* A question or a gap: the gist always in view, the answer and its sources on demand. */
 .prep-card {
   border: 1px solid var(--border);

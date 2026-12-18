@@ -27,7 +27,7 @@ export type Question = Evidence & {
   answer: string
 }
 
-export type Gap = { requirement: string; answer: string; posting: string | null }
+export type Gap = { requirement: string; answer: string }
 export type AskThem = { question: string; posting: string | null }
 
 export type PrepBoardModel = {
@@ -176,8 +176,8 @@ export function parsePrepSheet(markdown: string): PrepBoardModel | null {
       }
     } else if (section === 'gaps') {
       if ((m = line.match(GAP))) {
-        const { text, posting } = takePosting(m[2])
-        gap = { requirement: m[1], answer: text, posting }
+        // The passage of the posting is not shown: the requirement says enough.
+        gap = { requirement: m[1], answer: takePosting(m[2]).text }
         model.gaps.push(gap)
       } else if (NO_GAPS.test(line)) {
         model.noGaps = true
