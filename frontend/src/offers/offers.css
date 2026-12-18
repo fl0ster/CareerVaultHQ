@@ -9,35 +9,92 @@
   grid-template-columns: 1fr;
 }
 
-/* The decision pills, centred at the foot of the card; full-width halves on phones. */
+/* The decision fills the foot of the card, edge to edge: Decline on the left half, Accept on the right. */
 .offer-decision {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  /* Cancels the card's 18px padding. */
+  margin: 4px -18px -18px;
+  border-top: 1px solid var(--border);
 
-  > * {
-    min-width: 140px;
+  > :is(.decline-offer, .accept-offer) {
+    position: relative;
     justify-content: center;
-  }
+    min-height: 52px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    font-size: 15px;
+    transition:
+      background-color var(--t-med) ease,
+      color var(--t-med) ease;
 
-  @media (max-width: 480px) {
-    > * {
-      flex: 1;
-      justify-content: center;
+    &:focus-visible {
+      box-shadow: none;
+      outline: 2px solid var(--accent);
+      outline-offset: -5px;
+    }
+    /* The card moves under the pointer: while hovered the half reaches past the card's edge, so a
+       pointer resting on that edge does not lose it and make the card flutter. */
+    &:hover::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 -10px;
     }
   }
 
+  > .decline-offer {
+    border-bottom-left-radius: calc(var(--r-lg) - 1px);
+    background: var(--surface-2);
 
-  .accept-offer {
-    padding: 8px 16px;
-    font-size: 14px;
-    line-height: 1.2;
+    &:is(:hover, :focus-visible) {
+      background: var(--data-coral-bg);
+      color: var(--data-coral-fg);
+    }
+    &:hover::after {
+      left: -10px;
+    }
   }
-  .decline-offer {
-    padding: 7px 15px;
-    font-size: 14px;
-    line-height: 1.2;
+
+  > .accept-offer {
+    border-bottom-right-radius: calc(var(--r-lg) - 1px);
+    background: var(--data-teal-bg);
+    color: var(--data-teal-fg);
+
+    &:is(:hover, :focus-visible) {
+      background: var(--data-teal-solid);
+      color: var(--on-data-solid);
+    }
+    &:hover::after {
+      right: -10px;
+    }
+  }
+}
+
+/* The card answers the decision under the pointer: it rises, tinted teal, toward Accept and sinks back,
+   tinted coral, for Decline. No shadow: the system is flat, so the move and the tint carry it. */
+.offer-card {
+  transition:
+    background-color var(--t-med) ease,
+    border-color var(--t-med) ease,
+    translate var(--t-slow) var(--ease-out),
+    scale var(--t-slow) var(--ease-out);
+
+  &:has(.accept-offer:is(:hover, :focus-visible)) {
+    background: color-mix(in srgb, var(--data-teal-solid) 9%, var(--surface));
+    border-color: color-mix(in srgb, var(--data-teal-solid) 55%, var(--border));
+    translate: 0 -4px;
+  }
+  &:has(.decline-offer:is(:hover, :focus-visible)) {
+    background: color-mix(in srgb, var(--data-coral-solid) 8%, var(--surface));
+    border-color: color-mix(in srgb, var(--data-coral-solid) 45%, var(--border));
+    scale: 0.988;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    translate: none !important;
+    scale: none !important;
   }
 }
 

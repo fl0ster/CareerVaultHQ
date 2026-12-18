@@ -144,7 +144,7 @@ export default function OfferCard({
         {showGrowth && <CareerGrowth application={a} leads={leads.has('growth')} onChange={onChange} />}
       </dl>
 
-      {/* The decision closes the card, centred under the facts it weighs. */}
+      {/* The decision fills the foot of the card, under the facts it weighs. */}
       {isOffer && (
         <footer className="offer-decision" data-no-open>
           <DeclineOfferButton application={a} onDeclined={onDeclined} />
