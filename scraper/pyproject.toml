@@ -1,0 +1,44 @@
+[project]
+name = "pica-scraper"
+version = "0.1.0"
+description = "Pica job scraper: scrapes job boards and pushes the raw pages to the job repository"
+requires-python = ">=3.12"
+# Everything here has armv7 wheels or is pure Python (Raspberry Pi 2).
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "sqlalchemy>=2.0",
+    "httpx>=0.27",
+    # The source modules shared with the job repository (../packages/jobsources)
+    "pica-jobsources",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[tool.uv.sources]
+pica-jobparse = { path = "../packages/jobparse", editable = true }
+pica-jobsources = { path = "../packages/jobsources", editable = true }
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["pica_scraper*"]
+
+[tool.setuptools.package-data]
+# The config page served at / (pica_scraper.api.config_page).
+"pica_scraper" = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

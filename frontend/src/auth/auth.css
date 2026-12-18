@@ -1,0 +1,181 @@
+/*
+ * The sign-in screen (AuthGate). Inputs, labels, buttons and .error are the shared ones (App.css).
+ * Desktop: the parallax brand panel (onboarding.css) beside the form. Mobile: the panel
+ * shrinks to a band above it.
+ * Flat by rule: depth only from tone steps, no shadows.
+ */
+.auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--canvas);
+}
+
+/* ---------------- Brand panel ---------------- */
+
+.auth-brand {
+  position: relative;
+  overflow: hidden;
+  background: var(--tip-bg);
+}
+
+/* ---------------- Form ---------------- */
+
+.auth-panel {
+  display: grid;
+  place-items: start center;
+  padding: 28px 20px 40px;
+}
+
+.auth-card {
+  width: min(100%, 400px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: auth-rise var(--t-slow) var(--ease-out) both;
+
+  header {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--heading);
+    font-size: 30px;
+    font-weight: 760;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    color: var(--text-h);
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--text-h);
+  }
+
+  /* Taller fields: easier to hit with a thumb */
+  input:not([type='checkbox'], [type='radio']) {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 15px;
+  }
+
+  .error {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: var(--r-sm);
+    background: var(--danger-bg);
+  }
+}
+
+.auth-note {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.auth-password {
+  position: relative;
+  display: block;
+
+  input:not([type='checkbox'], [type='radio']) {
+    padding-right: 46px;
+  }
+}
+
+.auth-reveal {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+
+  &:hover:not(:disabled) {
+    color: var(--accent);
+    background: var(--hover-tint);
+    border-color: transparent;
+  }
+  &:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.auth-hint {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.auth-submit {
+  margin-top: 4px;
+  padding: 12px 18px;
+  font-size: 15px;
+}
+
+.auth-link {
+  width: auto;
+  padding: 2px 4px;
+  font-size: inherit;
+  font-weight: 650;
+  color: var(--accent);
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 3px;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+    text-decoration-color: currentColor;
+  }
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card {
+    animation: none;
+  }
+}
+
+/* ---------------- Desktop: side by side ---------------- */
+
+@media (min-width: 860px) {
+  .auth {
+    grid-template-rows: none;
+    grid-template-columns: minmax(380px, 5fr) 6fr;
+  }
+
+  .auth-panel {
+    place-items: center;
+    padding: 48px;
+  }
+
+  .auth-card h1 {
+    font-size: 36px;
+  }
+}
+
+.auth-forgot {
+  margin: -8px 0 0;
+  text-align: center;
+  font-size: 13px;
+}

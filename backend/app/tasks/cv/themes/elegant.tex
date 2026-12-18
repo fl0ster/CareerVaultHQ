@@ -1,0 +1,284 @@
+% CV theme "Elegant" filled by app.tasks.cv.render.render_cv.
+%
+% Caladea (a metric clone of Cambria) in burgundy and warm greys: a centred header, section
+% headings centred between fine rules, the employer in italics.
+%
+% Build:  pdflatex cv.tex
+%
+% Requires (TeX Live):  caladea enumitem xcolor geometry hyperref microtype scrextend graphics
+%
+% Every theme takes the same placeholders and defines the same macros as classic.tex (the
+% base theme; see its header for what each placeholder holds): only the look differs.
+% The placeholder names must not appear anywhere in this file but the document body.
+%
+% * A role is typeset as an unbreakable block, so it never splits across pages;
+%   LaTeX moves the whole block to the next page if it does not fit.
+% * All spacing lives in the "Spacing" block below -- tweak numbers there, not in the body.
+
+\documentclass[11pt,a4paper]{article}
+
+% -----------------------------------------------------------------------------
+% Packages
+% -----------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{caladea}                     % Cambria clone; a sober serif
+\usepackage[a4paper,margin=2.1cm,top=1.8cm,bottom=1.8cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{scrextend}
+\usepackage{graphicx}
+
+% -----------------------------------------------------------------------------
+% Colours
+% -----------------------------------------------------------------------------
+\definecolor{accent}{HTML}{7A1F2B}   % name, headings, employers
+\definecolor{ink}{HTML}{2A2624}      % body text
+\definecolor{muted}{HTML}{6A625D}    % dates, locations, secondary text
+\definecolor{rule}{HTML}{D6CCC4}     % fine rules
+\definecolor{link}{HTML}{7A1F2B}
+
+\hypersetup{
+  urlcolor=link,
+  pdftitle={__NAME__ -- CV},
+  pdfauthor={__NAME__},
+  pdfsubject={__PDF_SUBJECT__},
+}
+\urlstyle{same}
+
+% -----------------------------------------------------------------------------
+% Spacing (single place to tune the vertical rhythm)
+% -----------------------------------------------------------------------------
+\newlength{\cvSectionBefore}  \setlength{\cvSectionBefore}{15pt}
+\newlength{\cvSectionAfter}   \setlength{\cvSectionAfter}{7pt}
+\newlength{\cvRoleGap}        \setlength{\cvRoleGap}{10pt}   % between roles
+\newlength{\cvRoleHeadGap}    \setlength{\cvRoleHeadGap}{3pt} % header -> bullets
+\newlength{\cvTechGap}        \setlength{\cvTechGap}{3pt}    % bullets -> Tech line
+\newlength{\cvSubRoleGap}     \setlength{\cvSubRoleGap}{8pt} % between roles at one employer
+\newlength{\cvSubRoleIndent}  \setlength{\cvSubRoleIndent}{0.8em}
+
+% -----------------------------------------------------------------------------
+% General layout
+% -----------------------------------------------------------------------------
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedright
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\linespread{1.1}
+\AtBeginDocument{\color{ink}}
+
+\setlist[itemize]{
+  label={\color{accent}\textendash},
+  leftmargin=1.1em,
+  labelsep=0.5em,
+  itemsep=2pt,
+  parsep=0pt,
+  topsep=0pt,
+  partopsep=0pt,
+}
+
+% -----------------------------------------------------------------------------
+% Macros
+% -----------------------------------------------------------------------------
+
+% \cvsection{Title}: the upper-case title, slightly spaced out, centred between two fine
+% rules and glued to whatever follows it.
+\newcommand{\cvsectionheading}[1]{%
+  {\fontsize{12pt}{15pt}\selectfont\leavevmode
+   {\color{rule}\leaders\vrule height 0.34em depth -0.3em\hfill}%
+   \hspace{10pt}{\color{accent}\bfseries\textls[60]{\MakeUppercase{#1}}}\hspace{10pt}%
+   {\color{rule}\leaders\vrule height 0.34em depth -0.3em\hfill}\par}%
+  \nobreak\vspace{2pt}%
+  \nobreak\vspace{\cvSectionAfter}\nobreak
+  \global\cvfirstroletrue
+}
+\newcommand{\cvsection}[1]{%
+  \par\vspace{\cvSectionBefore}%
+  \cvsectionheading{#1}%
+}
+
+% cvsectionblock environment: heading AND content in one minipage, so a short section
+% (Education, Technologies, Languages) is never split across pages.
+\newenvironment{cvsectionblock}[1]{%
+  \par\vspace{\cvSectionBefore}%
+  \begin{minipage}{\linewidth}\raggedright
+  \cvsectionheading{#1}%
+}{%
+  \end{minipage}\par
+}
+
+% \cvitem{Label}{Text}: one labelled line, e.g. for Languages / Technologies.
+\newcommand{\cvitem}[2]{{\bfseries #1:} #2\par\vspace{2pt}}
+
+% \cvtech{...}: "Tech:" line used inside a role.
+\newcommand{\cvtech}[1]{%
+  \par\vspace{\cvTechGap}%
+  {\color{muted}\small\textit{Tech:} #1\par}%
+}
+
+% cvrole environment
+%   \begin{cvrole}{Role title}{Company}{Dates}{Location}
+%     \item ...
+%     \cvtech{...}          % optional
+%   \end{cvrole}
+% The block is typeset into a box first; if it does not fit on the remaining page a new
+% page is started and the hairline separator above it is omitted.
+\newcommand{\cvroleheader}[4]{%
+  {\fontsize{12pt}{14pt}\selectfont\bfseries #1}%
+  \hfill{\color{muted}\small\itshape #3}\par
+  \vspace{1pt}%
+  {\color{accent}\itshape #2}{\color{muted}\ifx\relax#4\relax\else, #4\fi}\par
+  \vspace{\cvRoleHeadGap}%
+}
+\newif\ifcvfirstrole
+\newsavebox{\cvrolebox}
+\newlength{\cvroleneed}
+\newlength{\cvroleavail}
+\newenvironment{cvrole}[4]{%
+  \begin{lrbox}{\cvrolebox}%
+  \begin{minipage}{\linewidth}%
+    \raggedright
+    \cvroleheader{#1}{#2}{#3}{#4}%
+    \begin{itemize}
+}{%
+    \end{itemize}%
+  \end{minipage}%
+  \end{lrbox}%
+  \par\penalty0
+  \ifcvfirstrole
+    \global\cvfirstrolefalse
+    \vspace{\cvRoleGap}\usebox{\cvrolebox}\par
+  \else
+    \setlength{\cvroleneed}{\ht\cvrolebox}%
+    \addtolength{\cvroleneed}{\dp\cvrolebox}%
+    \addtolength{\cvroleneed}{2\cvRoleGap}%
+    \addtolength{\cvroleneed}{\baselineskip}% rule line + slack
+    \setlength{\cvroleavail}{\pagegoal}%
+    \addtolength{\cvroleavail}{-\pagetotal}%
+    \ifdim\cvroleneed>\cvroleavail
+      \newpage\usebox{\cvrolebox}\par
+    \else
+      \vspace{\cvRoleGap}\cvrule\usebox{\cvrolebox}\par
+    \fi
+  \fi
+}
+
+% cvsubrole environment: an earlier role at the employer of the cvrole block above it (the
+% role the candidate was promoted from, or moved from within the company). Slightly indented,
+% without the company line and the separator rule; unbreakable like cvrole.
+%   \begin{cvsubrole}{Role title}{Dates}
+%     \item ...
+%     \cvtech{...}          % optional
+%   \end{cvsubrole}
+\newcommand{\cvsubroleheader}[2]{%
+  {\fontsize{11pt}{13pt}\selectfont\bfseries #1}%
+  \hfill{\color{muted}\small\itshape #2}\par
+  \vspace{\cvRoleHeadGap}%
+}
+\newenvironment{cvsubrole}[2]{%
+  \begin{lrbox}{\cvrolebox}%
+  \hspace*{\cvSubRoleIndent}%
+  \begin{minipage}{\dimexpr\linewidth-\cvSubRoleIndent\relax}%
+    \raggedright
+    \cvsubroleheader{#1}{#2}%
+    \begin{itemize}
+}{%
+    \end{itemize}%
+  \end{minipage}%
+  \end{lrbox}%
+  \par\penalty0
+  \setlength{\cvroleneed}{\ht\cvrolebox}%
+  \addtolength{\cvroleneed}{\dp\cvrolebox}%
+  \addtolength{\cvroleneed}{\cvSubRoleGap}%
+  \setlength{\cvroleavail}{\pagegoal}%
+  \addtolength{\cvroleavail}{-\pagetotal}%
+  \ifdim\cvroleneed>\cvroleavail
+    \newpage\usebox{\cvrolebox}\par
+  \else
+    \vspace{\cvSubRoleGap}\usebox{\cvrolebox}\par
+  \fi
+}
+
+% \cvblock: generic unbreakable block (consent, ...).
+\newenvironment{cvblock}{\par\begin{minipage}{\linewidth}\raggedright}{\end{minipage}\par}
+
+% Short centred rule drawn above every role except the first one in a section.
+\newcommand{\cvrule}{{\centering{\color{rule}\rule{0.3\linewidth}{0.4pt}}\par}\vspace{\cvRoleGap}}
+
+% -----------------------------------------------------------------------------
+% Photo: the profile picture; \cvphotofile (set at the top of the document) holds its file
+% name, empty when there is none
+% -----------------------------------------------------------------------------
+\newlength{\cvPhotoSize}  \setlength{\cvPhotoSize}{2.5cm}
+% cvheader environment: the name, headline and contacts, centred; a photo goes above them.
+\newenvironment{cvheader}{%
+  \ifx\cvphotofile\empty\else
+    \includegraphics[width=\cvPhotoSize]{\cvphotofile}\par\vspace{8pt}%
+  \fi
+}{}
+
+\begin{document}
+\def\cvphotofile{__PHOTO__}
+
+% -----------------------------------------------------------------------------
+% Header
+% -----------------------------------------------------------------------------
+\begin{center}
+\begin{cvheader}
+{\color{accent}\fontsize{27pt}{31pt}\selectfont\bfseries __NAME__\par}
+\vspace{4pt}
+{\fontsize{13pt}{16pt}\selectfont\itshape\color{muted} __HEADLINE__\par}
+\vspace{7pt}
+{\small
+  __CONTACTS__
+  \par}
+\end{cvheader}
+\end{center}
+\vspace{-4pt}
+{\color{accent}\rule{\linewidth}{0.8pt}}\par
+\nointerlineskip\vspace{1.5pt}
+{\color{accent}\rule{\linewidth}{0.3pt}}\par
+
+% -----------------------------------------------------------------------------
+% Summary
+% -----------------------------------------------------------------------------
+\cvsection{Summary}
+\begin{addmargin}[0.5cm]{0cm}
+__SUMMARY__
+\end{addmargin} \par
+
+% -----------------------------------------------------------------------------
+% Professional Experience
+% -----------------------------------------------------------------------------
+\cvsection{Professional Experience}
+\begin{addmargin}[0.5cm]{0cm}
+
+__ROLES__
+
+\end{addmargin}
+
+% -----------------------------------------------------------------------------
+% Education & Certifications
+% -----------------------------------------------------------------------------
+__EDUCATION__
+
+% -----------------------------------------------------------------------------
+% Technologies
+% -----------------------------------------------------------------------------
+__TECHNOLOGIES__
+
+% -----------------------------------------------------------------------------
+% Languages
+% -----------------------------------------------------------------------------
+__LANGUAGES__
+
+% -----------------------------------------------------------------------------
+% Consent
+% -----------------------------------------------------------------------------
+__CONSENT__
+
+\end{document}

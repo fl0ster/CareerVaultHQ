@@ -1,0 +1,294 @@
+/* Offers page: one full-width card per offer, laid out like an interview card: the job and
+   the decision up top, then the facts to compare offers by. */
+.offer-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+}
+
+/* The decision (shell/decision.css) cancels the card's 18px padding to reach its edges. The card
+   rises toward Accept and sinks back for Decline. No shadow: the system is flat. */
+.offer-card.decision-card {
+  --decision-radius: calc(var(--r-lg) - 1px);
+  transition:
+    border-color var(--t-med) ease,
+    translate var(--t-slow) var(--ease-out),
+    scale var(--t-slow) var(--ease-out);
+
+  .decision-bar {
+    margin: 4px -18px -18px;
+  }
+  /* The card moves under the pointer: while hovered the half reaches past the card's edge, so a
+     pointer resting on that edge does not lose it and make the card flutter. */
+  .decision-bar > :hover::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -10px;
+  }
+  .decision-bar > :first-child:hover::after {
+    left: -10px;
+  }
+  .decision-bar > :last-child:hover::after {
+    right: -10px;
+  }
+
+  &:has(.decision-bar > :last-child:is(:hover, :focus-visible)) {
+    translate: 0 -4px;
+  }
+  &:has(.decision-bar > :first-child:is(:hover, :focus-visible)) {
+    scale: 0.988;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    translate: none !important;
+    scale: none !important;
+  }
+}
+
+/* Facts: two columns of tiles; wide ones (career growth, stack, note) span both. */
+.offer-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.offer-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+
+  &.wide {
+    grid-column: 1 / -1;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-h);
+    overflow-wrap: anywhere;
+
+    .muted {
+      font-weight: 500;
+    }
+  }
+}
+
+.offer-fact-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+/* "Highest", "Best match": where this offer leads the others. */
+.offer-lead {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--sun-bg);
+  color: var(--sun-fg);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.offer-fact-sub {
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Career growth: the score and its direction in the top row, then the recommendation. */
+.offer-growth {
+  gap: 8px;
+
+  .offer-fact-label {
+    flex-wrap: wrap;
+  }
+  /* The top right corner is the score's: "Highest" sits by the label. */
+  .offer-lead {
+    margin-left: 0;
+  }
+
+  &.stale .offer-growth-score,
+  &.stale .offer-growth-text {
+    opacity: 0.55;
+  }
+
+  dd {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* On the tile's surface-2 the magpie's bubble is plain surface: its hairline is enough. */
+  .magpie-says {
+    --says-tint: transparent;
+  }
+}
+
+.offer-growth-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-h);
+}
+
+.offer-growth-number {
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.offer-growth-of {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* The call the recommendation opens with ("Recommended:"): one quiet colour, whatever it says. */
+.offer-growth-call {
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.offer-growth-text {
+  margin: 0;
+}
+
+.offer-growth-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.offer-growth-skeleton {
+  display: block;
+  height: 10px;
+  width: 60%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--surface) 0%, var(--accent-border) 50%, var(--surface) 100%);
+  background-size: 200% 100%;
+  animation: offer-shimmer 1.4s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes offer-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.offer-growth-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.offer-growth-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-bg);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+}
+
+/* Tech stack: how much of it the work history covers, then what would be new. */
+.offer-stack-meter {
+  display: block;
+  height: 6px;
+  margin: 6px 0 2px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent-fill);
+  }
+}
+
+.offer-stack-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.offer-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--lavender-bg);
+  color: var(--lavender-fg);
+  font-weight: 600;
+}
+
+.offer-note {
+  display: block;
+  font-weight: 500;
+  font-style: italic;
+  white-space: pre-line;
+}

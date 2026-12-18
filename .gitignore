@@ -1,0 +1,51 @@
+# Claude
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+
+# macOS
+.DS_Store
+**/.DS_Store
+**/._.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+.venv/
+.typecheck-venv/
+env/
+.env
+docker-compose.override.yml
+*.egg-info/
+dist/
+build/
+
+# Backend
+backend/llm_models.toml
+backend/static/uploads
+backend/static/jobs
+backend/static/cv
+backend/static/cv_import
+
+# Database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db.migrate.lock
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Node modules
+node_modules/
+
+# Documentation
+_ref

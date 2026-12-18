@@ -1,0 +1,239 @@
+/* Candidate profile page */
+.cp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  input,
+  textarea {
+    font: inherit;
+    font-size: 15px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-h);
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 300px;
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
+.cp-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.cp-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp-saved {
+  font-size: 13px;
+  color: var(--text);
+}
+
+@media (max-width: 600px) {
+  .cp-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Personal details form */
+.cd-form {
+  h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  textarea {
+    min-height: 0;
+    font-family: inherit;
+    font-size: 15px;
+  }
+}
+
+.cd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.cd-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.cd-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  legend {
+    padding: 0 6px;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  > button {
+    align-self: flex-start;
+  }
+}
+
+.cd-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--border);
+
+  > button {
+    align-self: flex-start;
+  }
+}
+
+.cd-row-inline {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+
+  > button {
+    align-self: end;
+    margin-bottom: 3px;
+  }
+}
+
+.cd-form .danger {
+  color: var(--danger-fg);
+}
+
+/* Picture and name: one group at the top of the form, above the contact details. */
+.cd-identity {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.cd-identity-names {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cd-field-hint {
+  font-size: 13px;
+}
+
+/* The profile picture (personal details, CV settings): the avatar is the button, with an
+   upload icon over it on hover; the × in its corner removes it. */
+.photo-picker {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.photo-picker-avatar {
+  position: relative;
+  display: block;
+}
+
+.photo-picker-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--accent-bg);
+  color: var(--accent);
+  cursor: pointer;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.photo-picker-hover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.photo-picker-preview:hover .photo-picker-hover,
+.photo-picker-preview:focus-visible .photo-picker-hover {
+  opacity: 1;
+}
+
+.photo-picker-remove {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--text-h);
+  color: var(--surface);
+  cursor: pointer;
+}
+
+.photo-picker-remove:hover {
+  background: var(--danger-fg);
+}
+
+.photo-picker-error {
+  margin: 2px 0 0;
+}
+
+@media (max-width: 600px) {
+  .cd-identity {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cd-grid,
+  .cd-row-inline {
+    grid-template-columns: 1fr;
+  }
+}

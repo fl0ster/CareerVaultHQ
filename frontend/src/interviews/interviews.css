@@ -1,0 +1,1140 @@
+/* Interviews page: one card per application, two columns when there is room. */
+.iv-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  /* minmax(0, …): a card never grows wider than the column (it overflowed phones by a few px). */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.iv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+
+  .error {
+    margin: 0;
+  }
+}
+
+/* Head: job and company on the left, the status control and the open chevron on the right. */
+.iv-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.iv-card-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.iv-card-job {
+  all: unset;
+  cursor: pointer;
+  font-family: var(--heading);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+
+  transition: color var(--t-fast) ease;
+
+  &:focus-visible {
+    border-radius: 4px;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.iv-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+
+/* The status control, left of the open chevron in the top right. */
+.iv-card-head-actions :is(.app-status-main, .app-status-more) {
+  padding: 8px 10px 8px 14px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.iv-card-head-actions .app-status-main.alone {
+  padding-right: 14px;
+}
+.iv-card-head-actions .app-status-more {
+  padding: 8px 12px 8px 10px;
+}
+
+.iv-card-head-actions {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The current step: the round being prepared for (or the last one held) and its notes. */
+.iv-current {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  background: var(--interview-bg);
+  border: 1px solid var(--sun);
+  border-radius: var(--r-md);
+  color: var(--text-h);
+
+  &.held {
+    background: var(--surface-2);
+    border-color: var(--border);
+  }
+  &.muted {
+    background: var(--surface-2);
+    border-color: var(--border);
+  }
+
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 120px;
+    display: block;
+    padding: 10px 12px;
+    background: var(--surface);
+  }
+}
+
+.iv-current-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.iv-current-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sun-fg);
+
+  .iv-current.held & {
+    color: var(--text);
+  }
+}
+
+.iv-current-name {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.iv-current-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.iv-current-notes {
+  display: block;
+  position: relative;
+
+  /* Save status sits inside the textarea's bottom-right corner, taking no room below it. */
+  .iv-saved {
+    position: absolute;
+    right: 18px;
+    bottom: 6px;
+    pointer-events: none;
+  }
+}
+
+
+.iv-saved {
+  font-size: 12px;
+}
+
+/* The round's name, with its Prepare button on the right. */
+.iv-current-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Opens the round's Prepare view. */
+.iv-prepare {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* As tall as the card's open button (the chevron circle in its top right). */
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 12px 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent-border);
+  }
+  svg {
+    color: var(--text);
+    transition: transform 0.15s ease;
+  }
+  &:hover svg {
+    transform: translateX(2px);
+  }
+  .spinner {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* The Prepare view: the round on top, its prep sheet below. */
+.iv-prep-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.iv-prep-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    margin: 0;
+    font-size: 22px;
+  }
+  p {
+    margin: 0;
+  }
+}
+
+.iv-prep-round {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  /* Clear of the bookmark in the corner */
+  padding-right: 40px;
+}
+
+/* A ribbon hanging from the card's top edge, over its border; the outline has no top line of
+   its own, as the edge is it. */
+.iv-bookmark {
+  position: absolute;
+  top: -1px;
+  right: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+
+  .error {
+    padding-top: 8px;
+  }
+  button {
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    width: 42px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0 0 var(--r-sm, 8px) var(--r-sm, 8px);
+    background: none;
+    /* Part of the card's edge until it is used */
+    color: var(--border);
+
+    &:hover {
+      background: none;
+      color: var(--accent);
+    }
+    &[aria-pressed='true'] {
+      color: var(--accent);
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  .iv-bookmark {
+    right: 6px;
+  }
+}
+
+/* Right of the round: why its sheet is out of date, and the button to make it again. */
+.iv-prep-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    /* As big as the Back button above the card. */
+    padding: 9px 18px 9px 14px;
+  }
+}
+
+.iv-prep-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+}
+
+/* Before the first sheet: the round type if missing, the button, or the board to come. */
+.prep-start {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  p,
+  .error {
+    margin: 0;
+  }
+  .magpie-says,
+  .prep-type-row {
+    max-width: 76ch;
+  }
+}
+
+.prep-skeleton {
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .skeleton {
+    height: 76px;
+    border-radius: var(--r-md);
+  }
+}
+
+.prep-type-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+}
+
+.prep-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .error {
+    margin: 0;
+  }
+}
+
+.prep-md {
+  line-height: 1.5;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+  max-width: 75ch;
+
+  h4 {
+    margin: 22px 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+
+    &:first-child {
+      margin-top: 2px;
+    }
+  }
+  p,
+  ul,
+  ol {
+    margin: 6px 0;
+  }
+  ul,
+  ol {
+    padding-left: 20px;
+  }
+  li + li {
+    margin-top: 3px;
+  }
+}
+
+/* Marks in the sheet's text and in answers. */
+:is(.prep-md, .prep-answer) {
+  .prep-cite {
+    color: var(--accent);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  /* Where the candidate has to bring a story of their own. */
+  .prep-yours {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+/* The sheet as a board: the brief over the questions, beside what to watch out for and what
+ * to ask. */
+.prep-board {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 4px;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+  ul,
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* Answers keep the lists and the measure of the sheet's Markdown. */
+  .prep-md {
+    ul {
+      list-style: disc;
+      padding-left: 20px;
+    }
+    ol {
+      list-style: decimal;
+      padding-left: 20px;
+    }
+    > :first-child {
+      margin-top: 0;
+    }
+    > :last-child {
+      margin-bottom: 0;
+    }
+  }
+}
+
+.prep-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.prep-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.prep-side {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* The questions: one tinted box, the interviewer standing in its header and each question a box of
+ * its own on the tint. */
+.prep-questions {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--neutral-bg);
+
+  .prep-list {
+    gap: 10px;
+    padding: 12px;
+  }
+  .prep-card .prep-q {
+    transition: color var(--t-fast);
+  }
+  .prep-card summary:hover .prep-q {
+    color: var(--accent);
+  }
+  .prep-card[open] {
+    background: var(--surface);
+
+    summary {
+      border-radius: var(--r-md) var(--r-md) 0 0;
+    }
+    .prep-card-body {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+  }
+}
+
+.prep-board .prep-questions .prep-add {
+  margin: 0 12px 12px;
+}
+
+.prep-questions-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 0 14px 0 16px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.prep-tabs {
+  margin-left: auto;
+
+  .segmented {
+    margin: 0;
+  }
+
+  /* A strip of their own under the interviewer, who keeps standing on an edge. */
+  @media (max-width: 600px) {
+    flex: 0 0 100%;
+    box-sizing: content-box;
+    margin: 0 -14px 0 -16px;
+    padding: 8px 14px 8px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+}
+
+.prep-count {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* A button without a button's box: the figure itself is what is pressed. */
+.prep-questions .prep-interviewer {
+  flex: none;
+  align-self: flex-end;
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: none;
+
+  /* They stand on the header's edge, so they don't shrink off it. */
+  &:active {
+    transform: none;
+  }
+  svg {
+    display: block;
+  }
+
+  /* The blue of buttons, as it is pressed like one. The skin is the lighter of the two in both
+   * themes: swapped, the dark one would look like a photo negative. */
+  --cloth: var(--accent-fill);
+  --skin: color-mix(in srgb, var(--accent-fill) 28%, #fff);
+  --cloth-shade: color-mix(in srgb, var(--cloth) 78%, light-dark(var(--text-h), var(--sidebar)));
+
+  .jacket,
+  .hair {
+    fill: var(--cloth);
+  }
+  .lapel {
+    fill: var(--cloth-shade);
+  }
+  .skin {
+    fill: var(--skin);
+  }
+  /* The ears and the shade under the chin. */
+  .skin-shade {
+    fill: color-mix(in srgb, var(--skin) 70%, var(--cloth));
+  }
+  .shirt,
+  .paper {
+    fill: #fff;
+  }
+
+  .paper {
+    stroke: var(--cloth);
+    stroke-width: 1.5;
+  }
+  .mark {
+    fill: none;
+    stroke: var(--cloth);
+    stroke-width: 2.8;
+    stroke-linecap: round;
+  }
+  .mark-dot {
+    fill: var(--cloth);
+  }
+  .frame {
+    fill: none;
+    stroke: var(--cloth-shade);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  .lens {
+    fill: #fff;
+  }
+  .glint {
+    fill: none;
+    stroke: var(--skin);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+  }
+
+  /* Below the header's edge, which crops it. */
+  .quiz-card {
+    transform: translateY(34px);
+    transition: transform var(--t-slow) var(--ease-out);
+  }
+  .glasses {
+    opacity: 0;
+    transform: translateY(-12px);
+    transition:
+      transform var(--t-slow) var(--ease-spring),
+      opacity var(--t-fast) ease;
+  }
+  @media (hover: hover) {
+    &:hover .quiz-card {
+      transform: translateY(14px);
+    }
+  }
+  &:focus-visible .quiz-card {
+    transform: translateY(14px);
+  }
+  &[aria-pressed='true'] {
+    .quiz-card {
+      transform: none;
+      transition-timing-function: var(--ease-spring);
+    }
+    .glasses {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+.prep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A question's title slides aside for its save status into room kept free on its right: its lines
+ * break (and its ellipsis falls) in the same place with the status and without. */
+.prep-card-title {
+  --aside: 24px;
+  position: relative;
+  padding-right: var(--aside);
+
+  .prep-card-slide {
+    min-width: 0;
+    transition: translate var(--t-med) ease;
+  }
+  &[data-save] .prep-card-slide {
+    translate: var(--aside) 0;
+  }
+  .prep-q {
+    display: block;
+  }
+  /* Closed, a long question ends in an ellipsis; open, it shows whole. */
+  .prep-card:not([open]) & .prep-q {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+
+/* Level with the title's first line. */
+.prep-save {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: calc(15px * 1.35);
+
+  > * {
+    grid-area: 1 / 1;
+    opacity: 0;
+    scale: 0.5;
+    transition:
+      opacity var(--t-med) ease,
+      scale var(--t-med) ease;
+  }
+  .spinner {
+    animation-play-state: paused;
+  }
+  svg {
+    color: var(--success-strong);
+  }
+  [data-save='saving'] > & .spinner,
+  [data-save='saved'] > & svg {
+    opacity: 1;
+    scale: 1;
+    animation-play-state: running;
+  }
+}
+
+/* A question or a gap: the gist always in view, the answer on demand. */
+.prep-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+
+  &[open] {
+    background: var(--surface-2);
+  }
+  summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px 12px 16px;
+    scroll-margin: calc(var(--topbar-h, 0px) + 8px) 0 8px;
+    border-radius: var(--r-md);
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    /* As on list rows (shell/clickable.css), the chevron nudging the way the box will move. */
+    &:hover .prep-chevron {
+      color: var(--accent);
+      translate: 0 2px;
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+  }
+  &[open] summary:hover .prep-chevron {
+    translate: 0 -2px;
+  }
+  &.gap {
+    border-color: var(--sun);
+
+    &[open] {
+      background: var(--surface);
+    }
+    summary {
+      background: var(--interview-bg);
+    }
+    &[open] summary {
+      border-radius: var(--r-md) var(--r-md) 0 0;
+    }
+    .prep-q,
+    .prep-chevron {
+      color: var(--sun-fg);
+    }
+    .prep-card-body {
+      padding-top: 12px;
+    }
+  }
+}
+
+.prep-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prep-q {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-h);
+}
+
+/* Edited where it stands (EditableText): a dotted underline on hover says so, the caret does the
+ * rest. No field, border or fill: the card is boxed enough. */
+.editable-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: underline dotted transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:read-write {
+    cursor: text;
+  }
+  &:read-write:hover:not(:focus) {
+    text-decoration-color: var(--text);
+  }
+  &:focus {
+    outline: none;
+  }
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text);
+    font-weight: 400;
+  }
+}
+
+.prep-answer {
+  max-width: 75ch;
+  line-height: 1.5;
+  color: var(--text-h);
+}
+
+/* The point to land, on top of its answer. */
+.prep-key {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+
+/* At the end of a list of questions: no box of its own. */
+.prep-board .prep-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin: 0 0 0 -5px;
+  padding: 6px 10px 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+
+  &:hover {
+    background: var(--accent-bg);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.prep-chevron {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text);
+  transition:
+    transform var(--t-fast) ease,
+    translate var(--t-fast) ease,
+    color var(--t-fast);
+
+  .prep-card[open] & {
+    transform: rotate(180deg);
+  }
+}
+
+.prep-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.prep-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+
+  &.typical {
+    background: var(--neutral-bg);
+    color: var(--neutral-fg);
+  }
+}
+
+.prep-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 16px 14px;
+  font-size: 14px;
+}
+
+.prep-quote {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+
+  q {
+    font-style: italic;
+  }
+}
+
+.prep-quote-source {
+  font-weight: 650;
+  color: var(--text-h);
+}
+
+.prep-ask-them {
+  counter-reset: ask;
+
+  li {
+    counter-increment: ask;
+    position: relative;
+    padding: 12px 0 12px 34px;
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+    &::before {
+      content: counter(ask);
+      position: absolute;
+      left: 0;
+      top: 11px;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent-bg);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 750;
+    }
+    &:first-child {
+      padding-top: 2px;
+
+      &::before {
+        top: 1px;
+      }
+    }
+  }
+  .prep-q {
+    display: block;
+    font-weight: 600;
+  }
+  .prep-quote {
+    margin-top: 3px;
+  }
+}
+
+.prep-rest {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Body: the rounds down the left, the current step beside them. */
+.iv-card-body {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) 1fr;
+  align-items: start;
+  gap: 18px;
+
+  > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Left column: the rounds, as tall as the current step beside them. */
+.iv-card-side {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+
+  .iv-stepper-wrap {
+    flex: 1;
+  }
+}
+
+/* The stepper column follows the current step's height instead of setting it; longer lists scroll. */
+.iv-stepper-wrap {
+  position: relative;
+  align-self: stretch;
+  min-height: 120px;
+
+  .iv-stepper {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    /* Room for the current round's ring. */
+    padding: 4px;
+  }
+  /* Rounds cut off above or below fade out, so it shows there are more. The top fade stays
+     shorter than one round, so it only ever covers the round before the current one. */
+  .iv-stepper.cut-bottom {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  }
+  .iv-stepper.cut-top {
+    mask-image: linear-gradient(to top, #000 calc(100% - 32px), transparent);
+  }
+  .iv-stepper.cut-top.cut-bottom {
+    mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 40px), transparent);
+  }
+
+  @media (max-width: 600px) {
+    min-height: 0;
+
+    .iv-stepper {
+      position: static;
+      max-height: 180px;
+    }
+  }
+}
+
+/* Vertical stepper: a dot per round joined by a line, the label beside it. */
+.iv-stepper {
+  /* Same stage colours as the status pill: interview sun, then teal / coral / neutral outcomes. */
+  --iv-done: var(--sun);
+  --iv-on-done: var(--on-sun);
+  --iv-dot: 24px;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 0;
+  display: flex;
+  flex-direction: column;
+
+  &:is(.offer, .accepted) {
+    --iv-done: var(--data-teal-solid);
+    --iv-on-done: var(--on-data-solid);
+  }
+  &.rejected {
+    --iv-done: var(--data-coral-solid);
+    --iv-on-done: var(--on-data-solid);
+  }
+  &:is(.closed, .declined) {
+    --iv-done: var(--neutral-solid);
+    --iv-on-done: var(--on-strong);
+  }
+}
+
+.iv-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--iv-dot) 1fr;
+  column-gap: 10px;
+  min-height: calc(var(--iv-dot) + 22px);
+
+  /* The line down to the next step. */
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--iv-dot) / 2 - 1px);
+    top: calc(var(--iv-dot) + 3px);
+    bottom: 3px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--border);
+  }
+  &.is-done:not(:last-child)::after {
+    background: var(--iv-done);
+  }
+}
+
+.iv-step-dot {
+  display: grid;
+  place-items: center;
+  width: var(--iv-dot);
+  height: var(--iv-dot);
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px dashed var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+
+  .iv-step.is-held & {
+    border: none;
+    background: var(--iv-done);
+    color: var(--iv-on-done);
+  }
+  .iv-step.is-current & {
+    border: 2px solid var(--sun);
+    background: var(--interview-bg);
+    color: var(--sun-fg);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sun) 35%, transparent);
+  }
+  /* The last round, held: filled and checked, still ringed as current. */
+  .iv-step.is-current.is-done:last-child & {
+    background: var(--iv-done);
+    color: var(--iv-on-done);
+  }
+}
+
+.iv-step-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 2px;
+  line-height: 1.3;
+}
+
+.iv-step-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+
+  .iv-step.is-current & {
+    color: var(--text-h);
+  }
+}
+
+.iv-step-when {
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.8;
+}

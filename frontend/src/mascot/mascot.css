@@ -1,0 +1,768 @@
+/*
+ * The magpie. The full bird is a canvas driven by the Spine player (Magpie.tsx);
+ * every animation lives in the rig, not here. The head is a static image.
+ * Rules for where and how big: design/mascot-brand-guide.md.
+ */
+.magpie {
+  display: block;
+  flex: none;
+}
+
+.magpie-head {
+  object-fit: contain;
+  user-select: none;
+}
+
+/* ---------------- Worker status in the top bar ---------------- */
+
+.worker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.worker-toggle {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-h);
+  text-align: left;
+  font-weight: 500;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent-border);
+    background: var(--surface);
+  }
+  &[aria-expanded='true'] {
+    border-color: var(--accent-border);
+    box-shadow: var(--focus-ring);
+  }
+}
+
+/* One line at a fixed, compact width: the pill keeps its size whatever the text, longer text is cut. */
+.worker-bubble {
+  display: grid;
+  width: 116px;
+  min-width: 0;
+  line-height: 1.25;
+  /* A new job slides in from the left, the way the ticker brought it. */
+  animation: bubble-in var(--t-slow) var(--ease-out);
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+.worker-bubble-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-h);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Evaluating a job: a small "Evaluating" over the job's title, a touch smaller so more of it fits. */
+.worker-bubble-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+}
+.worker-bubble-title.job {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Nothing to report: "All quiet" steps back. */
+.worker.mood-idle .worker-bubble-title {
+  font-weight: 500;
+  color: var(--text);
+}
+
+
+.worker-avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
+
+  .magpie {
+    margin-top: 3px;
+  }
+}
+
+.worker:is(.mood-error, .mood-hungry) :is(.worker-avatar, .worker-stage) {
+  background: var(--stage-danger);
+}
+.worker.mood-waiting :is(.worker-avatar, .worker-stage) {
+  background: var(--stage-warn);
+}
+
+.worker-stage {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
+
+  .magpie {
+    margin-top: 8px;
+  }
+}
+
+.worker-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent-fill);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid var(--surface);
+  animation: pop-in var(--t-med) var(--ease-spring);
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+.worker-avatar-wrap {
+  position: relative;
+  flex: none;
+}
+
+/*
+ * Incoming jobs (JobTicker): faded, borderless cards (not buttons) as tall as the pill,
+ * gliding slowly in from the left and easing out under the pill, at full size, as the worker
+ * takes them. Slot 0 sits next to the pill; a new card starts beyond the far end, which the
+ * mask fades out.
+ */
+.worker-ticker {
+  --chip-w: 156px;
+  --chip-h: 52px; /* the pill's height: 42px avatar, 4px padding each side, 1px borders */
+  --chip-gap: 8px;
+  --chip-pitch: calc(var(--chip-w) + var(--chip-gap));
+  --tuck: 48px; /* how far the lane runs under the pill, for the cards to slip beneath it */
+  --glide: 1800ms cubic-bezier(0.45, 0, 0.25, 1);
+  /* Into the pill: sets off gently, gathers speed as it slips out of sight. */
+  --handoff: 2200ms cubic-bezier(0.32, 0, 0.67, 0);
+  --chip-opacity: 0.5;
+  position: relative;
+  flex: 0 1 auto;
+  width: calc(var(--slots) * var(--chip-pitch) + 40px + var(--tuck));
+  min-width: 0;
+  height: var(--chip-h);
+  margin-right: calc(-1 * var(--tuck));
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 72px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ticker-chip {
+  position: absolute;
+  top: 0;
+  right: calc(var(--tuck) + var(--chip-gap));
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  width: var(--chip-w);
+  height: var(--chip-h);
+  padding: 0 14px;
+  border-radius: 999px;
+  /* Faded and borderless: something on its way, not something to press. */
+  background: var(--surface-2);
+  color: var(--text);
+  line-height: 1.25;
+  opacity: var(--chip-opacity);
+  translate: calc(-1 * var(--slot) * var(--chip-pitch)) 0;
+  transition:
+    translate var(--glide),
+    opacity 600ms ease;
+
+  @starting-style {
+    translate: calc(-1 * (var(--slots) + 1) * var(--chip-pitch)) 0;
+    opacity: 0;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Taken by the worker: slips under the pill on the handoff curve, keeping its size. */
+  &.leaving-pill {
+    translate: calc(var(--tuck) + var(--chip-gap) + var(--chip-w)) 0;
+    transition: translate var(--handoff);
+  }
+  /* Pushed out of the lane: fades where it is. */
+  &.leaving-fade {
+    opacity: 0;
+  }
+}
+
+/* The rest move up on the same curve, never catching the chip ahead (it travels further).
+ * A new card joins them from one place further out, so it moves up just as far, at the same
+ * spacing, as if it had been waiting in line all along. */
+.worker-ticker.handoff .ticker-chip:not(.leaving-pill) {
+  transition:
+    translate var(--handoff),
+    opacity 600ms ease;
+
+  @starting-style {
+    translate: calc(-1 * (var(--slot) + 1) * var(--chip-pitch)) 0;
+  }
+}
+
+.ticker-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.ticker-sub {
+  font-size: 11px;
+  color: var(--text);
+}
+
+.topbar .worker-ticker {
+  @media (max-width: 900px) {
+    display: none;
+  }
+}
+
+/* Dropdown panel */
+.worker-panel {
+  position: absolute;
+  /* The pill sits centred in the top bar, so one bar height below its top leaves the same gap
+   * under the divider as between the pill and the divider. */
+  top: var(--topbar-h);
+  right: 0;
+  z-index: 60;
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  transform-origin: top right;
+  animation: panel-in var(--t-med) var(--ease-out);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+.worker-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px 12px;
+  background: var(--accent-bg);
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  p {
+    font-size: 13px;
+    color: var(--text);
+  }
+}
+
+.worker:is(.mood-error, .mood-hungry) .worker-panel-head {
+  background: var(--danger-bg);
+}
+.worker.mood-waiting .worker-panel-head {
+  background: var(--warn-bg);
+}
+
+.worker-panel-body:empty {
+  display: none;
+}
+.worker-panel-body {
+  padding: 4px 18px 16px;
+  max-height: 55vh;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.35;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 14px 0 6px;
+    font-size: 13px;
+    color: var(--text-h);
+  }
+  .badge {
+    font-size: 11px;
+    padding: 0 7px;
+  }
+  .error {
+    margin: 8px 0 0;
+    font-size: 13px;
+  }
+}
+
+/* Why AI features are off (allowance used up, no API key), with the way to Settings → Cost. */
+.worker-llm {
+  margin: 10px 0 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--danger-bg);
+  color: var(--text-h);
+  font-size: 13px;
+
+  p {
+    margin: 0 0 6px;
+  }
+  a {
+    font-weight: 650;
+  }
+}
+
+.queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.queue-job {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  animation: rise-in var(--t-med) var(--ease-out);
+
+  &:first-child {
+    border-top: none;
+  }
+  &.running {
+    grid-template-columns: auto auto 1fr;
+    background: var(--accent-bg);
+  }
+  &.running .spinner {
+    align-self: center;
+  }
+}
+
+.queue-kind {
+  color: var(--text-h);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.queue-desc {
+  color: var(--text-h);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.queue-time {
+  grid-column: 2 / -1;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.queue-job.running .queue-time {
+  grid-column: 3 / -1;
+}
+
+.queue-empty {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.queue-list .queue-empty {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .worker-bubble {
+    display: none;
+  }
+  .worker-toggle {
+    padding: 3px;
+  }
+}
+
+/* Empty states: the magpie keeps an empty spot company, always on its pale feather stage disc.
+ * The page version has no card: the bird stands centred with its line underneath. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 0;
+  color: var(--text);
+  text-align: center;
+
+  p {
+    max-width: 58ch;
+    margin: 0;
+  }
+  .empty-stage {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: var(--stage);
+    overflow: hidden;
+
+    .magpie {
+      margin-top: 10px;
+    }
+  }
+}
+
+.empty-state.inline {
+  flex-direction: row;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 0;
+  text-align: start;
+  font-size: 14px;
+
+  .empty-stage {
+    width: 28px;
+    height: 28px;
+
+    /* A still weekend bird, larger than the stage and cropped to its head and shirt. */
+    place-items: start;
+
+    .magpie {
+      margin: -2px 0 0 -7px;
+    }
+  }
+
+  /* The tip scene fills the stage and crops its own head; its bulb rises 8px above the disc. */
+  &.tip {
+    margin-top: 16px;
+
+    .empty-stage {
+      position: relative;
+      overflow: visible;
+
+      .magpie {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        margin: 0;
+      }
+    }
+  }
+}
+
+/*
+ * Pica speaks (MagpieSays): AI-written advice as the magpie's words. A still bird, larger than its small
+ * stage disc and cropped by it to a bust, faces its bubble: the one place the bird is mirrored, so its tips stand apart from every other magpie.
+ */
+.magpie-says {
+  --says-disc: 40px;
+  --says-tail: 10px;
+  --says-tint: var(--accent-bg);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+
+  /* Sizes: 64px on the 40px disc, 45px on the 28px one (MagpieSays.tsx). The offsets level the beak with the
+   * tail and let only the black chest and blue wing reach the disc's edge: the white shoulder stays inside
+   * it, as white would melt into a white card and leave a nick in the circle. */
+  .magpie {
+    margin: calc(var(--says-disc) * 0.075) 0 0 calc(var(--says-disc) * -0.45);
+    transform: scaleX(-1);
+  }
+}
+
+.magpie-says-stage {
+  flex: none;
+  overflow: hidden;
+  width: var(--says-disc);
+  height: var(--says-disc);
+  border-radius: 50%;
+  background: var(--stage);
+}
+
+.magpie-says-bubble {
+  position: relative;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--says-disc);
+  padding: 9px 14px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--r-md);
+  /* The tint is see-through on Sunset: laid over the surface, so the tail can cover the bubble's border. */
+  background: linear-gradient(var(--says-tint), var(--says-tint)) var(--surface);
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  /* The tail, level with the beak: a square on its corner, its outer two edges drawn. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--says-disc) / 2 - var(--says-tail) / 2 - 1px);
+    left: calc(var(--says-tail) / -2 - 0.5px);
+    box-sizing: border-box;
+    width: var(--says-tail);
+    height: var(--says-tail);
+    border: solid var(--accent-border);
+    border-width: 0 0 1px 1px;
+    background: inherit;
+    transform: rotate(45deg);
+  }
+}
+
+.magpie-says.compact {
+  --says-disc: 28px;
+  --says-tail: 8px;
+  gap: 10px;
+
+  .magpie-says-bubble {
+    padding: 4px 12px;
+    border-radius: var(--r-sm);
+    font-size: 13px;
+    line-height: 18px;
+  }
+}
+
+/* The tip mark fills the stage and crops its own head; its bulb rises 8px above the disc. */
+.magpie-says.tip {
+  margin-top: 6px;
+
+  .magpie-says-stage {
+    position: relative;
+    overflow: visible;
+  }
+  .magpie {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    margin: 0;
+  }
+}
+
+/* In an ink popup, which is the bubble already. */
+.magpie-says.bare .magpie-says-bubble {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+
+  &::before {
+    content: none;
+  }
+}
+
+/*
+ * Error states: something failed to load. The stunned `error` bird on its rose `stage-danger` sky,
+ * one per area however many loads failed. A retry is a "Try again" button under the messages; the bird itself isn't clickable.
+ */
+.error-state {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+
+  .error-stage {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: var(--stage-danger);
+    overflow: hidden;
+
+    .magpie {
+      margin-top: 10px;
+    }
+  }
+}
+
+.error-body {
+  min-width: 0;
+  max-width: 62ch;
+
+  p,
+  ul {
+    margin: 0;
+  }
+  ul {
+    margin-top: 6px;
+    padding-left: 18px;
+  }
+  li + li {
+    margin-top: 4px;
+  }
+  li::marker {
+    color: var(--danger-fg);
+  }
+}
+
+/* What failed, in the error colour; the reason after it, quieter. */
+.error-what {
+  color: var(--danger-fg);
+  font-weight: 650;
+}
+.error-why {
+  color: var(--text);
+}
+
+.error-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: var(--text-h);
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* "Try again" and any way back, under the messages: roomy, so they're easy targets. */
+.error-actions button {
+  width: auto;
+  min-height: 40px;
+  padding: 9px 22px;
+  font-size: 14px;
+}
+
+/* The whole app failed: a big bird in the middle of the screen. */
+.error-state.screen {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  background: none;
+  text-align: center;
+
+  .error-stage {
+    width: 140px;
+    height: 140px;
+
+    .magpie {
+      margin-top: 18px;
+    }
+  }
+  .error-title {
+    margin-bottom: 8px;
+    font-size: 28px;
+  }
+  .error-body {
+    font-size: 15px;
+
+    ul {
+      display: inline-block;
+      text-align: left;
+    }
+  }
+  /* Under a title the message explains; the title already carries the alarm. */
+  .error-title + p .error-what {
+    color: var(--text);
+    font-weight: 400;
+  }
+  .error-actions {
+    justify-content: center;
+  }
+}
+
+/* One part failed: a still bird, cropped to its head, in front of the line. */
+.error-state.inline {
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+
+  /* A still 36px bird, a little larger than the stage: its head, open beak, crossed-out eye and stars show. */
+  .error-stage {
+    width: 28px;
+    height: 28px;
+    place-items: start;
+
+    .magpie {
+      margin: -1px 0 0 -4px;
+    }
+  }
+  .error-actions {
+    margin-top: 6px;
+  }
+
+  .error-actions button {
+    min-height: 34px;
+    padding: 6px 16px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .error-state.page {
+    flex-direction: column;
+    text-align: center;
+
+    .error-actions {
+      justify-content: center;
+    }
+  }
+}

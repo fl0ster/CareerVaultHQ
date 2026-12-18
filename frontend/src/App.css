@@ -1,0 +1,328 @@
+/* Shared controls and utilities. The app shell lives in shell/shell.css. */
+
+button,
+.button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 1px solid transparent;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease,
+    color var(--t-fast) ease,
+    box-shadow var(--t-fast) ease,
+    transform var(--t-fast) var(--ease-out);
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent-border);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  &.secondary {
+    color: var(--text-h);
+    background: transparent;
+    border-color: var(--border-strong);
+
+    &:hover:not(:disabled) {
+      background: var(--hover-tint);
+      border-color: var(--accent-border);
+    }
+  }
+}
+
+/* The sun pill: the one thing to press. Form submits get it by default; .primary opts others in. */
+:is(button, .button):where([type='submit']:not(.secondary), .primary) {
+  color: var(--on-sun);
+  background: var(--sun);
+  border-color: var(--sun);
+
+  /* Only the ground lightens: the text keeps its colour (a link's own hover colour would win) */
+  &:hover:not(:disabled) {
+    color: var(--on-sun);
+    background: var(--sun-hover);
+    border-color: var(--sun-hover);
+  }
+  /* Not ready yet: the sun sets to a quiet neutral rather than a muddy, faded yellow */
+  &:disabled {
+    opacity: 1;
+    color: var(--neutral-fg);
+    background: var(--neutral-bg);
+    border-color: transparent;
+  }
+}
+
+button.small {
+  font-size: 13px;
+  padding: 4px 11px;
+  width: auto;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+select,
+textarea {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-h);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  transition:
+    border-color var(--t-fast) ease,
+    box-shadow var(--t-fast) ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent-border);
+  }
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  &::placeholder {
+    color: var(--text);
+    opacity: 0.75;
+  }
+}
+
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+select {
+  padding: 7px 11px;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+}
+
+select {
+  appearance: none;
+  padding-right: 32px;
+  /* The chevron: two half-filled squares, so it takes the theme's text colour */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text) 50%),
+    linear-gradient(135deg, var(--text) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 52%,
+    calc(100% - 12px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+label {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.error {
+  color: var(--danger-fg);
+}
+
+.muted {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--neutral-bg);
+  color: var(--text-h);
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent-bg);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  box-sizing: border-box;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.sentinel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 16px 0;
+}
+
+/* Lists sit on a white card, rows divided by hairlines */
+.app-list,
+.job-list,
+.wh-list,
+.cv-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+
+  &:empty {
+    display: none;
+  }
+  > li:first-child {
+    border-top-left-radius: calc(var(--r-md) - 1px);
+    border-top-right-radius: calc(var(--r-md) - 1px);
+  }
+  > li:last-child {
+    border-bottom: 0;
+    border-bottom-left-radius: calc(var(--r-md) - 1px);
+    border-bottom-right-radius: calc(var(--r-md) - 1px);
+  }
+}
+
+/* Page sections that hold forms, settings and charts get the same card surface */
+.content :is(.cp-form, .wh-form, .gmail-section, .cost-tile, .chart, .cost-allowance) {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.content .gmail-section {
+  margin: 18px 0;
+  padding: 20px 22px;
+}
+
+.wh-list,
+.cv-list {
+  margin-top: 14px !important;
+}
+
+/* Segmented control (e.g. Pending / Offers on Applications) */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+
+  .tab {
+    width: auto;
+    padding: 6px 16px;
+    font-size: 13.5px;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+
+    &:hover:not(:disabled) {
+      color: var(--text-h);
+      background: var(--hover-tint);
+    }
+    &.active {
+      color: var(--on-accent-fill);
+      background: var(--accent-fill);
+    }
+  }
+}
+
+.segmented.centered {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+/* Visible to screen readers only */
+.sr-only {
+  /* Block, so a visually hidden <table> keeps the 1px box too (tables ignore height and overflow). */
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dialogs: every <dialog> opens with a soft scale and a blurred backdrop. */
+dialog {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r-lg) !important;
+  background: var(--surface) !important;
+  color: var(--text);
+}
+
+dialog[open] {
+  animation: dialog-in var(--t-slow) var(--ease-out);
+}
+
+dialog::backdrop {
+  background: var(--backdrop) !important;
+}
+
+dialog[open]::backdrop {
+  animation: fade-in var(--t-med) ease;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Phones */
+@media (max-width: 600px) {
+  button,
+  .button {
+    width: 100%;
+    padding: 10px 14px;
+    text-align: center;
+    box-sizing: border-box;
+  }
+}

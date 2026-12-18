@@ -1,0 +1,419 @@
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/bricolage-grotesque/opsz.css';
+
+/*
+ * Design tokens. Pica is a magpie at golden hour: Sunrise (light) is a pale dawn lilac, Sunset
+ * (dark) an ink violet. Sun yellow marks what to press and what is new; feather blue marks where
+ * you are. Flat by rule: no shadows, depth only from tone steps. Every colour comes from here.
+ */
+:root {
+  /* Surfaces and text: a pale dawn lilac */
+  --canvas: #f1ecf7;
+  --surface: #ffffff;
+  --surface-2: #f7f4fc;
+  --sidebar: #dfd6ef;
+  --border: #ddd5ea;
+  --border-strong: #c3b9da;
+  --text: #4e4769;
+  --text-h: #1d1838;
+
+  /* Feather: the magpie's iridescent blue. Where you are: links, selection, focus, current page. */
+  --accent: #3a4fc8;
+  --accent-hover: #2d3fa6;
+  --accent-bg: #e6e9fc;
+  --accent-border: rgba(58, 79, 200, 0.4);
+  --on-accent: #ffffff;
+  /* Solid feather fills (the current page, the active tab) and the text on them */
+  --accent-fill: #3a4fc8;
+  --on-accent-fill: #ffffff;
+
+  /* Sun: what to press and what is new. Primary actions and new-item counters only. */
+  --sun: #f6b829;
+  --sun-hover: #eea915;
+  --on-sun: #2b2006;
+  --sun-bg: #fdf0c9;
+  --sun-fg: #865a00;
+
+  /* Status pairs: background, foreground (text) and solid (dots, bars) */
+  --info-bg: #e4e8fb;
+  --info-fg: #3e4f9c;
+  --info-solid: #8597e6;
+  --warn-bg: #fde9d3;
+  --warn-fg: #8f5216;
+  --warn-solid: #ee9f4c;
+  /* The interview yellow: the current round's ring, panel, dot and next-round card (opaque). */
+  --interview-bg: color-mix(in srgb, var(--sun) 25%, var(--surface));
+  --warn-border: rgba(238, 159, 76, 0.5);
+  --success-bg: #dcf1e6;
+  --success-fg: #22694a;
+  --success-solid: #5cbf90;
+  --success-strong: #2c8d61;
+  --success-strong-hover: #237551;
+  --danger-bg: #fbe1e6;
+  --danger-fg: #a2324a;
+  --danger-solid: #ec8598;
+  --neutral-bg: #eee9f3;
+  --neutral-fg: #676183;
+  --neutral-solid: #b8b1ca;
+  --lavender-bg: #ece4fb;
+  --lavender-fg: #5a45a0;
+  --peach-bg: #fde4d5;
+  --peach-fg: #984e2b;
+  /* Data tones (timeline, company tags): their own hues, chosen to sit beside violet, feather and sun. */
+  --data-teal-bg: #d6f1ec;
+  --data-teal-fg: #1b6b63;
+  --data-teal-solid: #36b0a2;
+  --data-orchid-bg: #f6e0f2;
+  --data-orchid-fg: #8b3479;
+  --data-orchid-solid: #d27abf;
+  --data-coral-bg: #fde1db;
+  --data-coral-fg: #a2402f;
+  --data-coral-solid: #ef8a74;
+  /* Dark ink on any -solid data tone, in both themes. */
+  --on-data-solid: #1a1830;
+  --on-strong: #ffffff;
+
+  /* Overlays. The world is flat: depth comes from tone steps, never from shadows. */
+  --hover-tint: rgba(29, 24, 56, 0.07);
+  --backdrop: rgba(29, 24, 56, 0.38);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --focus-ring: 0 0 0 3px rgba(58, 79, 200, 0.3);
+
+  /* Grain over the profile card's glow (its colours come from the photo, see photoPalette.ts) */
+  --photo-grain: 0.3;
+
+  /* The magpie's disc: a golden-hour sky, blue down to the bird's feet with a warm horizon
+     under them. The worker's state changes the weather: amber when queued, a rose dusk on error.
+     Always light and the same in both themes, so the black bird reads everywhere. One of the
+     system's two gradients, with the profile card's photo glow (design/mascot-brand-guide.md, section 4). */
+  --stage: linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 62%, #ffe6c7 80%, #ffd3a8 100%);
+  --stage-warn: linear-gradient(180deg, #ffd885 0%, #ffe9b8 62%, #ffd6a6 80%, #ffbf8a 100%);
+  --stage-danger: linear-gradient(180deg, #f6b3c2 0%, #ffdbe2 62%, #ffd3c2 80%, #ffb39e 100%);
+
+  /* Popups that stay a dark ink panel in both themes */
+  --tip-bg: #110f26;
+  --tip-fg: #cfc8ea;
+  --tip-strong: #ffffff;
+  --tip-action: #f8c64a;
+  --tip-danger: #ff9fb0;
+
+  /* Legacy names still used by the feature stylesheets */
+  --bg: var(--surface);
+  --code-bg: var(--surface-2);
+  --shadow: none;
+
+  /* Shape and motion */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --t-fast: 140ms;
+  --t-med: 240ms;
+  --t-slow: 420ms;
+
+  /* Type */
+  --sans: 'Plus Jakarta Sans Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: 'Bricolage Grotesque Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Consolas, monospace;
+
+  font: 15px/1.5 var(--sans);
+  color-scheme: light;
+  color: var(--text);
+  background: var(--canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Sunset: the dark theme, used with the OS dark mode unless light is forced, or when forced. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    /* Sunset: ink violet ground, plum surfaces, lavender text */
+    --canvas: #24213f;
+    --surface: #2e2a52;
+    --surface-2: #37335f;
+    --sidebar: #1c1836;
+    --border: #423d6c;
+    --border-strong: #5a5490;
+    --text: #c7c1e3;
+    --text-h: #f5f1ff;
+    --accent: #97aaff;
+    --accent-hover: #b3c0ff;
+    --accent-bg: rgba(122, 146, 255, 0.17);
+    --accent-border: rgba(151, 170, 255, 0.45);
+    --on-accent: #111538;
+    --accent-fill: #4669ec;
+    --on-accent-fill: #ffffff;
+    --sun: #f8c64a;
+    --sun-hover: #ffd56e;
+    --on-sun: #2b2006;
+    --sun-bg: rgba(248, 198, 74, 0.15);
+    --sun-fg: #ffd77c;
+    --info-bg: rgba(122, 146, 255, 0.15);
+    --info-fg: #b8c5ff;
+    --info-solid: #8197f6;
+    --warn-bg: rgba(240, 162, 74, 0.16);
+    --warn-fg: #ffc690;
+    --warn-solid: #f0a24a;
+    --warn-border: rgba(240, 162, 74, 0.42);
+    --success-bg: rgba(92, 196, 151, 0.16);
+    --success-fg: #a3e6c6;
+    --success-solid: #5cc497;
+    --success-strong: #3fa87a;
+    --success-strong-hover: #51bb8c;
+    --danger-bg: rgba(240, 122, 144, 0.17);
+    --danger-fg: #ffb3c1;
+    --danger-solid: #f07a90;
+    --neutral-bg: rgba(185, 178, 218, 0.12);
+    --neutral-fg: #b3acd3;
+    --neutral-solid: #6f6997;
+    --lavender-bg: rgba(178, 150, 255, 0.17);
+    --lavender-fg: #cfbfff;
+    --peach-bg: rgba(255, 170, 125, 0.15);
+    --peach-fg: #ffc3a3;
+    --data-teal-bg: rgba(79, 209, 194, 0.16);
+    --data-teal-fg: #9eeee3;
+    --data-teal-solid: #4fd1c2;
+    --data-orchid-bg: rgba(230, 140, 210, 0.17);
+    --data-orchid-fg: #f4b6e6;
+    --data-orchid-solid: #e08cd0;
+    --data-coral-bg: rgba(255, 140, 115, 0.16);
+    --data-coral-fg: #ffb9a8;
+    --data-coral-solid: #f39580;
+    --hover-tint: rgba(245, 241, 255, 0.08);
+    --backdrop: rgba(8, 6, 24, 0.62);
+    --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
+    --photo-grain: 0.4;
+    color-scheme: dark;
+  }
+}
+
+/* Forced dark, whatever the OS asks for. */
+:root[data-theme='dark'] {
+  /* Sunset: ink violet ground, plum surfaces, lavender text */
+  --canvas: #24213f;
+  --surface: #2e2a52;
+  --surface-2: #37335f;
+  --sidebar: #1c1836;
+  --border: #423d6c;
+  --border-strong: #5a5490;
+  --text: #c7c1e3;
+  --text-h: #f5f1ff;
+  --accent: #97aaff;
+  --accent-hover: #b3c0ff;
+  --accent-bg: rgba(122, 146, 255, 0.17);
+  --accent-border: rgba(151, 170, 255, 0.45);
+  --on-accent: #111538;
+  --accent-fill: #4669ec;
+  --on-accent-fill: #ffffff;
+  --sun: #f8c64a;
+  --sun-hover: #ffd56e;
+  --on-sun: #2b2006;
+  --sun-bg: rgba(248, 198, 74, 0.15);
+  --sun-fg: #ffd77c;
+  --info-bg: rgba(122, 146, 255, 0.15);
+  --info-fg: #b8c5ff;
+  --info-solid: #8197f6;
+  --warn-bg: rgba(240, 162, 74, 0.16);
+  --warn-fg: #ffc690;
+  --warn-solid: #f0a24a;
+  --warn-border: rgba(240, 162, 74, 0.42);
+  --success-bg: rgba(92, 196, 151, 0.16);
+  --success-fg: #a3e6c6;
+  --success-solid: #5cc497;
+  --success-strong: #3fa87a;
+  --success-strong-hover: #51bb8c;
+  --danger-bg: rgba(240, 122, 144, 0.17);
+  --danger-fg: #ffb3c1;
+  --danger-solid: #f07a90;
+  --neutral-bg: rgba(185, 178, 218, 0.12);
+  --neutral-fg: #b3acd3;
+  --neutral-solid: #6f6997;
+  --lavender-bg: rgba(178, 150, 255, 0.17);
+  --lavender-fg: #cfbfff;
+  --peach-bg: rgba(255, 170, 125, 0.15);
+  --peach-fg: #ffc3a3;
+  --data-teal-bg: rgba(79, 209, 194, 0.16);
+  --data-teal-fg: #9eeee3;
+  --data-teal-solid: #4fd1c2;
+  --data-orchid-bg: rgba(230, 140, 210, 0.17);
+  --data-orchid-fg: #f4b6e6;
+  --data-orchid-solid: #e08cd0;
+  --data-coral-bg: rgba(255, 140, 115, 0.16);
+  --data-coral-fg: #ffb9a8;
+  --data-coral-solid: #f39580;
+  --hover-tint: rgba(245, 241, 255, 0.08);
+  --backdrop: rgba(8, 6, 24, 0.62);
+  --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
+  --photo-grain: 0.4;
+  color-scheme: dark;
+}
+
+html {
+  /* Keep layout stable when a vertical scrollbar appears/disappears. */
+  scrollbar-gutter: stable;
+  background: var(--canvas);
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+}
+
+#root {
+  min-height: 100svh;
+}
+
+/* Theme switches cross-fade instead of snapping. */
+html.theme-switching,
+html.theme-switching * {
+  transition:
+    background-color var(--t-med) ease,
+    border-color var(--t-med) ease,
+    color var(--t-med) ease !important;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text-h);
+}
+
+h1,
+h2 {
+  font-family: var(--heading);
+  font-optical-sizing: auto;
+  font-weight: 760;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 40px;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+
+h2 {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+}
+
+h3 {
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 1.35;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+
+  &:hover {
+    color: var(--accent-hover);
+  }
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.35;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--text-h);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+::selection {
+  background: var(--sun);
+  color: var(--on-sun);
+}
+
+html {
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Tabular figures wherever numbers line up */
+table,
+time,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------- The theme reveal ---------------- */
+
+/*
+ * A theme switch (useTheme's setTheme) is a view transition: the new theme
+ * cross-fades in over a still of the old one, a little ahead from the bottom centre, through a
+ * very soft circle (its edge most of the screen wide), so it reads as a fade with a hint of a
+ * sunrise rather than a wipe. The new page is shown as it will settle, with no fades of its own.
+ * Where view transitions aren't supported the colours (and landing scenes) cross-fade instead; with reduced motion the
+ * switch is instant.
+ */
+@property --theme-reveal {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root.theme-revealing::view-transition-old(root) {
+  animation: none;
+}
+
+:root.theme-revealing::view-transition-new(root) {
+  animation: theme-reveal 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+  mask-image: radial-gradient(
+    circle at 50% 100%,
+    #000 calc(var(--theme-reveal) - 80vmax),
+    transparent var(--theme-reveal)
+  );
+}
+
+@keyframes theme-reveal {
+  from {
+    opacity: 0;
+    --theme-reveal: 40vmax;
+  }
+  to {
+    opacity: 1;
+    /* Past the farthest corner from the bottom centre, soft edge and all */
+    --theme-reveal: calc(125vmax + 80vmax);
+  }
+}
+
+/* The new theme shows as it will settle: the app's colour fade doesn't run under the reveal */
+:root.theme-revealing.theme-switching,
+:root.theme-revealing.theme-switching * {
+  transition: none !important;
+}

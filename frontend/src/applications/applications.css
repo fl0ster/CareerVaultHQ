@@ -1,0 +1,1573 @@
+/* Applications page, its detail view and the application section of the job view */
+.app-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* A clickable row (shell/clickable.css), with room for the open chevron at its far right. */
+.app-item {
+  padding: 0 44px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+  }
+  &:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.app-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.app-status {
+  /* Stages: applied feather and interview sun (the site's own colours), then data tones for the
+     outcomes: offer teal, rejected coral. The interview stepper and round dots use the same. */
+  &.applied {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+  &.interview {
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+  }
+  &.offer {
+    background: var(--data-teal-bg);
+    color: var(--data-teal-fg);
+  }
+  &.accepted {
+    background: var(--data-teal-solid);
+    color: var(--on-data-solid);
+  }
+  &.rejected {
+    background: var(--data-coral-bg);
+    color: var(--data-coral-fg);
+  }
+  /* The candidate turned the offer down: an offer, but closed. */
+  &.declined {
+    background: var(--neutral-bg);
+    color: var(--data-teal-fg);
+    box-shadow: inset 0 0 0 1px var(--data-teal-solid);
+  }
+  &.closed {
+    background: var(--neutral-bg);
+    color: var(--neutral-fg);
+  }
+  &.none {
+    background: transparent;
+    border: 1px dashed var(--border);
+    color: var(--text);
+  }
+}
+
+/* Application view: header (title, CV), then a narrow column with the status pill, the interview
+   round count and the job's technologies on the left; on the right the status history or the
+   job description, switched by tabs (with a Link tab opening the offer). */
+.app-view-head {
+  align-items: center;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Status history / Description tabs (and the Link that opens the offer) over the right pane. */
+.app-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 -1px;
+    padding: 6px 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--text-h);
+    }
+  }
+  button[aria-selected='true'] {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+}
+
+/* CV Settings tab: the pipeline report keeps its own headings, not the section labels'. */
+.app-history .pl-report h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-h);
+}
+
+.app-description pre.description {
+  max-height: none;
+  margin: 0;
+}
+
+/* The CV: one icon (download / generating / generate), the info button opens its breakdown. */
+.app-cv {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.app-cv-control {
+  display: inline-flex;
+  align-self: center;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.app-cv-main,
+.app-cv-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+}
+.app-cv-main.ready {
+  color: var(--accent);
+}
+.app-cv-main.failed {
+  color: var(--danger-fg);
+}
+.app-cv-main.generating {
+  cursor: progress;
+  color: var(--text);
+  background: var(--accent-bg);
+
+  &:hover {
+    color: var(--text);
+  }
+}
+.app-cv-info {
+  padding: 6px 10px;
+  border-left: 1px solid var(--border);
+  color: var(--text);
+}
+/* Edits from CV Settings are not in this CV yet: the sun asks for a new one. */
+.app-cv-info.stale {
+  color: var(--on-sun);
+  background: var(--sun);
+
+  &:hover:not(:disabled) {
+    color: var(--on-sun);
+    background: var(--sun-hover);
+  }
+}
+.app-cv-error {
+  margin: 0;
+  font-size: 12px;
+}
+.app-cv-toggle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+.app-cv-earlier ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+}
+
+/* The status pill in the application view's header, with the breathing room it has in the list rows. */
+.app-view-status {
+  padding: 14px 0 14px 12px;
+}
+
+.app-detail {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  margin-top: 20px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+
+  textarea,
+  input[type='datetime-local'],
+  input[type='text'],
+  select {
+    font: inherit;
+    font-size: 13px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-h);
+    box-sizing: border-box;
+  }
+  textarea {
+    width: 100%;
+    resize: vertical;
+    margin: 6px 0 0;
+  }
+  .danger {
+    color: var(--danger-fg);
+  }
+}
+
+.app-section {
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+}
+
+.app-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 20px;
+  border-right: 1px solid var(--border);
+
+  @media (max-width: 900px) {
+    padding: 0 0 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* Technologies: quiet, small pills in the left column. */
+.app-tech,
+.app-rounds,
+.app-pay {
+  h3 {
+    margin-bottom: 8px;
+  }
+}
+
+/* Salary & work mode (parsed, or overridden for this application). */
+.app-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  h3 {
+    margin-bottom: 0;
+  }
+  .error,
+  .app-pay-hint {
+    margin: 0;
+    font-size: 12px;
+  }
+}
+.app-pay-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  margin-left: 8px;
+}
+.app-work-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  margin-left: 8px;
+}
+.app-salary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+
+  &.muted {
+    font-weight: 400;
+    color: var(--text);
+  }
+}
+.app-edited {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.app-pay-actions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.app-work-mode {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.app-detail .app-work-mode button {
+  margin: 0;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+
+  & + button {
+    border-left: 1px solid var(--border);
+  }
+  &[aria-checked='true'] {
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 600;
+  }
+}
+.app-salary-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  input[type='number'] {
+    width: 0;
+    flex: 1;
+    font: inherit;
+    font-size: 13px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-h);
+  }
+  select {
+    min-width: 0;
+    flex: 1;
+    padding: 5px 2px 5px 6px;
+    font-size: 12px;
+  }
+}
+.app-salary-amounts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.app-detail .app-salary-currency {
+  width: 4.5em;
+  flex: none;
+}
+.app-current-status .error {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.app-tech {
+  .job-tech {
+    gap: 4px;
+    margin: 0;
+  }
+  .job-tech-pill {
+    padding: 1px 7px;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+}
+
+.app-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Status history: the interview stepper's layout (a dot per state joined by a line), with
+   each recorded state's dot in that state's colour and the current one ringed. */
+.app-timeline {
+  padding: 4px;
+
+  .iv-step {
+    min-height: 0;
+    padding-bottom: 14px;
+
+    &:last-child {
+      padding-bottom: 0;
+    }
+  }
+  .iv-step-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--text-h);
+  }
+  /* The current recorded state: filled in its colour and ringed. (A current planned round keeps
+     the interview stepper's ring.) */
+  .iv-step.is-current.is-held .iv-step-dot {
+    border: none;
+    background: var(--iv-done);
+    color: var(--iv-on-done);
+    box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--iv-done);
+  }
+  .iv-step.is-current .iv-step-name {
+    font-weight: 700;
+  }
+  /* Planned rounds: dashed dots, like the rounds still to come. */
+  .iv-step.is-upcoming:not(.is-current) .iv-step-dot {
+    color: var(--text);
+  }
+}
+
+/* Each state's colour (dot and the line down to the next state) and the ink of its check mark:
+   the same stage colours as the status pill. Each step sets both, so the stepper-level ink
+   (which follows the application's final status) never lands on another state's dot. */
+.app-timeline .iv-step {
+  --iv-done: var(--accent-fill);
+  --iv-on-done: var(--on-accent-fill);
+
+  &.tone-interview {
+    --iv-done: var(--sun);
+    --iv-on-done: var(--on-sun);
+  }
+  &:is(.tone-offer, .tone-accepted) {
+    --iv-done: var(--data-teal-solid);
+    --iv-on-done: var(--on-data-solid);
+  }
+  &.tone-rejected {
+    --iv-done: var(--data-coral-solid);
+    --iv-on-done: var(--on-data-solid);
+  }
+  &:is(.tone-closed, .tone-declined) {
+    --iv-done: var(--neutral-solid);
+    --iv-on-done: var(--on-strong);
+  }
+}
+
+.app-step-body {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+/* A round's Prepare button, right of the step (under it on phones). */
+.app-timeline .iv-step:has(> .iv-prepare) {
+  grid-template-columns: var(--iv-dot) minmax(0, 1fr) auto;
+
+  > .iv-prepare {
+    align-self: center;
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: var(--iv-dot) minmax(0, 1fr);
+
+    > .iv-prepare {
+      grid-column: 2;
+      justify-self: start;
+      margin-top: 8px;
+    }
+  }
+}
+
+/* As tall as the dot, so the name sits on the dot's centre line. */
+.app-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--iv-dot, 24px);
+}
+
+/* Edit / remove show up on hover (always on touch screens). */
+.app-step-actions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  /* The 26px buttons may overhang the 24px head instead of making it taller. */
+  margin-block: -1px;
+  opacity: 0;
+  transition: opacity 0.12s;
+
+  .iv-step:is(:hover, :focus-within) & {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+.app-detail button.app-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: var(--neutral-bg);
+    color: var(--text-h);
+  }
+  &.danger:hover:not(:disabled) {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+}
+
+.app-note {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--neutral-bg);
+  white-space: pre-wrap;
+  font-size: 13px;
+  color: var(--text-h);
+}
+
+.app-step-body .error {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.app-round-label {
+  font-weight: 500;
+  color: var(--warn-fg);
+}
+
+.app-planned.not-held {
+  opacity: 0.55;
+
+  .app-round-label {
+    color: var(--text);
+    text-decoration: line-through;
+  }
+}
+
+/* A planned round's name reads as plain text; a dotted underline on hover hints it can be
+   clicked to rename the round, which swaps it for an input of the same size. */
+.app-detail button.app-round-name {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-bottom-color: var(--text);
+  }
+}
+.app-detail input.app-round-name-input {
+  width: 18ch;
+  margin: 0;
+  padding: 1px 6px;
+  font: inherit;
+}
+
+/* The step's first column: its dot and, on the current round, the round panel under it. Above
+   the line down to the next step, which the panel covers. */
+.app-step-rail {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  .iv-step-dot {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* The current step's highlight ring, as a flat colour (the translucent ring over the page),
+   shared by the ring and the round panel so the two read as one shape. */
+.app-timeline {
+  --ring-width: 3px;
+  --ring-flat: var(--interview-bg);
+  --panel-fg: var(--text-h);
+
+  .iv-step.is-current:not(.is-held) .iv-step-dot {
+    box-shadow: 0 0 0 var(--ring-width) var(--ring-flat);
+  }
+  /* A held current round: ringed in its own colour after a gap (see above), so the panel
+     takes that solid colour. */
+  .iv-step.is-current.is-held {
+    --ring-width: 5px;
+    --ring-flat: var(--iv-done);
+    --panel-fg: var(--on-strong);
+  }
+}
+
+/* The current round's controls: the dot's ring stretched down into a capsule (the dot sits on
+   its top end) with "mark as held" and "undo the latest held round". */
+.app-round-panel {
+  --ring-outer: calc(var(--iv-dot) + 2 * var(--ring-width));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: var(--ring-outer);
+  /* The capsule's rounded top end lies exactly under the ring. */
+  margin-top: calc(var(--ring-outer) / -2 - var(--iv-dot) / 2);
+  padding: calc(var(--ring-outer) + 2px) 0 3px;
+  box-sizing: border-box;
+  border-radius: calc(var(--ring-outer) / 2);
+  background: var(--ring-flat);
+}
+
+.app-detail button.app-round-panel-btn {
+  display: grid;
+  place-items: center;
+  width: var(--iv-dot);
+  height: var(--iv-dot);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--panel-fg);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: color-mix(in srgb, var(--panel-fg) 18%, transparent);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+/* Planned rounds are reordered by dragging their handle (or with ↑ / ↓ on it), left of the dot. */
+.app-detail button.app-drag-handle {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 2px);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: var(--iv-dot);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  opacity: 0.6;
+  cursor: grab;
+  touch-action: none;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    opacity: 1;
+    background: var(--neutral-bg);
+    color: var(--text-h);
+  }
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.app-timeline .app-planned {
+  &.dragging {
+    opacity: 0.4;
+  }
+  /* Where the dragged round would land. */
+  &.drop-before {
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  &.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+}
+
+/* After the last held round: the step that records how the interviews ended. */
+.app-outcome-hint {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.app-outcome-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Soft pills in the colour of the state each one records; filled on hover. */
+.app-detail button.app-outcome-btn {
+  --tone-bg: var(--neutral-bg);
+  --tone-fg: var(--neutral-fg);
+  --tone-solid: var(--neutral-solid);
+  margin: 0;
+  padding: 4px 14px;
+  border: 1px solid color-mix(in srgb, var(--tone-solid) 45%, transparent);
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+
+  &.tone-offer {
+    --tone-bg: var(--success-bg);
+    --tone-fg: var(--success-fg);
+    --tone-solid: var(--success-solid);
+  }
+  &.tone-rejected {
+    --tone-bg: var(--danger-bg);
+    --tone-fg: var(--danger-fg);
+    --tone-solid: var(--danger-solid);
+  }
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: var(--tone-solid);
+    background: var(--tone-solid);
+    color: var(--on-strong);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.app-round-fields {
+  margin-top: 6px;
+
+  input[type='text'] {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+}
+
+.app-planned textarea {
+  resize: none;
+  field-sizing: content;
+  min-height: 0;
+}
+
+.app-timeline .iv-step.editing .app-form-row + .app-form-row {
+  margin-top: 6px;
+}
+.app-timeline .iv-step.editing .app-buttons {
+  margin-top: 6px;
+}
+
+/* The −/+ round count, in the head of the status history. */
+.app-plan {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: 8px;
+  gap: 6px;
+  font-size: 13px;
+
+  .error {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+.app-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  button {
+    min-width: 26px;
+    padding: 2px 6px;
+  }
+  input[type='number'] {
+    width: 3em;
+    font: inherit;
+    font-size: 13px;
+    padding: 3px 4px;
+    text-align: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-h);
+  }
+}
+
+.app-final-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+/* Interview progress: one segment per round */
+.interview-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.interview-progress-track {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.interview-progress-seg {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+  box-sizing: border-box;
+
+  &.held {
+    background: var(--sun);
+  }
+  &.planned {
+    border: 1.5px dashed var(--border-strong);
+  }
+  &.next {
+    border-color: var(--sun);
+  }
+}
+
+.interview-progress.compact {
+  gap: 6px;
+  font-size: 12px;
+
+  .interview-progress-seg {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }
+}
+
+.interview-progress:is(.offer, .accepted) .interview-progress-seg.held {
+  background: var(--data-teal-solid);
+}
+
+.interview-progress.declined .interview-progress-seg {
+  &.held {
+    background: var(--data-teal-solid);
+    opacity: 0.55;
+  }
+  &.planned {
+    opacity: 0.4;
+  }
+}
+
+.interview-progress.closed {
+  .interview-progress-seg.held {
+    background: var(--neutral-solid);
+  }
+  .interview-progress-seg.planned {
+    opacity: 0.4;
+  }
+}
+
+.interview-progress.rejected {
+  .interview-progress-seg.held {
+    background: var(--data-coral-solid);
+  }
+  .interview-progress-seg.planned {
+    opacity: 0.4;
+  }
+}
+
+
+.job-row .app-status {
+  margin-left: 8px;
+}
+
+/* Jobs list: the row button plus its "Create Application" button side by side */
+.job-row-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .job-row {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.create-application {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+
+  .error {
+    font-size: 12px;
+    max-width: 220px;
+    text-align: right;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Phones keep the row on one line: title on the left, status pill on the right, tighter. */
+  .app-item {
+    padding: 0 30px 0 12px;
+
+    .row-chevron {
+      right: 8px;
+    }
+  }
+  .app-row {
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .app-detail button,
+  .create-application button {
+    width: auto;
+  }
+  .create-application {
+    align-items: flex-start;
+  }
+}
+
+.company-link {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.company-link:hover,
+.company-link:focus-visible {
+  text-decoration-style: solid;
+}
+
+/* Interactive status badge: click to advance, ⋮ to pick any state */
+.app-status-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+
+  &.busy {
+    opacity: 0.6;
+  }
+}
+
+.app-status-main {
+  padding: 2px 6px 2px 8px;
+  border-radius: 999px 0 0 999px;
+
+  &.clickable {
+    cursor: pointer;
+  }
+  &.clickable:hover {
+    text-decoration: underline;
+  }
+}
+
+.app-status-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 0;
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.app-status-more {
+  padding: 2px 6px 2px 5px;
+  border-radius: 0 999px 999px 0;
+  cursor: pointer;
+  line-height: 1;
+
+  &:hover {
+    background: var(--hover-tint);
+  }
+}
+
+.app-status-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.app-status-option {
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--border);
+  }
+  &.current {
+    outline: 1px solid var(--border);
+  }
+}
+
+.app-status-main.alone {
+  border-radius: 999px;
+  padding-right: 8px;
+}
+
+.app-search {
+  min-width: 14rem;
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+
+/* Search box with a magnifying glass inside, on the left. */
+.app-search-box {
+  position: relative;
+  display: flex;
+}
+.app-search-box input {
+  flex: 1;
+  width: 100%;
+  padding-left: 32px;
+}
+.app-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Search on the left, status filter pushed to the right */
+.app-status-filter {
+  margin-left: auto;
+}
+
+/* Lightning bolt on states recorded automatically (Gmail rejection monitor). */
+.app-status-auto {
+  margin-right: 3px;
+  font-size: 0.9em;
+  line-height: 1;
+  cursor: help;
+}
+
+/* Page toolbars (Applications switch + filters, Jobs search): stick under the top bar while the list scrolls.
+   Bleeds into the content padding so the stuck background spans the full column. */
+.app-toolbar {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 40;
+  margin: -8px -36px 0;
+  /* Bottom padding (not the controls' margin, which would collapse out of the box) keeps the
+     stuck line off the search bar. */
+  padding: 8px 36px 12px;
+
+  /* The stuck look is painted full-bleed, out to the main column's edges like the top bar's line
+     (`.main` clips the overflow). */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 -100vw;
+    z-index: -1;
+    border-bottom: 1px solid transparent;
+    pointer-events: none;
+    transition:
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease;
+  }
+
+  .segmented {
+    margin-bottom: 0;
+  }
+  .jobs-controls {
+    margin: 12px 0 0;
+  }
+
+  &.stuck::before {
+    background: color-mix(in srgb, var(--canvas) 98%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+  }
+}
+
+/* While a toolbar is stuck, it and the top bar read as one header: the same 98% background,
+   and only the toolbar's line shows. */
+.main:has(.app-toolbar.stuck) .topbar {
+  background: color-mix(in srgb, var(--canvas) 98%, transparent);
+  border-bottom-color: transparent;
+}
+
+@media (max-width: 900px) {
+  .app-toolbar {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+}
+
+/* Confetti burst when an application reaches the offer stage. */
+.app-page {
+  position: relative;
+}
+.confetti {
+  /* Fixed to the viewport so a short list doesn't cut the burst off; Confetti sets top / left / width. */
+  position: fixed;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* Over the page content and its sticky toolbar (40), under the top bar (50). */
+  z-index: 45;
+}
+.confetti-piece {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  background: var(--color);
+  border-radius: 2px;
+  opacity: 0;
+  /* Falls with gravity (starts moving, then keeps accelerating), spins steadily, fades at its own pace. */
+  animation:
+    confetti-fall var(--fall) cubic-bezier(0.3, 0.25, 0.7, 0.6) var(--delay) forwards,
+    confetti-spin var(--fall) linear var(--delay) forwards,
+    confetti-pop 180ms ease-out var(--delay) both,
+    confetti-fade var(--fade) ease-in calc(var(--delay) + var(--fade-delay)) both;
+}
+@keyframes confetti-fall {
+  from { translate: 0 0; }
+  to { translate: var(--drift) min(760px, 95vh); }
+}
+@keyframes confetti-spin {
+  from { rotate: 0deg; }
+  to { rotate: var(--spin); }
+}
+@keyframes confetti-pop {
+  from { scale: 0; }
+  to { scale: 1; }
+}
+@keyframes confetti-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* List rows: a bigger status pill with a click-safe zone around it, so it is easy to hit
+   without opening the row by accident. */
+.app-badges {
+  align-self: stretch;
+  padding: 4px 0 4px 12px;
+  cursor: default;
+}
+/* The same roomier pill in the application view's left column. */
+:is(.app-badges, .app-current-status) .app-status-main {
+  padding: 7px 10px 7px 14px;
+}
+:is(.app-badges, .app-current-status) .app-status-main.alone {
+  padding-right: 14px;
+}
+:is(.app-badges, .app-current-status) .app-status-more {
+  padding: 7px 12px 7px 10px;
+}
+@media (max-width: 600px) {
+  /* Search shrinks so the status filter stays on the same line. */
+  .app-toolbar .jobs-controls:has(.app-status-filter) {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+  .app-toolbar .jobs-controls:has(.app-status-filter) .app-search {
+    min-width: 0;
+  }
+  /* In list rows the pill stays on the right, at its compact size; interview dots wrap above it. */
+  .app-row .app-badges {
+    align-self: center;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 55%;
+    padding: 0 0 0 4px;
+
+    .app-status-main {
+      padding: 4px 6px 4px 10px;
+    }
+    .app-status-main.alone {
+      padding-right: 10px;
+    }
+    .app-status-more {
+      padding: 4px 8px 4px 6px;
+    }
+  }
+  .app-view-status {
+    align-self: flex-start;
+    padding-left: 0;
+  }
+}
+
+/* Hover preview of the state a click leads to (`previewClass`): an arrow in that state's colour
+   peeks in over the pill's right edge, and on click slides across to fill the pill. The outer
+   span is an opaque backing (state colours are translucent in dark mode), the inner one the colour. */
+.app-status-main.clickable {
+  position: relative;
+  overflow: hidden;
+}
+.app-status-main.clickable:has(.app-status-next) {
+  text-decoration: none;
+}
+.app-status-next {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  transform: translateX(100%);
+  transition: transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: none;
+
+  > span {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+  }
+}
+.app-status-main:is(:hover, :focus-visible) .app-status-next {
+  transform: translateX(calc(100% - 20px));
+}
+.app-status-main .app-status-next.filled {
+  transform: none;
+  box-shadow: none;
+}
+.app-status-control.busy:has(.filled) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-status-next {
+    transition: none;
+  }
+}
+
+/* Named interview round on the status pill: truncated with an ellipsis when long */
+.app-status-round {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* Accepting an offer: a solid teal pill, the offer's colour (a role="button" span, so it can sit in a row button). */
+.accept-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--on-data-solid);
+  background: var(--data-teal-solid);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
+
+  &:hover {
+    /* Darker in Sunrise, lighter in Sunset. */
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  &.busy {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+/* Declining an offer: a quiet outlined pill next to "Accept". */
+.decline-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--t-fast) ease, border-color var(--t-fast) ease, background-color var(--t-fast) ease,
+    box-shadow var(--t-fast) ease;
+
+  &:hover {
+    color: var(--data-coral-fg);
+    border-color: var(--data-coral-solid);
+    background: var(--data-coral-bg);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  &.busy {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+.app-badges .accept-offer {
+  padding: 7px 14px;
+}
+.app-badges .decline-offer {
+  padding: 6px 13px;
+}
+.app-offer-box .decline-offer:not(:hover) {
+  background: var(--surface);
+}
+
+/* Start date + "Accept offer" under the status history of an application with an offer. */
+.app-offer-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--success-bg);
+
+  .app-offer-hint,
+  .error {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 13px;
+  }
+}
+.app-offer-start {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+
+  input {
+    padding: 4px 8px;
+  }
+}
+
+.app-accepted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  color: var(--success-fg);
+  font-weight: 600;
+
+  a {
+    font-weight: 600;
+  }
+}
+
+.app-declined {
+  margin: 12px 0 0;
+  color: var(--text);
+
+  strong {
+    color: var(--text-h);
+  }
+}
+
+/* Start date asked when accepting an offer. */
+.accept-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px 24px;
+  text-align: left;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .accept-dialog-job {
+    margin: 4px 0 16px;
+  }
+  .accept-dialog-hint {
+    margin: 12px 0 0;
+    font-size: 13px;
+  }
+}
+.accept-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+
+  input,
+  textarea {
+    padding: 7px 10px;
+    font: inherit;
+    font-weight: 400;
+  }
+  textarea {
+    resize: vertical;
+  }
+}
+.accept-dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+button.decline-dialog-submit {
+  color: var(--on-data-solid);
+  background: var(--data-coral-solid);
+  border-color: var(--data-coral-solid);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
+  }
+}
+button.accept-dialog-submit {
+  color: var(--on-data-solid);
+  background: var(--data-teal-solid);
+  border-color: var(--data-teal-solid);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+  }
+}
+
+/* Notes tab: the dot beside the label shows that notes are saved. */
+.app-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.app-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  textarea {
+    width: 100%;
+    resize: vertical;
+  }
+
+  .app-buttons {
+    align-items: center;
+  }
+}
+
+/* Phones: the list row has no room for the round dots; the application view still shows them. */
+@media (max-width: 600px) {
+  .app-badges .interview-progress.compact {
+    display: none;
+  }
+}

@@ -1,0 +1,1713 @@
+/* Evaluated jobs page */
+.job-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.job-item {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  background: var(--bg);
+}
+
+.job-main {
+  min-width: 0;
+
+  a {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.job-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.job-desc {
+  margin-top: 10px;
+
+  pre {
+    max-height: 400px;
+    overflow: auto;
+    padding: 14px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text-h);
+    font-size: 12px;
+    white-space: pre-wrap;
+    margin: 0;
+  }
+}
+
+/* Controls, rows, score badge and detail dialog */
+.jobs-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+  margin: 16px 0 8px;
+  font-size: 14px;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+/* Job-matching settings: icons next to the search, a popup to change them. */
+/* Stretched to the search box's height and pushed to the right end of the row. */
+.match-chip {
+  display: inline-flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent-border);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.match-chip-modes,
+.match-chip-growth {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.match-chip-modes {
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+
+  .on {
+    color: var(--accent);
+  }
+  .off {
+    opacity: 0.3;
+  }
+}
+
+.match-chip-growth {
+  color: var(--accent);
+}
+
+.match-chip-growth,
+.match-chip-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.match-chip-place {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  color: var(--accent);
+}
+
+/* Flag emoji from a bundled font, so they draw the same everywhere (Windows has no flag emoji).
+ * Only the flag code points use it, and it downloads only once a flag is shown.
+ * Flag art: Twemoji (https://github.com/twitter/twemoji), CC-BY 4.0, font built by TalkJS. */
+@font-face {
+  font-family: 'Twemoji Country Flags';
+  src: url('../assets/fonts/TwemojiCountryFlags.woff2') format('woff2');
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+  font-display: swap;
+}
+
+.match-flag {
+  font-family: 'Twemoji Country Flags', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.match-place {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.match-place-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+
+  select {
+    flex: 1;
+    min-width: 0;
+    font-family: 'Twemoji Country Flags', var(--sans);
+  }
+}
+
+.match-pips {
+  display: inline-flex;
+  gap: 2px;
+
+  span {
+    width: 4px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+  .on {
+    background: var(--accent);
+  }
+}
+
+@keyframes match-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.match-spin {
+  animation: match-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-spin {
+    animation: none;
+  }
+}
+
+.match-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.match-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+/* Room below the header's divider (beats the shared dialog body padding, phones included). */
+.company-dialog-body.match-body {
+  padding-top: 20px;
+}
+
+.match-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.match-growth,
+.match-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.match-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-h);
+}
+
+.match-value {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.match-growth input[type='range'] {
+  width: 100%;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+}
+
+.match-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text);
+
+}
+
+/* Big toggle tiles: the whole tile is the hit area. */
+.match-modes-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.match-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 14px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent-border);
+    color: var(--text-h);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+}
+
+.match-rescore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Shown only when the job feed or the last sync has a problem. */
+.feed-issue {
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--warn-border);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 14px;
+
+  p,
+  ul {
+    margin: 0;
+  }
+  ul {
+    padding-left: 18px;
+  }
+  .feed-issue-meta {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    opacity: 0.85;
+    word-break: break-all;
+  }
+}
+
+.job-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+  }
+  /* No press-scale on the row: the whole list item is the click target. */
+  &:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Room for the open chevron at the far right (shell/clickable.css). */
+.job-item.clickable-row {
+  padding-right: 44px;
+}
+
+.job-title {
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+  transition: color var(--t-fast) ease;
+}
+
+/* List rows (jobs and applications): relevance meter, then the title (on phones the gap does this). */
+@media (min-width: 601px) {
+  :is(.job-row, .app-row) .job-title:not(:first-child) {
+    margin-left: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Meter and title side by side, the title at most two lines; company and counts below. */
+  :is(.job-row, .app-row) {
+    .job-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 8px;
+    }
+    .job-title {
+      flex: 1;
+      min-width: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      font-size: 15px;
+      line-height: 1.3;
+    }
+    .job-meta {
+      flex-basis: 100%;
+    }
+  }
+}
+
+/* Applied: a full-height strip flush with the row's left edge, inside its padding. */
+.job-applied-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--success-fg);
+}
+
+.job-item.applied {
+  /* Strip width (14px) + 8px gap before the content. */
+  padding-left: 22px;
+}
+
+.job-company {
+  color: var(--text-h);
+}
+
+/* Relevance meter: a segmented half-gauge. The top of the arc is the threshold; segments
+   light rightwards (green, above) or leftwards (ink, below) and a needle marks the value. */
+.relevance {
+  --seg-off: var(--border-strong);
+  --seg-on: color-mix(in srgb, var(--text) 40%, var(--border-strong));
+  flex: none;
+  display: inline-flex;
+  vertical-align: middle;
+  padding: 2px 3px;
+  border-radius: 7px;
+  transition: background-color var(--t-fast, 0.15s) ease;
+
+  &.above {
+    --seg-on: var(--success-strong);
+  }
+  .relevance-gauge {
+    display: block;
+    width: 38px;
+    height: 20px;
+    overflow: visible;
+  }
+  .relevance-seg {
+    fill: var(--seg-off);
+  }
+  .relevance-seg.on {
+    fill: var(--seg-on);
+  }
+  .relevance-needle {
+    fill: var(--text-h);
+    transform-box: view-box;
+    transform-origin: 22px 21px; /* the hub: CX, CY in RelevanceMeter.tsx */
+  }
+}
+
+@keyframes relevance-seg-in {
+  from {
+    fill: var(--seg-off);
+  }
+}
+
+/* Filtered out by an unchecked work mode or the country: the segments stay, dimmed, so it
+   still reads as a relevance meter, and the work mode icon or a location pin, in the needle's
+   colour, takes the needle's place. Without a known mode the needle is only dimmed. */
+.relevance.excluded {
+  .relevance-seg,
+  .relevance-needle {
+    opacity: 0.45;
+  }
+  .relevance-excluded-icon {
+    color: var(--text-h);
+  }
+}
+
+/* Scored against an earlier work history: the needle takes the unlit segment colour. */
+.relevance.outdated .relevance-needle {
+  fill: var(--seg-off);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relevance .relevance-seg.on {
+    animation: none;
+  }
+}
+
+.relevance.rescoring {
+  animation: relevance-rescoring 1s ease-in-out infinite alternate;
+}
+
+@keyframes relevance-rescoring {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relevance.rescoring {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* Clickable wrapper of an outdated meter: no button chrome, just a hover / focus hint. */
+.relevance-rescore {
+  all: unset;
+  display: inline-flex;
+  vertical-align: middle;
+  flex: none;
+  border-radius: 7px;
+  cursor: pointer;
+
+  &:hover:not([aria-disabled='true']) .relevance,
+  &:focus-visible .relevance {
+    background: var(--hover-tint);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  &[aria-disabled='true'] {
+    cursor: progress;
+  }
+  &.failed .relevance {
+    box-shadow: 0 0 0 1px var(--danger-fg);
+  }
+}
+
+/* Hover / focus popup of an outdated meter, saying what a click does. Rendered into
+   <body> with fixed positioning (see RelevanceMeter) so no list row can clip it. A plain
+   dark panel in both themes, so it stands apart from the light or dark page. */
+.relevance-tip {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 240px; /* TIP_WIDTH in RelevanceMeter.tsx */
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: var(--tip-bg);
+  color: var(--tip-fg);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  pointer-events: none;
+  animation: relevance-tip-in 0.12s ease-out;
+
+  strong {
+    color: var(--tip-strong);
+    font-size: 13px;
+  }
+  .relevance-tip-action {
+    margin-top: 4px;
+    color: var(--tip-action);
+    font-weight: 600;
+  }
+  &.failed strong {
+    color: var(--tip-danger);
+  }
+
+  /* A current score's popup: the score, then its LLM-written explanation. */
+  &.wide {
+    box-sizing: border-box;
+    width: 360px; /* TIP_WIDTH_WIDE in RelevanceMeter.tsx */
+    max-width: calc(100vw - 16px);
+    gap: 4px;
+  }
+  .relevance-tip-says {
+    margin-top: 4px;
+  }
+  .relevance-tip-explanation {
+    color: var(--tip-strong);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .relevance-tip-loading {
+    font-style: italic;
+  }
+  /* Which job-matching settings the score was made with. */
+  .relevance-tip-basis {
+    color: var(--tip-action);
+    font-size: 12px;
+  }
+  .relevance-tip-error {
+    color: var(--tip-danger);
+  }
+
+  /* A failed explanation: clicking the popup itself retries it. */
+  &.retry {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+
+@keyframes relevance-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+.job-facts .relevance {
+  margin-top: 0;
+}
+
+.job-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+
+  &::backdrop {
+    background: var(--backdrop);
+  }
+}
+
+.job-dialog-body {
+  padding: 24px;
+  text-align: left;
+
+  h2 {
+    overflow-wrap: anywhere;
+  }
+}
+
+.job-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Job view header: title + key facts on the left, the application pill top right. */
+.job-view-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+
+  h2 {
+    margin: 0;
+  }
+  .job-meta {
+    align-items: center;
+    margin-top: 6px;
+  }
+  .relevance {
+    margin-top: 0;
+  }
+}
+
+.job-main a.job-posting-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.job-apply-pill {
+  flex-shrink: 0;
+
+  .create-application button {
+    border-radius: 999px;
+    padding-inline: 16px;
+  }
+}
+
+.job-application-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--accent);
+  }
+  .badge {
+    font-size: 13px;
+    padding: 3px 12px;
+  }
+}
+
+/* Detail headers: the relevance meter left of the title, as in the list rows. */
+.detail-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+  }
+  .relevance {
+    margin-top: 0;
+  }
+}
+
+/* Technologies the description names */
+.job-tech {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.job-tech-pill {
+  gap: 4px;
+  font-weight: 500;
+  background: var(--neutral-bg);
+  color: var(--text-h);
+  border: 1px solid transparent;
+}
+
+/* Part of the user's tech stack (named in at least one work history entry). */
+.job-tech-pill.mine {
+  font-weight: 600;
+  background: var(--success-bg);
+  color: var(--success-fg);
+  border-color: var(--success-solid);
+}
+
+.detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+/* Bigger hit area than a plain small button: it is the main way out of a panel. */
+button.detail-back {
+  padding: 9px 18px 9px 14px;
+}
+
+.detail-card {
+  padding: 24px 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  text-align: left;
+
+  h2 {
+    overflow-wrap: anywhere;
+  }
+}
+
+.detail-status {
+  padding: 24px 0;
+}
+
+.job-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+  font-size: 14px;
+
+  dt {
+    color: var(--text);
+  }
+  dd {
+    margin: 0;
+    color: var(--text-h);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.job-desc pre.description {
+  max-height: 50vh;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* On its own page the description flows with the page instead of scrolling in a box. */
+.job-view .job-desc pre.description {
+  max-height: none;
+}
+
+.job-html {
+  margin-top: 16px;
+
+  pre {
+    margin-top: 10px;
+    max-height: 300px;
+    overflow: auto;
+    padding: 14px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text-h);
+    font-size: 12px;
+    white-space: pre-wrap;
+  }
+}
+
+@media (max-width: 600px) {
+  .jobs-controls label {
+    width: 100%;
+  }
+  /* The chip is compact (the place is just a flag), so it shares the row with the search. */
+  .jobs-controls {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .jobs-controls .app-search {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .match-chip {
+    flex: none;
+    width: auto; /* phones make every button full width (App.css) */
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .match-chip-place {
+    padding-left: 8px;
+  }
+  .job-dialog-body,
+  .detail-card {
+    padding: 16px;
+  }
+  .job-facts {
+    grid-template-columns: 1fr;
+    gap: 2px 0;
+
+    dt {
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+  }
+}
+
+/* Jobs tab: relevance meter + accept / reject buttons on the right of a row */
+.job-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.job-decide {
+  /* One pill split in two: accept on the left, reject on the right. */
+  display: inline-flex;
+  border-radius: 999px;
+  overflow: hidden;
+
+  .decide {
+    width: auto;
+    height: 30px;
+    padding: 0 14px;
+    font-size: 15px;
+    line-height: 1;
+    border-radius: 0;
+  }
+  .decide + .decide {
+    margin-left: -1px;
+  }
+  .accept {
+    border-radius: 999px 0 0 999px;
+  }
+  .reject {
+    border-radius: 0 999px 999px 0;
+  }
+  .accept {
+    background: var(--data-teal-solid);
+    border-color: var(--data-teal-solid);
+    color: var(--on-data-solid);
+  }
+  .accept:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
+  }
+  .reject:hover:not(:disabled) {
+    color: var(--danger-fg);
+    border-color: var(--danger-fg);
+  }
+}
+
+/* The row answers the decision under the pointer with its whole edge, like an offer card. The ring
+   overlaps the hairlines around the row (its neighbour's or the list's), so nothing shifts. */
+.job-item:has(.job-decide)::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color var(--t-med) ease;
+}
+.job-item:has(.decide.accept:is(:hover, :focus-visible))::after {
+  border-color: var(--edge-accept);
+}
+.job-item:has(.decide.reject:is(:hover, :focus-visible))::after {
+  border-color: var(--edge-decline);
+}
+
+.job-item > .error {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+/* Below the relevance threshold: still clickable, just quieter. */
+/* Quieter by weight and colour, not opacity, so every line keeps full text contrast. */
+.job-item.dimmed .job-title {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Dismissed with ✕: crossed out, but can still be opened and applied to. */
+.job-item.rejected .job-title,
+.job-item.rejected .job-meta {
+  text-decoration: line-through;
+  text-decoration-color: var(--text);
+}
+.job-item.rejected .job-row-wrap {
+  opacity: 0.55;
+}
+
+@media (max-width: 600px) {
+  /* Phones keep the row on one line: title on the left, the ✓/✕ pill on the right, tighter. */
+  .job-item {
+    padding: 10px 30px 10px 12px;
+
+    &.applied {
+      padding-left: 22px;
+    }
+    .row-chevron {
+      right: 8px;
+    }
+  }
+  .job-row-wrap {
+    gap: 8px;
+  }
+  .job-decide .decide {
+    padding: 0 11px;
+  }
+}
+
+/* Manually added jobs still being parsed / scored: a normal row, greyed out and pulsing */
+.job-item.processing {
+  pointer-events: none;
+
+  .job-row-wrap {
+    opacity: 0.45;
+    filter: grayscale(1);
+    animation: job-processing 1.6s ease-in-out infinite alternate;
+  }
+
+  .relevance.pending {
+    background: var(--surface-2);
+  }
+}
+
+.job-item.processing.failed {
+  pointer-events: auto;
+
+  .job-row-wrap {
+    opacity: 0.7;
+    animation: none;
+  }
+}
+
+@keyframes job-processing {
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* Floating "add job" button that morphs into a Gmail-style compose window: a circle (also
+   My Career's add-position button), or with `.split` the Jobs pill [+ Add job | feeds]. */
+.add-job {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--sun);
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  /* clip, not hidden: a hidden box can still be scrolled (focus moving in shifts the pill). */
+  overflow: clip;
+  transition:
+    width 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    height 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-radius 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 0.2s ease;
+}
+
+.add-job.split {
+  width: 176px;
+  height: 52px;
+  border-radius: 26px;
+}
+
+.add-job.open {
+  width: min(480px, calc(100vw - 32px));
+  height: min(520px, calc(100vh - 96px));
+  border-radius: var(--r-lg) var(--r-lg) var(--r-md) var(--r-md);
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+/* The circle: one button over the whole shape. */
+.add-job-fab {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--on-sun);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+
+  &:hover {
+    background: var(--sun-hover);
+  }
+}
+
+.add-job.open .add-job-fab {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.add-job-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn-solid);
+  border: 2px solid var(--accent);
+}
+
+/* The split pill: two buttons side by side. */
+.add-job-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  border-radius: inherit;
+  transition: opacity 0.15s ease;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--on-sun);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--sun-hover);
+    }
+
+    &:focus-visible {
+      outline-offset: -4px;
+    }
+  }
+
+  .add-job-fab {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 6px 0 14px;
+    border-radius: 26px 0 0 26px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .add-job-dot {
+    right: auto;
+    left: 28px;
+  }
+}
+
+.add-job.open .add-job-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.add-job-sep {
+  flex: none;
+  width: 1px;
+  margin: 12px 0;
+  background: var(--on-sun);
+  opacity: 0.25;
+}
+
+.add-job-pill .add-job-cats {
+  flex: none;
+  gap: 5px;
+  padding: 0 16px 0 12px;
+  border-radius: 0 26px 26px 0;
+}
+
+.add-job-cats-count {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.add-job-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100vw - 32px));
+  height: min(520px, calc(100vh - 96px));
+  margin: 0;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+
+  input,
+  textarea {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    padding: 10px 16px;
+    color: var(--text-h);
+    font: inherit;
+    outline: none;
+  }
+
+  textarea {
+    flex: 1;
+    resize: none;
+    border-bottom: 0;
+  }
+
+  .error {
+    margin: 0 16px 8px;
+  }
+}
+
+/* Link row: the input keeps the shared underline, the Import button sits at its end. */
+.add-job-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border-bottom: 0;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 12px;
+    white-space: nowrap;
+  }
+}
+
+.add-job-note {
+  margin: 0 16px 8px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.add-job.open .add-job-panel {
+  opacity: 1;
+  transition: opacity 0.2s ease 0.14s;
+}
+
+.add-job-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.add-job-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover-tint);
+  }
+}
+
+.add-job-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-job,
+  .add-job-pill,
+  .add-job-panel,
+  .job-item.processing .job-row-wrap {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Inbox: the jobs still to decide, as their own block with room before the rest of the feed. */
+.job-inbox {
+  margin-bottom: 32px;
+
+  .job-list {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.job-inbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 10px;
+
+  .segmented {
+    margin-bottom: 0;
+  }
+  .segmented .tab {
+    padding: 4px 12px;
+    font-size: 12.5px;
+  }
+}
+
+.job-inbox-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+  letter-spacing: 0.01em;
+}
+
+.job-inbox-count {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--on-sun);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Swipe mode: one card at a time, dragged (or arrowed) right to apply, left to pass. */
+.swipe-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 4px;
+}
+
+/* Shown for the length of Pica's celebration once the last card is decided. */
+.swipe-cleared {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.swipe-cleared p {
+  margin: 0;
+}
+
+/* The cards under the top one peek out below it, each a step lower and narrower. */
+.swipe-stack {
+  --step: 12px;
+  position: relative;
+  width: min(100%, 440px);
+  padding-bottom: calc(var(--depth, 0) * var(--step));
+}
+
+.swipe-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.swipe-card.under {
+  position: absolute;
+  inset: 0 0 calc(var(--depth, 0) * var(--step));
+  z-index: 0;
+  border-color: var(--border-strong);
+  background: var(--bg);
+  transform: translateY(calc(var(--i) * var(--step))) scale(calc(1 - var(--i) * 0.05));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.swipe-card.top {
+  position: relative;
+  z-index: 1;
+  --decision-radius: 17px;
+  display: flex;
+  flex-direction: column;
+  min-height: 340px;
+  text-align: center;
+  background: var(--bg);
+  touch-action: pan-y;
+  user-select: none;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    border-color var(--t-med) ease;
+
+  &.dragging {
+    cursor: grabbing;
+    transition: none;
+  }
+  &.leaving {
+    transition:
+      transform 220ms ease-in,
+      opacity 220ms ease-in;
+    opacity: 0;
+  }
+  &.accept {
+    border-color: var(--success-strong);
+  }
+  &.reject {
+    border-color: var(--danger-fg);
+  }
+  &:hover:not(.dragging):not(:has(:is([data-no-open], [data-no-drag]):hover)) .item-title {
+    color: var(--accent);
+  }
+}
+
+/* What the job is, centred in the room above the decision. */
+.swipe-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 56px;
+
+  > .error {
+    margin: 4px 0 0;
+  }
+}
+
+.swipe-open {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+}
+
+/* A bigger gauge, centred above the title. */
+.swipe-meter {
+  margin-bottom: 6px;
+
+  .relevance {
+    padding: 4px 6px;
+    border-radius: 12px;
+  }
+  .relevance-gauge {
+    width: 104px;
+    height: 54px;
+  }
+}
+
+.swipe-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.swipe-meta {
+  justify-content: center;
+  align-items: center;
+}
+
+/* "Apply" / "Pass" stamps fade in with how far the card leans. */
+.swipe-stamp {
+  position: absolute;
+  /* Centred in the body, above the 52px decision bar. */
+  top: calc(50% - 26px);
+  margin-top: -14px;
+  padding: 3px 10px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+
+  &.accept {
+    left: 14px;
+    color: var(--success-strong);
+    transform: rotate(-10deg);
+  }
+  &.reject {
+    right: 14px;
+    color: var(--danger-fg);
+    transform: rotate(10deg);
+  }
+}
+.swipe-card.accept .swipe-stamp.accept,
+.swipe-card.reject .swipe-stamp.reject {
+  opacity: var(--lean, 0);
+}
+
+.swipe-undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-card,
+  .swipe-card.leaving {
+    transition: none;
+  }
+}
+
+/* Opens the offer itself in a new tab: a small icon right after the job title. */
+.job-link {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  vertical-align: middle;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    color var(--t-fast) ease,
+    background var(--t-fast) ease;
+
+  &:hover {
+    background: var(--hover-tint);
+    color: var(--accent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+/* Work mode and salary on the swipe card: the terms worth seeing before deciding. */
+.swipe-terms {
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+/* The scrape source as the card's sender, top left: a little postage stamp (perforated
+ * edge) with "FROM: <source>" in plain, readable text overlapping it. */
+.swipe-postmark {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  pointer-events: none;
+  transform: rotate(-2deg);
+  transform-origin: left center;
+}
+
+.postmark-stamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  /* A dotted border in the card's colour over the tinted fill reads as perforations. */
+  border: 3px dotted var(--bg);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+/* "FROM:" and the source sit over the stamp's right half, as if written across it. */
+.postmark-from {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-left: -14px;
+  line-height: 1.15;
+}
+
+.postmark-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.postmark-source {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* Narrow cards: room above the gauge so the sender line does not run into it. */
+@media (max-width: 600px) {
+  .swipe-body {
+    padding-top: 64px;
+  }
+}
+
+/* Job categories: the first-run picker on the Jobs page and the dialog behind the add-job pill. */
+.cat-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 32px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-h);
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+
+  > svg {
+    flex: none;
+    color: var(--accent);
+  }
+
+  &:not(:has(.cat-pill-score)) {
+    padding-right: 12px;
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--on-accent-fill);
+    background: var(--accent-fill);
+    border: 1px solid var(--accent-fill);
+
+    > svg {
+      color: inherit;
+    }
+  }
+}
+
+.cat-pill-score {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: var(--accent-bg);
+
+  [aria-pressed='true'] > & {
+    color: var(--on-accent-fill);
+    background: color-mix(in srgb, var(--on-accent-fill) 18%, transparent);
+  }
+}
+
+/* The first-run picker: a tag cloud, each tag sized by its fit (--fit, 0-1). */
+.cat-cloud {
+  justify-content: center;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0;
+
+  .cat-pill {
+    gap: 0.3em;
+    padding: 0.3em 0.7em;
+    font-size: calc(13px + var(--fit, 0.5) * 14px);
+    font-weight: calc(500 + var(--fit, 0.5) * 250);
+    line-height: 1.2;
+    color: color-mix(in srgb, var(--text-h) calc(55% + var(--fit, 0.5) * 45%), var(--text));
+    border: 1px solid transparent;
+    background: var(--accent-bg);
+    border-radius: 999px;
+
+    &:hover {
+      border-color: var(--accent);
+    }
+
+    /* Same size and shape whether pressed or chosen: only the colours change. */
+    &:active {
+      transform: none;
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--on-accent-fill);
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+    }
+  }
+}
+
+.cat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-warning {
+  align-self: center;
+  font-size: 13px;
+  color: var(--warn-fg);
+}
+
+/* The dialog: a one-line subtitle and the pills (grouped when scored); saved on close. */
+.cat-dialog .company-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.cat-dialog .cat-pills {
+  gap: 10px;
+}
+
+.cat-dialog .cat-pill {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+
+.cat-subtitle {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cat-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cat-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cat-dialog .cat-group h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.cat-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  color: var(--text);
+}
+
+.cat-empty-action {
+  margin-top: 4px;
+}

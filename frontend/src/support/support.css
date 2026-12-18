@@ -1,0 +1,49 @@
+.support-dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 28px 28px 24px;
+  text-align: center;
+
+  h2 {
+    margin: 10px 0 8px;
+    font-size: 22px;
+  }
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
+}
+
+/* The full magpie always stands on its feather stage, so it reads on Sunset's dark surface too. */
+.support-stage {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
+
+  .magpie {
+    margin-top: 8px;
+  }
+}
+
+.support-buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.support-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.support-dialog .support-later {
+  margin-top: 14px;
+  font-size: 12.5px;
+}

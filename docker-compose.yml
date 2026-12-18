@@ -1,0 +1,139 @@
+# Self-hosting on a Raspberry Pi:  cp .env.example .env  (once), then  docker compose up -d
+# Updating: docker compose pull && docker compose up -d (see README.md).
+services:
+  pica:
+
+    image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}
+    container_name: pica
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DEBUG: "false"
+      # SQLite file on the persistent /data volume (no separate DB container needed on the Pi).
+      DATABASE_URL: sqlite:////data/careervault.db
+      REDIS_URL: redis://redis:6379/0
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      # Optional per-call LLM model overrides (defaults live in app/llm_calls.py). To use:
+      #   docker compose exec pica cp llm_models.example.toml /data/llm_models.toml
+      # edit it on the volume, then: docker compose restart pica worker
+      OPENROUTER_MODELS_FILE: /data/llm_models.toml
+      JOB_REPOSITORY_URL: http://job-repository:8100
+    volumes:
+      - careervaulthq-data:/data
+    depends_on:
+      - redis
+    networks:
+      - pica-net
+
+  # RQ worker: runs every background job enqueued by the API (LaTeX -> PDF compiles,
+  # job feed syncs, parsing, evaluation) from one queue. Same image, same /data volume.
+  worker:
+    image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}
+    container_name: pica-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.workers.worker"]
+    environment:
+      DEBUG: "false"
+      DATABASE_URL: sqlite:////data/careervault.db
+      REDIS_URL: redis://redis:6379/0
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      # Same model overrides as the API (see above).
+      OPENROUTER_MODELS_FILE: /data/llm_models.toml
+      JOB_REPOSITORY_URL: http://job-repository:8100
+    volumes:
+      - careervaulthq-data:/data
+    depends_on:
+      - redis
+    networks:
+      - pica-net
+
+  # Scheduler: enqueues periodic jobs (catch-up evaluation, cleanup, job feed syncs) on
+  # the worker's queue. The Gmail scheduler keeps its plan in the SQLite database, so it
+  # needs the same /data volume (but no API key).
+  scheduler:
+    image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}
+    container_name: pica-scheduler
+    restart: unless-stopped
+    command: ["python", "-m", "app.scheduler.scheduler"]
+    environment:
+      DEBUG: "false"
+      DATABASE_URL: sqlite:////data/careervault.db
+      REDIS_URL: redis://redis:6379/0
+      SCHEDULER_SLEEP_SECONDS: 30
+    volumes:
+      - careervaulthq-data:/data
+    depends_on:
+      - redis
+      - worker
+    # Must share the network with redis, otherwise the "redis" hostname does not resolve.
+    networks:
+      - pica-net
+
+  # Job repository (job-repository/): stores and parses the job pages the scraper pushes and
+  # serves them as the feed the app pulls (not published: only the app reads it).
+  job-repository:
+    image: ${JOB_REPOSITORY_IMAGE:-ghcr.io/fl0ster/picajob-job-repository:main}
+    container_name: pica-job-repository
+    restart: unless-stopped
+    environment:
+      JOB_REPOSITORY_DB: sqlite:////data/scraper.db
+      # Enrichment (technologies, interview steps) of shortlisted jobs runs here.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      # Empty: a token is generated into /data/ingest-token, which the scraper below reads.
+      JOB_REPOSITORY_INGEST_TOKEN: ${JOB_REPOSITORY_INGEST_TOKEN:-}
+    volumes:
+      - scraper-data:/data
+      # Drop-in sources: the repository parses their pages (the scraper fetches them).
+      - ./sources:/sources:ro
+    mem_limit: 160m
+    networks:
+      - pica-net
+
+  # Job scraper (scraper/): scrapes the job boards and pushes the raw pages to the job
+  # repository with its ingest token. Own SQLite (sources, runs) on its own volume; drop
+  # extra source modules into ./sources (picked up without a rebuild).
+  scraper:
+    image: ${SCRAPER_IMAGE:-ghcr.io/fl0ster/picajob-scraper:main}
+    container_name: pica-scraper
+    restart: unless-stopped
+    # Config page (sources on/off, intervals, run now, recent runs): http://<pi>:8100/
+    ports:
+      - "8100:8100"
+    environment:
+      SCRAPER_REPOSITORY_URL: http://job-repository:8100
+      SCRAPER_INGEST_TOKEN: ${JOB_REPOSITORY_INGEST_TOKEN:-}
+      SCRAPER_INGEST_TOKEN_FILE: /repository/ingest-token
+      # Optional: protect the config page (open to the whole LAN when empty).
+      SCRAPER_ADMIN_TOKEN: ${SCRAPER_ADMIN_TOKEN:-}
+    volumes:
+      - scraper-state:/data
+      # The repository's volume, read-only, for its generated ingest token.
+      - scraper-data:/repository:ro
+      - ./sources:/sources:ro
+    depends_on:
+      - job-repository
+    mem_limit: 160m
+    networks:
+      - pica-net
+
+  redis:
+    image: redis:alpine
+    container_name: pica-redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    networks:
+      - pica-net
+
+volumes:
+  # Kept under its pre-rename (CareerVaultHQ) name so existing installs keep their data.
+  careervaulthq-data:
+  redis-data:
+  # The job repository's (named after the scraper that held it before the split).
+  scraper-data:
+  scraper-state:
+
+networks:
+  pica-net:
+    driver: bridge

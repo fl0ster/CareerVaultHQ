@@ -1,0 +1,736 @@
+/* Dashboard: a grid of widget cards. Wide widgets span two columns where there is room. */
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+/* Widget frame */
+.widget {
+  min-width: 0;
+  padding: 20px 22px;
+  background-color: var(--surface);
+  border-radius: var(--r-lg);
+}
+
+.widget--wide {
+  grid-column: span 2;
+}
+
+.widget--full {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .widget--wide {
+    grid-column: auto;
+  }
+}
+
+/* The shimmer comes from the shared `.skeleton` class; only the colour is set here, so the
+ * shorthand doesn't wipe its gradient. */
+.widget--skeleton {
+  min-height: 160px;
+  background-color: var(--surface-2);
+}
+
+.widget--skeleton.widget--flow {
+  grid-column: 1 / -1;
+  min-height: 320px;
+}
+
+.widget--skeleton.widget--stats {
+  grid-column: 1 / -1;
+  min-height: 96px;
+}
+
+.widget-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    color: var(--text-h);
+  }
+}
+
+.widget-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
+}
+
+.widget-muted {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.widget-headline {
+  margin: 0 0 12px;
+  color: var(--text);
+
+  strong {
+    font-family: var(--heading);
+    font-size: 30px;
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    color: var(--text-h);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Stat tiles: one segmented band of headline numbers; the canvas shows through the seams. */
+.stat-tiles {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 3px;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+
+.stat-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 118px;
+  padding: 18px 20px 16px;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--t-fast) ease;
+}
+
+a.stat-tile:hover {
+  background: var(--surface-2);
+}
+
+a.stat-tile:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+
+/* New finds: the sun tile, with the magpie keeping watch while there is something to review. */
+.stat-tile.sun {
+  background: var(--sun);
+  color: var(--on-sun);
+
+  .stat-value,
+  .stat-label {
+    color: var(--on-sun);
+  }
+  &:hover {
+    background: var(--sun-hover);
+  }
+  .magpie {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    transform-origin: 70% 85%;
+    animation: magpie-peek 620ms var(--ease-spring) 200ms both;
+  }
+  &:hover .magpie {
+    animation: magpie-tilt 520ms var(--ease-out);
+  }
+}
+
+.stat-value {
+  margin-top: auto;
+  font-family: var(--heading);
+  font-size: 46px;
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stat-hint {
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.8;
+}
+
+/* Flow (Sankey): node colour = where the flow ends; every node also has a text label */
+.dashboard {
+  --sankey-stage: var(--accent);
+  --sankey-accepted: var(--success-solid);
+  --sankey-pending: var(--info-solid);
+  --sankey-rejected: var(--danger-solid);
+  --sankey-drop: var(--neutral-solid);
+}
+
+.sankey {
+  position: relative;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+}
+
+.sankey--stage {
+  --c: var(--sankey-stage);
+}
+.sankey--accepted {
+  --c: var(--sankey-accepted);
+}
+.sankey--pending {
+  --c: var(--sankey-pending);
+}
+.sankey--rejected {
+  --c: var(--sankey-rejected);
+}
+.sankey--drop {
+  --c: var(--sankey-drop);
+}
+
+.sankey-node {
+  fill: var(--c);
+}
+
+.sankey-link {
+  fill: var(--c);
+  fill-opacity: 0.32;
+  transition: fill-opacity 0.15s;
+
+  &:hover {
+    fill-opacity: 0.55;
+  }
+}
+
+.sankey-link.is-dim,
+.sankey-nodes .is-dim {
+  opacity: 0.35;
+}
+
+.sankey-label {
+  font-size: 12px;
+  fill: var(--text-h);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.sankey-label-value {
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sankey-tip {
+  position: absolute;
+  z-index: 1;
+  transform: translate(12px, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+
+  strong {
+    color: var(--text-h);
+    font-weight: 600;
+  }
+}
+
+/* Jobs coming in: column per day, all new jobs (soft) with the relevant ones (solid) inside;
+   the values show on hover/focus */
+.daily,
+.daily-legend {
+  --daily-new: var(--data-teal-bg);
+  --daily-relevant: var(--data-teal-solid);
+}
+
+.daily {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+}
+
+.daily-col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  outline: none;
+  border-radius: 4px;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--hover-tint);
+  }
+  &:hover .daily-tip,
+  &:focus-visible .daily-tip {
+    visibility: visible;
+  }
+}
+
+.daily-tip {
+  visibility: hidden;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.daily-tip-relevant {
+  color: var(--data-teal-fg);
+}
+
+.daily-plot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 96px;
+  border-bottom: 1px solid var(--border);
+}
+
+.daily-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 60%;
+  max-width: 22px;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  background: var(--daily-new);
+}
+
+.daily-bar-relevant {
+  width: 100%;
+  background: var(--daily-relevant);
+}
+
+.daily-x {
+  min-height: 1.4em;
+  font-size: 11px;
+  color: var(--text);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.daily-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.daily-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+
+  &:not(:first-child) {
+    margin-left: 8px;
+  }
+}
+
+.daily-key--new {
+  background: var(--daily-new);
+}
+
+.daily-key--relevant {
+  background: var(--daily-relevant);
+}
+
+/* Upcoming interviews */
+.upcoming {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.upcoming-item {
+  display: flex;
+  gap: 12px;
+  padding: 8px;
+  margin: 0 -8px;
+  border-radius: var(--r-sm);
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--hover-tint);
+  }
+}
+
+.upcoming-date {
+  display: flex;
+  flex-direction: column;
+  min-width: 6.5em;
+  font-size: 13px;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.upcoming-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.upcoming-company {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* Narrow screens: a lone last tile spans the band instead of leaving a hole */
+@media (max-width: 640px) {
+  .stat-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Work log: a quick daily check-in per current position. Feather marks the week and the picked
+ * pills, sun stays on "Log it" alone. */
+.quick-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-log-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  /* Several positions: a line between them, so each form sits under its own company. */
+  & + & {
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.quick-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.quick-log-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 400;
+
+  svg {
+    align-self: center;
+    color: var(--accent);
+  }
+}
+
+.quick-log-employer {
+  font-weight: 720;
+  color: var(--text-h);
+}
+
+.quick-log-role {
+  color: var(--text);
+}
+
+/* The week dots sit right beside the Today / Yesterday switch, on the title's line when it fits. */
+.quick-log-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+/* The last seven days: a feather dot per logged day, a ring on the day being logged. */
+.quick-log-week {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-log-weekday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 24px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text);
+
+  &.before {
+    opacity: 0.4;
+  }
+  /* Weekends: nobody expects a log, so an empty one fades back. */
+  &.weekend {
+    opacity: 0.35;
+  }
+  &.selected .quick-log-weekday-name {
+    color: var(--accent);
+  }
+}
+
+.quick-log-dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--border-strong);
+  color: var(--on-accent-fill);
+
+  .logged & {
+    border: none;
+    background: var(--accent-fill);
+  }
+  .selected & {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Today / Yesterday: a two-way switch in the feather tint. */
+.quick-log-day {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+
+  button {
+    padding: 4px 12px;
+    font-size: 13px;
+    color: var(--text);
+    background: transparent;
+
+    &[aria-pressed='true'] {
+      color: var(--accent);
+      background: var(--accent-bg);
+    }
+  }
+}
+
+.quick-log-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .error {
+    margin: 0;
+    font-size: 13px;
+  }
+}
+
+.quick-log-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-log-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+
+  svg {
+    flex: none;
+    color: var(--accent);
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--on-accent-fill);
+    background: var(--accent-fill);
+    border: 1px solid var(--accent-fill);
+
+    svg {
+      color: inherit;
+    }
+  }
+}
+
+.quick-log-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+  .quick-log-day {
+    flex: none;
+  }
+  > button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+/* Narrow: the week dots get a centred line of their own; the text box gets its own line; the day toggle and a wide Log it share the next. */
+@media (max-width: 640px) {
+  .quick-log-when {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .quick-log-entry {
+    flex-wrap: wrap;
+
+    input {
+      order: -1;
+      flex-basis: 100%;
+    }
+    > button {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+}
+
+.quick-log-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-bg);
+  color: var(--accent);
+
+  button {
+    all: unset;
+    margin-left: auto;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--accent);
+
+    &:hover {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      border-radius: 4px;
+      box-shadow: var(--focus-ring);
+    }
+  }
+}
+
+
+/* Weekend: the log starts collapsed to the magpie on its beach day. The whole row opens it. */
+.quick-log-weekend {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 6px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+  &:focus-visible {
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.quick-log-weekend-stage {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--stage);
+  overflow: hidden;
+}
+
+.quick-log-weekend-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text);
+  font-size: 14px;
+
+  strong {
+    font-family: var(--heading);
+    font-size: 20px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    color: var(--text-h);
+  }
+}
+
+.quick-log-weekend:hover .quick-log-weekend-text span {
+  color: var(--accent);
+  text-decoration: underline;
+}

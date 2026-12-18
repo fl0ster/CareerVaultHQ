@@ -1,0 +1,60 @@
+[project]
+name = "pica-backend"
+version = "0.1.0"
+description = "Pica REST API that also serves the React/Vite frontend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    # File uploads (multipart/form-data)
+    "python-multipart>=0.0.9",
+    # Background jobs: Redis Queue is pure Python and light enough for a Raspberry Pi 2
+    "redis>=5.0",
+    "rq>=2.0",
+    # HTTP client (OpenRouter, the scraper's job feed, Gmail Apps Script)
+    "httpx>=0.27",
+    # CV import: PDF text extraction (pure Python, so it installs on armv7)
+    "pypdf>=5",
+    # User-independent parsing shared with the scraper (../packages/jobparse; pure Python)
+    "pica-jobparse",
+]
+
+[project.optional-dependencies]
+dev = [
+    # uvicorn extras (uvloop, httptools, watchfiles) have no armv7 wheels, so they are dev-only
+    "uvicorn[standard]>=0.30",
+    "pytest>=8.0",
+    "httpx>=0.27",
+    "ruff>=0.5",
+    "fakeredis>=2.20",
+]
+
+[tool.uv.sources]
+pica-jobparse = { path = "../packages/jobparse", editable = true }
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+# The CV LaTeX template is read at runtime by app.tasks.cv.render.
+"app.tasks.cv" = ["*.tex"]
+# The Apps Script source handed to the user by GET /api/gmail-monitor/apps-script.
+"app.integrations.gmail" = ["*.gs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

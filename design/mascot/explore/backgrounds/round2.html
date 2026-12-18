@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Magpie stage exploration, round 2: golden-hour sky</title>
+<style>
+  body { margin: 0; padding: 28px 32px; background: #ece7f3; font: 14px/1.4 'Plus Jakarta Sans Variable', system-ui, sans-serif; color: #1d1838; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 26px 0 10px; }
+  p.lead { margin: 0 0 18px; color: #5d5677; max-width: 980px; }
+  .row { display: grid; grid-template-columns: 230px 1fr 1fr; gap: 14px; align-items: stretch; margin-bottom: 14px; }
+  .label b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .label span { color: #5d5677; font-size: 12.5px; }
+  .panel { border-radius: 16px; padding: 14px 16px; display: flex; gap: 18px; align-items: center; }
+  .sunrise { background: #fdfcff; }
+  .sunset { background: #221f41; }
+  .state { display: flex; gap: 8px; align-items: center; }
+  .panel small { display: block; font-size: 10.5px; text-align: center; color: #8a83a6; margin-top: 4px; }
+  .sunset small { color: #8a83b0; }
+
+  .disc { --s: 84px; --left: 17.5%; width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden; position: relative; flex: none; box-sizing: border-box; }
+  .disc.sm { --s: 40px; }
+  .disc img { position: absolute; width: 80%; left: var(--left); top: 19%; }
+  .disc.guide::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(230, 40, 80, 0.7); }
+
+  /* Alignment: where the bird's box sits. 13% = today's frame centre (pixel mass, tail included),
+     17.5% = optical centre, 20% = head and body only. */
+  .a-mass .disc { --left: 13%; }
+  .a-optical .disc { --left: 17.5%; }
+  .a-body .disc { --left: 20%; }
+
+  /* ---- Sky variants. Each sets --idle, --queued, --error, optionally per theme. ---- */
+  .c1 {
+    --idle:   linear-gradient(180deg, #a9b9ff 0%, #d4dcff 55%, #ffe0c4 100%);
+    --queued: linear-gradient(180deg, #ffd27a 0%, #ffe3a6 55%, #ffd0a8 100%);
+    --error:  linear-gradient(180deg, #c9bfe3 0%, #e7d6ec 55%, #ffb8c3 100%);
+  }
+  .c2 {
+    --idle:   linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 62%, #ffe6c7 80%, #ffd3a8 100%);
+    --queued: linear-gradient(180deg, #ffd885 0%, #ffe9b8 62%, #ffd6a6 80%, #ffbf8a 100%);
+    --error:  linear-gradient(180deg, #f6b3c2 0%, #ffdbe2 62%, #ffd3c2 80%, #ffb39e 100%);
+  }
+  .c3 {
+    --idle:   linear-gradient(180deg, #b0bfff 0 34%, #c9d3ff 34% 58%, #e0e6ff 58% 76%, #ffdcb8 76%);
+    --queued: linear-gradient(180deg, #ffcf6b 0 34%, #ffdd92 34% 58%, #ffebbd 58% 76%, #ffcfa0 76%);
+    --error:  linear-gradient(180deg, #f4a6b8 0 34%, #fbc2cf 34% 58%, #ffdbe3 58% 76%, #ffc6b3 76%);
+  }
+  .c4 {
+    --idle:   radial-gradient(circle at 68% 84%, #fff1cf 0 17%, transparent 17.5%), linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 60%, #ffdcbd 100%);
+    --queued: radial-gradient(circle at 68% 84%, #fff6e0 0 17%, transparent 17.5%), linear-gradient(180deg, #ffd27a 0%, #ffe6ad 60%, #ffcfa3 100%);
+    --error:  radial-gradient(circle at 68% 84%, #ffeef1 0 17%, transparent 17.5%), linear-gradient(180deg, #f4a6b8 0%, #ffd9e0 60%, #ffc8b8 100%);
+  }
+  .c5 {
+    --idle:   linear-gradient(180deg, #8fa8ff 0%, #c2ceff 55%, #ffd7b3 100%);
+    --queued: linear-gradient(180deg, #f9be45 0%, #ffd982 55%, #ffc48f 100%);
+    --error:  linear-gradient(180deg, #ee8aa1 0%, #fbbccb 55%, #ffb8a3 100%);
+  }
+  /* Theme-aware: dawn in Sunrise, dusk in Sunset. Still light, so the black bird reads on both. */
+  .c6 .sunrise {
+    --idle:   linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 60%, #ffe2c2 100%);
+    --queued: linear-gradient(180deg, #ffd885 0%, #ffe9b8 60%, #ffd3a3 100%);
+    --error:  linear-gradient(180deg, #f6b3c2 0%, #ffdbe2 60%, #ffcbb8 100%);
+  }
+  .c6 .sunset {
+    --idle:   linear-gradient(180deg, #9aa9f5 0%, #c3b8f0 55%, #ffb995 100%);
+    --queued: linear-gradient(180deg, #f2b45a 0%, #ffcf8a 55%, #ff9f7a 100%);
+    --error:  linear-gradient(180deg, #d98fb8 0%, #f3a9bd 55%, #ff9d8f 100%);
+  }
+  .c7 { --idle: linear-gradient(180deg, #b3c2ff 0%, #d9e0ff 62%, #ffe6c7 80%, #ffd3a8 100%); --queued: var(--idle); --error: var(--idle); }
+  .c7 .disc.queued { border: calc(var(--s) * 0.075) solid #f6b829; }
+  .c7 .disc.error  { border: calc(var(--s) * 0.075) solid #e5566f; }
+
+  .disc.idle   { background: var(--idle); }
+  .disc.queued { background: var(--queued); }
+  .disc.error  { background: var(--error); }
+</style>
+</head>
+<body>
+<h1>Magpie stage, round 2: golden-hour sky</h1>
+<p class="lead">Variations on option C. Each disc shows the bird at 84px and 40px in the idle, queued and error states, on the Sunrise and Sunset surfaces.</p>
+
+<h2>Horizontal alignment (sky C2, red line = disc centre)</h2>
+<div id="align"></div>
+
+<h2>Sky variants (all at the optical alignment)</h2>
+<div id="rows"></div>
+
+<template id="tpl">
+  <div class="row">
+    <div class="label"><b></b><span></span></div>
+    <div class="panel sunrise"></div>
+    <div class="panel sunset"></div>
+  </div>
+</template>
+
+<script>
+const states = ['idle', 'queued', 'error'];
+function row(host, cls, title, desc, guide = false) {
+  const r = document.getElementById('tpl').content.firstElementChild.cloneNode(true);
+  r.className += ' ' + cls;
+  r.querySelector('b').textContent = title;
+  r.querySelector('span').textContent = desc;
+  for (const panel of r.querySelectorAll('.panel')) {
+    for (const st of states) {
+      const g = guide ? ' guide' : '';
+      const w = document.createElement('div');
+      w.innerHTML = `<div class="state"><div class="disc ${st}${g}"><img src="bird.png" alt=""></div><div class="disc sm ${st}"><img src="bird.png" alt=""></div></div><small>${st}</small>`;
+      panel.append(w);
+    }
+  }
+  host.append(r);
+}
+const align = document.getElementById('align');
+row(align, 'c2 a-mass', '1 · Pixel centre (today)', 'The rig frames the centre of all the bird\'s pixels. The long thin tail pulls it right, so head and body sit left.', true);
+row(align, 'c2 a-optical', '2 · Optical centre', 'Head, body and wing centred, the tail counted at half weight. Proposed.', true);
+row(align, 'c2 a-body', '3 · Body centre', 'Head and body only, tail ignored. The tail crops harder at the rim.', true);
+
+const rows = document.getElementById('rows');
+row(rows, 'c1', 'C1 · Round 1 sky', 'Blue to warm horizon. Error is a lilac dusk.');
+row(rows, 'c2', 'C2 · Low horizon', 'Blue sky down to the feet, a warm band only under them. Error is a rose dusk.');
+row(rows, 'c3', 'C3 · Banded sky', 'The same sky in four flat bands, no blending. Matches the flat-by-rule design system.');
+row(rows, 'c4', 'C4 · Sun on the horizon', 'C2 plus a pale sun setting behind the tail.');
+row(rows, 'c5', 'C5 · Deeper sky', 'More colour at the top, so the white belly and eye pop harder.');
+row(rows, 'c6', 'C6 · Dawn and dusk', 'Theme-aware: a dawn sky in Sunrise, a warmer dusk sky in Sunset. Always light.');
+row(rows, 'c7', 'C7 · One sky, status ring', 'C2 never changes; queued and error add a sun or rose ring.');
+</script>
+</body>
+</html>

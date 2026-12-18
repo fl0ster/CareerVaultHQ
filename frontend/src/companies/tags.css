@@ -1,0 +1,122 @@
+/* Company tag pill (interactive, see CompanyTagBadge); used on the companies, jobs and applications pages. */
+.company-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.tag-favourite {
+  --tag-bg: var(--sun-bg);
+  --tag-fg: var(--sun-fg);
+}
+.tag-interested {
+  --tag-bg: var(--data-teal-bg);
+  --tag-fg: var(--data-teal-fg);
+}
+.tag-ghosted {
+  --tag-bg: var(--data-orchid-bg);
+  --tag-fg: var(--data-orchid-fg);
+}
+.tag-avoid {
+  --tag-bg: var(--data-coral-bg);
+  --tag-fg: var(--data-coral-fg);
+}
+
+.badge.company-tag {
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+}
+
+.badge.company-tag.none {
+  background: var(--neutral-bg);
+  color: var(--text);
+}
+
+.company-tag-error {
+  font-size: 12px;
+}
+
+/* Applications to the company by outcome, in the right part of the tag pill */
+.company-app-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 5px;
+  font-size: 11px;
+}
+
+.company-app-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ghosted (never heard back): a small, faded ghost in orchid, like the Ghosted tag. */
+.company-app-stat.ghosted {
+  color: var(--data-orchid-fg);
+
+  .company-app-stat-icon {
+    font-size: 10px;
+    opacity: 0.8;
+  }
+}
+
+/* A declined offer: the offer trophy, greyed out and struck through. */
+.company-app-stat.declined .company-app-stat-icon {
+  position: relative;
+  filter: grayscale(1);
+  opacity: 0.75;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: 50%;
+    border-top: 1.5px solid var(--data-coral-fg);
+    transform: rotate(-35deg);
+  }
+}
+
+/* Company name in the middle part of the tag pill */
+.company-tag-name {
+  padding: 0 8px 0 5px;
+  min-width: 0;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  /* Phones: truncate much sooner so the pill does not crowd the row */
+  @media (max-width: 600px) {
+    max-width: 9ch;
+  }
+}
+
+/* The company is filtered out of To decide: its name is crossed out (the name link is an
+   atomic inline, which an ancestor's decoration does not reach, so it gets its own) */
+.company-tag-name.filtered-out,
+.company-tag-name.filtered-out * {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Tag label for screen readers only; the pill shows just the icon */
+.company-tag .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.company-tag-wrap {
+  display: contents;
+}
