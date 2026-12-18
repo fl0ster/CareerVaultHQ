@@ -632,7 +632,7 @@
   /* Below the header's edge, which crops it. */
   .quiz-card {
     transform: translateY(34px);
-    transition: transform var(--t-slow) var(--ease-spring);
+    transition: transform var(--t-slow) var(--ease-out);
   }
   .glasses {
     opacity: 0;
@@ -652,6 +652,7 @@
   &[aria-pressed='true'] {
     .quiz-card {
       transform: none;
+      transition-timing-function: var(--ease-spring);
     }
     .glasses {
       opacity: 1;
