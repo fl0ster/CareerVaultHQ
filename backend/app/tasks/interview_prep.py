@@ -17,12 +17,17 @@ model:
 * the work history and the journal notes (:func:`journal_notes`), each note with its id;
 * the job posting.
 
-It answers with a brief (what the round will centre on), the trap to watch out for in it, probes (one per CV point),
-gaps (what the posting asks for that the record does not cover, and how to answer honestly without claiming it),
+It answers with a brief (what the round will centre on), probes (one per CV point), gaps (what the
+posting asks for that the record does not cover, and how to answer honestly without claiming it),
 likely questions whose answers cite journal notes (or say ``[your example]`` where the notes have
 nothing) and three questions to ask the interviewers. Each says what it is based on, and that is
 checked: citations of notes or CV lines that were not given are dropped, and so are quotes that are
 not in the posting (:func:`_quote`), so a sheet never points to something that does not exist.
+
+A second, short call then reads the finished sheet against the posting and the record, and adds the one
+thing most likely to cost the candidate this round ("Watch out for", :func:`add_watch_out`). It may fail
+without failing the sheet. A sheet without it (that, or one made before sheets had it) gets only that
+part, once, when its Prepare view is opened (``?if_missing=true``, :func:`lacks_watch_out`).
 
 The sheet is stored as Markdown (:func:`render`), its citations linking to the note in its position's
 journal (``#/employment/<position>/<note>``). The Prepare view reads that Markdown back into its
@@ -67,7 +72,7 @@ DONE = "done"
 FAILED = "failed"
 
 PREP_TIMEOUT = 300
-"""RQ ``job_timeout`` (seconds): a single chat call."""
+"""RQ ``job_timeout`` (seconds): two chat calls, the second a short one."""
 MAX_DESCRIPTION_CHARS = 12_000
 """Longer job descriptions are cut: the requirements are almost always near the top."""
 MAX_CV_POINTS = 10
@@ -316,16 +321,9 @@ Prepare the candidate for their next interview round.
 Round type: {round_type}
 {focus}
 
-Answer with a JSON object {{"brief": ..., "watch_out": ..., "probes": [...], "gaps": [...], "likely": [...],
-"ask_them": [...]}} where
+Answer with a JSON object {{"brief": ..., "probes": [...], "gaps": [...], "likely": [...], "ask_them": [...]}} where
 - "brief" is one or two sentences to the candidate ("you", under 35 words): what this round will centre on given
   this job and this CV.
-- "watch_out" is one or two sentences to the candidate ("you", under 40 words): the one trap most likely to cost
-  them this particular round, and what to do about it. Find it by holding this posting against these records: a
-  central requirement they barely show, a CV line that invites a follow-up they may struggle with, a mismatch in
-  seniority, domain, stack or way of working, or a short stay or a gap between jobs. Name the actual technology,
-  CV line, employer or requirement. No advice that would fit any interview ("be honest", "prepare examples",
-  "don't claim what you don't know"), and do not repeat the brief or list the gaps.
 - "probes" has one object {{"point": <number>, "question": ..., "key": ..., "answer": ..., "journal": [<note ids>]}}
   for every numbered line of the CV below: the question an interviewer in this round is most likely to ask to probe
   that line, and a short answer outline in the candidate's voice ("I ...") built from the work history and the
@@ -440,7 +438,7 @@ def posting_text(application: Application) -> str:
 
 
 def parse_reply(reply: str, *, point_count: int, note_ids: set[int], posting: str = "") -> dict[str, Any] | None:
-    """The sheet read from the model's reply: ``brief``, ``watch_out``, ``probes`` (one per known CV point,
+    """The sheet read from the model's reply: ``brief``, ``probes`` (one per known CV point,
     first wins), ``gaps``, ``likely`` and ``ask_them`` (the first ``ASK_THEM``), with citations
     of unknown notes and CV points and quotes that are not in ``posting`` dropped, and
     ``[your example]`` added to a likely answer left without any note. ``None`` when the reply
@@ -494,7 +492,6 @@ def parse_reply(reply: str, *, point_count: int, note_ids: set[int], posting: st
         return None
     return {
         "brief": _text(data.get("brief")),
-        "watch_out": _text(data.get("watch_out")),
         "probes": [probes[p] for p in sorted(probes)],
         "gaps": gaps,
         "likely": likely[:MAX_LIKELY],
@@ -525,8 +522,6 @@ def render(sheet: dict[str, Any], points: list[CvPoint], notes: dict[int, Note])
     out: list[str] = []
     if sheet["brief"]:
         out += ["### The round in short", "", _escape(sheet["brief"]), ""]
-    if sheet["watch_out"]:
-        out += ["### Watch out for", "", _escape(sheet["watch_out"]), ""]
     if sheet["probes"]:
         out.append("### They'll probe these lines")
         for probe in sheet["probes"]:
@@ -581,6 +576,108 @@ def remap_note_links(text: str, positions: dict[int, int], notes: dict[int, int]
     return _NOTE_LINK.sub(one, text)
 
 
+# --------------------------------------------------------------------------- what to watch out for
+
+
+WATCH_OUT_SYSTEM = (
+    "You are a blunt, experienced interview coach. The candidate's records are the only source of truth about them: "
+    "never invent experience, numbers or employers. Answer with a single JSON object and nothing else."
+)
+WATCH_OUT_PROMPT = """\
+Tell the candidate the one thing most likely to cost them their next interview round.
+
+Round type: {round_type}
+{focus}
+
+Answer with {{"theirs": ..., "yours": ..., "watch_out": ...}} where
+- "theirs" is the one fact about the job that matters most in this round and that the records match worst (its
+  scale, seniority, domain, way of working, expected commitment).
+- "yours" is the fact in the records it clashes with, with its employer, dates or numbers.
+- "watch_out" is one sentence of at most 30 words to the candidate ("you") that sets the two against each other,
+  says what the interviewers will conclude, and what to bring up first to counter it, using only facts from the
+  records.
+Examples of the tone, from other people's interviews:
+- "They run 80 restaurants and you have run one kitchen, so they will doubt you can delegate: open with how you
+  trained your two sous-chefs at Brasserie Nord."
+- "You left your last two schools within a year and they want someone for the whole exam cycle: explain both moves
+  before they ask."
+The candidate already sees the prep sheet below, its gaps right under your sentence, so do not list or repeat them.
+Never write "emphasize", "highlight", "showcase", "be prepared" or "be honest".
+
+Today: {today}
+
+Prep sheet:
+{sheet}
+
+CV the candidate sent for this job:
+{cv}
+
+Candidate's work history (newest first):
+{work_history}
+
+Job: {title}
+Company: {company}
+Job description:
+{description}
+"""
+WATCH_OUT_HEADING = "### Watch out for"
+_WATCH_OUT_LINE = re.compile(rf"^{WATCH_OUT_HEADING}$", re.MULTILINE)
+WATCH_OUT = "watch_out"
+"""``prep_sheet["part"]`` when only this part is (or was last) asked for; ``None`` for the whole sheet."""
+
+
+def lacks_watch_out(event: ApplicationEvent) -> bool:
+    """Whether the finished sheet of the planned round ``event`` has no "Watch out for" part and it
+    was not asked for separately yet: every attempt costs money, so there is only one."""
+    sheet = event.prep_sheet or {}
+    return (
+        event.planned
+        and sheet.get("status") == DONE
+        and bool(sheet.get("text"))
+        and sheet.get("part") != WATCH_OUT
+        and _WATCH_OUT_LINE.search(sheet["text"]) is None
+    )
+
+
+def add_watch_out(
+    service: OpenRouterService,
+    application: Application,
+    round_type: str,
+    text: str,
+    points: list[CvPoint],
+    work_history: list[dict],
+) -> str:
+    """The sheet ``text`` with the one thing to watch out for in the round put after its brief;
+    unchanged when the model fails to name it."""
+    parsed = application.job_parse_result
+    prompt = WATCH_OUT_PROMPT.format(
+        round_type=round_type,
+        focus=round_focus(round_type),
+        today=date.today().isoformat(),
+        sheet=text,
+        cv="\n".join(f"- ({p.where}) {p.text}" for p in points) or "(no CV was generated for this application)",
+        work_history=json.dumps(work_history, indent=2, ensure_ascii=False),
+        title=parsed.title or "(unknown)",
+        company=parsed.company.name if parsed.company is not None else "(unknown)",
+        description=posting_text(application) or "(no description)",
+    )
+    try:
+        reply = service.chat(
+            prompt, system=WATCH_OUT_SYSTEM, max_tokens=4000, call=llm_calls.INTERVIEW_PREP_WATCH_OUT
+        ).text
+        data = json.loads(_strip_fences(reply))
+    except (OpenRouterError, ValueError) as exc:
+        log.warning("Could not name what to watch out for in application %d: %s", application.id, exc)
+        return text
+    remark = _escape(_text(data.get("watch_out"))) if isinstance(data, dict) else ""
+    if not remark:
+        return text
+    part = f"{WATCH_OUT_HEADING}\n\n{remark}\n\n"
+    # Before the section that follows the brief, or on top of a sheet without one.
+    at = text.find("\n### ") + 1 if text.startswith("### The round in short") else 0
+    return text[:at] + part + text[at:]
+
+
 # --------------------------------------------------------------------------- the task
 
 
@@ -603,7 +700,18 @@ def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> App
     application = event.application
     round_type = (event.title or "").strip()
     result: dict[str, Any]
-    if not round_type:
+    if event.prep_sheet.get("part") == WATCH_OUT:
+        made = event.prep_sheet
+        text = add_watch_out(
+            service,
+            application,
+            made.get("round_type") or round_type,
+            made["text"],
+            cv_points(session, application),
+            _work_history_payload(session),
+        )
+        result = {"status": DONE, "text": text}
+    elif not round_type:
         result = {"status": FAILED, "error": "set the round type first"}
     else:
         points = cv_points(session, application)
@@ -630,10 +738,11 @@ def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> App
                 log.warning("Invalid prep-sheet reply for round %d: %r", event_id, reply[:500])
                 result = {"status": FAILED, "error": "the model returned an invalid prep sheet"}
             else:
+                text = render(sheet, points, by_id)
                 result = {
                     "status": DONE,
                     "round_type": round_type,
-                    "text": render(sheet, points, by_id),
+                    "text": add_watch_out(service, application, round_type, text, points, work_history),
                     "edited": False,
                     "sources": {"cv_lines": len(points), "posting": bool(posting), "journal_notes": len(notes)},
                     "basis": basis,
@@ -664,19 +773,33 @@ def prepare_interview(event_id: int, rq_job_id: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- queueing
 
 
+def _failed(sheet: dict, error: str) -> dict:
+    """``sheet`` once its job failed. One that only lacked its "Watch out for" is still good."""
+    if sheet.get("part") == WATCH_OUT:
+        return {**sheet, "status": DONE}
+    return {**sheet, "status": FAILED, "error": error}
+
+
 def enqueue_prep_sheet(
-    session: Session, queue: Queue, application: Application, event: ApplicationEvent, settings: Settings | None = None
+    session: Session,
+    queue: Queue,
+    application: Application,
+    event: ApplicationEvent,
+    settings: Settings | None = None,
+    *,
+    part: str | None = None,
 ) -> bool:
     """Queue :func:`prepare_interview` for ``event`` unless its sheet is already queued (the
     caller checks that the round is planned, has a type and the LLM is available). The previous
     sheet stays visible meanwhile. When the queue is unreachable the sheet is marked ``failed``
-    instead of raising. Commits; returns whether a job was queued."""
+    instead of raising. ``part=WATCH_OUT`` adds only that to the sheet there is. Commits; returns
+    whether a job was queued."""
     settings = settings or get_settings()
     current = event.prep_sheet or {}
     if current.get("status") == QUEUED:
         return False
     rq_job_id = uuid.uuid4().hex
-    event.prep_sheet = {**current, "status": QUEUED, "rq_job_id": rq_job_id, "error": None}
+    event.prep_sheet = {**current, "status": QUEUED, "rq_job_id": rq_job_id, "error": None, "part": part}
     session.commit()
     parsed = application.job_parse_result
     try:
@@ -698,7 +821,7 @@ def enqueue_prep_sheet(
         )
     except Exception:
         log.exception("Could not enqueue the prep sheet of round %d", event.id)
-        event.prep_sheet = {**event.prep_sheet, "status": FAILED, "error": "the queue is unreachable"}
+        event.prep_sheet = _failed(event.prep_sheet, "the queue is unreachable")
         session.commit()
         return False
     return True
@@ -746,5 +869,5 @@ def reconcile_prep_sheets(session: Session, queue: Queue, application: Applicati
             latest = rq_job.latest_result()
             trace = (latest.exc_string if latest is not None else None) or ""
             error = (trace.strip().splitlines() or ["worker failed"])[-1]
-            event.prep_sheet = {**sheet, "status": FAILED, "error": error}
+            event.prep_sheet = _failed(sheet, error)
             session.commit()

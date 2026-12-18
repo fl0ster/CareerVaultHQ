@@ -71,6 +71,12 @@
 # kind: chat | used in: app.tasks.interview_prep
 # interview_prep = "openai/gpt-4o-mini"
 
+# Say in one sentence what is most likely to cost the candidate a planned interview round, from its
+# finished prep sheet, the posting and the record (run in the worker after each prep sheet, and once
+# for a sheet without it when the round is opened).
+# kind: chat | used in: app.tasks.interview_prep
+# interview_prep_watch_out = "anthropic/claude-haiku-5.5"
+
 # Prefill a new work history entry (description, technologies) from the accepted job's
 # description.
 # kind: chat | used in: app.tasks.work_history.prefill

@@ -32,7 +32,7 @@ export type AskThem = { question: string; posting: string | null }
 
 export type PrepBoardModel = {
   brief: string | null
-  /** The trap in this round; `null` in sheets made before they named one. */
+  /** The one thing most likely to cost the user this round; `null` when the sheet names none. */
   watchOut: string | null
   likely: Question[]
   /** One question per line of the CV. */

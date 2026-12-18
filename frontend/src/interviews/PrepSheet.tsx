@@ -39,12 +39,15 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
   const [typeDraft, setTypeDraft] = useState('')
   const model = sheet?.text ? parsePrepSheet(sheet.text) : null
 
-  // Opening a round that never had a sheet asks for one. A sheet that failed is the user's to
+  // Opening a round that never had a sheet asks for one, and one whose sheet does not say what to
+  // watch out for asks for that part (the server does so once). A sheet that failed is the user's to
   // try again: every attempt costs money.
   const llmStatus = useLlmStatus()
   const cvPending = application.cv != null && isInProgress(application.cv)
-  const missing = !sheet && !held && roundType !== '' && !isFinalStatus(application.status)
-  const ask = missing && !cvPending && llmStatus?.available === true
+  const open = !held && roundType !== '' && !isFinalStatus(application.status)
+  const missing = !sheet && open
+  const incomplete = open && sheet?.status === 'done' && model != null && !model.watchOut
+  const ask = (missing || incomplete) && !cvPending && llmStatus?.available === true
   const asked = useRef(false)
   useEffect(() => {
     if (!ask || asked.current) return

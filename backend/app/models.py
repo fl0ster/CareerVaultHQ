@@ -914,7 +914,7 @@ class ApplicationEvent(TenantMixin, Base):
     prep_sheet: Mapped[dict | None] = mapped_column(JSON)
     """The LLM-made prep sheet of a planned interview round (``app.tasks.interview_prep``):
     ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "round_type": str,
-    "text": str, "edited": bool, "error": str, "generated_at": iso,
+    "text": str, "edited": bool, "error": str, "generated_at": iso, "part": "watch_out" | None,
     "sources": {"cv_lines": int, "posting": bool, "journal_notes": int},
     "basis": {"cv": hash, "posting": hash, "history": hash, "journal": hash}}``. ``text`` is
     Markdown (``edited``: changed by the user in an earlier version); its journal citations link to

@@ -330,7 +330,7 @@ export const applicationsApi = {
   reassessCareerGrowth: (id: number) =>
     fetch(`${API}/${id}/career-growth`, { method: 'POST' }).then((r) => parse<Application>(r)),
   /** Queues the prep sheet of a planned interview round whose type is set; it replaces the
-   * round's previous sheet once made. `ifMissing` does nothing when the round has (had) one:
+   * round's previous sheet once made. `ifMissing` at most adds its missing "Watch out for" when the round has (had) one:
    * for asking without the user, whose copy of the round may be out of date. */
   makePrepSheet: (id: number, eventId: number, { ifMissing = false } = {}) =>
     fetch(`${API}/${id}/events/${eventId}/prep-sheet${ifMissing ? '?if_missing=true' : ''}`, { method: 'POST' }).then((r) => parse<Application>(r)),

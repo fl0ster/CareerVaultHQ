@@ -171,7 +171,8 @@ def test_the_worker_makes_the_sheet(with_key, db_session, fake_queue, llm):
     link = f"[12 Mar 2024 · Acme](#/employment/{position.id}/{note_id})"
     assert text.count(link) == 2 and "424242" not in text
     assert "- **Kubernetes:** I have run Docker in production, not Kubernetes." in text
-    assert "### Watch out for" not in text  # the reply had none
+    assert "### Watch out for" not in text  # the second call named nothing, which fails no sheet
+    assert len(llm["prompts"]) == 2 and "- **Kubernetes:**" in llm["prompts"][1]  # it reads the finished sheet
     # A likely answer with no note to cite asks for the candidate's own example.
     assert f"Describe it briefly. {YOUR_EXAMPLE}" in text
     assert "1. How is on-call shared?" in text and "3. Who reviews design changes?" in text
@@ -437,7 +438,7 @@ def test_if_missing_never_replaces_a_sheet(with_key, db_session, fake_queue, llm
     # Any planned round can be asked for this way, as the Prepare view does when opened.
     assert with_key.post(f"{url}/prep-sheet?if_missing=true").status_code == 202
     assert len(_jobs(fake_queue)) == before + 1
-    llm["reply"] = _reply(note_id)
+    llm["reply"] = _reply(note_id, watch_out="They doubt your scale.")
     _run(db_session, llm, fake_queue)
     with_key.patch(url, json={"title": "Technical"})  # out of date, but there
 
@@ -445,6 +446,41 @@ def test_if_missing_never_replaces_a_sheet(with_key, db_session, fake_queue, llm
     sheet = _round(res.json(), later)["prep_sheet"]
     assert res.status_code == 202 and (sheet["status"], sheet["round_type"]) == ("done", "Final")
     assert len(_jobs(fake_queue)) == before + 1
+
+
+def test_a_sheet_without_a_watch_out_gets_only_that_once(with_key, db_session, fake_queue, llm):
+    app_id, round_id, note_id = _setup(with_key, db_session)
+    url = f"{BASE}/{app_id}/events/{round_id}/prep-sheet"
+    with_key.post(url)
+    llm["reply"] = _reply(note_id, brief="The migration.")
+    _run(db_session, llm, fake_queue)
+    before = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
+
+    # Opening the round asks for the part; the model is down, so the sheet stays as good as it was.
+    queued = _round(with_key.post(f"{url}?if_missing=true").json(), round_id)["prep_sheet"]
+    assert (queued["status"], queued["text"]) == ("queued", before["text"])
+    llm["status"] = 500
+    _run(db_session, llm, fake_queue)
+    after = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
+    assert after == before
+    # Not tried again by itself.
+    jobs = len(_jobs(fake_queue))
+    assert _round(with_key.post(f"{url}?if_missing=true").json(), round_id)["prep_sheet"]["status"] == "done"
+    assert len(_jobs(fake_queue)) == jobs
+
+
+def test_the_watch_out_is_added_to_an_existing_sheet(with_key, db_session, fake_queue, llm):
+    app_id, round_id, _ = _setup(with_key, db_session)
+    old = "### The round in short\n\nThe migration.\n\n### Likely questions\n\n**Q: Why?**\nBecause.\n"
+    db_session.get(ApplicationEvent, round_id).prep_sheet = {"status": "done", "round_type": "Technical", "text": old}
+    db_session.commit()
+    with_key.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet?if_missing=true")
+    llm["reply"] = {"theirs": "a", "yours": "b", "watch_out": "They run 300 services, you ran two servers."}
+    _run(db_session, llm, fake_queue)
+    sheet = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
+    assert sheet["status"] == "done" and len(llm["prompts"]) == 1
+    remark = "### Watch out for\n\nThey run 300 services, you ran two servers.\n\n"
+    assert sheet["text"] == old.replace("### Likely", f"{remark}### Likely")
 
 
 def test_reordering_moves_the_sheet_with_its_round(with_key, db_session, fake_queue, llm):

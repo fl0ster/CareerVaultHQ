@@ -45,7 +45,7 @@ export default function RegeneratePrep({
   if (sheet.status === 'queued') {
     return (
       <div className="iv-prep-refresh muted" role="status">
-        <span className="spinner" aria-hidden="true" /> Making a new one…
+        <span className="spinner" aria-hidden="true" /> Updating…
       </div>
     )
   }

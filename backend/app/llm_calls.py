@@ -186,6 +186,18 @@ INTERVIEW_PREP = ChatCall(
     ),
     used_in="app.tasks.interview_prep",
 )
+INTERVIEW_PREP_WATCH_OUT = ChatCall(
+    key="interview_prep_watch_out",
+    source="tasks.interview_prep.watch_out",
+    model="anthropic/claude-haiku-5.5",
+    purpose=(
+        "Say in one sentence what is most likely to cost the candidate a planned interview round, from its "
+        "finished prep sheet, the posting and the record (run in the worker after each prep sheet, and once for a "
+        "sheet without it when the round is opened). Needs a model that can weigh a job against a record: "
+        "gpt-4o-mini repeats the gaps and makes up experience."
+    ),
+    used_in="app.tasks.interview_prep",
+)
 
 # --- Work history ---------------------------------------------------------------------------
 
@@ -340,6 +352,7 @@ ALL_CALLS: tuple[LlmCall, ...] = (
     JOB_SCORE_EXPLANATION,
     OFFER_CAREER_GROWTH,
     INTERVIEW_PREP,
+    INTERVIEW_PREP_WATCH_OUT,
     WORK_HISTORY_PREFILL,
     JOURNAL_MONTH_SUMMARY,
     JOURNAL_ROLE_CONTEXT,

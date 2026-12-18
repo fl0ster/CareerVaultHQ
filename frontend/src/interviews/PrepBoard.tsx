@@ -4,7 +4,7 @@ import type { PrepSheet } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown from './PrepMarkdown.tsx'
-import type { Evidence, Gap, PrepBoardModel, Question } from './prepSheetModel.ts'
+import type { Evidence, PrepBoardModel, Question } from './prepSheetModel.ts'
 
 type Props = {
   sheet: PrepSheet
@@ -23,7 +23,9 @@ export default function PrepBoard({ sheet, model }: Props) {
         <Questions model={model} checked={sheet.sources != null && !sheet.edited} />
         <div className="prep-side">
           {/* Without a description there was nothing to compare the record with. */}
-          {(model.watchOut || model.gaps.length > 0 || (model.noGaps && sheet.sources?.posting !== false)) && <WatchOut model={model} />}
+          {(model.watchOut || model.gaps.length > 0 || (model.noGaps && sheet.sources?.posting !== false)) && (
+            <WatchOut model={model} making={sheet.status === 'queued'} />
+          )}
           {model.askThem.length > 0 && (
             <section aria-labelledby="prep-ask-them">
               <h3 id="prep-ask-them">Ask them</h3>
@@ -160,25 +162,25 @@ function Quote({ source, children }: { source: string; children: string }) {
   )
 }
 
-/** The remark for a sheet that names no trap of its own (made before sheets did): its own gaps. */
-function gapsRemark(gaps: Gap[]): string {
-  if (gaps.length === 0) return 'Nothing important: your record covers what the posting asks for.'
-  // Up to three by name, the rest counted.
-  const names = gaps.slice(0, 3).map((g) => `“${g.requirement}”`)
-  if (gaps.length > 3) names.push(`${gaps.length - 3} more`)
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
-  return `Be ready for questions on ${list}. Open ${gaps.length === 1 ? 'it' : 'each'} for an honest answer.`
-}
-
-/** The trap in this round, then what the posting asks for that the record does not show, each
- * with an honest answer. */
-function WatchOut({ model }: { model: PrepBoardModel }) {
+/** The one thing most likely to cost the user this round, then what the posting asks for that the
+ * record does not show, each with an honest answer. A sheet that names no such thing has no remark:
+ * the gaps speak for themselves. */
+function WatchOut({ model, making }: { model: PrepBoardModel; making: boolean }) {
+  const remark =
+    model.watchOut ??
+    (making
+      ? 'I’m working out what could cost you this round…'
+      : model.gaps.length === 0
+        ? 'Nothing important: your record covers what the posting asks for.'
+        : null)
   return (
     <section aria-labelledby="prep-watch-out">
       <h3 id="prep-watch-out">Watch out for</h3>
-      <MagpieSays compact tip>
-        {model.watchOut ?? gapsRemark(model.gaps)}
-      </MagpieSays>
+      {remark && (
+        <MagpieSays compact tip>
+          {remark}
+        </MagpieSays>
+      )}
       {model.gaps.length > 0 && (
         <ul className="prep-list">
           {model.gaps.map((g, i) => (
