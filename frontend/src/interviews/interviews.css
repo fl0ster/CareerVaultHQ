@@ -577,7 +577,7 @@
   gap: 8px;
 }
 
-/* A question or a gap: the gist always in view, the answer and its sources on demand. */
+/* A question or a gap: the gist always in view, the answer on demand. */
 .prep-card {
   border: 1px solid var(--border);
   border-radius: var(--r-md);
@@ -650,7 +650,9 @@
 }
 
 .prep-key {
-  font-size: 14px;
+  margin: 0;
+  font-weight: 650;
+  color: var(--text-h);
 }
 
 .prep-chevron {
@@ -696,11 +698,6 @@
   font-size: 14px;
 }
 
-.prep-label {
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .prep-quote {
   display: block;
   font-size: 13px;
@@ -715,13 +712,6 @@
 .prep-quote-source {
   font-weight: 650;
   color: var(--text-h);
-}
-
-.prep-notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 13px;
 }
 
 .prep-ask-them {

@@ -12,8 +12,7 @@ type Props = {
 }
 
 /** A prep sheet as a board to take in at a glance: what the round is about on top, then the
- * questions to expect, what to watch out for and what to ask. Answers and the lines they rest on
- * open on demand. */
+ * questions to expect, what to watch out for and what to ask. Answers open on demand. */
 export default function PrepBoard({ sheet, model }: Props) {
   return (
     <div className="prep-board">
@@ -87,7 +86,7 @@ function Questions({ model, checked }: { model: PrepBoardModel; checked: boolean
       <ul key={shown.key} className="prep-list">
         {shown.questions.map((q, i) => (
           <li key={i}>
-            <QuestionCard question={q} open={i === 0} checked={checked} />
+            <QuestionCard question={q} checked={checked} />
           </li>
         ))}
       </ul>
@@ -95,36 +94,21 @@ function Questions({ model, checked }: { model: PrepBoardModel; checked: boolean
   )
 }
 
-function QuestionCard({ question: q, open, checked }: { question: Question; open: boolean; checked: boolean }) {
+/** Works like a flash card: only the question until it opens to the point to land, a sample answer
+ * and what they rest on. */
+function QuestionCard({ question: q, checked }: { question: Question; checked: boolean }) {
   return (
-    <details className="prep-card" open={open}>
+    <details className="prep-card">
       <summary>
         <span className="prep-card-main">
           <span className="prep-q">{q.question}</span>
-          {q.key && <span className="prep-key">{q.key}</span>}
-          <Tags evidence={q} checked={checked} />
         </span>
         <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
       </summary>
       <div className="prep-card-body">
-        {q.answer && (
-          <>
-            <span className="prep-label">Your answer, in outline</span>
-            <PrepMarkdown text={q.answer} />
-          </>
-        )}
-        {q.cv && <Quote source={q.cv.where ? `Your CV, ${q.cv.where}` : 'Your CV'}>{q.cv.text}</Quote>}
-        {q.posting && <Quote source="Posting">{q.posting}</Quote>}
-        {q.notes.length > 0 && (
-          <p className="prep-notes">
-            <span className="prep-quote-source">Your journal</span>
-            {q.notes.map((n) => (
-              <a key={n.href} href={n.href}>
-                {n.label}
-              </a>
-            ))}
-          </p>
-        )}
+        {q.key && <p className="prep-key">{q.key}</p>}
+        {q.answer && <PrepMarkdown text={q.answer} />}
+        <Tags evidence={q} checked={checked} />
       </div>
     </details>
   )
