@@ -652,20 +652,20 @@
     }
   }
   &.gap {
-    border-color: var(--warn-border);
+    border-color: var(--sun);
 
     &[open] {
       background: var(--surface);
     }
     summary {
-      background: var(--warn-bg);
+      background: var(--interview-bg);
     }
     &[open] summary {
       border-radius: var(--r-md) var(--r-md) 0 0;
     }
     .prep-q,
     .prep-chevron {
-      color: var(--warn-fg);
+      color: var(--sun-fg);
     }
     .prep-card-body {
       padding-top: 12px;
