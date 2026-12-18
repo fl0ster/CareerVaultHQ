@@ -166,27 +166,10 @@
   color: var(--text);
 }
 
-/* The call the recommendation opens with ("Recommended", "Not recommended"), highlighted. */
+/* The call the recommendation opens with ("Recommended:"): one quiet colour, whatever it says. */
 .offer-growth-call {
-  margin-right: 2px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  box-decoration-break: clone;
-  font-size: 13px;
-  font-weight: 700;
-
-  &.yes {
-    background: var(--success-bg);
-    color: var(--success-fg);
-  }
-  &.caution {
-    background: var(--warn-bg);
-    color: var(--warn-fg);
-  }
-  &.no {
-    background: var(--danger-bg);
-    color: var(--danger-fg);
-  }
+  font-weight: 650;
+  color: var(--accent);
 }
 
 .offer-growth-text {

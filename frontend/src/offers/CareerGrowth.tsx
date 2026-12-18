@@ -14,20 +14,7 @@ type Props = {
 
 /** The call the recommendation opens with, as the worker's prompt asks: "Recommended:",
  * "Not recommended:", "Recommended with caution as a second role:"... */
-const CALL = /^((not )?recommended\b[^:.]{0,50}):\s*/i
-
-/** The recommendation split into its call, with a tone, and the reasons; the call is null when
- * the text does not open with one. */
-function splitCall(text: string) {
-  const m = CALL.exec(text)
-  if (!m) return { call: null, tone: null, reasons: text }
-  const rest = text.slice(m[0].length)
-  return {
-    call: m[1],
-    tone: m[2] ? 'no' : /caution/i.test(m[1]) ? 'caution' : 'yes',
-    reasons: rest.charAt(0).toUpperCase() + rest.slice(1),
-  }
-}
+const CALL = /^(?:not )?recommended\b[^:.]{0,50}:/i
 
 /**
  * The offered role assessed as a career move: a 1-10 score with its direction ("Step up") and a
@@ -55,7 +42,8 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
   const queued = growth?.status === 'queued'
   const hasResult = growth?.score != null
   const stale = hasResult && (growth.outdated || queued)
-  const { call, tone, reasons } = splitCall(growth?.recommendation ?? '')
+  const recommendation = growth?.recommendation ?? ''
+  const call = CALL.exec(recommendation)?.[0] ?? ''
 
   const action = (label: string) => (
     <button
@@ -90,12 +78,8 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
         {hasResult ? (
           <MagpieSays>
             <p className="offer-growth-text">
-              {call && (
-                <>
-                  <strong className={`offer-growth-call ${tone}`}>{call}</strong>{' '}
-                </>
-              )}
-              {reasons}
+              {call && <strong className="offer-growth-call">{call}</strong>}
+              {recommendation.slice(call.length)}
             </p>
           </MagpieSays>
         ) : queued ? (
