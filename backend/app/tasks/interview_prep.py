@@ -1,9 +1,13 @@
 """Prep sheets for planned interview rounds, as a background (RQ) job.
 
-The user asks for one on the interview card (``POST /api/applications/{id}/events/{event_id}/prep-sheet``),
-only for a planned round whose kind (``ApplicationEvent.title``, "Technical", "HR screening", ...)
-is set. :func:`enqueue_prep_sheet` marks the round's ``prep_sheet`` ``queued`` and puts
-:func:`prepare_interview` on the queue. The task gives the chat model:
+Only a planned round whose kind (``ApplicationEvent.title``, "Technical", "HR screening", ...) is
+set gets one. It is made by itself, once: :func:`enqueue_upcoming_prep` runs after every change that
+can make a round the next one to be held, and the Prepare view asks for a round that has none when it
+is opened (``POST /api/applications/{id}/events/{event_id}/prep-sheet?if_missing=true``). A sheet that
+exists, whatever its state, is only ever replaced when the user asks (the same ``POST`` without
+``if_missing``), however the round changed since. :func:`enqueue_prep_sheet` marks the round's
+``prep_sheet`` ``queued`` and puts :func:`prepare_interview` on the queue. The task gives the chat
+model:
 
 * the round type, with the focus of its family (:func:`round_family`: an HR/culture screen, a
   technical round or a hiring-manager round each get other questions; any other kind is passed
@@ -13,13 +17,18 @@ is set. :func:`enqueue_prep_sheet` marks the round's ``prep_sheet`` ``queued`` a
 * the work history and the journal notes (:func:`journal_notes`), each note with its id;
 * the job posting.
 
-It answers with probes (one per CV point), gaps (what the posting asks for that the record does
-not cover, and how to answer honestly without claiming it), likely questions whose answers cite
-journal notes (or say ``[your example]`` where the notes have nothing) and three questions to ask
-the interviewers. Citations of notes that were not given are dropped, so a sheet never points to
-a story that does not exist. The sheet is stored as Markdown (:func:`render`), its citations
-linking to the note in its position's journal (``#/employment/<position>/<note>``); the user may
-edit it afterwards (``edited``).
+It answers with a brief (what the round will centre on), probes (one per CV point), gaps (what the
+posting asks for that the record does not cover, and how to answer honestly without claiming it),
+likely questions whose answers cite journal notes (or say ``[your example]`` where the notes have
+nothing) and three questions to ask the interviewers. Each says what it is based on, and that is
+checked: citations of notes or CV lines that were not given are dropped, and so are quotes that are
+not in the posting (:func:`_quote`), so a sheet never points to something that does not exist.
+
+The sheet is stored as Markdown (:func:`render`), its citations linking to the note in its position's
+journal (``#/employment/<position>/<note>``); the user may edit it afterwards (``edited``). The
+Prepare view reads that Markdown back into its sections (``frontend/src/interviews/prepSheetModel.ts``),
+so change the two together, and keep sheets made in earlier formats readable: they are never made
+again by themselves.
 """
 
 from __future__ import annotations
@@ -42,7 +51,10 @@ from app import llm_calls
 from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import Application, ApplicationEvent, GeneratedCV, WorkHistoryEntry, WorkJournalEntry
-from app.services.candidate_profile import _work_history_payload
+from app.queue import get_queue
+from app.services.applications import INTERVIEW_STATUS
+from app.services.candidate_profile import _work_history_payload, started_positions
+from app.services.llm_access import llm_available
 from app.services.openrouter import OpenRouterError, OpenRouterService
 
 log = logging.getLogger(__name__)
@@ -65,6 +77,8 @@ MAX_LIKELY = 8
 ASK_THEM = 3
 MAX_TEXT_CHARS = 600
 """One question or answer of the reply; longer ones are cut."""
+MIN_QUOTE_CHARS = 3
+"""Shorter "quotes" of the posting prove nothing (``_quote``)."""
 YOUR_EXAMPLE = "[your example]"
 """Put where the candidate has to add a story of their own: the journal holds none."""
 
@@ -245,22 +259,31 @@ Prepare the candidate for their next interview round.
 Round type: {round_type}
 {focus}
 
-Answer with a JSON object {{"probes": [...], "gaps": [...], "likely": [...], "ask_them": [...]}} where
-- "probes" has one object {{"point": <number>, "question": ..., "answer": ..., "journal": [<note ids>]}} for
-  every numbered line of the CV below: the question an interviewer in this round is most likely to ask to probe
+Answer with a JSON object {{"brief": ..., "probes": [...], "gaps": [...], "likely": [...], "ask_them": [...]}} where
+- "brief" is one or two sentences to the candidate ("you", under 35 words): what this round will centre on given
+  this job and this CV, and the one thing to watch out for.
+- "probes" has one object {{"point": <number>, "question": ..., "key": ..., "answer": ..., "journal": [<note ids>]}}
+  for every numbered line of the CV below: the question an interviewer in this round is most likely to ask to probe
   that line, and a short answer outline in the candidate's voice ("I ...") built from the work history and the
   journal notes that back the line (cite their ids in "journal"). An empty list when there is no CV.
-- "gaps" has up to 5 objects {{"requirement": ..., "answer": ...}}, one per important thing the job asks for
-  that neither the work history nor the journal notes cover. "answer" is how to answer honestly when asked about
-  it: never claim the experience; name the closest real experience, if there is any, and how the candidate would
-  close the gap. An empty list when nothing important is missing.
-- "likely" has 5 to 7 objects {{"question": ..., "answer": ..., "journal": [<note ids>]}}: the questions most
-  likely in this round for this job, other than the probes, each with a short answer outline in the candidate's
-  voice. Cite in "journal" the ids of the notes the answer draws on. When no note gives a real example, cite none
-  and write the literal text "{your_example}" where the candidate must add a story of their own.
-- "ask_them" has exactly 3 questions the candidate should ask the interviewers in this round, specific to this
-  job and company.
-Cite only note ids listed below. Keep every answer under 70 words. Plain text inside the strings, no markdown.
+- "gaps" has up to 5 objects {{"requirement": ..., "answer": ..., "posting": ...}}, one per important thing the job
+  asks for that neither the work history nor the journal notes cover. "requirement" names it in a few words.
+  "answer" is how to answer honestly when asked about it: never claim the experience; name the closest real
+  experience, if there is any, and how the candidate would close the gap. An empty list when nothing important is
+  missing.
+- "likely" has 5 to 7 objects {{"question": ..., "key": ..., "answer": ..., "journal": [<note ids>], "posting": ...,
+  "point": <number or null>}}: the questions most likely in this round for this job, other than the probes, each with
+  a short answer outline in the candidate's voice. Cite in "journal" the ids of the notes the answer draws on. When
+  no note gives a real example, cite none and write the literal text "{your_example}" where the candidate must add a
+  story of their own. "point" is the number of the CV line the question or answer draws on, null when none does.
+- "ask_them" has exactly 3 objects {{"question": ..., "posting": ...}}: questions the candidate should ask the
+  interviewers in this round, specific to this job and company.
+In all of them
+- "key" is the one point the answer has to land, as a cue to the candidate in at most 12 words ("Lead with ...").
+- "posting" is the passage of the job description that makes the item relevant: at most 20 words copied word for
+  word, without changes or omissions. Use "" when no passage does; never write one yourself.
+Cite only note ids and CV line numbers listed below. Keep every answer under 60 words. Plain text inside the
+strings, no markdown.
 
 CV the candidate sent for this job (numbered lines):
 {cv}
@@ -297,7 +320,7 @@ def build_prompt(
         title=parsed.title or "(unknown)",
         company=parsed.company.name if parsed.company is not None else "(unknown)",
         technologies=technologies or "(not listed)",
-        description=(parsed.description or "(no description)")[:MAX_DESCRIPTION_CHARS],
+        description=posting_text(application) or "(no description)",
     )
 
 
@@ -328,12 +351,37 @@ def _citations(value: Any, known: set[int]) -> list[int]:
     return out
 
 
-def parse_reply(reply: str, *, point_count: int, note_ids: set[int]) -> dict[str, Any] | None:
-    """The sheet read from the model's reply: ``probes`` (one per known CV point, first wins),
-    ``gaps``, ``likely`` and ``ask_them`` (the first ``ASK_THEM``), with citations of unknown
-    notes dropped and ``[your example]`` added to a likely answer left without any. ``None``
-    when the reply is not a JSON object, has no likely question or fewer than ``ASK_THEM``
-    questions to ask."""
+def _point(value: Any, count: int) -> int | None:
+    """``value`` as the number of one of the ``count`` CV lines the model was given."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return value if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= count else None
+
+
+def _words(text: str) -> str:
+    """``text`` as lower-case words only, for comparing a quote whatever its punctuation."""
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def _quote(value: Any, posting: str) -> str:
+    """``value`` when it really is a passage of ``posting`` (its :func:`_words`), else ``""``."""
+    quote = _text(value).strip("\"'“”„‘’ ")
+    words = _words(quote)
+    return quote if len(words) >= MIN_QUOTE_CHARS and f" {words} " in f" {posting} " else ""
+
+
+def posting_text(application: Application) -> str:
+    """The job description as the model is given it."""
+    return (application.job_parse_result.description or "").strip()[:MAX_DESCRIPTION_CHARS]
+
+
+def parse_reply(reply: str, *, point_count: int, note_ids: set[int], posting: str = "") -> dict[str, Any] | None:
+    """The sheet read from the model's reply: ``brief``, ``probes`` (one per known CV point,
+    first wins), ``gaps``, ``likely`` and ``ask_them`` (the first ``ASK_THEM``), with citations
+    of unknown notes and CV points and quotes that are not in ``posting`` dropped, and
+    ``[your example]`` added to a likely answer left without any note. ``None`` when the reply
+    is not a JSON object, has no likely question or fewer than ``ASK_THEM`` questions to ask."""
+    posting = _words(posting)
     try:
         data = json.loads(_strip_fences(reply))
     except ValueError:
@@ -342,15 +390,13 @@ def parse_reply(reply: str, *, point_count: int, note_ids: set[int]) -> dict[str
         return None
     probes: dict[int, dict] = {}
     for item in _items(data, "probes"):
-        point = item.get("point")
-        if isinstance(point, float) and point.is_integer():
-            point = int(point)
+        point = _point(item.get("point"), point_count)
         question, answer = _text(item.get("question")), _text(item.get("answer"))
-        if isinstance(point, int) and not isinstance(point, bool) and 1 <= point <= point_count and question and answer:
-            journal = _citations(item.get("journal"), note_ids)
-            probes.setdefault(point, {"point": point, "question": question, "answer": answer, "journal": journal})
+        if point is not None and question and answer:
+            probe = {"point": point, "question": question, "key": _text(item.get("key")), "answer": answer}
+            probes.setdefault(point, {**probe, "journal": _citations(item.get("journal"), note_ids)})
     gaps = [
-        {"requirement": requirement, "answer": answer}
+        {"requirement": requirement, "answer": answer, "posting": _quote(item.get("posting"), posting)}
         for item in _items(data, "gaps")
         if (requirement := _text(item.get("requirement"))) and (answer := _text(item.get("answer")))
     ][:MAX_GAPS]
@@ -362,12 +408,28 @@ def parse_reply(reply: str, *, point_count: int, note_ids: set[int]) -> dict[str
         journal = _citations(item.get("journal"), note_ids)
         if not journal and YOUR_EXAMPLE not in answer:
             answer = f"{answer} {YOUR_EXAMPLE}"
-        likely.append({"question": question, "answer": answer, "journal": journal})
+        likely.append(
+            {
+                "question": question,
+                "key": _text(item.get("key")),
+                "answer": answer,
+                "journal": journal,
+                "posting": _quote(item.get("posting"), posting),
+                "point": _point(item.get("point"), point_count),
+            }
+        )
     raw_ask = data.get("ask_them")
-    ask_them = [text for q in raw_ask if (text := _text(q))] if isinstance(raw_ask, list) else []
+    # A bare string is a question without a passage.
+    asked = [q if isinstance(q, dict) else {"question": q} for q in (raw_ask if isinstance(raw_ask, list) else [])]
+    ask_them = [
+        {"question": question, "posting": _quote(q.get("posting"), posting)}
+        for q in asked
+        if (question := _text(q.get("question")))
+    ]
     if not likely or len(ask_them) < ASK_THEM:
         return None
     return {
+        "brief": _text(data.get("brief")),
         "probes": [probes[p] for p in sorted(probes)],
         "gaps": gaps,
         "likely": likely[:MAX_LIKELY],
@@ -388,10 +450,16 @@ def _sources(ids: list[int], notes: dict[int, Note]) -> str:
     return f" _Your notes:_ {', '.join(links)}" if links else ""
 
 
+def _passage(quote: str) -> str:
+    return f"_Posting:_ “{_escape(quote)}”" if quote else ""
+
+
 def render(sheet: dict[str, Any], points: list[CvPoint], notes: dict[int, Note]) -> str:
-    """The sheet as the Markdown the interview card shows and the user edits: ``###``
+    """The sheet as the Markdown the user edits and the Prepare view reads back: ``###``
     sections, ``**bold**``, ``_italic_``, ``- `` and ``1. `` lists and links to journal notes."""
     out: list[str] = []
+    if sheet["brief"]:
+        out += ["### The round in short", "", _escape(sheet["brief"]), ""]
     if sheet["probes"]:
         out.append("### They'll probe these lines")
         for probe in sheet["probes"]:
@@ -400,13 +468,17 @@ def render(sheet: dict[str, Any], points: list[CvPoint], notes: dict[int, Note])
                 "",
                 f"**“{_escape(point.text)}”** _({_escape(point.where)})_",
                 f"- **Q:** {_escape(probe['question'])}",
+                *([f"- **In short:** {_escape(probe['key'])}"] if probe["key"] else []),
                 f"- **A:** {_escape(probe['answer'])}{_sources(probe['journal'], notes)}",
             ]
         out.append("")
     out.append("### Gaps: what they ask for that your record doesn't cover")
     out.append("")
     if sheet["gaps"]:
-        out += [f"- **{_escape(g['requirement'])}:** {_escape(g['answer'])}" for g in sheet["gaps"]]
+        out += [
+            f"- **{_escape(g['requirement'])}:** {_escape(g['answer'])} {_passage(g['posting'])}".rstrip()
+            for g in sheet["gaps"]
+        ]
     else:
         out.append("Nothing important: your record covers what the posting asks for.")
     out += ["", "### Likely questions"]
@@ -414,10 +486,15 @@ def render(sheet: dict[str, Any], points: list[CvPoint], notes: dict[int, Note])
         out += [
             "",
             f"**Q: {_escape(item['question'])}**",
+            *([f"_In short:_ {_escape(item['key'])}"] if item["key"] else []),
             f"{_escape(item['answer'])}{_sources(item['journal'], notes)}",
+            *([_passage(item["posting"])] if item["posting"] else []),
         ]
+        if item["point"] is not None:
+            point = points[item["point"] - 1]
+            out.append(f"_Your CV:_ “{_escape(point.text)}” _({_escape(point.where)})_")
     out += ["", "### Questions to ask them", ""]
-    out += [f"{i}. {_escape(q)}" for i, q in enumerate(sheet["ask_them"], 1)]
+    out += [f"{i}. {_escape(q['question'])} {_passage(q['posting'])}".rstrip() for i, q in enumerate(sheet["ask_them"], 1)]
     return "\n".join(out) + "\n"
 
 
@@ -440,12 +517,20 @@ def remap_note_links(text: str, positions: dict[int, int], notes: dict[int, int]
 # --------------------------------------------------------------------------- the task
 
 
-def prepare(
-    session: Session, event: ApplicationEvent, service: OpenRouterService, rq_job_id: str
-) -> ApplicationEvent | None:
-    """Make the prep sheet of ``event`` (see the module docstring) and store it, unless it was
-    superseded (another ``rq_job_id`` queued meanwhile) or the round was deleted; ``None`` then.
-    A failure keeps the previous sheet's text. Commits."""
+def _round_of(session: Session, rq_job_id: str) -> ApplicationEvent | None:
+    """The round whose sheet ``rq_job_id`` makes. Looked up by the job rather than by the round's
+    id, as reordering the rounds moves their sheets between rows (``reorder_plan``)."""
+    rounds = session.scalars(select(ApplicationEvent).where(ApplicationEvent.prep_sheet.is_not(None)))
+    return next((e for e in rounds if (e.prep_sheet or {}).get("rq_job_id") == rq_job_id), None)
+
+
+def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> ApplicationEvent | None:
+    """Make the prep sheet ``rq_job_id`` was queued for (see the module docstring) and store it,
+    unless it was superseded (another one queued meanwhile) or the round was deleted; ``None``
+    then. A failure keeps the previous sheet's text. Commits."""
+    event = _round_of(session, rq_job_id)
+    if event is None:
+        return None
     event_id = event.id
     application = event.application
     round_type = (event.title or "").strip()
@@ -458,12 +543,13 @@ def prepare(
         by_id = {n.id: n for n in notes}
         prompt = build_prompt(application, round_type, points, _work_history_payload(session), notes)
         try:
-            reply = service.chat(prompt, system=SYSTEM, temperature=0.3, max_tokens=3000, call=llm_calls.INTERVIEW_PREP).text
+            reply = service.chat(prompt, system=SYSTEM, temperature=0.3, max_tokens=5000, call=llm_calls.INTERVIEW_PREP).text
         except OpenRouterError as exc:
             log.warning("Could not make the prep sheet of round %d: %s", event_id, exc)
             result = {"status": FAILED, "error": f"the model could not be reached: {exc}"}
         else:
-            sheet = parse_reply(reply, point_count=len(points), note_ids=set(by_id))
+            posting = posting_text(application)
+            sheet = parse_reply(reply, point_count=len(points), note_ids=set(by_id), posting=posting)
             if sheet is None:
                 log.warning("Invalid prep-sheet reply for round %d: %r", event_id, reply[:500])
                 result = {"status": FAILED, "error": "the model returned an invalid prep sheet"}
@@ -473,30 +559,29 @@ def prepare(
                     "round_type": round_type,
                     "text": render(sheet, points, by_id),
                     "edited": False,
+                    "sources": {"cv_lines": len(points), "posting": bool(posting), "journal_notes": len(notes)},
                     "generated_at": datetime.now(UTC).isoformat(),
                     "error": None,
                 }
-    # Re-read the round: it may have been deleted, or a newer sheet queued.
+    # Look the round up again: it may have been moved or deleted, or a newer sheet queued.
     session.expire_all()
-    event = session.get(ApplicationEvent, event_id)
-    current = (event.prep_sheet or {}) if event is not None else {}
-    if event is None or current.get("rq_job_id") != rq_job_id:
+    event = _round_of(session, rq_job_id)
+    if event is None:
         return None
-    event.prep_sheet = {**current, **result, "rq_job_id": rq_job_id}
+    event.prep_sheet = {**event.prep_sheet, **result}
     session.commit()
     return event
 
 
 def prepare_interview(event_id: int, rq_job_id: str) -> dict[str, Any]:
-    """RQ entry point: :func:`prepare` the prep sheet of the round ``event_id``."""
+    """RQ entry point: :func:`prepare` the prep sheet queued for the round ``event_id`` (the
+    round that had it then, see :func:`_round_of`)."""
     with session_factory()() as session:
-        event = session.get(ApplicationEvent, event_id)
-        if event is not None:
-            event = prepare(session, event, OpenRouterService(session), rq_job_id)
+        event = prepare(session, OpenRouterService(session), rq_job_id)
         if event is None:
             log.info("Prep sheet %s of round %d is gone or superseded", rq_job_id, event_id)
             return {"event_id": event_id, "status": None}
-        return {"event_id": event_id, "status": event.prep_sheet["status"]}
+        return {"event_id": event.id, "status": event.prep_sheet["status"]}
 
 
 # --------------------------------------------------------------------------- queueing
@@ -540,6 +625,30 @@ def enqueue_prep_sheet(
         session.commit()
         return False
     return True
+
+
+def enqueue_upcoming_prep(
+    session: Session, application: Application, settings: Settings | None = None, queue: Queue | None = None
+) -> bool:
+    """Queue the prep sheet of the next round of ``application`` by itself: while it is in
+    ``INTERVIEW``, for the first planned round, once its type is set and only if it never had a
+    sheet (one that failed or was made for another type is the user's to make again). Not
+    without the LLM or a work history, nor while the CV the questions are about is still being
+    generated (the Prepare view asks for the sheet then). Commits; returns whether a job was
+    queued."""
+    settings = settings or get_settings()
+    current, plan = application.current_event, application.plan
+    if current is None or current.status.key != INTERVIEW_STATUS or not plan:
+        return False
+    event = plan[0]
+    if event.prep_sheet or not (event.title or "").strip():
+        return False
+    cv = application.generated_cv
+    if cv is not None and cv.status in (GeneratedCV.STATUS_QUEUED, GeneratedCV.STATUS_RUNNING):
+        return False
+    if not started_positions(session) or not llm_available(session, settings):
+        return False
+    return enqueue_prep_sheet(session, queue if queue is not None else get_queue(), application, event, settings)
 
 
 def reconcile_prep_sheets(session: Session, queue: Queue, application: Application) -> None:

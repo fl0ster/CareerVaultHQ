@@ -37,7 +37,8 @@ export type ApplicationEvent = {
   created_at: string
 }
 
-/** The LLM-made prep sheet of an interview round, made in the background on request. */
+/** The LLM-made prep sheet of an interview round, made in the background: once by itself, then
+ * only on request. */
 export type PrepSheet = {
   status: 'queued' | 'done' | 'failed'
   /** The round type the current `text` was made for. */
@@ -47,6 +48,8 @@ export type PrepSheet = {
   text: string | null
   /** The user changed `text` since it was made. */
   edited: boolean
+  /** What it was made from; null for a sheet made before that was recorded. */
+  sources: { cv_lines: number; posting: boolean; journal_notes: number } | null
   /** Why the last attempt failed. */
   error: string | null
   generated_at: string | null
@@ -322,9 +325,10 @@ export const applicationsApi = {
   reassessCareerGrowth: (id: number) =>
     fetch(`${API}/${id}/career-growth`, { method: 'POST' }).then((r) => parse<Application>(r)),
   /** Queues the prep sheet of a planned interview round whose type is set; it replaces the
-   * round's previous sheet once made. */
-  makePrepSheet: (id: number, eventId: number) =>
-    fetch(`${API}/${id}/events/${eventId}/prep-sheet`, { method: 'POST' }).then((r) => parse<Application>(r)),
+   * round's previous sheet once made. `ifMissing` does nothing when the round has (had) one:
+   * for asking without the user, whose copy of the round may be out of date. */
+  makePrepSheet: (id: number, eventId: number, { ifMissing = false } = {}) =>
+    fetch(`${API}/${id}/events/${eventId}/prep-sheet${ifMissing ? '?if_missing=true' : ''}`, { method: 'POST' }).then((r) => parse<Application>(r)),
   setStartDate: (id: number, startDate: string | null) =>
     fetch(`${API}/${id}`, json('PATCH', { start_date: startDate })).then((r) => parse<Application>(r)),
   /** Accepts the offer: the application becomes `ACCEPTED` and the position is added to My

@@ -356,16 +356,18 @@ def set_interview_rounds(session: Session, application: Application, rounds: int
 
 def reorder_plan(application: Application, event_ids: list[int]) -> None:
     """Put the planned rounds in the order of ``event_ids`` (every planned round's id, once).
-    Planned rounds are ordered by id, so the rounds' contents (title, note, duration and
-    schedule) move between the existing slots. ``EventRejected`` (``invalid``) when
+    Planned rounds are ordered by id, so the rounds' contents (title, note, duration,
+    schedule and prep sheet) move between the existing slots. ``EventRejected`` (``invalid``) when
     ``event_ids`` is not a permutation of the planned rounds. Not committed."""
     plan = application.plan
     by_id = {e.id: e for e in plan}
     if sorted(event_ids) != sorted(by_id):
         raise EventRejected("event_ids must list every planned round exactly once", "invalid")
-    contents = [(e.title, e.note, e.duration_minutes, e.occurred_at) for e in (by_id[i] for i in event_ids)]
-    for slot, (title, note, duration, occurred_at) in zip(plan, contents, strict=True):
-        slot.title, slot.note, slot.duration_minutes, slot.occurred_at = title, note, duration, occurred_at
+    fields = ("title", "note", "duration_minutes", "occurred_at", "prep_sheet")
+    contents = [[getattr(by_id[i], field) for field in fields] for i in event_ids]
+    for slot, values in zip(plan, contents, strict=True):
+        for field, value in zip(fields, values, strict=True):
+            setattr(slot, field, value)
 
 
 def plan_parsed_rounds(session: Session, application: Application, parsed: JobParseResult) -> None:

@@ -1,5 +1,5 @@
-"""``app.tasks.interview_prep``: the prep sheet of a planned interview round, queued from the
-interview card once the round's type is set and made by the worker."""
+"""``app.tasks.interview_prep``: the prep sheet of a planned interview round, queued once by
+itself for the next round (or on request) when its type is set, and made by the worker."""
 
 # ruff: noqa: F811  (the ``llm`` and ``with_key`` fixtures are imported from test_career_growth)
 
@@ -90,7 +90,7 @@ def _round(body: dict, round_id: int) -> dict:
 def _run(db_session, llm, fake_queue):
     job = _jobs(fake_queue)[-1]
     db_session.expire_all()
-    return prepare(db_session, db_session.get(ApplicationEvent, job.args[0]), llm["service"], job.args[1])
+    return prepare(db_session, llm["service"], job.args[1])
 
 
 @pytest.mark.parametrize(
@@ -225,8 +225,8 @@ def test_an_invalid_reply_fails(with_key, db_session, fake_queue, llm, reply):
 def test_a_superseded_run_is_dropped(with_key, db_session, fake_queue, llm):
     app_id, round_id, note_id = _setup(with_key, db_session)
     with_key.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet")
-    event = db_session.get(ApplicationEvent, round_id)
-    assert prepare(db_session, event, llm["service"], "an-older-job") is None
+    assert prepare(db_session, llm["service"], "an-older-job") is None
+    assert llm["prompts"] == []  # nor paid for
     db_session.expire_all()
     assert db_session.get(ApplicationEvent, round_id).prep_sheet["status"] == "queued"
 
@@ -235,9 +235,179 @@ def test_parse_reply_keeps_only_three_questions_and_the_first_probe_per_line():
     reply = _reply(1, ask_them=[*ASK, "A fourth?"])
     reply["probes"].append({"point": 1, "question": "Again?", "answer": "Twice.", "journal": []})
     sheet = parse_reply(json.dumps(reply), point_count=2, note_ids={1})
-    assert sheet["ask_them"] == ASK
+    assert [q["question"] for q in sheet["ask_them"]] == ASK
     assert [p["question"] for p in sheet["probes"]] == ["Why Python?", "How big was the migration?"]
     assert sheet["likely"][0]["journal"] == [1]
+
+
+POSTING = "You will run our Kubernetes clusters.\n\n- On-call, shared by the team: 1 week in 6."
+
+
+def test_only_passages_of_the_posting_are_quoted():
+    reply = _reply(
+        1,
+        gaps=[
+            {"requirement": "Kubernetes", "answer": "a", "posting": "“run our  kubernetes clusters”"},
+            {"requirement": "Terraform", "answer": "a", "posting": "five years of Terraform"},
+            {"requirement": "Partial word", "answer": "a", "posting": "our Kube"},
+            {"requirement": "Nothing", "answer": "a", "posting": "-"},
+        ],
+        likely=[
+            {"question": "q", "answer": "a", "key": "Lead with it", "posting": "On-call shared by the team", "point": 2},
+            {"question": "q", "answer": "a", "posting": None, "point": 3},
+        ],
+        ask_them=[{"question": ASK[0], "posting": "1 week in 6"}, {"question": ASK[1], "posting": "made up"}, ASK[2]],
+    )
+    sheet = parse_reply(json.dumps(reply), point_count=2, note_ids=set(), posting=POSTING)
+    assert [g["posting"] for g in sheet["gaps"]] == ["run our kubernetes clusters", "", "", ""]
+    assert [(q["key"], q["posting"], q["point"]) for q in sheet["likely"]] == [
+        ("Lead with it", "On-call shared by the team", 2),
+        ("", "", None),  # there is no line 3
+    ]
+    assert [q["posting"] for q in sheet["ask_them"]] == ["1 week in 6", "", ""]
+
+
+def test_the_sheet_says_what_it_is_based_on(with_key, db_session, fake_queue, llm):
+    app_id, round_id, note_id = _setup(with_key, db_session)
+    db_session.get(Application, app_id).job_parse_result.description = POSTING
+    db_session.commit()
+    reply = _reply(note_id, brief="Expect depth on the migration; Kubernetes is the gap.")
+    reply["probes"][0]["key"] = "Lead with the team"
+    reply["gaps"][0]["posting"] = "run our Kubernetes clusters"
+    reply["likely"][0] |= {"key": "Own the outage", "posting": "On-call, shared by the team", "point": 2}
+    reply["ask_them"] = [{"question": q, "posting": "1 week in 6"} for q in ASK]
+    llm["reply"] = reply
+    with_key.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet")
+    _run(db_session, llm, fake_queue)
+
+    sheet = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
+    assert sheet["sources"] == {"cv_lines": 3, "posting": True, "journal_notes": 1}
+    text = sheet["text"]
+    assert text.startswith("### The round in short\n\nExpect depth on the migration; Kubernetes is the gap.\n")
+    assert "- **Q:** Why Python?\n- **In short:** Lead with the team\n- **A:** I chose it" in text
+    assert "not Kubernetes. _Posting:_ “run our Kubernetes clusters”\n" in text
+    assert "**Q: Tell me about an incident.**\n_In short:_ Own the outage\nThe outage in March. _Your notes:_" in text
+    assert (
+        "\n_Posting:_ “On-call, shared by the team”\n_Your CV:_ “Migrated twelve services to Python 3.” _(Dev at Acme)_"
+        in text
+    )
+    assert "1. How is on-call shared? _Posting:_ “1 week in 6”" in text
+
+
+# --------------------------------------------------------------------------- made by itself
+
+
+def test_typing_the_next_round_queues_its_sheet_once(with_key, db_session, fake_queue, llm):
+    app_id, round_id, note_id = _setup(with_key, db_session, title="")
+    url = f"{BASE}/{app_id}/events/{round_id}"
+    with_key.patch(url, json={"note": "Ask about the team"})
+    assert _jobs(fake_queue) == []  # no type yet
+
+    body = with_key.patch(url, json={"title": "Technical"}).json()
+    assert _round(body, round_id)["prep_sheet"]["status"] == "queued"
+    llm["reply"] = _reply(note_id)
+    _run(db_session, llm, fake_queue)
+    text = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]["text"]
+
+    # Whatever changes about the round, its sheet stays.
+    for change in ({"title": "HR screening"}, {"occurred_at": "2030-01-02T10:00:00Z"}, {"note": "x"}):
+        sheet = _round(with_key.patch(url, json=change).json(), round_id)["prep_sheet"]
+        assert (sheet["status"], sheet["text"], sheet["round_type"]) == ("done", text, "Technical")
+    assert len(_jobs(fake_queue)) == 1
+
+
+def test_a_failed_sheet_is_not_tried_again_by_itself(with_key, db_session, fake_queue, llm):
+    app_id, round_id, _ = _setup(with_key, db_session, title="")
+    url = f"{BASE}/{app_id}/events/{round_id}"
+    with_key.patch(url, json={"title": "Technical"})
+    llm["status"] = 500
+    _run(db_session, llm, fake_queue)
+    with_key.patch(url, json={"title": "Final"})
+    with_key.post(f"{url}/prep-sheet?if_missing=true")
+    assert len(_jobs(fake_queue)) == 1
+
+
+def test_only_the_next_round_of_the_interview_stage_is_prepared(with_key, db_session, fake_queue):
+    app_id, first, _ = _setup(with_key, db_session, title="")
+    url = f"{BASE}/{app_id}"
+    second = with_key.get(url).json()["planned_events"][1]["id"]
+    with_key.patch(f"{url}/events/{second}", json={"title": "Final"})
+    assert _jobs(fake_queue) == []  # the first round comes before it
+
+    # Back to Applied: typing the round prepares nothing until the interview stage is entered.
+    with_key.post(f"{url}/events", json={"status": "APPLIED"})
+    with_key.patch(f"{url}/events/{first}", json={"title": "Technical"})
+    assert _jobs(fake_queue) == []
+    with_key.post(f"{url}/events", json={"status": "INTERVIEW"})
+    assert [j.args[0] for j in _jobs(fake_queue)] == [first]
+
+    # Holding the first makes the second the next one.
+    with_key.patch(f"{url}/events/{first}", json={"planned": False})
+    assert [j.args[0] for j in _jobs(fake_queue)] == [first, second]
+
+
+def test_nothing_is_queued_without_a_key(client, db_session, fake_queue):
+    app_id, round_id, _ = _setup(client, db_session, title="")
+    res = client.patch(f"{BASE}/{app_id}/events/{round_id}", json={"title": "Technical"})
+    assert res.status_code == 200 and _round(res.json(), round_id)["prep_sheet"] is None
+    assert _jobs(fake_queue) == []
+
+
+def test_nothing_is_queued_while_the_cv_is_being_made(with_key, db_session, fake_queue):
+    app_id, round_id, _ = _setup(with_key, db_session, title="")
+    application = db_session.get(Application, app_id)
+    application.generated_cv.status = GeneratedCV.STATUS_QUEUED
+    db_session.commit()
+    with_key.patch(f"{BASE}/{app_id}/events/{round_id}", json={"title": "Technical"})
+    assert _jobs(fake_queue) == []
+
+
+def test_if_missing_never_replaces_a_sheet(with_key, db_session, fake_queue, llm):
+    app_id, _, note_id = _setup(with_key, db_session)
+    later = with_key.get(f"{BASE}/{app_id}").json()["planned_events"][1]["id"]
+    url = f"{BASE}/{app_id}/events/{later}"
+    with_key.patch(url, json={"title": "Final"})
+    before = len(_jobs(fake_queue))
+    # Any planned round can be asked for this way, as the Prepare view does when opened.
+    assert with_key.post(f"{url}/prep-sheet?if_missing=true").status_code == 202
+    assert len(_jobs(fake_queue)) == before + 1
+    llm["reply"] = _reply(note_id)
+    _run(db_session, llm, fake_queue)
+    with_key.patch(url, json={"prep_sheet_text": "My own prep"})
+
+    res = with_key.post(f"{url}/prep-sheet?if_missing=true")
+    sheet = _round(res.json(), later)["prep_sheet"]
+    assert res.status_code == 202 and (sheet["status"], sheet["text"]) == ("done", "My own prep")
+    assert len(_jobs(fake_queue)) == before + 1
+
+
+def test_reordering_moves_the_sheet_with_its_round(with_key, db_session, fake_queue, llm):
+    app_id, first, note_id = _setup(with_key, db_session)
+    url = f"{BASE}/{app_id}"
+    second = with_key.get(url).json()["planned_events"][1]["id"]
+    with_key.patch(f"{url}/events/{second}", json={"title": "Final"})
+    with_key.post(f"{url}/events/{first}/prep-sheet")
+    technical = _jobs(fake_queue)[-1]
+
+    # Reordered while the sheet is being made: it still lands on the technical round, and the
+    # round that is next now gets its own.
+    body = with_key.put(f"{url}/planned-order", json={"event_ids": [second, first]}).json()
+    assert [(e["title"], e["prep_sheet"]["status"]) for e in body["planned_events"]] == [
+        ("Final", "queued"),
+        ("Technical", "queued"),
+    ]
+    assert len(_jobs(fake_queue)) == 2
+    llm["reply"] = _reply(note_id)
+    db_session.expire_all()
+    assert prepare(db_session, llm["service"], technical.args[1]).title == "Technical"
+    assert "Round type: Technical" in llm["prompts"][0]
+
+    body = with_key.put(f"{url}/planned-order", json={"event_ids": [second, first]}).json()
+    assert [(e["title"], e["prep_sheet"]["status"]) for e in body["planned_events"]] == [
+        ("Technical", "done"),
+        ("Final", "queued"),
+    ]
+    assert len(_jobs(fake_queue)) == 2
 
 
 def test_cv_points_follow_the_users_edits(with_key, db_session):

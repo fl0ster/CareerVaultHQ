@@ -1,11 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Pencil, RefreshCw, X } from 'lucide-react'
-import { describeError } from '../cv/api.ts'
-import { useLlm } from '../llm/store.ts'
-import { type Application, type ApplicationEvent, type PlannedRound, applicationsApi } from '../applications/api.ts'
+import { describeError, isInProgress } from '../cv/api.ts'
+import { useLlm, useLlmStatus } from '../llm/store.ts'
+import {
+  type Application,
+  type ApplicationEvent,
+  type PlannedRound,
+  applicationsApi,
+  isFinalStatus,
+} from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
+import '../shell/skeleton.css'
 import { ROUND_TYPES } from './interviewRounds.ts'
+import PrepBoard from './PrepBoard.tsx'
 import PrepMarkdown from './PrepMarkdown.tsx'
+import { parsePrepSheet } from './prepSheetModel.ts'
 
 type Props = {
   application: Application
@@ -15,20 +24,13 @@ type Props = {
   onChange: (updated: Application) => void
 }
 
-/** What a sheet holds, shown before the first one is made. */
-const CONTENTS = [
-  "the lines of the CV you sent that they'll probe, one question each",
-  "what the posting asks for that your record doesn't cover, and how to answer honestly",
-  'likely questions, answered from your journal notes',
-  'three questions to ask them',
-]
-
 /**
  * The prep sheet of an interview round, the body of its Prepare view: questions the
  * interviewers will ask about the lines of the CV that was sent, the posting's requirements the
  * record does not cover (and how to answer honestly), likely questions answered from journal
- * notes, and three questions to ask them. Made by the worker on request, only once the round's
- * type is set; the result is the user's to edit.
+ * notes, and three questions to ask them. Made by the worker once the round's type is set: by
+ * itself when the round has none yet, and after that only when the user asks, so nothing they
+ * have is ever replaced. The result is the user's to edit.
  */
 export default function PrepSheet({ application, event, held, onChange }: Props) {
   const sheet = event.prep_sheet
@@ -39,6 +41,23 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [typeDraft, setTypeDraft] = useState('')
+  const model = sheet?.text ? parsePrepSheet(sheet.text) : null
+
+  // Opening a round that never had a sheet asks for one. A sheet that failed is the user's to
+  // try again: every attempt costs money.
+  const llmStatus = useLlmStatus()
+  const cvPending = application.cv != null && isInProgress(application.cv)
+  const missing = !sheet && !held && roundType !== '' && !isFinalStatus(application.status)
+  const ask = missing && !cvPending && llmStatus?.available === true
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!ask || asked.current) return
+    asked.current = true
+    applicationsApi
+      .makePrepSheet(application.id, event.id, { ifMissing: true })
+      .then(onChange)
+      .catch((e) => setError(describeError(e)))
+  }, [ask, application.id, event.id, onChange])
 
   const run = async (fn: () => Promise<Application>) => {
     setBusy(true)
@@ -56,7 +75,8 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
 
   const make = () => {
     if (sheet?.edited && !window.confirm('Replace your edited prep sheet with a new one?')) return
-    void run(() => applicationsApi.makePrepSheet(application.id, event.id))
+    // With no sheet on screen there is none to replace: one made meanwhile stays.
+    void run(() => applicationsApi.makePrepSheet(application.id, event.id, { ifMissing: !sheet }))
   }
   const setType = () => {
     const title = typeDraft.trim()
@@ -76,19 +96,34 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
 
   if (!text) {
     if (held) return <p className="muted">No prep sheet was made for this round.</p>
+    if (queued || (missing && !error && llmStatus?.available !== false)) {
+      return (
+        <div className="prep-start" role="status">
+          <MagpieSays>
+            {cvPending && !queued
+              ? `I’ll prepare your ${roundType} round as soon as the CV for this role is ready.`
+              : `I’m preparing your ${roundType} round from your CV for this role, the job posting and your journal. You can leave this page meanwhile.`}
+          </MagpieSays>
+          <div className="prep-cols prep-skeleton" aria-hidden="true">
+            <div>
+              <span className="skeleton" />
+              <span className="skeleton" />
+              <span className="skeleton" />
+            </div>
+            <div>
+              <span className="skeleton" />
+              <span className="skeleton" />
+            </div>
+          </div>
+        </div>
+      )
+    }
     return (
       <div className="prep-start">
         <MagpieSays>
-          <p>
-            {roundType
-              ? `For this ${roundType} round I can prepare a sheet from the CV you sent, your journal and the posting:`
-              : 'Set the round type first: the questions depend on it. Then I can prepare a sheet with:'}
-          </p>
-          <ul className="prep-start-list">
-            {CONTENTS.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
+          {roundType
+            ? `I can prepare your ${roundType} round from your CV for this role, the job posting and your journal: what they’ll ask, what to watch out for and what to ask them.`
+            : 'What kind of round is it? The questions depend on it. Once you set the type, I’ll prepare it from your CV for this role, the job posting and your journal.'}
         </MagpieSays>
         {!roundType && (
           <div className="prep-type-row">
@@ -114,22 +149,14 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
           </div>
         )}
         {failed && <p className="error">Could not make the prep sheet{sheet?.error ? ` (${sheet.error})` : ''}.</p>}
-        {queued ? (
-          <p className="prep-start-lead" role="status">
-            <span className="spinner" aria-hidden="true" /> Preparing your {roundType} round…
-          </p>
-        ) : (
+        {roundType && (
           <div>
-            <button
-              type="button"
-              onClick={make}
-              disabled={busy || !roundType || !llm.available}
-              title={!roundType ? 'Set the round type first' : (llm.message ?? undefined)}
-            >
-              {failed ? 'Try again' : 'Make the prep sheet'}
+            <button type="button" onClick={make} disabled={busy || !llm.available} title={llm.message ?? undefined}>
+              {failed || error ? 'Try again' : 'Make the prep sheet'}
             </button>
           </div>
         )}
+        {!llm.available && <p className="muted">{llm.message}</p>}
         {error && <p className="error">{error}</p>}
       </div>
     )
@@ -140,6 +167,8 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
       <div className="prep-sheet-bar">
         <span className="prep-sheet-meta muted">
           {madeFor && `Made for the ${madeFor} round`}
+          {sheet?.generated_at &&
+            ` on ${new Date(sheet.generated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}
           {sheet?.edited && ' · edited'}
         </span>
         <span className="prep-sheet-actions">
@@ -198,6 +227,8 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
           disabled={busy}
           aria-label="Prep sheet (Markdown)"
         />
+      ) : model ? (
+        <PrepBoard application={application} sheet={sheet!} model={model} />
       ) : (
         <PrepMarkdown text={text} />
       )}

@@ -250,31 +250,32 @@
   font-size: 14px;
 }
 
-/* Before the first sheet: what it will hold, the round type if missing, and the button. */
+/* Before the first sheet: the round type if missing, the button, or the board to come. */
 .prep-start {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 62ch;
+  gap: 16px;
 
   p,
   .error {
     margin: 0;
   }
+  .magpie-says,
+  .prep-type-row {
+    max-width: 76ch;
+  }
 }
 
-.prep-start-lead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-h);
-}
-
-.prep-start-list {
-  margin: 4px 0 0;
-  padding-left: 20px;
-  color: var(--text);
-  line-height: 1.6;
+.prep-skeleton {
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .skeleton {
+    height: 76px;
+    border-radius: var(--r-md);
+  }
 }
 
 .prep-type-row {
@@ -386,6 +387,373 @@
     font-weight: 600;
     white-space: nowrap;
   }
+}
+
+/* The sheet as a board: the brief and its sources, then the questions beside what to watch out
+ * for and what to ask. */
+.prep-board {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 4px;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+  > .magpie-says {
+    max-width: 76ch;
+  }
+  ul,
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* Answers keep the lists and the measure of the sheet's Markdown. */
+  .prep-md {
+    ul {
+      list-style: disc;
+      padding-left: 20px;
+    }
+    ol {
+      list-style: decimal;
+      padding-left: 20px;
+    }
+    > :first-child {
+      margin-top: 0;
+    }
+    > :last-child {
+      margin-bottom: 0;
+    }
+  }
+}
+
+.prep-made-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 13px;
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+.prep-made-from-label {
+  font-weight: 650;
+  color: var(--text-h);
+}
+
+.prep-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:is(a):hover {
+    border-color: var(--accent-border);
+  }
+  &.missing {
+    background: var(--neutral-bg);
+    color: var(--neutral-fg);
+  }
+  svg {
+    flex: none;
+  }
+}
+
+.prep-source-detail {
+  font-weight: 500;
+}
+
+.prep-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.prep-side {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  /* As tall as the questions' heading beside it, so the two columns start level. */
+  section:first-child h3 {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+
+    @media (max-width: 900px) {
+      min-height: 0;
+    }
+  }
+}
+
+.prep-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prep-questions-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+
+  .segmented {
+    margin: 0 0 0 auto;
+
+    @media (max-width: 600px) {
+      margin-left: 0;
+    }
+  }
+}
+
+.prep-count {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.prep-interviewer {
+  flex: none;
+
+  .ground {
+    fill: var(--neutral-bg);
+  }
+  .jacket {
+    fill: var(--neutral-fg);
+  }
+  .shirt {
+    fill: var(--surface);
+  }
+  .tie {
+    fill: var(--neutral-fg);
+  }
+  .head {
+    fill: var(--neutral-solid);
+  }
+  /* A shade under the head, so the two read as separate shapes. */
+  .neck {
+    fill: color-mix(in srgb, var(--neutral-solid) 70%, var(--neutral-fg));
+  }
+}
+
+.prep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A question or a gap: the gist always in view, the answer and its sources on demand. */
+.prep-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+
+  &[open] {
+    background: var(--surface-2);
+  }
+  summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px 12px 16px;
+    border-radius: var(--r-md);
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &:hover {
+      background: var(--hover-tint);
+    }
+    &:hover .prep-chevron {
+      color: var(--accent);
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+  }
+  &.gap {
+    border-color: var(--warn-border);
+
+    &[open] {
+      background: var(--surface);
+    }
+    summary {
+      background: var(--warn-bg);
+    }
+    &[open] summary {
+      border-radius: var(--r-md) var(--r-md) 0 0;
+    }
+    .prep-q,
+    .prep-chevron {
+      color: var(--warn-fg);
+    }
+    .prep-card-body {
+      padding-top: 12px;
+    }
+  }
+}
+
+.prep-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prep-q {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-h);
+}
+
+.prep-key {
+  font-size: 14px;
+}
+
+.prep-chevron {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text);
+  transition: transform var(--t-fast) ease;
+
+  .prep-card[open] & {
+    transform: rotate(180deg);
+  }
+}
+
+.prep-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.prep-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+
+  &.typical {
+    background: var(--neutral-bg);
+    color: var(--neutral-fg);
+  }
+}
+
+.prep-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 16px 14px;
+  font-size: 14px;
+}
+
+.prep-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.prep-quote {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+
+  q {
+    font-style: italic;
+  }
+}
+
+.prep-quote-source {
+  font-weight: 650;
+  color: var(--text-h);
+}
+
+.prep-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 13px;
+}
+
+.prep-ask-them {
+  counter-reset: ask;
+
+  li {
+    counter-increment: ask;
+    position: relative;
+    padding: 12px 0 12px 34px;
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+    &::before {
+      content: counter(ask);
+      position: absolute;
+      left: 0;
+      top: 11px;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent-bg);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 750;
+    }
+    &:first-child {
+      padding-top: 2px;
+
+      &::before {
+        top: 1px;
+      }
+    }
+  }
+  .prep-q {
+    display: block;
+    font-weight: 600;
+  }
+  .prep-quote {
+    margin-top: 3px;
+  }
+}
+
+.prep-rest {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
 /* Body: the rounds down the left, the current step beside them. */

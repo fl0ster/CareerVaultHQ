@@ -41,9 +41,11 @@
   work history (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
   with a 1-10 score, a verdict and a recommendation (or ``failed``). It is ``outdated`` once
   the work history changes; ``POST /api/applications/{id}/career-growth`` queues it again.
-* Prep sheets: ``POST /api/applications/{id}/events/{event_id}/prep-sheet`` queues the prep
-  sheet of a planned interview round (``app.tasks.interview_prep``): ``409`` for a held round
-  or one without a type (``title``). The round's ``prep_sheet`` is ``queued``, then ``done``
+* Prep sheets: the next planned round of an application in ``INTERVIEW`` gets a prep sheet by
+  itself once its type (``title``) is set (``app.tasks.interview_prep``), and never a second one.
+  ``POST /api/applications/{id}/events/{event_id}/prep-sheet`` queues one for any planned round,
+  replacing its sheet (``?if_missing=true``: only if it never had one): ``409`` for a held round
+  or one without a type. The round's ``prep_sheet`` is ``queued``, then ``done``
   with its Markdown ``text`` (or ``failed``, keeping the previous text). ``PATCH
   .../events/{event_id}`` with ``{"prep_sheet_text": "..."}`` saves the user's edits to it.
 * ``technologies``: the job's technologies split into those the work history uses and those
@@ -150,7 +152,7 @@ from app.tasks.cv.themes import resolve_theme
 from app.tasks.interview_prep import DONE as PREP_DONE
 from app.tasks.interview_prep import FAILED as PREP_FAILED
 from app.tasks.interview_prep import QUEUED as PREP_QUEUED
-from app.tasks.interview_prep import enqueue_prep_sheet, reconcile_prep_sheets
+from app.tasks.interview_prep import enqueue_prep_sheet, enqueue_upcoming_prep, reconcile_prep_sheets
 from app.tasks.parse.enrich import enqueue_enrichment
 from app.tasks.work_history import enqueue_prefill
 
@@ -186,6 +188,16 @@ class StatusCreate(BaseModel):
         return value.upper()
 
 
+class PrepSourcesOut(BaseModel):
+    """What the model was given to make a prep sheet from."""
+
+    cv_lines: int
+    """Lines of the application's CV; 0 without a finished one."""
+    posting: bool
+    """The posting has a description."""
+    journal_notes: int
+
+
 class PrepSheetOut(BaseModel):
     """The prep sheet of a planned interview round (``app.tasks.interview_prep``)."""
 
@@ -196,6 +208,8 @@ class PrepSheetOut(BaseModel):
     """Markdown; kept while a new sheet is queued or after one failed."""
     edited: bool = False
     """The user changed ``text`` since it was made."""
+    sources: PrepSourcesOut | None = None
+    """``None`` for a sheet made before they were recorded."""
     error: str | None = None
     """Why the last attempt failed (``failed`` only)."""
     generated_at: datetime | None = None
@@ -473,6 +487,7 @@ def _prep_sheet_out(sheet: dict | None) -> PrepSheetOut | None:
         round_type=sheet.get("round_type"),
         text=sheet.get("text"),
         edited=bool(sheet.get("edited")),
+        sources=sheet.get("sources"),
         error=sheet.get("error") if sheet["status"] == PREP_FAILED else None,
         generated_at=sheet.get("generated_at"),
     )
@@ -625,11 +640,14 @@ def _reload_out(session: Session, application_id: int, request: Request, queue: 
     return _to_out(_get_or_404(session, application_id), request, session, queue)
 
 
-def _assess_if_offer(session: Session, queue: Queue, settings: Settings, application_id: int) -> None:
-    """After a committed change of states: queue the career-growth assessment when the
-    application is (now) in ``OFFER`` and has none for the current work history yet."""
+def _queue_automatic_work(session: Session, queue: Queue, settings: Settings, application_id: int) -> None:
+    """After a committed change of states or rounds: queue the career-growth assessment when the
+    application is (now) in ``OFFER`` and has none for the current work history yet, or the prep
+    sheet of its next interview round when that never had one."""
     session.expire_all()
-    enqueue_career_growth(session, queue, _get_or_404(session, application_id), settings)
+    application = _get_or_404(session, application_id)
+    enqueue_career_growth(session, queue, application, settings)
+    enqueue_upcoming_prep(session, application, settings, queue)
 
 
 # --------------------------------------------------------------------------- statuses
@@ -709,7 +727,7 @@ def create_application(
     cv = enqueue_cv(session, queue, settings, evaluation.job_parse_result)
     application.generated_cv_id = cv.id
     session.commit()
-    _assess_if_offer(session, queue, settings, application.id)
+    _queue_automatic_work(session, queue, settings, application.id)
     return _reload_out(session, application.id, request, queue)
 
 
@@ -810,6 +828,7 @@ def reorder_planned_rounds(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Reorder the planned interview rounds (``422`` unless ``event_ids`` lists each of them
     once; ``409`` once the application is final)."""
@@ -820,6 +839,7 @@ def reorder_planned_rounds(
     except EventRejected as exc:
         raise _http_error(exc) from exc
     session.commit()
+    _queue_automatic_work(session, queue, settings, application_id)
     return _reload_out(session, application_id, request, queue)
 
 
@@ -1010,7 +1030,7 @@ def add_event(
     except EventRejected as exc:
         raise _http_error(exc) from exc
     session.commit()
-    _assess_if_offer(session, queue, settings, application_id)
+    _queue_automatic_work(session, queue, settings, application_id)
     return _reload_out(session, application_id, request, queue)
 
 
@@ -1065,7 +1085,7 @@ def update_event(
         event.occurred_at = held_at(event)
         event.planned = False
     session.commit()
-    _assess_if_offer(session, queue, settings, application_id)
+    _queue_automatic_work(session, queue, settings, application_id)
     return _reload_out(session, application_id, request, queue)
 
 
@@ -1079,15 +1099,18 @@ def make_prep_sheet(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
+    if_missing: bool = False,
 ) -> ApplicationOut:
     """Queue the prep sheet of a planned interview round (again: it replaces the previous one
     once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
-    queued changes nothing.
+    queued changes nothing, and neither does ``if_missing`` for a round that has (had) one.
 
     ``409`` for a held round, a round without a type (``title``) or an empty work history,
     ``503`` while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
     event = _event_or_404(application, event_id)
+    if if_missing and event.prep_sheet:
+        return _to_out(application, request, session, queue)
     if not event.planned:
         raise HTTPException(status.HTTP_409_CONFLICT, "only an upcoming round can be prepared for")
     if not (event.title or "").strip():
@@ -1129,5 +1152,5 @@ def delete_event(
             undo_accept(session, application)
         session.delete(event)
     session.commit()
-    _assess_if_offer(session, queue, settings, application_id)
+    _queue_automatic_work(session, queue, settings, application_id)
     return _reload_out(session, application_id, request, queue)

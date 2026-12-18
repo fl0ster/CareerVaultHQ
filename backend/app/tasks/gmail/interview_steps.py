@@ -13,7 +13,8 @@ at by this check before):
    such applications are at that company, the role must single one out;
 4. when the matched job has no interview steps yet, stores the steps on its
    ``JobParseResult.interview_steps``, plans them on the application as interview rounds
-   when it has no planned rounds yet, and adds ``gmail_monitor_settings.interview_label``
+   when it has no planned rounds yet (queueing the next one's prep sheet when the application
+   is in the interview stage, see ``app.tasks.interview_prep``), and adds ``gmail_monitor_settings.interview_label``
    to the mail. The mail's
    read state is never changed.
 
@@ -41,6 +42,7 @@ from app.tasks.gmail.rejections import (
     extract_company_and_role,
     match_application,
 )
+from app.tasks.interview_prep import enqueue_upcoming_prep
 from app.tasks.parse.parse import extract_interview_steps
 
 log = logging.getLogger(__name__)
@@ -176,6 +178,10 @@ def process_message(
     if record.outcome == GmailInterviewMail.OUTCOME_APPLIED:
         _label(client, record, settings.interview_label)
         session.commit()
+        application = session.get(Application, record.application_id)
+        if application is not None:
+            session.refresh(application)
+            enqueue_upcoming_prep(session, application)
         summary.applied.append(
             {
                 "message_id": record.message_id,

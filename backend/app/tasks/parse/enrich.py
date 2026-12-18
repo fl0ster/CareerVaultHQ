@@ -33,6 +33,7 @@ from app.db import session_factory
 from app.integrations.scraper import ScraperClient, ScraperError
 from app.models import Application, JobParseResult
 from app.services.applications import FINAL_STATUSES, plan_parsed_rounds
+from app.tasks.interview_prep import enqueue_upcoming_prep
 from app.tasks.parse.parse import store_interview_steps, store_technologies
 
 log = logging.getLogger(__name__)
@@ -94,6 +95,9 @@ def enrich_job(job_parse_result_id: int, client: ScraperClient | None = None) ->
             plan_parsed_rounds(session, application, parsed)
             planned = len(parsed.interview_steps)
         session.commit()
+        if planned:
+            session.refresh(application)
+            enqueue_upcoming_prep(session, application)
 
         log.info(
             "Enriched job %d: %s interview steps, %s technologies, %d rounds planned",

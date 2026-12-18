@@ -181,7 +181,8 @@ INTERVIEW_PREP = ChatCall(
     purpose=(
         "Write the prep sheet of a planned interview round: questions on the sent CV's lines, honest answers to "
         "the posting's requirements the work history does not cover, likely questions answered from journal "
-        "notes, and questions to ask (run in the worker when the user asks for it on the interview card)."
+        "notes, and questions to ask (run in the worker once for the next round when its type is set or when a "
+        "round without one is opened, and again only when the user asks)."
     ),
     used_in="app.tasks.interview_prep",
 )
