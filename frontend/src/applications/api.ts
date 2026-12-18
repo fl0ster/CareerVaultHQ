@@ -34,10 +34,13 @@ export type ApplicationEvent = {
   stage_entry: boolean
   /** The round's prep sheet (planned rounds; it stays once the round is held); null when never made. */
   prep_sheet: PrepSheet | null
+  /** The round is bookmarked: the side menu links to it. */
+  bookmarked: boolean
   created_at: string
 }
 
-/** The LLM-made prep sheet of an interview round, made in the background on request. */
+/** The LLM-made prep sheet of an interview round, made in the background: once by itself, then
+ * only on request. */
 export type PrepSheet = {
   status: 'queued' | 'done' | 'failed'
   /** The round type the current `text` was made for. */
@@ -45,8 +48,14 @@ export type PrepSheet = {
   /** Markdown (### sections, **bold**, _italic_, lists, links to journal notes); kept while a
    * new sheet is queued or after one failed. */
   text: string | null
-  /** The user changed `text` since it was made. */
+  /** The user changed `text` since it was made (possible in earlier versions). */
   edited: boolean
+  /** What it was made from; null for a sheet made before that was recorded. */
+  sources: { cv_lines: number; posting: boolean; journal_notes: number } | null
+  /** What is different since it was made: the round's type or a record it was made from.
+   * `unknown` for a sheet made before that was recorded; empty while it is up to date, and when
+   * it cannot be made again (a held round, a closed application). */
+  changed: ('round' | 'cv' | 'posting' | 'history' | 'journal' | 'unknown')[]
   /** Why the last attempt failed. */
   error: string | null
   generated_at: string | null
@@ -219,8 +228,7 @@ export type EventUpdate = {
   duration_minutes?: number | null
   /** `false` marks a planned round as held. */
   planned?: false
-  /** The user's edit of the round's prep sheet. */
-  prep_sheet_text?: string
+  bookmarked?: boolean
 }
 
 /** The API stores UTC timestamps without an offset; read those as UTC, not local time. */
@@ -322,9 +330,10 @@ export const applicationsApi = {
   reassessCareerGrowth: (id: number) =>
     fetch(`${API}/${id}/career-growth`, { method: 'POST' }).then((r) => parse<Application>(r)),
   /** Queues the prep sheet of a planned interview round whose type is set; it replaces the
-   * round's previous sheet once made. */
-  makePrepSheet: (id: number, eventId: number) =>
-    fetch(`${API}/${id}/events/${eventId}/prep-sheet`, { method: 'POST' }).then((r) => parse<Application>(r)),
+   * round's previous sheet once made. `ifMissing` at most adds its missing "Watch out for" when the round has (had) one:
+   * for asking without the user, whose copy of the round may be out of date. */
+  makePrepSheet: (id: number, eventId: number, { ifMissing = false } = {}) =>
+    fetch(`${API}/${id}/events/${eventId}/prep-sheet${ifMissing ? '?if_missing=true' : ''}`, { method: 'POST' }).then((r) => parse<Application>(r)),
   setStartDate: (id: number, startDate: string | null) =>
     fetch(`${API}/${id}`, json('PATCH', { start_date: startDate })).then((r) => parse<Application>(r)),
   /** Accepts the offer: the application becomes `ACCEPTED` and the position is added to My

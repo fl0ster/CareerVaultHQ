@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models import (
     HISTORY_STAGE_RANK,
@@ -342,6 +342,26 @@ def held_rounds(application: Application) -> list[ApplicationEvent]:
     return [e for e in application.history if e.status.key == INTERVIEW_STATUS and not e.stage_entry]
 
 
+def bookmarked_rounds(session: Session) -> list[tuple[ApplicationEvent, int]]:
+    """The bookmarked interview rounds, each with its number (from 1) among its application's
+    rounds: the newest application first, then in round order."""
+    applications = session.scalars(
+        select(Application)
+        .where(Application.events.any(ApplicationEvent.bookmarked.is_(True)))
+        .order_by(Application.id.desc())
+        .options(
+            selectinload(Application.events).joinedload(ApplicationEvent.status),
+            joinedload(Application.job_parse_result).joinedload(JobParseResult.company),
+        )
+    )
+    return [
+        (event, number)
+        for application in applications
+        for number, event in enumerate(held_rounds(application) + application.plan, start=1)
+        if event.bookmarked
+    ]
+
+
 def set_interview_rounds(session: Session, application: Application, rounds: int, interview: ApplicationStatus) -> None:
     """Add blank planned rounds at the end, or drop them from the end, so the application has
     ``rounds`` interview rounds (held + planned; at least the held ones). Not committed."""
@@ -356,16 +376,18 @@ def set_interview_rounds(session: Session, application: Application, rounds: int
 
 def reorder_plan(application: Application, event_ids: list[int]) -> None:
     """Put the planned rounds in the order of ``event_ids`` (every planned round's id, once).
-    Planned rounds are ordered by id, so the rounds' contents (title, note, duration and
-    schedule) move between the existing slots. ``EventRejected`` (``invalid``) when
+    Planned rounds are ordered by id, so the rounds' contents (title, note, duration,
+    schedule, prep sheet and bookmark) move between the existing slots. ``EventRejected`` (``invalid``) when
     ``event_ids`` is not a permutation of the planned rounds. Not committed."""
     plan = application.plan
     by_id = {e.id: e for e in plan}
     if sorted(event_ids) != sorted(by_id):
         raise EventRejected("event_ids must list every planned round exactly once", "invalid")
-    contents = [(e.title, e.note, e.duration_minutes, e.occurred_at) for e in (by_id[i] for i in event_ids)]
-    for slot, (title, note, duration, occurred_at) in zip(plan, contents, strict=True):
-        slot.title, slot.note, slot.duration_minutes, slot.occurred_at = title, note, duration, occurred_at
+    fields = ("title", "note", "duration_minutes", "occurred_at", "prep_sheet", "bookmarked")
+    contents = [[getattr(by_id[i], field) for field in fields] for i in event_ids]
+    for slot, values in zip(plan, contents, strict=True):
+        for field, value in zip(fields, values, strict=True):
+            setattr(slot, field, value)
 
 
 def plan_parsed_rounds(session: Session, application: Application, parsed: JobParseResult) -> None:

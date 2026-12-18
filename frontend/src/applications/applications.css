@@ -5,33 +5,6 @@
   padding: 0;
 }
 
-/* The applications sent on one day, under how long ago that was. */
-.app-day-group + .app-day-group {
-  margin-top: 24px;
-}
-
-.app-day-title {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 4px 0 4px;
-  padding: 0 18px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-  opacity: 0.7;
-}
-
-.app-day-date {
-  font-weight: 400;
-}
-
-.app-day-count {
-  margin-left: auto;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
 /* A clickable row (shell/clickable.css), with room for the open chevron at its far right. */
 .app-item {
   padding: 0 44px 0 18px;
@@ -554,6 +527,25 @@
 .app-step-body {
   min-width: 0;
   line-height: 1.35;
+}
+
+/* A round's Prepare button, right of the step (under it on phones). */
+.app-timeline .iv-step:has(> .iv-prepare) {
+  grid-template-columns: var(--iv-dot) minmax(0, 1fr) auto;
+
+  > .iv-prepare {
+    align-self: center;
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: var(--iv-dot) minmax(0, 1fr);
+
+    > .iv-prepare {
+      grid-column: 2;
+      justify-self: start;
+      margin-top: 8px;
+    }
+  }
 }
 
 /* As tall as the dot, so the name sits on the dot's centre line. */

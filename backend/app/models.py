@@ -914,9 +914,13 @@ class ApplicationEvent(TenantMixin, Base):
     prep_sheet: Mapped[dict | None] = mapped_column(JSON)
     """The LLM-made prep sheet of a planned interview round (``app.tasks.interview_prep``):
     ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "round_type": str,
-    "text": str, "edited": bool, "error": str, "generated_at": iso}``. ``text`` is Markdown
-    the user may edit (``edited``); its journal citations link to
+    "text": str, "edited": bool, "error": str, "generated_at": iso, "part": "watch_out" | None,
+    "sources": {"cv_lines": int, "posting": bool, "journal_notes": int},
+    "basis": {"cv": hash, "posting": hash, "history": hash, "journal": hash}}``. ``text`` is
+    Markdown (``edited``: changed by the user in an earlier version); its journal citations link to
     ``#/employment/<work_history id>/<journal entry id>``. ``None``: never made."""
+    bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    """The user bookmarked this interview round: the menu links to its Prepare view."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     SOURCE_MANUAL = "manual"

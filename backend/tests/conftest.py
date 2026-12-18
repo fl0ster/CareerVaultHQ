@@ -1,5 +1,6 @@
 import os
 import shutil
+from datetime import date
 
 import pytest
 from fakeredis import FakeStrictRedis
@@ -12,7 +13,7 @@ from app.db import Base, get_engine, get_session, init_db, make_engine, session_
 from app.integrations.scraper import get_scraper
 from app.llm_calls import load_model_overrides
 from app.main import app
-from app.models import ScrapeSource
+from app.models import ScrapeSource, WorkHistoryEntry
 from app.queue import TenantQueue, get_queue
 from app.services import auth
 from tests.fake_scraper import FakeScraper
@@ -71,6 +72,17 @@ def cv_import_root(tmp_path):
 def fake_queue():
     # is_async=False would run jobs inline; keep them queued so tests exercise the API only.
     return TenantQueue("jobs", connection=FakeStrictRedis())
+
+
+@pytest.fixture
+def prep_queue(db_session, fake_queue, monkeypatch):
+    """For worker tasks that plan interview rounds: an LLM and a work history to prepare them
+    with (``app.tasks.interview_prep.enqueue_upcoming_prep``), their jobs put on ``fake_queue``."""
+    db_session.add(WorkHistoryEntry(date_start=date(2020, 1, 1), employer="Acme", role="Dev"))
+    db_session.commit()
+    monkeypatch.setattr("app.tasks.interview_prep.llm_available", lambda session, settings: True)
+    monkeypatch.setattr("app.tasks.interview_prep.get_queue", lambda: fake_queue)
+    return fake_queue
 
 
 @pytest.fixture(scope="session")

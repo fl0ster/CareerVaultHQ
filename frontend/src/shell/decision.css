@@ -1,0 +1,77 @@
+/* A yes / no decision filling the foot of a card, edge to edge: Decline (first child) on the left
+   half, Accept (last child) on the right. Used by offer cards and the jobs swipe card (Pass / Apply). The card
+   takes `.decision-card` and sets `--decision-radius` to its own inner corner radius. */
+.decision-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--border);
+
+  > * {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 52px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    font-size: 15px;
+    font-weight: 600;
+    transition:
+      background-color var(--t-med) ease,
+      color var(--t-med) ease;
+
+    &:active:not(:disabled) {
+      transform: none;
+    }
+    &:focus-visible {
+      box-shadow: none;
+      outline: 2px solid var(--accent);
+      outline-offset: -5px;
+    }
+  }
+
+  > :first-child {
+    border-bottom-left-radius: var(--decision-radius);
+    background: var(--surface-2);
+    color: var(--text);
+
+    &:is(:hover, :focus-visible) {
+      background: var(--data-coral-bg);
+      color: var(--data-coral-fg);
+    }
+  }
+
+  > :last-child {
+    border-bottom-right-radius: var(--decision-radius);
+    background: var(--data-teal-bg);
+    color: var(--data-teal-fg);
+
+    &:is(:hover, :focus-visible) {
+      background: var(--data-teal-solid);
+      color: var(--on-data-solid);
+    }
+  }
+}
+
+/* The card's edge answers the decision under the pointer: teal for Accept, coral for Decline.
+   Offer cards also move (offers.css); the swipe card keeps still. */
+.decision-card {
+  transition: border-color var(--t-med) ease;
+
+  &:has(.decision-bar > :last-child:is(:hover, :focus-visible)) {
+    border-color: var(--edge-accept);
+  }
+  &:has(.decision-bar > :first-child:is(:hover, :focus-visible)) {
+    border-color: var(--edge-decline);
+  }
+}
+
+/* The edge colours an item takes while one of its decision buttons is hovered or focused. */
+.decision-card,
+.job-item {
+  --edge-accept: color-mix(in srgb, var(--data-teal-solid) 55%, var(--border));
+  --edge-decline: color-mix(in srgb, var(--data-coral-solid) 45%, var(--border));
+}

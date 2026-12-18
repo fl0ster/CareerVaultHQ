@@ -1,0 +1,27 @@
+/* The list rows of one day (DayGroup), under how long ago that was. */
+.day-group + .day-group,
+.job-list:not(:empty) + .day-group {
+  margin-top: 24px;
+}
+
+.day-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 4px;
+  padding: 0 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  opacity: 0.7;
+}
+
+.day-date {
+  font-weight: 400;
+}
+
+.day-count {
+  margin-left: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}

@@ -9,6 +9,7 @@ import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import Magpie from '../mascot/Magpie.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
+import '../shell/decision.css'
 
 /** Drag distance (px) past which letting go decides the card. */
 const THRESHOLD = 120
@@ -143,41 +144,6 @@ export default function SwipeDeck({
     else setDx(0)
   }
 
-  const actions = (
-    <div className="swipe-actions">
-      <button
-        type="button"
-        className="secondary swipe-btn reject"
-        onClick={() => decide('rejected')}
-        disabled={locked}
-        title="Not interested (←)"
-        aria-label={top ? `Dismiss ${top.title ?? 'this job'}` : 'Dismiss'}
-      >
-        ✕
-      </button>
-      <button
-        type="button"
-        className="secondary swipe-btn undo"
-        onClick={onUndo}
-        disabled={!canUndo || undoing || leaving != null}
-        title="Back: undo the last decision (Backspace)"
-        aria-label="Undo the last decision"
-      >
-        <Undo2 size={18} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        className="swipe-btn accept"
-        onClick={() => decide('accepted')}
-        disabled={locked}
-        title="Create an application (→)"
-        aria-label={top ? `Create an application for ${top.title ?? 'this job'}` : 'Create an application'}
-      >
-        ✓
-      </button>
-    </div>
-  )
-
   if (!top) {
     // The last card is gone: Pica celebrates, then the page hides the section.
     return (
@@ -207,7 +173,7 @@ export default function SwipeDeck({
           .reverse()}
         <div
           key={top.id}
-          className={['swipe-card', 'top', 'clickable-card', dragging ? 'dragging' : '', leaving ? 'leaving' : '', hint ?? '']
+          className={['swipe-card', 'top', 'decision-card', 'clickable-card', dragging ? 'dragging' : '', leaving ? 'leaving' : '', hint ?? '']
             .filter(Boolean)
             .join(' ')}
           style={{
@@ -237,52 +203,83 @@ export default function SwipeDeck({
           <div className="swipe-open" data-no-drag>
             <CardOpenButton label={`Open ${top.title ?? 'this job'}`} onOpen={() => onSelect(top)} />
           </div>
-          <div className="swipe-meter" data-no-drag data-no-open>
-            <RelevanceMeter
-              relevance={top.evaluation.relevance}
-              outdated={top.evaluation.outdated}
-              explanation={top.evaluation.explanation}
-              growthReach={top.evaluation.growth_reach}
-              workModeExcluded={top.evaluation.work_mode_excluded}
-              locationExcluded={top.evaluation.location_excluded}
-              workMode={top.work_mode}
-              jobId={top.id}
-              companyId={top.company_id}
-              filteredOut={top.company_filtered_out}
-              onRescored={onRescored}
-            />
-          </div>
-          <h3 className="job-title item-title swipe-title">
-            {top.title ?? top.link}
-            <JobLink href={top.link} title={top.title} />
-          </h3>
-          {(mode || salary) && (
-            <div className="job-meta swipe-meta swipe-terms">
-              {mode && <span>{mode}</span>}
-              {salary && <span>{salary}</span>}
+          <div className="swipe-body">
+            <div className="swipe-meter" data-no-drag data-no-open>
+              <RelevanceMeter
+                relevance={top.evaluation.relevance}
+                outdated={top.evaluation.outdated}
+                explanation={top.evaluation.explanation}
+                growthReach={top.evaluation.growth_reach}
+                workModeExcluded={top.evaluation.work_mode_excluded}
+                locationExcluded={top.evaluation.location_excluded}
+                workMode={top.work_mode}
+                jobId={top.id}
+                companyId={top.company_id}
+                filteredOut={top.company_filtered_out}
+                onRescored={onRescored}
+              />
             </div>
-          )}
-          <div className="job-meta swipe-meta">
-            {top.company && (
-              <span className="job-company" data-no-drag>
-                {top.company_id != null ? (
-                  <CompanyTagBadge
-                    companyId={top.company_id}
-                    tag={top.company_tag}
-                    filteredOut={top.company_filtered_out}
-                    name={top.company}
-                    onOpenCompany={onOpenCompany}
-                  />
-                ) : (
-                  top.company
-                )}
-              </span>
+            <h3 className="job-title item-title swipe-title">
+              {top.title ?? top.link}
+              <JobLink href={top.link} title={top.title} />
+            </h3>
+            {(mode || salary) && (
+              <div className="job-meta swipe-meta swipe-terms">
+                {mode && <span>{mode}</span>}
+                {salary && <span>{salary}</span>}
+              </div>
             )}
+            <div className="job-meta swipe-meta">
+              {top.company && (
+                <span className="job-company" data-no-drag>
+                  {top.company_id != null ? (
+                    <CompanyTagBadge
+                      companyId={top.company_id}
+                      tag={top.company_tag}
+                      filteredOut={top.company_filtered_out}
+                      name={top.company}
+                      onOpenCompany={onOpenCompany}
+                    />
+                  ) : (
+                    top.company
+                  )}
+                </span>
+              )}
+            </div>
+            {error && <p className="error">{error}</p>}
           </div>
-          {error && <p className="error">{error}</p>}
+          <footer className="decision-bar" data-no-open>
+            <button
+              type="button"
+              onClick={() => decide('rejected')}
+              disabled={locked}
+              title="Not interested (←)"
+              aria-label={`Pass on ${top.title ?? 'this job'}`}
+            >
+              <span aria-hidden="true">✕</span> Pass
+            </button>
+            <button
+              type="button"
+              onClick={() => decide('accepted')}
+              disabled={locked}
+              title="Create an application (→)"
+              aria-label={`Apply to ${top.title ?? 'this job'}: create an application`}
+            >
+              <span aria-hidden="true">✓</span> Apply
+            </button>
+          </footer>
         </div>
       </div>
-      {actions}
+      <button
+        type="button"
+        className="secondary swipe-undo"
+        onClick={onUndo}
+        disabled={!canUndo || undoing || leaving != null}
+        title="Back: undo the last decision (Backspace)"
+        aria-label="Undo the last decision"
+      >
+        <Undo2 size={18} aria-hidden="true" />
+      </button>
     </div>
   )
 }

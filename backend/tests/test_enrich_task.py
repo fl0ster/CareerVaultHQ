@@ -84,6 +84,20 @@ def test_enrich_stores_steps_and_technologies_and_plans_rounds(task_engine, llm)
     assert plan == [("HR call", 30), ("Technical interview", None)]
 
 
+def test_the_next_rounds_prep_sheet_is_queued_in_the_interview_stage(task_engine, llm, prep_queue):
+    llm["steps"] = [parse_task.InterviewStep(1, "HR call", 30), parse_task.InterviewStep(2, "Technical interview")]
+    parsed_id = _seed(task_engine)
+    with session_factory(task_engine)() as session:
+        app = session.scalar(select(models.Application))
+        app.events.append(models.ApplicationEvent(status=status_by_key(session, INTERVIEW_STATUS), stage_entry=True))
+        session.commit()
+
+    assert enrich_task.enrich_job(parsed_id)["planned_rounds"] == 2
+    [job] = prep_queue.jobs  # the first round's only
+    with session_factory(task_engine)() as session:
+        assert session.get(models.ApplicationEvent, job.args[0]).title == "HR call"
+
+
 def test_enrich_is_idempotent(task_engine, llm):
     llm["steps"] = [parse_task.InterviewStep(1, "HR call")]
     parsed_id = _seed(task_engine)

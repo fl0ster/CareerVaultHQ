@@ -495,17 +495,13 @@ function EventRow({
             )}
           </span>
         </div>
-        {isRound && event.prep_sheet?.text ? (
-          <div className="app-form-row app-round-fields">
-            <span className="iv-step-when">{dateLine}</span>
-            <PrepareLink applicationId={application.id} eventId={event.id} sheet={event.prep_sheet} label={name} />
-          </div>
-        ) : (
-          <span className="iv-step-when">{dateLine}</span>
-        )}
+        <span className="iv-step-when">{dateLine}</span>
         {event.note && <p className="app-note">{event.note}</p>}
         {error && <p className="error">{error}</p>}
       </div>
+      {isRound && event.prep_sheet?.text && (
+        <PrepareLink applicationId={application.id} eventId={event.id} sheet={event.prep_sheet} label={name} />
+      )}
     </li>
   )
 }
@@ -682,14 +678,6 @@ function PlannedEventRow({
             title="Scheduled for (optional)"
             disabled={busy}
           />
-          {(!final || event.prep_sheet?.text) && (
-            <PrepareLink
-              applicationId={application.id}
-              eventId={event.id}
-              sheet={event.prep_sheet}
-              label={`round ${index + 1}`}
-            />
-          )}
         </div>
         <textarea
           value={note}
@@ -702,6 +690,14 @@ function PlannedEventRow({
         />
         {error && <p className="error">{error}</p>}
       </div>
+      {(!final || event.prep_sheet?.text) && (
+        <PrepareLink
+          applicationId={application.id}
+          eventId={event.id}
+          sheet={event.prep_sheet}
+          label={`round ${index + 1}`}
+        />
+      )}
     </li>
   )
 }

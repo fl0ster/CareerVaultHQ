@@ -175,6 +175,7 @@ function Usage() {
             Recommended: you would lead a team for the first time, on a stack you already know well. It adds little new
             technology to your CV.
           </MagpieSays>
+          <MagpieSays compact tip>They ask for these, and your record doesn’t show them.</MagpieSays>
           <MagpieSays compact>I wrote this from your work journal. Write your own to replace it.</MagpieSays>
           <div style={{ width: 320, padding: '9px 12px', borderRadius: 8, background: 'var(--tip-bg)', color: 'var(--tip-strong)' }}>
             <MagpieSays compact bare>

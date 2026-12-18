@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import select
@@ -98,6 +98,19 @@ def test_lists_include_parsed_details_and_the_newest_score(client, db_session):
     assert "description" not in first
     assert "html" not in first
     assert all(item["evaluation"]["candidate_profile_id"] == new.id for item in items.values())
+
+
+def test_found_at_is_the_sync_that_brought_the_job_in(client, db_session):
+    seed_evaluated(db_session, 3)
+    db_session.query(ScrapeRun).one().started_at = datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
+    by_hand = db_session.get(Job, 2)
+    by_hand.scrape_run = None
+    parsed = db_session.execute(select(JobParseResult).filter_by(job_id=2)).scalar_one()
+    parsed.parsed_at = datetime(2026, 11, 5, 9, 0, tzinfo=UTC)
+    db_session.commit()
+
+    found = {item["id"]: item["found_at"][:16] for item in _evaluated_jobs(client)}
+    assert found == {1: "2026-11-02T08:30", 2: "2026-11-05T09:00"}
 
 
 def test_job_html_is_not_loaded_with_the_row(db_session):

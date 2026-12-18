@@ -1,3 +1,15 @@
+/** A bookmarked interview round, linked to from the menu. */
+export type InterviewBookmark = {
+  application_id: number
+  event_id: number
+  /** Its place among the application's rounds, from 1. */
+  number: number
+  /** The kind of round; may be empty. */
+  title: string
+  job_title: string | null
+  company: string | null
+}
+
 /** The numbers behind the menu badges, from one cheap request. */
 export type NavCounts = {
   /** Undecided relevant jobs (the Jobs inbox). */
@@ -15,6 +27,7 @@ export type NavCounts = {
   employment: number
   /** Positions held now without a work-journal note for a week. */
   journal_overdue: number
+  interview_bookmarks: InterviewBookmark[]
 }
 
 export const navApi = {

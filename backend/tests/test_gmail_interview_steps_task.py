@@ -196,6 +196,16 @@ def test_steps_are_planned_on_application_without_planned_rounds(db_session, int
     assert _plan(db_session, application) == [("INTERVIEW", "HR call", 30)]
 
 
+@pytest.mark.parametrize(("status", "queued"), [("INTERVIEW", 1), ("APPLIED", 0)])
+def test_the_next_rounds_prep_sheet_is_queued_in_the_interview_stage(db_session, interview, prep_queue, status, queued):
+    application = _application(db_session, _company(db_session, "Acme"), "Dev", i=1, status=status)
+
+    _run(db_session, LabelClient([_message()]), interview)
+
+    assert _plan(db_session, application) == [("INTERVIEW", "HR call", 30)]
+    assert len(prep_queue.jobs) == queued
+
+
 def test_existing_planned_rounds_are_kept(db_session, interview):
     from app.services.applications import INTERVIEW_STATUS, status_by_key
 

@@ -4,10 +4,8 @@ import ApplicationRow from './ApplicationRow.tsx'
 import ApplicationsLayout from './ApplicationsLayout.tsx'
 import ApplicationStatusControl from './ApplicationStatusControl.tsx'
 import { groupByAppliedDay } from './appliedDays.ts'
-import { formatShortDay, relativeDay } from '../interviews/interviewRounds.ts'
+import DayGroup from '../shell/DayGroup.tsx'
 import { type ApplicationPageProps, useApplicationList } from './useApplicationList.ts'
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** Every application, filterable by status. Without a filter, the shortlisted ones (not
  * applied to yet) get their own section on top, like the Jobs inbox. The rest are grouped by
@@ -35,14 +33,10 @@ export default function ApplicationsPage({ detailId, onOpen, onBack, onCrumbsCha
   )
 
   const renderByDay = (applications: Application[], onOpenCompany: (id: string) => void) =>
-    groupByAppliedDay(applications).map(({ day, applications: sameDay }) => (
-      <section key={day.getTime()} className="app-day-group" aria-label={`Sent ${relativeDay(day)}`}>
-        <h2 className="app-day-title">
-          {capitalize(relativeDay(day))} <span className="app-day-date">{formatShortDay(day)}</span>
-          <span className="app-day-count">{sameDay.length}</span>
-        </h2>
-        {renderRows(sameDay, onOpenCompany)}
-      </section>
+    groupByAppliedDay(applications).map(({ day, items }) => (
+      <DayGroup key={day.getTime()} day={day} verb="Sent" count={items.length}>
+        {renderRows(items, onOpenCompany)}
+      </DayGroup>
     ))
 
   const renderSplit = (applications: Application[], onOpenCompany: (id: string) => void) => {

@@ -388,6 +388,65 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   display: none;
 }
 
+/* Interviews, with its bookmarked rounds under it */
+.nav-expandable {
+  position: relative;
+}
+
+/* Beside the entry's counter, above its link */
+.nav-toggle {
+  position: absolute;
+  z-index: 2;
+  top: 7px;
+  right: 46px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+
+  &:hover {
+    background: var(--hover-tint);
+    color: var(--text-h);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  svg {
+    transition: transform var(--t-fast) var(--ease-out);
+  }
+  &[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
+}
+
+/* Hung from a guide line under the entry's icon */
+.sidebar-nav .nav-sub {
+  margin: 2px 0 4px 23px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-strong);
+
+  .nav-item {
+    height: 44px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+}
+
+.nav-sub-job {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
 /* Settings: a single entry pinned to the bottom of the menu */
 .sidebar-nav ul.nav-bottom {
   margin-top: auto;

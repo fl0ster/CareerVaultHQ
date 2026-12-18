@@ -576,6 +576,22 @@
   }
 }
 
+/* The tip mark fills the stage and crops its own head; its bulb rises 8px above the disc. */
+.magpie-says.tip {
+  margin-top: 6px;
+
+  .magpie-says-stage {
+    position: relative;
+    overflow: visible;
+  }
+  .magpie {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    margin: 0;
+  }
+}
+
 /* In an ink popup, which is the bubble already. */
 .magpie-says.bare .magpie-says-bubble {
   flex: 1;
