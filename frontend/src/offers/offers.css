@@ -108,14 +108,19 @@
   color: var(--text);
 }
 
-/* Career growth: the score, its verdict and a 10-step meter, then the recommendation. */
+/* Career growth: the score and its direction in the top row, then the recommendation. */
 .offer-growth {
   gap: 8px;
   background: var(--accent-bg);
   border-color: var(--accent-border);
 
   .offer-fact-label {
+    flex-wrap: wrap;
     color: var(--accent);
+  }
+  /* The top right corner is the score's: "Highest" sits by the label. */
+  .offer-lead {
+    margin-left: 0;
   }
 
   &.stale .offer-growth-score,
@@ -136,46 +141,51 @@
 }
 
 .offer-growth-score {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-h);
 }
 
 .offer-growth-number {
   font-family: var(--heading);
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1;
   color: var(--accent);
 }
 
 .offer-growth-of {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
 }
 
-.offer-growth-verdict {
-  font-size: 15px;
-  font-weight: 650;
-}
+/* The call the recommendation opens with ("Recommended", "Not recommended"), highlighted. */
+.offer-growth-call {
+  margin-right: 2px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  box-decoration-break: clone;
+  font-size: 13px;
+  font-weight: 700;
 
-.offer-growth-meter {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: auto;
-
-  span {
-    width: 10px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--surface);
-    border: 1px solid var(--accent-border);
+  &.yes {
+    background: var(--success-bg);
+    color: var(--success-fg);
   }
-  span.on {
-    background: var(--accent-fill);
-    border-color: var(--accent-fill);
+  &.caution {
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+  }
+  &.no {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
   }
 }
 

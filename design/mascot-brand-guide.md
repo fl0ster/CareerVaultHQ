@@ -58,7 +58,7 @@ In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the 
 - Loading states don't use the bird: a page or detail opened for the first time (nothing cached yet) shows `<LoadingState>` from `src/shell/`, shimmering skeleton blocks like the dashboard's skeleton tiles (screen readers hear "Loading"). It fades in after 250ms, so a quick load never flashes it. While it shows, the page's search box and filters stay hidden. Refetches of data already on screen don't use it.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
 - `<MagpieTip />` gives the tip mark: a 28px-wide scene whose bottom square fills a 28px stage disc and whose bulb rises 8px above it. In practice, use it through `<EmptyState variant="tip">`.
-- `<MagpieSays label="Pica recommends">…</MagpieSays>` gives Pica speaks: a still bust, facing right, beside a speech bubble holding AI-written advice. `compact` is the one-line size, and `bare` drops the bubble inside an ink popup, which already is one.
+- `<MagpieSays>…</MagpieSays>` gives Pica speaks: a still bust, facing right, beside a speech bubble holding AI-written advice. `compact` is the one-line size, and `bare` drops the bubble inside an ink popup, which already is one.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels

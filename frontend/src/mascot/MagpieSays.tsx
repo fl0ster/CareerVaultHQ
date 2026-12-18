@@ -5,8 +5,6 @@ import './mascot.css'
 type Props = {
   /** What the bird says. In `bare` mode phrasing content only: it renders as spans. */
   children: ReactNode
-  /** A small line over the text naming the speaker ("Pica recommends"). */
-  label?: string
   /** A smaller bird and bubble, for a one-line remark. */
   compact?: boolean
   /** No bubble of its own: the container (an ink popup) already is one. */
@@ -19,7 +17,7 @@ type Props = {
  * disc, that faces right, toward its words; everywhere else the bird faces left. Only for text addressed to the user, never for
  * copy in the user's own voice (a CV text) or for errors. Rules: design/mascot-brand-guide.md.
  */
-export default function MagpieSays({ children, label, compact = false, bare = false, className = '' }: Props) {
+export default function MagpieSays({ children, compact = false, bare = false, className = '' }: Props) {
   const Tag = bare ? 'span' : 'div'
   return (
     <Tag className={`magpie-says${compact ? ' compact' : ''}${bare ? ' bare' : ''} ${className}`}>
@@ -27,7 +25,6 @@ export default function MagpieSays({ children, label, compact = false, bare = fa
         <Magpie mood="idle" still size={compact ? 45 : 64} />
       </span>
       <Tag className="magpie-says-bubble">
-        {label && <span className="magpie-says-label">{label}</span>}
         {children}
       </Tag>
     </Tag>

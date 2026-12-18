@@ -12,11 +12,26 @@ type Props = {
   onChange: (updated: Application) => void
 }
 
-const SEGMENTS = 10
+/** The call the recommendation opens with, as the worker's prompt asks: "Recommended:",
+ * "Not recommended:", "Recommended with caution as a second role:"... */
+const CALL = /^((not )?recommended\b[^:.]{0,50}):\s*/i
+
+/** The recommendation split into its call, with a tone, and the reasons; the call is null when
+ * the text does not open with one. */
+function splitCall(text: string) {
+  const m = CALL.exec(text)
+  if (!m) return { call: null, tone: null, reasons: text }
+  const rest = text.slice(m[0].length)
+  return {
+    call: m[1],
+    tone: m[2] ? 'no' : /caution/i.test(m[1]) ? 'caution' : 'yes',
+    reasons: rest.charAt(0).toUpperCase() + rest.slice(1),
+  }
+}
 
 /**
- * The offered role assessed as a career move: a 1-10 score with its verdict and a short
- * recommendation, made by the worker when the application reached the offer stage. Said by the
+ * The offered role assessed as a career move: a 1-10 score with its direction ("Step up") and a
+ * short recommendation, made by the worker when the application reached the offer stage. Said by the
  * magpie, as a recommendation to weigh, not a judgement.
  */
 export default function CareerGrowth({ application, leads, onChange }: Props) {
@@ -40,6 +55,7 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
   const queued = growth?.status === 'queued'
   const hasResult = growth?.score != null
   const stale = hasResult && (growth.outdated || queued)
+  const { call, tone, reasons } = splitCall(growth?.recommendation ?? '')
 
   const action = (label: string) => (
     <button
@@ -60,33 +76,28 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
         <TrendingUp size={13} aria-hidden="true" />
         Career growth
         {leads && <span className="offer-lead">Highest</span>}
+        {hasResult && (
+          <span className="offer-growth-score">
+            <span className="offer-growth-number">
+              {growth.score}
+              <span className="offer-growth-of">/10</span>
+            </span>
+            {growth.verdict}
+          </span>
+        )}
       </dt>
       <dd>
         {hasResult ? (
-          <>
-            <div className="offer-growth-score">
-              <span className="offer-growth-number">
-                {growth.score}
-                <span className="offer-growth-of">/10</span>
-              </span>
-              <span className="offer-growth-verdict">{growth.verdict}</span>
-              <span
-                className="offer-growth-meter"
-                role="meter"
-                aria-valuemin={1}
-                aria-valuemax={SEGMENTS}
-                aria-valuenow={growth.score!}
-                aria-label={`Career growth ${growth.score} of ${SEGMENTS}`}
-              >
-                {Array.from({ length: SEGMENTS }, (_, i) => (
-                  <span key={i} className={i < growth.score! ? 'on' : undefined} />
-                ))}
-              </span>
-            </div>
-            <MagpieSays label="Pica recommends">
-              <p className="offer-growth-text">{growth.recommendation}</p>
-            </MagpieSays>
-          </>
+          <MagpieSays>
+            <p className="offer-growth-text">
+              {call && (
+                <>
+                  <strong className={`offer-growth-call ${tone}`}>{call}</strong>{' '}
+                </>
+              )}
+              {reasons}
+            </p>
+          </MagpieSays>
         ) : queued ? (
           <MagpieSays>
             <p className="offer-growth-pending" aria-live="polite">
@@ -114,8 +125,6 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
               <span>No assessment yet.</span>
               {action('Assess')}
             </>
-          ) : hasResult ? (
-            <span>An AI recommendation based on your work history, to weigh alongside your own view.</span>
           ) : null}
         </p>
         {error && <p className="error">{error}</p>}

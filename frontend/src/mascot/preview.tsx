@@ -171,7 +171,7 @@ function Usage() {
       </Level>
       <Level n={2} title="Pica speaks (a still bust facing right, AI-written advice only)">
         <div style={{ display: 'grid', gap: 14, maxWidth: 560, padding: 20, borderRadius: 24, background: 'var(--surface)' }}>
-          <MagpieSays label="Pica recommends">
+          <MagpieSays>
             Recommended: you would lead a team for the first time, on a stack you already know well. It adds little new
             technology to your CV.
           </MagpieSays>
