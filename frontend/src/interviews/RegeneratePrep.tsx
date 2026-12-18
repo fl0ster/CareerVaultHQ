@@ -52,7 +52,9 @@ export default function RegeneratePrep({
   if (sheet.changed.length === 0) return null
 
   const regenerate = () => {
-    if (sheet.edited && !window.confirm('Replace your edited prep sheet with a new one?')) return
+    const edited = sheet.edited || Object.keys(sheet.answers).length > 0
+    const kept = sheet.own_questions.length > 0 ? ' The questions you added stay.' : ''
+    if (edited && !window.confirm(`Make a new prep sheet? What you edited will be replaced.${kept}`)) return
     setBusy(true)
     setError(null)
     applicationsApi

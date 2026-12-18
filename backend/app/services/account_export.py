@@ -802,6 +802,9 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
                 sheet = dict(sheet)
                 if isinstance(sheet.get("text"), str):
                     sheet["text"] = remap_note_links(sheet["text"], roles, r.maps[WorkJournalEntry.__tablename__])
+                if isinstance(sheet.get("answers"), dict):
+                    notes = r.maps[WorkJournalEntry.__tablename__]
+                    sheet["answers"] = {q: remap_note_links(str(a), roles, notes) for q, a in sheet["answers"].items()}
                 if sheet.get("status") == "queued":
                     sheet = {**sheet, "status": "failed", "error": INTERRUPTED} if sheet.get("text") else None
                 values["prep_sheet"] = sheet

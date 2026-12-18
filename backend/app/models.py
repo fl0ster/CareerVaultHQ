@@ -916,7 +916,11 @@ class ApplicationEvent(TenantMixin, Base):
     ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "round_type": str,
     "text": str, "edited": bool, "error": str, "generated_at": iso, "part": "watch_out" | None,
     "sources": {"cv_lines": int, "posting": bool, "journal_notes": int},
-    "basis": {"cv": hash, "posting": hash, "history": hash, "journal": hash}}``. ``text`` is
+    "basis": {"cv": hash, "posting": hash, "history": hash, "journal": hash},
+    "answers": {question: str}, "own_questions": [{"id": str, "section": "likely" | "probes" | "ask",
+    "question": str, "answer": str}]}``. ``answers`` are the user's own, to questions in ``text``, and
+    their wording of those to ask the interviewers, by the original
+    (dropped when the sheet is made again); ``own_questions`` they added (kept). ``text`` is
     Markdown (``edited``: changed by the user in an earlier version); its journal citations link to
     ``#/employment/<work_history id>/<journal entry id>``. ``None``: never made."""
     bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")

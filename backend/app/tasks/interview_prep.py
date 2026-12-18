@@ -662,9 +662,7 @@ def add_watch_out(
         description=posting_text(application) or "(no description)",
     )
     try:
-        reply = service.chat(
-            prompt, system=WATCH_OUT_SYSTEM, max_tokens=4000, call=llm_calls.INTERVIEW_PREP_WATCH_OUT
-        ).text
+        reply = service.chat(prompt, system=WATCH_OUT_SYSTEM, max_tokens=4000, call=llm_calls.INTERVIEW_PREP_WATCH_OUT).text
         data = json.loads(_strip_fences(reply))
     except (OpenRouterError, ValueError) as exc:
         log.warning("Could not name what to watch out for in application %d: %s", application.id, exc)
@@ -744,6 +742,7 @@ def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> App
                     "round_type": round_type,
                     "text": add_watch_out(service, application, round_type, text, points, work_history),
                     "edited": False,
+                    "answers": {},  # they answered the questions of the previous sheet
                     "sources": {"cv_lines": len(points), "posting": bool(posting), "journal_notes": len(notes)},
                     "basis": basis,
                     "generated_at": datetime.now(UTC).isoformat(),

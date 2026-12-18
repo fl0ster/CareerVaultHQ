@@ -7,12 +7,15 @@ const YOUR_EXAMPLE = '[your example]'
  * citations), **bold**, _italic_ and the `[your example]` placeholder. */
 const INLINE = /\[([^\]]+)\]\((#\/[^)\s]+)\)|\*\*(.+?)\*\*|(?<![\w])_([^_\n]+?)_(?![\w])|\[your example\]/
 
-function inline(text: string, key = 'i'): ReactNode[] {
+/** The only mark in text the user wrote: the rest stays as typed. */
+const PLACEHOLDER = /\[your example\]/
+
+function inline(text: string, key = 'i', marks = INLINE): ReactNode[] {
   const out: ReactNode[] = []
   let rest = text
   let n = 0
   while (rest) {
-    const m = INLINE.exec(rest)
+    const m = marks.exec(rest)
     if (!m) {
       out.push(rest)
       break
@@ -71,6 +74,20 @@ function blocks(text: string): Block[] {
     }
   }
   return out.filter((b) => b.kind !== 'p' || b.lines.length > 0)
+}
+
+/** An answer: its first line, when more follows, is the point to land and stands out. `own`: the
+ * user wrote it. */
+export function PrepAnswer({ text, own }: { text: string; own: boolean }) {
+  const marks = own ? PLACEHOLDER : INLINE
+  const end = text.indexOf('\n')
+  if (end < 0) return <>{inline(text, 'a', marks)}</>
+  return (
+    <>
+      <strong className="prep-key">{inline(text.slice(0, end), 'k', marks)}</strong>
+      {inline(text.slice(end + 1), 'a', marks)}
+    </>
+  )
 }
 
 /** A prep sheet's Markdown (the small subset the sheet uses), rendered as React elements: no

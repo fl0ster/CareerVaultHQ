@@ -398,6 +398,10 @@
   li + li {
     margin-top: 3px;
   }
+}
+
+/* Marks in the sheet's text and in answers. */
+:is(.prep-md, .prep-answer) {
   .prep-cite {
     color: var(--accent);
     font-size: 13px;
@@ -508,6 +512,10 @@
   }
 }
 
+.prep-board .prep-questions .prep-add {
+  margin: 0 12px 12px;
+}
+
 .prep-questions-head {
   display: flex;
   flex-wrap: wrap;
@@ -575,6 +583,65 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* A question's title slides aside for its save status into room kept free on its right: its lines
+ * break (and its ellipsis falls) in the same place with the status and without. */
+.prep-card-title {
+  --aside: 24px;
+  position: relative;
+  padding-right: var(--aside);
+
+  .prep-card-slide {
+    min-width: 0;
+    transition: translate var(--t-med) ease;
+  }
+  &[data-save] .prep-card-slide {
+    translate: var(--aside) 0;
+  }
+  .prep-q {
+    display: block;
+  }
+  /* Closed, a long question ends in an ellipsis; open, it shows whole. */
+  .prep-card:not([open]) & .prep-q {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+
+/* Level with the title's first line. */
+.prep-save {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: calc(15px * 1.35);
+
+  > * {
+    grid-area: 1 / 1;
+    opacity: 0;
+    scale: 0.5;
+    transition:
+      opacity var(--t-med) ease,
+      scale var(--t-med) ease;
+  }
+  .spinner {
+    animation-play-state: paused;
+  }
+  svg {
+    color: var(--success-strong);
+  }
+  [data-save='saving'] > & .spinner,
+  [data-save='saved'] > & svg {
+    opacity: 1;
+    scale: 1;
+    animation-play-state: running;
+  }
 }
 
 /* A question or a gap: the gist always in view, the answer on demand. */
@@ -649,10 +716,66 @@
   color: var(--text-h);
 }
 
-.prep-key {
-  margin: 0;
-  font-weight: 650;
+/* Edited where it stands (EditableText): a dotted underline on hover says so, the caret does the
+ * rest. No field, border or fill: the card is boxed enough. */
+.editable-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: underline dotted transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:read-write {
+    cursor: text;
+  }
+  &:read-write:hover:not(:focus) {
+    text-decoration-color: var(--text);
+  }
+  &:focus {
+    outline: none;
+  }
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text);
+    font-weight: 400;
+  }
+}
+
+.prep-answer {
+  max-width: 75ch;
+  line-height: 1.5;
   color: var(--text-h);
+}
+
+/* The point to land, on top of its answer. */
+.prep-key {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+
+/* At the end of a list of questions: no box of its own. */
+.prep-board .prep-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin: 0 0 0 -5px;
+  padding: 6px 10px 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+
+  &:hover {
+    background: var(--accent-bg);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
 }
 
 .prep-chevron {

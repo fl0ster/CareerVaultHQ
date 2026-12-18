@@ -205,6 +205,73 @@ def test_the_sheet_cannot_be_edited(with_key, db_session, fake_queue, llm):
     assert sheet["text"].startswith("### They'll probe") and sheet["edited"] is False
 
 
+def _made(client, db_session, fake_queue, llm) -> tuple[int, int, str]:
+    app_id, round_id, note_id = _setup(client, db_session)
+    llm["reply"] = _reply(note_id)
+    url = f"{BASE}/{app_id}/events/{round_id}/prep-sheet"
+    client.post(url)
+    _run(db_session, llm, fake_queue)
+    return app_id, round_id, url
+
+
+def test_the_users_own_answers(with_key, db_session, fake_queue, llm):
+    app_id, round_id, url = _made(with_key, db_session, fake_queue, llm)
+
+    def answer(question, text):
+        return with_key.put(f"{url}/answers", json={"question": question, "answer": text})
+
+    body = answer("Why Python?", " It fit.\nWe knew it. ").json()
+    sheet = _round(body, round_id)["prep_sheet"]
+    assert sheet["answers"] == {"Why Python?": "It fit.\nWe knew it."}
+    assert "I chose it for the team." in sheet["text"]  # the original stays, to go back to
+    assert answer("Not in the sheet?", "x").status_code == 409
+    assert _round(answer("Why Python?", " \n").json(), round_id)["prep_sheet"]["answers"] == {}
+
+    other = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id + 1)["id"]
+    no_sheet = f"{BASE}/{app_id}/events/{other}/prep-sheet"
+    assert with_key.put(f"{no_sheet}/answers", json={"question": "Why?", "answer": "x"}).status_code == 409
+    assert with_key.put(f"{no_sheet}/questions/a", json={"section": "likely", "question": "Q"}).status_code == 409
+
+
+def test_the_users_own_questions(with_key, db_session, fake_queue, llm):
+    _, round_id, url = _made(with_key, db_session, fake_queue, llm)
+
+    def put(key, **question):
+        r = with_key.put(f"{url}/questions/{key}", json={"section": "likely", **question})
+        return _round(r.json(), round_id)["prep_sheet"]["own_questions"]
+
+    put("a", question="Why us?")
+    own = put("b", question="Notice period?", section="probes")
+    assert [(q["id"], q["section"], q["answer"]) for q in own] == [("a", "likely", ""), ("b", "probes", "")]
+    own = put("a", question="Why this team?", answer="The people.")
+    assert [(q["id"], q["question"], q["answer"]) for q in own] == [
+        ("a", "Why this team?", "The people."),
+        ("b", "Notice period?", ""),
+    ]
+    assert [q["id"] for q in put("a", question=" ")] == ["b"]
+    assert put("c", question="How do you decide?", section="ask")[-1]["section"] == "ask"
+    # One of the sheet's questions to ask, reworded.
+    body = with_key.put(f"{url}/answers", json={"question": ASK[0], "answer": "Who is on call?"}).json()
+    assert _round(body, round_id)["prep_sheet"]["answers"] == {ASK[0]: "Who is on call?"}
+
+
+def test_a_new_sheet_drops_own_answers_but_keeps_own_questions(with_key, db_session, fake_queue, llm):
+    app_id, round_id, url = _made(with_key, db_session, fake_queue, llm)
+    with_key.put(f"{url}/answers", json={"question": "Why Python?", "answer": "Mine"})
+    with_key.put(f"{url}/questions/a", json={"section": "likely", "question": "Why us?"})
+
+    def after_run():
+        with_key.post(url)
+        _run(db_session, llm, fake_queue)
+        sheet = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
+        return sheet["status"], sheet["answers"], [q["id"] for q in sheet["own_questions"]]
+
+    llm["status"] = 500
+    assert after_run() == ("failed", {"Why Python?": "Mine"}, ["a"])
+    llm["status"] = 200
+    assert after_run() == ("done", {}, ["a"])
+
+
 def test_the_sheet_says_what_changed_since_it_was_made(with_key, db_session, fake_queue, llm):
     app_id, round_id, note_id = _setup(with_key, db_session)
     url = f"{BASE}/{app_id}/events/{round_id}"
@@ -549,6 +616,9 @@ def test_restore_remaps_the_sheets_links(with_key, db_session, engine, fake_queu
     llm["reply"] = _reply(note_id)
     with_key.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet")
     _run(db_session, llm, fake_queue)
+    url = f"{BASE}/{app_id}/events/{round_id}/prep-sheet"
+    with_key.put(f"{url}/answers", json={"question": "Why Python?", "answer": "Mine"})
+    with_key.put(f"{url}/questions/a", json={"section": "likely", "question": "Why us?"})
     # The second round's sheet was still queued when exported.
     other = db_session.get(Application, app_id).plan[1]
     other.title = "HR screening"
@@ -564,4 +634,6 @@ def test_restore_remaps_the_sheets_links(with_key, db_session, engine, fake_queu
         assert (position.id, note.id) != (db_session.query(WorkHistoryEntry).one().id, note_id)
         assert f"(#/employment/{position.id}/{note.id})" in first.prep_sheet["text"]
         assert first.prep_sheet["status"] == "done"
+        assert first.prep_sheet["answers"] == {"Why Python?": "Mine"}
+        assert [q["question"] for q in first.prep_sheet["own_questions"]] == ["Why us?"]
         assert second.prep_sheet["status"] == "failed" and second.prep_sheet["text"] == "Earlier sheet"

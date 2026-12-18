@@ -158,7 +158,14 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
         <p className="error">Could not make a new prep sheet{sheet?.error ? ` (${sheet.error})` : ''}; this is the last one.</p>
       )}
       {model ? (
-        <PrepBoard sheet={sheet!} model={model} />
+        <PrepBoard
+          sheet={sheet!}
+          model={model}
+          onSaveAnswer={(question, answer) =>
+            applicationsApi.savePrepAnswer(application.id, event.id, question, answer).then(onChange)
+          }
+          onSaveOwn={(question) => applicationsApi.savePrepQuestion(application.id, event.id, question).then(onChange)}
+        />
       ) : (
         <PrepMarkdown text={text} />
       )}
