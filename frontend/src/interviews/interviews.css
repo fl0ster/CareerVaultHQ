@@ -225,13 +225,13 @@
 
 /* The Prepare view: the round on top, its prep sheet below. */
 .iv-prep-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
 .iv-prep-head {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -258,19 +258,49 @@
   padding-right: 40px;
 }
 
-/* In the card's top right corner, the icon level with the card's edge. */
+/* A ribbon hanging from the card's top edge, over its border; the outline has no top line of
+   its own, as the edge is it. */
 .iv-bookmark {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -1px;
+  right: 18px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   font-size: 13px;
 
-  .icon-button[aria-pressed='true'],
-  .icon-button[aria-pressed='true']:hover {
-    color: var(--accent);
+  .error {
+    padding-top: 8px;
+  }
+  button {
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    width: 42px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0 0 var(--r-sm, 8px) var(--r-sm, 8px);
+    background: none;
+    color: var(--text);
+
+    &:hover {
+      background: none;
+      color: var(--accent);
+    }
+    &[aria-pressed='true'] {
+      color: var(--accent);
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  .iv-bookmark {
+    right: 6px;
   }
 }
 
