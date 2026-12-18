@@ -159,7 +159,17 @@ function Usage() {
         </span>
         <EmptyState variant="tip">Tip empty state: a sun bulb over the head, for lines that explain.</EmptyState>
       </Level>
-      <Level n={1} title="Pica speaks (head facing right, AI-written advice only)">
+      <Level n={2} title="Signature (full bird, animated, on the sky stage)">
+        <span className="worker-avatar">
+          <Magpie size={40} />
+        </span>
+        <span className="worker-stage">
+          <Magpie size={72} mood="working" />
+        </span>
+        <EmptyState>Page empty state: the weekend bird on an 84px stage.</EmptyState>
+        <EmptyState variant="inline">Inline empty state: a still weekend bust on a 28px stage.</EmptyState>
+      </Level>
+      <Level n={2} title="Pica speaks (a still bust facing right, AI-written advice only)">
         <div style={{ display: 'grid', gap: 14, maxWidth: 560, padding: 20, borderRadius: 24, background: 'var(--surface)' }}>
           <MagpieSays label="Pica recommends">
             Recommended: you would lead a team for the first time, on a stack you already know well. It adds little new
@@ -172,16 +182,6 @@ function Usage() {
             </MagpieSays>
           </div>
         </div>
-      </Level>
-      <Level n={2} title="Signature (full bird, animated, on the sky stage)">
-        <span className="worker-avatar">
-          <Magpie size={40} />
-        </span>
-        <span className="worker-stage">
-          <Magpie size={72} mood="working" />
-        </span>
-        <EmptyState>Page empty state: the weekend bird on an 84px stage.</EmptyState>
-        <EmptyState variant="inline">Inline empty state: a still weekend bust on a 28px stage.</EmptyState>
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">
         <span style={{ background: 'var(--surface)', borderRadius: 24, padding: 24, display: 'grid', justifyItems: 'center', gap: 8 }}>

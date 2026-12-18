@@ -15,8 +15,8 @@ type Props = {
 }
 
 /**
- * Pica speaks: advice and remarks written by the AI, said by the magpie. Its head faces right,
- * toward its words; everywhere else the bird faces left. Only for text addressed to the user, never for
+ * Pica speaks: advice and remarks written by the AI, said by the magpie. A still bust, cropped by its
+ * disc, that faces right, toward its words; everywhere else the bird faces left. Only for text addressed to the user, never for
  * copy in the user's own voice (a CV text) or for errors. Rules: design/mascot-brand-guide.md.
  */
 export default function MagpieSays({ children, label, compact = false, bare = false, className = '' }: Props) {
@@ -24,7 +24,7 @@ export default function MagpieSays({ children, label, compact = false, bare = fa
   return (
     <Tag className={`magpie-says${compact ? ' compact' : ''}${bare ? ' bare' : ''} ${className}`}>
       <span className="magpie-says-stage" aria-hidden="true">
-        <Magpie head size={compact ? 18 : 24} />
+        <Magpie mood="idle" still size={compact ? 50 : 72} />
       </span>
       <Tag className="magpie-says-bubble">
         {label && <span className="magpie-says-label">{label}</span>}

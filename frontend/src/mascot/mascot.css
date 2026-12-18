@@ -500,8 +500,8 @@
 }
 
 /*
- * Pica speaks (MagpieSays): AI-written advice as the magpie's words. The head mark sits on a small stage
- * disc, facing its bubble: the one place the bird is mirrored, so its tips stand apart from every other magpie.
+ * Pica speaks (MagpieSays): AI-written advice as the magpie's words. A still bird, larger than its small
+ * stage disc and cropped by it to a bust, faces its bubble: the one place the bird is mirrored, so its tips stand apart from every other magpie.
  */
 .magpie-says {
   --says-disc: 40px;
@@ -512,17 +512,22 @@
   gap: 14px;
   min-width: 0;
 
+  /* Sizes: 72px on the 40px disc, 50px on the 28px one (MagpieSays.tsx). The offsets put the head up and
+   * left of the disc's centre, so the beak fits and the chest and wing run into its lower edge. */
   .magpie {
+    margin: calc(var(--says-disc) * -0.05) 0 0 calc(var(--says-disc) * -0.63);
     transform: scaleX(-1);
   }
 }
 
 .magpie-says-stage {
   flex: none;
-  display: grid;
-  place-items: center;
+  overflow: hidden;
+  box-sizing: border-box;
   width: var(--says-disc);
   height: var(--says-disc);
+  /* The bubble's hairline: closes the circle where the white shoulder would melt into a white card. */
+  border: 1px solid var(--accent-border);
   border-radius: 50%;
   background: var(--stage);
 }
