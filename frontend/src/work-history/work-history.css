@@ -1631,12 +1631,6 @@ a.wh-origin {
     color: var(--text-h);
   }
 }
-.journal-context {
-  padding: 14px 16px;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--r-md);
-  background: var(--accent-bg);
-}
 .journal-month {
   padding-top: 16px;
   border-top: 1px solid var(--border);
@@ -1739,18 +1733,8 @@ p.journal-hint {
 }
 
 /* My Career: the journal's description in place of an empty one, and the link to the journal. */
-.wh-journal-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
+.wh-journal-says {
+  margin: -6px 0 16px;
 }
 .wh-journal-link {
   display: inline-flex;

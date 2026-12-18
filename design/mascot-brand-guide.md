@@ -13,7 +13,7 @@ A magpie collects things worth keeping and spots anything shiny. Pica does the s
 - **Minimal.** It is about six flat shapes (head and body, belly, shoulder flash, wing, tail and stick legs) plus one eye. There are no outlines, gradients, textures or feather detail.
 - **Bird-like, not chibi.** It has real magpie proportions: a round head, a pointed beak that breaks the head's outline, a long straight tail and thin legs.
 - **Friendly.** The eye is white with a black pupil, and the bird looks slightly upward or at the thing it is working on.
-- **Facing left.** It always stands facing left, in the same spot on its stage, which points it toward the content and the counter it watches. Moods change what it does and what's around it, never where it stands.
+- **Facing left.** It always stands facing left (the one exception is the head in Pica speaks, section 3, which faces right, toward its words), in the same spot on its stage, which points it toward the content and the counter it watches. Moods change what it does and what's around it, never where it stands.
 
 The design came from four rounds of image generation, logged in `mascot/prompts.md`:
 1. A kawaii style brief built from transit-card-mascot traits: a chubby body, dot eyes and flat colour.
@@ -58,6 +58,7 @@ In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the 
 - Loading states don't use the bird: a page or detail opened for the first time (nothing cached yet) shows `<LoadingState>` from `src/shell/`, shimmering skeleton blocks like the dashboard's skeleton tiles (screen readers hear "Loading"). It fades in after 250ms, so a quick load never flashes it. While it shows, the page's search box and filters stay hidden. Refetches of data already on screen don't use it.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
 - `<MagpieTip />` gives the tip mark: a 28px-wide scene whose bottom square fills a 28px stage disc and whose bulb rises 8px above it. In practice, use it through `<EmptyState variant="tip">`.
+- `<MagpieSays label="Pica recommends">…</MagpieSays>` gives Pica speaks: the head mark, facing right, beside a speech bubble holding AI-written advice. `compact` is the one-line size, and `bare` drops the bubble inside an ink popup, which already is one.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels
@@ -69,7 +70,7 @@ There are three levels, and every appearance of the magpie belongs to exactly on
 
 ### Level 1: Mark (the head)
 
-The head means **"something is here for you"**. It is static and never animated by the rig. A short CSS peek-in or hover tilt on the whole image is allowed.
+The head means **"something is here for you"** or, facing right beside a bubble, **"Pica says"**. It is static and never animated by the rig. A short CSS peek-in or hover tilt on the whole image is allowed.
 
 | Use | Size | Background |
 |---|---|---|
@@ -77,16 +78,23 @@ The head means **"something is here for you"**. It is static and never animated 
 | Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
 | "Jobs to review" stat tile | 30px | sun tile, top-right corner |
 | Inline tip (empty state that explains) | 28px tip mark on the disc, its bulb rising 8px above it | 28px `stage` disc |
+| Pica speaks (AI-written advice) | 24px tall, facing right | 40px `stage` disc, left of its bubble |
+| Pica speaks, compact or in an ink popup | 18px tall, facing right | 28px `stage` disc |
 
 The plain one-line empty state isn't a mark any more: it shows the `weekend` bird, cropped (Level 2).
 
-- Put it only beside a count of **new** things, or (as the tip mark) in a one-line empty state that explains. It never decorates headings, buttons or menus.
+- Put it only beside a count of **new** things, (as the tip mark) in a one-line empty state that explains, or in Pica speaks. It never decorates headings, buttons or menus.
 - **The tip mark** means **"good to know"**: a one-line empty state whose copy tells the user something, such as when it fills in or what to do next ("The flow appears once you have applied somewhere."). A plain "nothing here" line uses the inline weekend bust (Level 2).
   - A flat sun (`--sun`) bulb sits straight above the head's crown, with four short sun glow rays, a small white highlight and a magpie-black screw base. No outlines, gradients or "i", like the bird itself.
   - The head is 18px tall on the 28px disc, with its crown just above the middle, so the eye and beak read at a glance. The disc's round edge crops its chin. The head leans 2px right of the disc's centre so the whole beak stays on the stage.
   - The bulb is the one part of any mark allowed past its stage: it sits centred on the disc, horizontally and on its top edge, so its top half and its glow rays rise about 8px above the circle, and its screw base rests just over the crown. The bulb doesn't follow the head's lean. Breaking the circle gives the bulb room and keeps the icon from feeling cramped. Leave those 8px clear above the disc: the `tip` line carries a larger top margin for it.
   - This crop and overhang are drawn into the mark (the head is clipped to the disc inside the SVG, and the stage itself doesn't clip). Don't crop, clip or nudge it further with CSS.
   - It only ever appears on the 28px `stage` disc. Never on sun, which means "new".
+- **Pica speaks** (`MagpieSays`) is how AI-written advice is shown. It replaces the usual sparkle icon: never mark AI content with sparkles.
+  - The head faces **right**, toward its words, and its bubble's tail points back at the beak. This is the only place the bird is mirrored and the only speech bubble, so both always mean "Pica says". The mirror lives in `.magpie-says` in `mascot.css`; don't repeat it elsewhere.
+  - It says only text addressed to the user: the offer recommendation, why a job scored as it did, what a prep sheet will hold. Text in the user's own voice, such as a role description for the CV, stays plain, and the bird may add a compact remark on where it came from.
+  - Errors, retries and "this is outdated" notes are never in the bubble.
+  - The bubble is `accent-bg` with an `accent-border` hairline, or plain `surface` inside a box that is already tinted. The head is static, so several may share a screen, one per component.
 - The minimum height is 16px. Above 32px, use a Level 2 or 3 bird instead of scaling up the mark.
 
 ### Level 2: Signature (the full bird, animated)
@@ -147,7 +155,7 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - **The weather follows the worker's mood**, switched by the `mood-waiting`, `mood-error` and `mood-hungry` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`; error states always use `--stage-danger`.
 - **A `hungry` bird always stands on `--stage-danger`**, wherever it appears: running out of LLM credits is an error the user has to act on, so it gets the error's rose dusk.
 
-**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground.
+**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground. **The Pica speaks head** stands on a `--stage` disc too, 40px or 28px.
 
 **Forbidden:**
 - Any dark stage: ink, black, near-black, or a dark tint of a status colour. The black bird disappears on it.
@@ -200,10 +208,10 @@ Rules:
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in crop to its disc and the inline weekend bust are the exceptions). Never mirror it.
-- Add speech bubbles, accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, the celebration's rays, party hat, blowout and confetti, the hungry bird's rumble marks, and the tip mark's bulb). The shirt is worn in `weekend` only, the party hat in `celebrate` only. Never give the hungry bird food, a dish or anything to peck at: it pecks the bare ground.
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in crop to its disc and the inline weekend bust are the exceptions). Never mirror it outside Pica speaks.
+- Add speech bubbles (other than `MagpieSays`), accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, the celebration's rays, party hat, blowout and confetti, the hungry bird's rumble marks, and the tip mark's bulb). The shirt is worn in `weekend` only, the party hat in `celebrate` only. Never give the hungry bird food, a dish or anything to peck at: it pecks the bare ground.
 - Zoom or scale the bird's canvas, with CSS or in the rig.
-- Use the head on anything that isn't new or empty, or the full bird on sun.
+- Use the head on anything that isn't new, empty or said by Pica, or the full bird on sun.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
 - Animate the bird with CSS transforms on its parts. All rig motion lives in the Spine animations.
 

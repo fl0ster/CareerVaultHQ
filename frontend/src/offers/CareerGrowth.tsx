@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { RefreshCw, Sparkles, TrendingUp } from 'lucide-react'
+import { RefreshCw, TrendingUp } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
 import { useLlm } from '../llm/store.ts'
 import { type Application, applicationsApi } from '../applications/api.ts'
+import MagpieSays from '../mascot/MagpieSays.tsx'
 
 type Props = {
   application: Application
@@ -15,8 +16,8 @@ const SEGMENTS = 10
 
 /**
  * The offered role assessed as a career move: a 1-10 score with its verdict and a short
- * recommendation, made by the worker when the application reached the offer stage. Shown as
- * a recommendation to weigh, not a judgement.
+ * recommendation, made by the worker when the application reached the offer stage. Said by the
+ * magpie, as a recommendation to weigh, not a judgement.
  */
 export default function CareerGrowth({ application, leads, onChange }: Props) {
   const growth = application.career_growth
@@ -82,19 +83,17 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
                 ))}
               </span>
             </div>
-            <p className="offer-growth-text">
-              <span className="offer-growth-kicker">
-                <Sparkles size={12} aria-hidden="true" />
-                Recommendation
-              </span>
-              {growth.recommendation}
-            </p>
+            <MagpieSays label="Pica recommends">
+              <p className="offer-growth-text">{growth.recommendation}</p>
+            </MagpieSays>
           </>
         ) : queued ? (
-          <p className="offer-growth-pending" aria-live="polite">
-            <span className="offer-growth-skeleton" aria-hidden="true" />
-            Assessing this role against your work history…
-          </p>
+          <MagpieSays>
+            <p className="offer-growth-pending" aria-live="polite">
+              Weighing this role against your work history…
+              <span className="offer-growth-skeleton" aria-hidden="true" />
+            </p>
+          </MagpieSays>
         ) : null}
 
         <p className="offer-growth-foot muted">

@@ -500,6 +500,104 @@
 }
 
 /*
+ * Pica speaks (MagpieSays): AI-written advice as the magpie's words. The head mark sits on a small stage
+ * disc, facing its bubble: the one place the bird is mirrored, so its tips stand apart from every other magpie.
+ */
+.magpie-says {
+  --says-disc: 40px;
+  --says-tail: 10px;
+  --says-tint: var(--accent-bg);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+
+  .magpie {
+    transform: scaleX(-1);
+  }
+}
+
+.magpie-says-stage {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--says-disc);
+  height: var(--says-disc);
+  border-radius: 50%;
+  background: var(--stage);
+}
+
+.magpie-says-bubble {
+  position: relative;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--says-disc);
+  padding: 9px 14px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--r-md);
+  /* The tint is see-through on Sunset: laid over the surface, so the tail can cover the bubble's border. */
+  background: linear-gradient(var(--says-tint), var(--says-tint)) var(--surface);
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  /* The tail, level with the beak: a square on its corner, its outer two edges drawn. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--says-disc) / 2 - var(--says-tail) / 2 - 1px);
+    left: calc(var(--says-tail) / -2 - 0.5px);
+    box-sizing: border-box;
+    width: var(--says-tail);
+    height: var(--says-tail);
+    border: solid var(--accent-border);
+    border-width: 0 0 1px 1px;
+    background: inherit;
+    transform: rotate(45deg);
+  }
+}
+
+.magpie-says-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.magpie-says.compact {
+  --says-disc: 28px;
+  --says-tail: 8px;
+  gap: 10px;
+
+  .magpie-says-bubble {
+    padding: 4px 12px;
+    border-radius: var(--r-sm);
+    font-size: 13px;
+    line-height: 18px;
+  }
+}
+
+/* In an ink popup, which is the bubble already. */
+.magpie-says.bare .magpie-says-bubble {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+
+  &::before {
+    content: none;
+  }
+}
+
+/*
  * Error states: something failed to load. The stunned `error` bird on its rose `stage-danger` sky,
  * one per area however many loads failed. A retry is a "Try again" button under the messages; the bird itself isn't clickable.
  */

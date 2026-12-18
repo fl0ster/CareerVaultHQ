@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Check, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
+import { Check, Pencil, RefreshCw, X } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
 import { useLlm } from '../llm/store.ts'
 import { type Application, type ApplicationEvent, type PlannedRound, applicationsApi } from '../applications/api.ts'
+import MagpieSays from '../mascot/MagpieSays.tsx'
 import { ROUND_TYPES } from './interviewRounds.ts'
 import PrepMarkdown from './PrepMarkdown.tsx'
 
@@ -77,16 +78,18 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
     if (held) return <p className="muted">No prep sheet was made for this round.</p>
     return (
       <div className="prep-start">
-        <p className="prep-start-lead">
-          {roundType
-            ? `A prep sheet for this ${roundType} round, from the CV you sent, your journal and the posting:`
-            : 'Set the round type first: the questions depend on it. The prep sheet then covers:'}
-        </p>
-        <ul className="prep-start-list">
-          {CONTENTS.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
+        <MagpieSays>
+          <p>
+            {roundType
+              ? `For this ${roundType} round I can prepare a sheet from the CV you sent, your journal and the posting:`
+              : 'Set the round type first: the questions depend on it. Then I can prepare a sheet with:'}
+          </p>
+          <ul className="prep-start-list">
+            {CONTENTS.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </MagpieSays>
         {!roundType && (
           <div className="prep-type-row">
             <input
@@ -119,12 +122,11 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
           <div>
             <button
               type="button"
-              className="prep-make"
               onClick={make}
               disabled={busy || !roundType || !llm.available}
               title={!roundType ? 'Set the round type first' : (llm.message ?? undefined)}
             >
-              <Sparkles size={15} aria-hidden="true" /> {failed ? 'Try again' : 'Make the prep sheet'}
+              {failed ? 'Try again' : 'Make the prep sheet'}
             </button>
           </div>
         )}

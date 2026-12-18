@@ -126,7 +126,12 @@
   dd {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+  }
+
+  /* This box is tinted already: the magpie's bubble is plain surface on it. */
+  .magpie-says {
+    --says-tint: transparent;
   }
 }
 
@@ -176,23 +181,6 @@
 
 .offer-growth-text {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--text-h);
-}
-
-.offer-growth-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent);
-  vertical-align: 1px;
 }
 
 .offer-growth-pending {

@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client'
 import '../index.css'
 import Magpie, { type Mood } from './Magpie.tsx'
 import EmptyState from './EmptyState.tsx'
+import MagpieSays from './MagpieSays.tsx'
 import rigJson from './rig/magpie.json?raw'
 import rigAtlas from './rig/magpie.atlas?raw'
 import rigImage from './rig/magpie.png'
@@ -157,6 +158,20 @@ function Usage() {
           <Magpie head size={30} />
         </span>
         <EmptyState variant="tip">Tip empty state: a sun bulb over the head, for lines that explain.</EmptyState>
+      </Level>
+      <Level n={1} title="Pica speaks (head facing right, AI-written advice only)">
+        <div style={{ display: 'grid', gap: 14, maxWidth: 560, padding: 20, borderRadius: 24, background: 'var(--surface)' }}>
+          <MagpieSays label="Pica recommends">
+            Recommended: you would lead a team for the first time, on a stack you already know well. It adds little new
+            technology to your CV.
+          </MagpieSays>
+          <MagpieSays compact>I wrote this from your work journal. Write your own to replace it.</MagpieSays>
+          <div style={{ width: 320, padding: '9px 12px', borderRadius: 8, background: 'var(--tip-bg)', color: 'var(--tip-strong)' }}>
+            <MagpieSays compact bare>
+              Your backend work matches most of what they ask for. Kubernetes is the one thing missing.
+            </MagpieSays>
+          </div>
+        </div>
       </Level>
       <Level n={2} title="Signature (full bird, animated, on the sky stage)">
         <span className="worker-avatar">

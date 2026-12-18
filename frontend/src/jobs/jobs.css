@@ -556,8 +556,13 @@
 
   /* A current score's popup: the score, then its LLM-written explanation. */
   &.wide {
-    width: 320px; /* TIP_WIDTH_WIDE in RelevanceMeter.tsx */
+    box-sizing: border-box;
+    width: 360px; /* TIP_WIDTH_WIDE in RelevanceMeter.tsx */
+    max-width: calc(100vw - 16px);
     gap: 4px;
+  }
+  .relevance-tip-says {
+    margin-top: 4px;
   }
   .relevance-tip-explanation {
     color: var(--tip-strong);
