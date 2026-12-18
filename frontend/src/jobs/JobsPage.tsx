@@ -784,13 +784,12 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   )
   /** Jobs under the day they were found. With `more` to load, the last day may be incomplete:
    * it has no count yet. */
-  const renderByDay = (jobs: EvaluatedJob[], inInbox: (job: EvaluatedJob) => boolean, level: 2 | 3, more: boolean) =>
+  const renderByDay = (jobs: EvaluatedJob[], inInbox: (job: EvaluatedJob) => boolean, more: boolean) =>
     groupByDay(jobs, (j) => serverDate(j.found_at)).map(({ day, items }, i, days) => (
       <DayGroup
         key={day.getTime()}
         day={day}
         verb="Found"
-        level={level}
         count={more && i === days.length - 1 ? null : items.length}
       >
         <ul className="job-list">{items.map((job) => renderRow(job, inInbox(job)))}</ul>
@@ -910,7 +909,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                     onCleared={() => setCleared(true)}
                   />
                 ) : (
-                  renderByDay(shownInbox, () => true, 3, false)
+                  <ul className="job-list">{shownInbox.map((job) => renderRow(job, true))}</ul>
                 )}
               </section>
             )}
@@ -953,7 +952,6 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
             {renderByDay(
               searching ? ordered : feed,
               (job) => searching && inboxIds.has(job.id),
-              2,
               searching ? resultsHasMore : hasMore,
             )}
           </>

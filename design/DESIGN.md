@@ -372,7 +372,7 @@ Rounded, confident, and colour-coded by job.
 - **Regions that do their own thing:** inline controls (buttons, links, the status picker, company pills) never open the item. Areas with their own work, like a note being written, the journal composer or an offer's decision bar, don't open it and don't show the hover. Keyboard users open the item with its title link or chevron button. In code, this is `shell/clickable.css`, `shell/OpenChevron.tsx` and `shell/openOnClick.ts`.
 
 ### Lists by Day
-Applications (by the day sent) and Jobs (by the day found, both "To decide" in list mode and the feed) are split into days, newest first, each its own list under a quiet 13px line: "2 days ago", the date and, right, how many (left out while more of that day may load). In code, this is `shell/DayGroup.tsx` and `shell/days.ts`.
+Applications (by the day sent) and Jobs (by the day found) are split into days, newest first, each its own list under a quiet 13px line: "2 days ago", the date and, right, how many (left out while more of that day may load). The sections on top, "To apply" and "To decide", are one unbroken list. In code, this is `shell/DayGroup.tsx` and `shell/days.ts`.
 
 ### Inputs / Fields
 - **Style:** `surface` fill, 1px `border-strong`, 10px radius, 7px 11px padding, 14px heading-ink text. Selects draw their chevron from two gradient triangles in the text colour.

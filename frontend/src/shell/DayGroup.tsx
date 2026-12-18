@@ -10,20 +10,17 @@ type Props = {
   verb: string
   /** How many items the day has; null while more of them may still load. */
   count: number | null
-  /** Heading level: 3 inside a section with its own heading. */
-  level?: 2 | 3
   children: ReactNode
 }
 
 /** The list rows of one day, under how long ago that was ("2 days ago 16 Dec"). */
-export default function DayGroup({ day, verb, count, level = 2, children }: Props) {
-  const Heading = `h${level}` as const
+export default function DayGroup({ day, verb, count, children }: Props) {
   return (
     <section className="day-group" aria-label={`${verb} ${relativeDay(day)}`}>
-      <Heading className="day-title">
+      <h2 className="day-title">
         {capitalize(relativeDay(day))} <span className="day-date">{formatShortDay(day)}</span>
         {count !== null && <span className="day-count">{count}</span>}
-      </Heading>
+      </h2>
       {children}
     </section>
   )
