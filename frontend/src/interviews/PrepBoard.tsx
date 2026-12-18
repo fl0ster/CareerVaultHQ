@@ -2,10 +2,12 @@ import { useRef, useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
 import type { OwnQuestion, PrepSheet } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
+import CardTitle, { SaveAnnouncement } from './CardTitle.tsx'
 import EditableText from './EditableText.tsx'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown, { PrepAnswer } from './PrepMarkdown.tsx'
 import type { Evidence, PrepBoardModel, Question } from './prepSheetModel.ts'
+import { useSaveState } from './useSaveState.ts'
 
 type Props = {
   sheet: PrepSheet
@@ -147,16 +149,18 @@ function QuestionCard({
   locked: boolean
   onSave: (answer: string) => Promise<unknown>
 }) {
+  const { state, track } = useSaveState()
   const original = [q.key, q.answer].filter(Boolean).join('\n')
   return (
     <details className="prep-card">
       <summary>
-        <span className="prep-card-main">
+        <CardTitle state={state}>
           <span className="prep-q">{q.question}</span>
-        </span>
+        </CardTitle>
         <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
       </summary>
       <div className="prep-card-body">
+        <SaveAnnouncement state={state} />
         <EditableText
           className="prep-answer"
           value={answer ?? original}
@@ -164,7 +168,7 @@ function QuestionCard({
           label={`Your answer to: ${q.question}`}
           placeholder={original ? 'Write your own answer, or leave it empty to get the suggested one back' : 'Write your answer'}
           disabled={locked}
-          onSave={(text) => onSave(text === original ? '' : text)}
+          onSave={(text) => track(onSave(text === original ? '' : text))}
         >
           {(text) => <PrepAnswer text={text} own={text !== original} />}
         </EditableText>
@@ -179,16 +183,12 @@ function OwnQuestionCard({ question: q, onSave }: { question: OwnQuestion; onSav
   const [isNew] = useState(!q.question)
   const [open, setOpen] = useState(isNew)
   const card = useRef<HTMLDetailsElement>(null)
+  const { state, track } = useSaveState()
   return (
     <details ref={card} className="prep-card" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
-        {open ? (
-          // Clicks and spaces are for the text here, not for closing the card.
-          <span
-            className="prep-card-main"
-            onClick={(e) => e.preventDefault()}
-            onKeyUp={(e) => e.key === ' ' && e.preventDefault()}
-          >
+        <CardTitle state={state} editing={open}>
+          {open ? (
             <EditableText
               className="prep-q"
               value={q.question}
@@ -196,27 +196,26 @@ function OwnQuestionCard({ question: q, onSave }: { question: OwnQuestion; onSav
               placeholder="What might they ask?"
               singleLine
               autoFocus={isNew && !q.question}
-              onSave={(question) => onSave({ ...q, question })}
+              onSave={(question) => track(onSave({ ...q, question }))}
               onEmpty={() => void onSave({ ...q, question: '' })}
               onEnter={() => card.current?.querySelector<HTMLElement>('.prep-answer')?.focus()}
             >
               {(text) => text}
             </EditableText>
-          </span>
-        ) : (
-          <span className="prep-card-main">
+          ) : (
             <span className="prep-q">{q.question}</span>
-          </span>
-        )}
+          )}
+        </CardTitle>
         <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
       </summary>
       <div className="prep-card-body">
+        <SaveAnnouncement state={state} />
         <EditableText
           className="prep-answer"
           value={q.answer}
           label={`Your answer to: ${q.question || 'your question'}`}
           placeholder="Write your answer"
-          onSave={(answer) => onSave({ ...q, answer })}
+          onSave={(answer) => track(onSave({ ...q, answer }))}
         >
           {(text) => <PrepAnswer text={text} own />}
         </EditableText>
