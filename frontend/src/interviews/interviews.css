@@ -179,7 +179,7 @@
   gap: 12px;
 }
 
-/* Opens the round's Prepare view; a dot once its prep sheet is ready. */
+/* Opens the round's Prepare view. */
 .iv-prepare {
   flex: none;
   display: inline-flex;
@@ -201,7 +201,6 @@
 
   &:hover {
     border-color: var(--accent-border);
-    background: var(--accent-bg);
   }
   svg {
     color: var(--text);
@@ -214,13 +213,6 @@
     width: 12px;
     height: 12px;
   }
-}
-
-.iv-prepare-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent-fill);
 }
 
 /* The Prepare view: the round on top, its prep sheet below. */

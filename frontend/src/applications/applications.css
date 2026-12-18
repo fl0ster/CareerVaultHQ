@@ -556,6 +556,25 @@
   line-height: 1.35;
 }
 
+/* A round's Prepare button, right of the step (under it on phones). */
+.app-timeline .iv-step:has(> .iv-prepare) {
+  grid-template-columns: var(--iv-dot) minmax(0, 1fr) auto;
+
+  > .iv-prepare {
+    align-self: center;
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: var(--iv-dot) minmax(0, 1fr);
+
+    > .iv-prepare {
+      grid-column: 2;
+      justify-self: start;
+      margin-top: 8px;
+    }
+  }
+}
+
 /* As tall as the dot, so the name sits on the dot's centre line. */
 .app-step-head {
   display: flex;
