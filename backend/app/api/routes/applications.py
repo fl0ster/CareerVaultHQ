@@ -67,11 +67,13 @@
   theme (``cv_overrides.theme``, else the one in CV settings) or whether it prints the profile
   picture (``cv_overrides.photo``, else CV settings) -- is typeset again the same way: that
   last CV in the new look, without any LLM call.
-* Salary and work mode: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
-  found (``job_parse_results``); ``PATCH /api/applications/{id}`` with ``salary_override``
-  (``{"min", "max", "currency", "period", "gross"}``) and/or ``work_mode_override``
-  (``remote`` / ``hybrid`` / ``office``) overrides them for this application (``null``
-  clears the override, falling back to the parsed value again).
+* Salary, work mode and location: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
+  found (``job_parse_results``), ``parsed_location`` what its description says
+  (``app.services.job_location``); ``PATCH /api/applications/{id}`` with ``salary_override``
+  (``{"min", "max", "currency", "period", "gross"}``), ``work_mode_override``
+  (``remote`` / ``hybrid`` / ``office``) and/or ``location_override`` (``{"city", "country"}``)
+  overrides them for this application (``null`` clears the override, falling back to the parsed
+  value again).
 * ``GET /api/applications/statuses`` lists the available states;
   ``POST /api/applications/statuses`` adds a custom one.
 """
@@ -152,6 +154,7 @@ from app.services.candidate_profile import (
     work_history_payload,
 )
 from app.services.evaluations import newest_evaluations
+from app.services.job_location import parsed_location
 from app.services.llm_access import llm_available, require_llm
 from app.services.relevance import location_excluded, relevance
 from app.services.technologies import match_technologies
@@ -375,6 +378,16 @@ class SalaryOut(BaseModel):
     """The text the salary was parsed from (parsed salaries only)."""
 
 
+class JobLocation(BaseModel):
+    """Where a job is; either may be blank."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    city: str = Field(default="", max_length=256)
+    country: str = Field(default="", max_length=128)
+    """By its English name, as in the personal details."""
+
+
 class TechnologyMatchOut(BaseModel):
     matched: list[str]
     """The job's technologies the work history uses."""
@@ -428,6 +441,10 @@ class ApplicationOut(BaseModel):
     """``remote`` / ``hybrid`` / ``office`` found by parsing the job, if any."""
     work_mode_override: str | None = None
     """Work mode entered for this application, replacing ``parsed_work_mode``."""
+    parsed_location: JobLocation | None = None
+    """Where the job's description says it is, if it does."""
+    location_override: JobLocation | None = None
+    """Location entered for this application, replacing ``parsed_location``; blank when cleared."""
     cv_overrides: CvOverrides | None = None
     """The user's edits to how this application's CV is generated (used by the next one)."""
     technologies: TechnologyMatchOut | None = None
@@ -466,6 +483,8 @@ class ApplicationUpdate(BaseModel):
     """Only applied when sent; ``null`` (or all fields empty) clears it."""
     work_mode_override: WorkMode | None = None
     """Only applied when sent; ``null`` clears it."""
+    location_override: JobLocation | None = None
+    """Only applied when sent; ``null`` clears it. Both fields blank hide the parsed location."""
     cv_overrides: CvOverrides | None = None
     """Replaces the CV edits when sent; ``null`` (or all fields empty) removes them."""
     bookmarked: bool | None = None
@@ -681,6 +700,7 @@ def _to_out(
         history = _history_context(session)
     parsed = application.job_parse_result
     job = parsed.job
+    place = parsed_location(parsed.description)
     current = application.current_event
     cv = None
     # Loaded by ``_query()``; its job is the application's own, already in the session.
@@ -720,6 +740,10 @@ def _to_out(
         salary_override=SalaryOut.model_validate(application.salary_override) if application.salary_override else None,
         parsed_work_mode=parsed.work_mode,
         work_mode_override=application.work_mode_override,
+        parsed_location=JobLocation(city=place[0], country=place[1]) if place else None,
+        location_override=(
+            JobLocation.model_validate(application.location_override) if application.location_override else None
+        ),
         cv_overrides=CvOverrides.model_validate(application.cv_overrides) if application.cv_overrides else None,
         technologies=TechnologyMatchOut(matched=match.matched, missing=match.missing) if match is not None else None,
         career_growth=_career_growth_out(application.career_growth, history.work_history_id),
@@ -885,8 +909,8 @@ def update_application(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ApplicationOut:
-    """Replace the application's notes, its start date, its salary / work mode overrides,
-    its bookmark and/or its number of interview rounds (``422`` when fewer than the rounds already held)."""
+    """Replace the application's notes, its start date, its salary / work mode / location
+    overrides, its bookmark and/or its number of interview rounds (``422`` when fewer than the rounds already held)."""
     application = _get_or_404(session, application_id)
     if payload.notes is not None:
         application.notes = payload.notes
@@ -898,6 +922,8 @@ def update_application(
         application.salary_override = payload.salary_override.stored() if payload.salary_override else None
     if "work_mode_override" in payload.model_fields_set:
         application.work_mode_override = payload.work_mode_override
+    if "location_override" in payload.model_fields_set:
+        application.location_override = payload.location_override.model_dump() if payload.location_override else None
     if "cv_overrides" in payload.model_fields_set:
         edits = payload.cv_overrides
         set_cv_edits(session, application, edits.stored() if edits else None, clear=edits is None)

@@ -828,6 +828,9 @@ class Application(TenantMixin, Base):
     work_mode_override: Mapped[str | None] = mapped_column(String(16))
     """Work mode entered by the user (one of ``WORK_MODES``), replacing the parsed
     ``JobParseResult.work_mode``; ``None``: use the parsed one."""
+    location_override: Mapped[dict | None] = mapped_column(JSON)
+    """Where the job is, entered by the user: ``{"city": str, "country": str}`` (both blank: cleared),
+    replacing what the description says (``app.services.job_location``); ``None``: use the parsed one."""
     cv_overrides: Mapped[dict | None] = mapped_column(JSON)
     """The user's edits to how this application's CV is generated:
     ``{"headline_role"?: str, "core_technologies"?: [str], "summary"?: str,

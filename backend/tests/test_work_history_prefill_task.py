@@ -51,7 +51,9 @@ def llm(db_session):
     return state
 
 
-def _accepted(db_session, work_mode: str | None = None, override: str | None = None) -> WorkHistoryEntry:
+def _accepted(
+    db_session, work_mode: str | None = None, override: str | None = None, location: dict | None = None
+) -> WorkHistoryEntry:
     interview, offer = status_by_key(db_session, "INTERVIEW"), status_by_key(db_session, "OFFER")
     status_by_key(db_session, "ACCEPTED")
     parsed = JobParseResult(
@@ -62,7 +64,9 @@ def _accepted(db_session, work_mode: str | None = None, override: str | None = N
         technologies=[{"name": "Python", "key": "python"}],
         work_mode=work_mode,
     )
-    application = Application(job_parse_result=parsed, notes="Great team", work_mode_override=override)
+    application = Application(
+        job_parse_result=parsed, notes="Great team", work_mode_override=override, location_override=location
+    )
     application.events.append(
         ApplicationEvent(
             status=interview,
@@ -112,6 +116,12 @@ def test_the_entry_starts_with_the_work_mode_of_the_application(db_session, llm)
     llm["reply"] = {**REPLY, "location": "Hybrid, Warsaw"}
     entry = prefill(db_session, entry, llm["service"])
     assert (entry.work_mode, entry.location) == ("office", "Warsaw")
+
+
+def test_the_entry_starts_with_the_location_entered_for_the_application(db_session, llm):
+    entry = _accepted(db_session, location={"city": "Berlin", "country": "Germany"})
+    entry = prefill(db_session, entry, llm["service"])
+    assert (entry.location, entry.country) == ("Berlin", "Germany")
 
 
 def test_prefill_keeps_what_the_user_changed(db_session, llm):

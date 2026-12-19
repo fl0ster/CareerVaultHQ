@@ -203,12 +203,16 @@ def accept_offer(session: Session, application: Application, start_date: date | 
     accepted = status_by_key(session, ACCEPTED_STATUS)
     application.events.append(ApplicationEvent(status=accepted, occurred_at=_after(current)))
     parsed = application.job_parse_result
+    # Only the user's own: a parsed one may list several cities, so that is left to the prefill.
+    place = application.location_override or {}
     entry = WorkHistoryEntry(
         date_start=start,
         employer=(parsed.company.name if parsed.company is not None else "") or "Unknown employer",
         role=seeded_role(parsed),
         tech=seeded_tech(parsed),
         work_mode=application.work_mode_override or parsed.work_mode,
+        location=place.get("city") or None,
+        country=place.get("country") or None,
         application=application,
         prefill_state=WorkHistoryEntry.PREFILL_QUEUED,
     )

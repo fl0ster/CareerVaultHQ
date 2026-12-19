@@ -956,6 +956,29 @@ def test_salary_and_work_mode_parsed_and_overridden(client, db_session):
     assert body["salary_override"] is None
 
 
+def test_location_parsed_and_overridden(client, db_session):
+    app_id = _new_application(client, db_session)
+    url = f"{BASE}/{app_id}"
+    parsed = db_session.get(Application, app_id).job_parse_result
+    parsed.description = "Title: Dev\nLocation: Warsaw, Poland\nDescription:\nA job."
+    db_session.commit()
+
+    body = client.get(url).json()
+    assert body["parsed_location"] == {"city": "Warsaw", "country": "Poland"}
+    assert body["location_override"] is None
+
+    body = client.patch(url, json={"location_override": {"city": " Berlin ", "country": "Germany"}}).json()
+    assert body["location_override"] == {"city": "Berlin", "country": "Germany"}
+    assert body["parsed_location"] == {"city": "Warsaw", "country": "Poland"}
+
+    # Other updates leave it alone; blank hides the parsed one, null brings it back.
+    assert client.patch(url, json={"notes": "x"}).json()["location_override"]["city"] == "Berlin"
+    blank = {"city": "", "country": ""}
+    assert client.patch(url, json={"location_override": blank}).json()["location_override"] == blank
+    assert client.patch(url, json={"location_override": None}).json()["location_override"] is None
+    assert client.patch(url, json={"location_override": {"city": "x" * 257}}).status_code == 422
+
+
 def test_salary_and_work_mode_override_validation(client, db_session):
     app_id = _new_application(client, db_session)
     assert client.patch(f"{BASE}/{app_id}", json={"salary_override": {"min": 5, "max": 1}}).status_code == 422
