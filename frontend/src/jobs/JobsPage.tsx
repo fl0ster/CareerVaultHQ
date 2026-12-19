@@ -1,4 +1,4 @@
-import { Search, Send } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './jobs.css'
 import '../applications/applications.css'
@@ -137,15 +137,9 @@ function JobRow({
   const classes = ['job-item', 'clickable-row']
   if (!inbox && !isRelevant(job.evaluation)) classes.push('dimmed')
   if (!inbox && job.decision === 'rejected') classes.push('rejected')
-  if (job.application_id != null) classes.push('applied')
 
   return (
     <li className={classes.join(' ')} onClick={openOnClick(() => onSelect(job))}>
-      {job.application_id != null && (
-        <span className="job-applied-strip" title="Application created" aria-label="Application created">
-          <Send size={11} aria-hidden="true" />
-        </span>
-      )}
       <div className="job-row-wrap">
         <button type="button" className="job-row" onClick={() => onSelect(job)}>
           <div className="job-main">
@@ -167,6 +161,13 @@ function JobRow({
               <JobLink href={job.link} title={job.title} nested />
             </span>
             <div className="job-meta">
+              {job.application_id != null && (
+                <span>
+                  <span className="badge job-application-pill" title="Application created">
+                    Application
+                  </span>
+                </span>
+              )}
               {job.company && (
                 <span className="job-company">
                   {job.company_id != null ? (
