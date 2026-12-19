@@ -22,8 +22,8 @@
     border: 0;
     border-radius: 0 0 var(--r-sm, 8px) var(--r-sm, 8px);
     background: none;
-    /* Part of the card's edge until it is used */
-    color: var(--border);
+    /* Part of the card's edge until it is used; on dark, where that edge is too faint, the button blue */
+    color: light-dark(var(--border), var(--accent-fill));
 
     &:hover {
       background: none;
