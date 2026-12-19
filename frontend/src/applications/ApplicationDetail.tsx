@@ -39,6 +39,7 @@ import ApplicationCv from './ApplicationCv.tsx'
 import ApplicationStatusControl from './ApplicationStatusControl.tsx'
 import CvSettingsPane from './CvSettingsPane.tsx'
 import { useCvEdits } from './useCvEdits.ts'
+import Location from './Location.tsx'
 import Salary from './Salary.tsx'
 import WorkMode from './WorkMode.tsx'
 import StatusBadge from './StatusBadge.tsx'
@@ -1140,6 +1141,7 @@ export default function ApplicationDetail({
         <ApplicationCv application={application} edits={cvEdits} />
         <Salary application={application} onChange={onChange} />
         <WorkMode application={application} onChange={onChange} />
+        <Location application={application} onChange={onChange} />
         {technologies.length > 0 && (
           <section className="app-section app-tech" aria-labelledby={`app-tech-${application.id}`}>
             <h3 id={`app-tech-${application.id}`}>Skills</h3>

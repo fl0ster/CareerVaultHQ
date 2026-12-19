@@ -89,6 +89,9 @@ export function currentEvent(application: Application): ApplicationEvent | undef
 /** An interview round planned but not held yet; `occurred_at` is its optional schedule. */
 export type PlannedRound = Omit<ApplicationEvent, 'occurred_at'> & { occurred_at: string | null }
 
+/** Where a job is; either may be blank, and `city` may name several. */
+export type JobLocation = { city: string; country: string }
+
 export type Application = {
   id: number
   notes: string
@@ -138,6 +141,10 @@ export type Application = {
   parsed_work_mode: WorkMode | null
   /** Work mode entered for this application, replacing `parsed_work_mode`. */
   work_mode_override: WorkMode | null
+  /** Where the job's description says it is, if it does. */
+  parsed_location: JobLocation | null
+  /** Location entered for this application, replacing `parsed_location`; blank when cleared. */
+  location_override: JobLocation | null
   /** The user's edits to how this application's CV is generated (used by the next one). */
   cv_overrides: CvOverrides | null
   /** The job's skills split by whether the work history uses them; null when they were
@@ -351,8 +358,15 @@ export const applicationsApi = {
   setBookmarked: (id: number, bookmarked: boolean) =>
     fetch(`${API}/${id}`, json('PATCH', { bookmarked })).then((r) => parse<Application>(r)),
   /** Sets (or, with `null`, clears) the agreed start date of the offered position. */
-  /** Overrides the parsed salary and/or work mode (`null` falls back to the parsed one). */
-  setOverrides: (id: number, changes: { salary_override?: Salary | null; work_mode_override?: WorkMode | null }) =>
+  /** Overrides the parsed salary, work mode and/or location (`null` falls back to the parsed one). */
+  setOverrides: (
+    id: number,
+    changes: {
+      salary_override?: Salary | null
+      work_mode_override?: WorkMode | null
+      location_override?: JobLocation | null
+    },
+  ) =>
     fetch(`${API}/${id}`, json('PATCH', changes)).then((r) => parse<Application>(r)),
   /** Replaces (or, with `null`, removes) the edits the next CV is generated with. */
   setCvOverrides: (id: number, overrides: CvOverrides | null) =>

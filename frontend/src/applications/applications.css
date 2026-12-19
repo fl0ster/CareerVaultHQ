@@ -330,7 +330,7 @@
   }
 }
 
-/* Salary & work mode (parsed, or overridden for this application). */
+/* Salary, work mode & location (parsed, or overridden for this application). */
 .app-pay {
   h3 {
     display: flex;
@@ -357,6 +357,11 @@
     font-weight: 400;
     color: var(--text);
   }
+}
+.app-location {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
 }
 .app-edited {
   padding: 0 6px;
