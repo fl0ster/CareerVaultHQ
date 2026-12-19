@@ -297,26 +297,54 @@ function StepCard({
         if (!note.trim() && !e.currentTarget.contains(e.relatedTarget)) onWriting?.(false)
       }}
     >
-      <div className="app-step-head">
-        <SaveSlide state={cardSave.state}>
-          <span className="iv-step-name">
-            {isRound ? (
-              <RoundName
-                title={event.title}
-                defaultName={defaultName}
-                onSave={(title) => void save({ title })}
-                disabled={busy}
+      <div className="app-card-head">
+        <div>
+          <div className="app-step-head">
+            <SaveSlide state={cardSave.state}>
+              <span className="iv-step-name">
+                {isRound ? (
+                  <RoundName
+                    title={event.title}
+                    defaultName={defaultName}
+                    onSave={(title) => void save({ title })}
+                    disabled={busy}
+                  />
+                ) : (
+                  <>
+                    <AutoMark event={event} />
+                    {defaultName}
+                  </>
+                )}
+                {final && !held && <span className="app-round-label">· not held</span>}
+              </span>
+            </SaveSlide>
+            <SaveAnnouncement state={cardSave.state} />
+          </div>
+          <div className="app-form-row app-round-fields">
+            {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
+            <DateTimePicker
+              value={dayOnly ? when.slice(0, 10) : when}
+              onChange={(value) => void save({ occurred_at: fromWhen(value) }, cardSave.track)}
+              label={`${defaultName}: ${!isRound ? 'date' : held ? 'held on' : 'scheduled for'}`}
+              timeOptional
+              dateOnly={dayOnly}
+              // A recorded state always has a date: the API only clears a planned round's.
+              clearable={!held}
+            />
+            {isRound && (
+              <DurationPicker
+                value={event.duration_minutes}
+                onChange={(minutes) => void save({ duration_minutes: minutes }, cardSave.track)}
+                label={`${defaultName}: duration`}
               />
-            ) : (
-              <>
-                <AutoMark event={event} />
-                {defaultName}
-              </>
             )}
-            {final && !held && <span className="app-round-label">· not held</span>}
-          </span>
-        </SaveSlide>
-        <SaveAnnouncement state={cardSave.state} />
+            {!open && (
+              <IconButton label={`${defaultName}: add a note`} onClick={() => onWriting?.(true)} disabled={busy}>
+                <Pencil size={14} aria-hidden="true" />
+              </IconButton>
+            )}
+          </div>
+        </div>
         {isRound && (
           <PrepareLink
             applicationId={application.id}
@@ -324,30 +352,6 @@ function StepCard({
             sheet={event.prep_sheet}
             label={`round ${index + 1}`}
           />
-        )}
-      </div>
-      <div className="app-form-row app-round-fields">
-        {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
-        <DateTimePicker
-          value={dayOnly ? when.slice(0, 10) : when}
-          onChange={(value) => void save({ occurred_at: fromWhen(value) }, cardSave.track)}
-          label={`${defaultName}: ${!isRound ? 'date' : held ? 'held on' : 'scheduled for'}`}
-          timeOptional
-          dateOnly={dayOnly}
-          // A recorded state always has a date: the API only clears a planned round's.
-          clearable={!held}
-        />
-        {isRound && (
-          <DurationPicker
-            value={event.duration_minutes}
-            onChange={(minutes) => void save({ duration_minutes: minutes }, cardSave.track)}
-            label={`${defaultName}: duration`}
-          />
-        )}
-        {!open && (
-          <IconButton label={`${defaultName}: add a note`} onClick={() => onWriting?.(true)} disabled={busy}>
-            <Pencil size={14} aria-hidden="true" />
-          </IconButton>
         )}
       </div>
       {error && <p className="error">{error}</p>}

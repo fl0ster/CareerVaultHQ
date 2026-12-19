@@ -545,7 +545,6 @@
       border-radius: var(--r-md);
       background: var(--surface);
     }
-    /* As tall with the Prepare button as without one. */
     .app-step-head {
       min-height: 26px;
     }
@@ -563,17 +562,51 @@
   display: block;
 }
 
-/* Right of the round's name, smaller than on the interview card: it overhangs the head a little
-   instead of making it taller. */
-.app-step-head .iv-prepare {
-  height: 30px;
-  gap: 4px;
-  margin: -2px -4px -2px auto;
-  padding: 0 8px 0 12px;
-  font-size: 13px;
+/* A card's name above its date, and the Prepare button beside the two, in the middle. */
+.app-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  /* In the middle of the space above the divider, which is a little larger under the date. */
+  .iv-prepare {
+    position: relative;
+    top: 2px;
+  }
 }
-/* Phones: a long name wraps beside it instead of being cut off. */
+/* Phones: a smaller button beside the name alone, to leave the date its room; a long name wraps
+   instead of being cut off. */
 @media (max-width: 600px) {
+  .app-card-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 0;
+
+    > :first-child {
+      display: contents;
+    }
+    .app-step-head {
+      flex: 1;
+      min-width: 0;
+    }
+    .app-round-fields {
+      order: 1;
+      width: 100%;
+    }
+  }
+  .app-card-head .iv-prepare {
+    top: 0;
+    height: 32px;
+    /* Level with the name, and clear of the date. */
+    margin: -4px 0 3px;
+    gap: 4px;
+    padding: 0 8px 0 12px;
+    font-size: 13px;
+  }
   .app-timeline .boxed .iv-step-name {
     white-space: normal;
     overflow-wrap: anywhere;
