@@ -1,16 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { describeError } from '../cv/api.ts'
-import DateTimePicker from '../shell/DateTimePicker.tsx'
+import Calendar from '../shell/Calendar.tsx'
 import { noteOfferAccepted } from '../support/store.ts'
 import { type Application, applicationsApi } from './api.ts'
-
-/** Today as a `YYYY-MM-DD` date input value (local time). */
-function today(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 /** "Title at Company", or empty without either. */
 const jobLine = (application: Application) =>
@@ -34,22 +27,21 @@ function OfferDialog({
   children,
 }: {
   title: string
-  application: Application
+  /** Names its job under the title. */
+  application?: Application
   className?: string
   onSubmit: (event: React.FormEvent) => void
   onClose: () => void
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  // A click beside an open picker closes the picker alone.
-  const pickerOpen = useRef(false)
 
   useEffect(() => {
     const dialog = ref.current
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
-  const job = jobLine(application)
+  const job = application && jobLine(application)
 
   // React events bubble through the portal to the opener; keep them from reaching a row.
   return createPortal(
@@ -57,12 +49,9 @@ function OfferDialog({
       ref={ref}
       className={`accept-dialog${className ? ` ${className}` : ''}`}
       onClose={onClose}
-      onPointerDown={() => {
-        pickerOpen.current = !!ref.current?.querySelector(':popover-open')
-      }}
       onClick={(e) => {
         e.stopPropagation()
-        if (e.target === ref.current && !pickerOpen.current) onClose()
+        if (e.target === ref.current) onClose()
       }}
       onKeyDown={(e) => e.stopPropagation()}
     >
@@ -110,33 +99,16 @@ export function AcceptOfferDialog({ application, onAccepted, onClose }: DialogPr
     void run(async () => onAccepted(await acceptOffer(application, startDate)))
   }
 
-  const future = startDate !== '' && startDate > today()
-
   return (
-    <OfferDialog title="Accept the offer" application={application} onSubmit={submit} onClose={onClose}>
-      <div className="accept-dialog-field">
-        <span>Start date</span>
-        <DateTimePicker
-          dateOnly
-          confirm
-          value={startDate}
-          text={startDate ? undefined : 'Pick a date'}
-          label="Start date"
-          disabled={busy}
-          onChange={setStartDate}
-        />
-      </div>
-      <p className="muted accept-dialog-hint">
-        The position moves to My Career, filled in from this application.
-        {future && ' It stays pending — left out of your CVs and profile — until it starts.'}
-      </p>
+    <OfferDialog title="Select start date" className="start-date-dialog" onSubmit={submit} onClose={onClose}>
+      <Calendar menus value={startDate} onPick={setStartDate} />
       {error && <p className="error">{error}</p>}
       <div className="accept-dialog-buttons">
         <button type="button" className="secondary small" onClick={onClose} disabled={busy}>
           Cancel
         </button>
         <button type="submit" className="small accept-dialog-submit" disabled={busy || !startDate}>
-          {busy ? 'Accepting…' : 'Accept offer'}
+          {busy ? 'Accepting…' : 'Confirm'}
         </button>
       </div>
     </OfferDialog>

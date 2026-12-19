@@ -1512,7 +1512,7 @@
   }
 }
 
-/* Start date asked when accepting an offer. */
+/* Answering an offer: the start date when accepting, a reason when declining. */
 .accept-dialog {
   box-sizing: border-box;
   width: min(470px, calc(100vw - 32px));
@@ -1529,6 +1529,16 @@
   .accept-dialog-hint {
     margin: 12px 0 0;
     font-size: 13px;
+  }
+}
+.accept-dialog.start-date-dialog {
+  width: fit-content;
+
+  h2 {
+    margin-bottom: 12px;
+  }
+  .error {
+    max-width: 252px;
   }
 }
 .accept-dialog-field {

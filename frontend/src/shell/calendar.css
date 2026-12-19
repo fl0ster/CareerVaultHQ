@@ -1,0 +1,79 @@
+/* The days of a month, with menus for the month and year where Calendar.tsx has them. */
+.calendar {
+  .rdp-root {
+    --rdp-accent-color: var(--accent);
+    --rdp-day-width: 36px;
+    --rdp-day-height: 36px;
+    --rdp-day_button-width: 34px;
+    --rdp-day_button-height: 34px;
+    --rdp-day_button-border: 0;
+    --rdp-selected-border: 0;
+    --rdp-nav-height: 34px;
+    --rdp-nav_button-width: 34px;
+    --rdp-nav_button-height: 34px;
+    --rdp-outside-opacity: 0.5;
+    --rdp-disabled-opacity: 0.35;
+    --rdp-weekday-opacity: 1;
+    --rdp-weekday-padding: 6px 0;
+  }
+  .rdp-month_caption {
+    align-items: center;
+    font-size: 14px;
+    font-weight: 680;
+  }
+  .rdp-weekday {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .rdp-chevron {
+    width: 18px;
+    height: 18px;
+  }
+  .rdp-day {
+    padding: 0;
+  }
+  .rdp-day_button {
+    /* Over the application page's own button width on phones */
+    width: var(--rdp-day_button-width);
+    margin: auto;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .rdp-today .rdp-day_button {
+    font-weight: 750;
+  }
+  .rdp-selected {
+    font-size: inherit;
+  }
+  :is(.rdp-day_button, .rdp-button_next, .rdp-button_previous):hover:not(:disabled) {
+    background: var(--hover-tint);
+  }
+  .rdp-selected .rdp-day_button,
+  .rdp-selected .rdp-day_button:hover:not(:disabled) {
+    background: var(--accent-fill);
+    color: var(--on-accent-fill);
+    font-weight: 700;
+  }
+  .rdp-caption_label .rdp-chevron {
+    width: 14px;
+    height: 14px;
+    margin-left: 2px;
+    fill: currentColor;
+  }
+  .rdp-dropdown_root:hover {
+    color: var(--accent);
+  }
+  .rdp-dropdown:focus-visible ~ .rdp-caption_label {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 600px) {
+    .rdp-root {
+      --rdp-day-height: 32px;
+      --rdp-day_button-width: 32px;
+      --rdp-day_button-height: 32px;
+    }
+  }
+}
