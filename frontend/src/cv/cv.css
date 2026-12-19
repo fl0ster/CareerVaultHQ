@@ -769,15 +769,16 @@
 /* ------------------------------------------------------------- editing */
 
 /* In the placement picker: the option the pipeline chose by itself, once the user picked
-   another. The same dot as an edited headline's. */
+   another. */
 .pl-auto-dot {
   display: inline-block;
   width: 6px;
   height: 6px;
-  margin-left: 6px;
+  margin-right: 6px;
   border-radius: 50%;
   background: var(--accent);
-  vertical-align: middle;
+  /* The middle of the capitals, in whole pixels. */
+  vertical-align: 1px;
 }
 
 .pl-texts {
@@ -791,7 +792,6 @@
   display: flex;
   align-items: center;
   gap: 4px 10px;
-  /* Room for the buttons, which come and go. */
   min-height: 22px;
   margin-bottom: 2px;
   font-size: 12px;
@@ -805,21 +805,10 @@
   .save-slide {
     flex: none;
   }
-  .pl-text-button {
-    flex: none;
-    margin-left: auto;
+  /* Level with the capitals, which stand above the middle of their line. */
+  .save-slide-mark {
+    top: -1px;
   }
-}
-
-/* Edited by you: the same dot as on the tab. */
-.pl-edit-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  vertical-align: middle;
 }
 
 /* How long the text should be, while it is edited. */
@@ -893,6 +882,7 @@
 
   button {
     padding: 3px 11px;
+    white-space: nowrap;
     font-size: 12px;
     font-weight: 600;
     color: var(--text);

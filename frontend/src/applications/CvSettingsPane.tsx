@@ -116,19 +116,28 @@ function PhotoField({
   const settings = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) }).data
   if (!settings) return null
   const mine = pending?.photo ?? null
+  const save = (photo: boolean | null) => void track(onChange(photo)).catch(onError)
   const value = mine === null ? '' : mine ? 'on' : 'off'
 
   return (
     <div className="pl-edit pl-photo">
-      <FieldHead label="Profile picture" htmlFor={id} edited={mine !== null} state={state} />
+      <FieldHead
+        label="Profile picture"
+        htmlFor={id}
+        state={state}
+        revert={{
+          edited: mine !== null,
+          onRevert: () => save(null),
+          label: 'Set for this CV alone. Revert to CV settings',
+          disabled: locked,
+        }}
+      />
       <div className="pl-theme-pick">
         <select
           id={id}
           value={value}
           disabled={locked}
-          onChange={(e) =>
-            void track(onChange(e.target.value === '' ? null : e.target.value === 'on')).catch(onError)
-          }
+          onChange={(e) => save(e.target.value === '' ? null : e.target.value === 'on')}
         >
           <option value="">As in CV settings ({settings.photo ? 'shown' : 'not shown'})</option>
           <option value="on">Shown in the header</option>
@@ -163,13 +172,24 @@ function ThemeField({
   const settings = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) }).data
   if (!settings) return null
   const mine = pending?.theme || null
+  const save = (theme: string | null) => void track(onChange(theme)).catch(onError)
   const shown = cvTheme(pending, settings.theme)
   const label = (key: string) => settings.themes.find((t) => t.key === key)?.label ?? key
   const preview = themePreview(shown)
 
   return (
     <div className="pl-edit pl-theme">
-      <FieldHead label="Theme" htmlFor={id} edited={mine !== null} state={state} />
+      <FieldHead
+        label="Theme"
+        htmlFor={id}
+        state={state}
+        revert={{
+          edited: mine !== null,
+          onRevert: () => save(null),
+          label: 'Set for this CV alone. Revert to CV settings',
+          disabled: locked,
+        }}
+      />
       <div className="pl-theme-row">
         {preview && <img className="pl-theme-preview" src={preview} alt="" loading="lazy" decoding="async" />}
         <div className="pl-theme-pick">
@@ -177,7 +197,7 @@ function ThemeField({
             id={id}
             value={mine ?? ''}
             disabled={locked}
-            onChange={(e) => void track(onChange(e.target.value || null)).catch(onError)}
+            onChange={(e) => save(e.target.value || null)}
           >
             <option value="">As in CV settings ({label(settings.theme)})</option>
             {settings.themes.map((t) => (

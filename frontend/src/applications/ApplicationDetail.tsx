@@ -1008,10 +1008,10 @@ export default function ApplicationDetail({
                       if (p.key === 'cv') setCvSeen(true)
                     }}
                   >
-                    {p.label}
                     {p.key === 'cv' && overrideCount(application.cv_overrides) > 0 && (
                       <span className="app-tab-dot" title="This CV has your edits" aria-label="(has edits)" />
                     )}
+                    {p.label}
                   </button>
                 ))}
               </div>

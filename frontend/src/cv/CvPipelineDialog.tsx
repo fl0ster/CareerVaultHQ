@@ -476,19 +476,16 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
 
   return (
     <div className="pl-tech pl-edit">
-      <FieldHead label="Technologies" edited={mine !== null} state={state}>
-        {mine && (
-          <button
-            type="button"
-            className="pl-text-button"
-            onClick={() => save(() => generated)}
-            disabled={editing.locked}
-            title="Back to the technologies the LLM picked (your additions are removed)"
-          >
-            Revert
-          </button>
-        )}
-      </FieldHead>
+      <FieldHead
+        label="Technologies"
+        state={state}
+        revert={{
+          edited: mine !== null,
+          onRevert: () => save(() => generated),
+          label: 'Edited by you. Revert to the technologies the LLM picked (your additions are removed)',
+          disabled: editing.locked,
+        }}
+      />
       <ul className="pl-chips pl-chips-edit">
         {shown.map((t) => chip(t, on.has(key(t))))}
         <li>
@@ -668,10 +665,10 @@ function Placement({ r, editing, applied }: { r: RoleReport; editing: ReportEdit
             disabled={editing.locked}
             onClick={() => pick(p.value)}
           >
-            {p.label}
             {auto === p.value && (
               <span className="pl-auto-dot" aria-label="(chosen automatically)" />
             )}
+            {p.label}
           </button>
         ))}
       </div>
@@ -687,7 +684,7 @@ function Placement({ r, editing, applied }: { r: RoleReport; editing: ReportEdit
 }
 
 /** A text of the CV (headline, summary, a role's description), edited where it stands. The
- * user's own replaces what the LLM wrote in the next CV (a dot by the label marks it); emptied
+ * user's own replaces what the LLM wrote in the next CV (a dot by the label marks and reverts it); emptied
  * or reverted, it is the LLM's again. */
 function CvText({
   label,
@@ -733,19 +730,17 @@ function CvText({
 
   return (
     <div className="pl-edit">
-      <FieldHead label={label} edited={mine !== null} state={state}>
+      <FieldHead
+        label={label}
+        state={state}
+        revert={{
+          edited: mine !== null,
+          onRevert: () => void set(''),
+          label: 'Edited by you. Revert: the next CV gets a generated text',
+          disabled: locked,
+        }}
+      >
         <span className="muted pl-edit-hint">{hint}</span>
-        {mine !== null && (
-          <button
-            type="button"
-            className="pl-text-button"
-            onClick={() => void set('')}
-            disabled={locked}
-            title="Drop your text: the next CV gets a generated one"
-          >
-            Revert
-          </button>
-        )}
       </FieldHead>
       <EditableText
         key={resets}
