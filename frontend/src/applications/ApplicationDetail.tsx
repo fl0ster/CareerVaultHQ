@@ -317,7 +317,7 @@ function StepCard({
           </span>
         </SaveSlide>
         <SaveAnnouncement state={cardSave.state} />
-        {isRound && ((!final && !held) || event.prep_sheet?.text) && (
+        {isRound && (
           <PrepareLink
             applicationId={application.id}
             eventId={event.id}
