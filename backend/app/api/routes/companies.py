@@ -6,6 +6,7 @@ reference it and its latest parsed jobs.
 ``PATCH /api/companies/{id}`` with ``{"notes": "..."}`` and/or ``{"tag": "favourite" | null}``
 updates the company's notes / tag (one of ``Company.TAGS``);
 ``{"filtered_out": true}`` keeps the company's jobs out of the jobs inbox ("To decide").
+``GET /api/companies?q=...`` suggests companies by name, for a field that names one.
 ``GET /api/companies/application-stats`` counts each company's applications by outcome.
 """
 
@@ -29,11 +30,12 @@ from app.models import (
     JobParseResult,
     WorkHistoryEntry,
 )
-from app.services.companies import company_by_id, resolve_career_companies
+from app.services.companies import company_by_id, resolve_career_companies, suggest_companies
 
 router = APIRouter()
 
 MAX_COMPANY_JOBS = 100
+MAX_SUGGESTIONS = 100
 
 
 class CompanyOut(BaseModel):
@@ -68,6 +70,16 @@ class CompanyFull(CompanyOut):
     jobs: list[CompanyJobOut]
     """Up to ``jobs_limit`` parsed jobs, most recently parsed first (``job_count`` has the
     total)."""
+
+
+class CompanySuggestion(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    tag: str | None = None
+    exact: bool = False
+    """The text searched for names this company (same ``company_key``)."""
 
 
 class CompanyUpdate(BaseModel):
@@ -160,6 +172,16 @@ def application_stats(session: Annotated[Session, Depends(get_session)]) -> dict
         counts = stats.setdefault(company.id, {})
         counts[CAREER] = counts.get(CAREER, 0) + 1
     return stats
+
+
+@router.get("", response_model=list[CompanySuggestion])
+def get_suggestions(
+    session: Annotated[Session, Depends(get_session)],
+    q: Annotated[str, Query(max_length=256)] = "",
+    limit: Annotated[int, Query(ge=1, le=MAX_SUGGESTIONS)] = 30,
+) -> list[CompanySuggestion]:
+    """The companies ``q`` may name, the closest first (see ``suggest_companies``)."""
+    return [CompanySuggestion.model_validate(row) for row in suggest_companies(session, q, limit)]
 
 
 @router.get("/{company_id}", response_model=CompanyFull)

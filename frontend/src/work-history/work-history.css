@@ -221,7 +221,8 @@
 
   .wh-meta {
     align-items: center;
-    margin: 6px 0 0;
+    gap: 6px 22px;
+    margin: 8px 0 0;
     font-size: 14px;
   }
   .badge {
@@ -1715,9 +1716,18 @@ p.journal-hint {
 .wh-journal-says {
   margin: 14px 0 0;
 }
-.wh-journal-link {
+/* Right in the sheet's header, reaching into its padding to keep it low. */
+.wh-sheet-head .wh-journal-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: var(--accent);
+  gap: 6px;
+  width: auto;
+  margin: -6px 0 -6px auto;
+
+  /* Phones: only as much as fits beside the title. */
+  @media (max-width: 600px) {
+    .wh-journal-notes {
+      display: none;
+    }
+  }
 }

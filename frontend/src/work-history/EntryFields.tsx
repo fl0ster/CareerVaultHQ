@@ -1,12 +1,14 @@
 import { type ReactNode, useId, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { BookOpen, ChevronDown } from 'lucide-react'
 import { formatDay, type WorkMode } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
+import CompanyPicker from '../companies/CompanyPicker.tsx'
 import { describeError } from '../cv/api.ts'
 import { splitTech } from '../cv/pipeline.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import EditableText from '../shell/EditableText.tsx'
+import { pageHref } from '../shell/nav.ts'
 import SaveSlide, { type Revert, SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import { type SaveState, useSaveState } from '../shell/useSaveState.ts'
 import type { EntryKind, WorkHistoryEntry, WorkHistoryInput } from './api.ts'
@@ -92,9 +94,9 @@ export function RoleTitle({ entry, locked, onSave, id, state }: FieldProps & { i
   )
 }
 
-/** "Mar 2021 – present · 3 yrs 2 mos", "Issued Jun 2020", "Starts 1 Jan 2027": a click on the start or
+/** "Mar 2021 – present", "Issued Jun 2020", "Starts 1 Jan 2027": a click on the start or
  * the end picks another day. The end can be no earlier than the start. */
-export function PeriodField({ entry, locked, onSave, onError, duration }: HeaderProps & { duration: string | null }) {
+export function PeriodField({ entry, locked, onSave, onError }: HeaderProps) {
   const { date_start: start, date_end: end } = entry
   const point = isPoint(entry)
   const save = (changes: Partial<WorkHistoryInput>) => {
@@ -125,7 +127,6 @@ export function PeriodField({ entry, locked, onSave, onError, duration }: Header
         disabled={locked}
         onChange={(date) => save({ date_end: date || null })}
       />
-      {duration && ` · ${duration}`}
     </span>
   )
 }
@@ -172,31 +173,44 @@ export function KindPill({ entry, locked, onSave, onError }: HeaderProps) {
   )
 }
 
-/** The employer, institution or issuer. A role that continues `previous` is at its employer. */
-export function OrganisationField({ entry, previous, locked, onSave }: FieldProps & { previous?: WorkHistoryEntry }) {
-  const { state, track } = useSaveState()
+/** The employer, institution or issuer, by its name alone. An employer is picked from the known
+ * companies or typed; one that continues `previous` stays at its employer. */
+export function OrganisationField({ entry, previous, locked, onSave, onError }: HeaderProps & { previous?: WorkHistoryEntry }) {
   const info = KINDS[entry.kind]
+  if (previous) {
+    return (
+      <span className="wh-org" title={`The employer of ${previous.role}, which this role continues`}>
+        {entry.employer}
+      </span>
+    )
+  }
+  if (entry.kind === 'job') {
+    return (
+      <CompanyPicker
+        value={entry.employer}
+        companyId={entry.company_id}
+        label={info.organisation}
+        disabled={locked}
+        onChange={(employer) => {
+          onError(null)
+          onSave({ employer }).catch((e) => onError(describeError(e)))
+        }}
+      />
+    )
+  }
   return (
-    <Fact title={info.organisation} state={state}>
-      {previous ? (
-        <p className="wh-fact-text" title={`The employer of ${previous.role}, which this role continues`}>
-          {entry.employer}
-        </p>
-      ) : (
-        <EditableText
-          className="wh-fact-text"
-          value={entry.employer}
-          label={info.organisation}
-          placeholder={`Add the ${info.organisation.toLowerCase()}`}
-          singleLine
-          disabled={locked}
-          onSave={(employer) => track(onSave({ employer }))}
-          onEmpty={info.organisationRequired ? () => {} : undefined}
-        >
-          {(text) => text}
-        </EditableText>
-      )}
-    </Fact>
+    <span className="wh-org">
+      <EditableText
+        value={entry.employer}
+        label={info.organisation}
+        placeholder={`Add the ${info.organisation.toLowerCase()}`}
+        singleLine
+        disabled={locked}
+        onSave={(employer) => onSave({ employer })}
+      >
+        {(text) => text}
+      </EditableText>
+    </span>
   )
 }
 
@@ -336,6 +350,22 @@ export function OffCvField({ entry, locked, onSave }: FieldProps) {
   )
 }
 
+/** To the work journal of a position: the current one's, or one that has notes. */
+function JournalLink({ entry }: { entry: WorkHistoryEntry }) {
+  const notes = entry.journal_count
+  const current = entry.date_end === null && !entry.pending
+  if (entry.kind !== 'job' || (!notes && !current)) return null
+  return (
+    <a className="button secondary wh-journal-link" href={pageHref('employment', entry.id)}>
+      <BookOpen size={14} aria-hidden="true" />
+      <span>
+        Work journal
+        {notes > 0 && <span className="wh-journal-notes">{` · ${notes} note${notes === 1 ? '' : 's'}`}</span>}
+      </span>
+    </a>
+  )
+}
+
 /** The entry's text, on a sheet of its own: the user's, else the one built from the work journal,
  * which a dot by the title brings back. */
 export function ContextSheet({ entry, locked, onSave }: FieldProps) {
@@ -375,6 +405,7 @@ export function ContextSheet({ entry, locked, onSave }: FieldProps) {
           </SaveSlide>
         </h3>
         <SaveAnnouncement state={state} />
+        <JournalLink entry={entry} />
       </header>
       <div className="app-sheet-card">
         <EditableText

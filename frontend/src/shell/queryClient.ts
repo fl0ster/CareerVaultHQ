@@ -57,6 +57,7 @@ export const qk = {
   companies: {
     all: ['companies'] as const,
     detail: (id: string) => ['companies', 'detail', id] as const,
+    suggestions: (text: string) => ['companies', 'suggestions', text] as const,
     applicationStats: ['companies', 'application-stats'] as const,
   },
   /** A job's CVs; refetched whenever its latest CV changes. */

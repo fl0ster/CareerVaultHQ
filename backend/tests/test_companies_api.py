@@ -107,3 +107,47 @@ def test_update_company_filtered_out(client, db_session):
 
     assert client.patch(url, json={"filtered_out": False}).json()["filtered_out"] is False
     assert client.patch(url, json={"filtered_out": None}).status_code == 422
+
+
+def suggest(client, q: str = "", **params) -> list[str]:
+    return [c["name"] for c in client.get("/api/companies", params={"q": q, **params}).json()]
+
+
+def test_suggest_companies_closest_match_first(client, db_session):
+    for name in ("Big Data Corp", "Metadata", "Databricks", "Data Sp. z o.o.", "Żabka", "100% Pure"):
+        company_for(db_session, name)
+    db_session.commit()
+
+    assert suggest(client, "data") == ["Data Sp. z o.o.", "Databricks", "Big Data Corp", "Metadata"]
+    assert suggest(client, "DATA", limit=2) == ["Data Sp. z o.o.", "Databricks"]
+    assert suggest(client, "zab") == ["Żabka"]  # without its accent
+    assert suggest(client, "big data cor") == ["Big Data Corp"]  # half of a legal form
+    assert suggest(client, "%") == ["100% Pure"]  # no wildcard
+    assert suggest(client, "nowhere") == []
+
+
+def test_suggest_companies_tells_the_one_named(client, db_session):
+    company_for(db_session, "Techland Sp. z o.o.").tag = "favourite"
+    company_for(db_session, "Techland Labs")
+    db_session.commit()
+
+    assert client.get("/api/companies", params={"q": "techland s.a."}).json() == [
+        {"id": "techland", "name": "Techland Sp. z o.o.", "tag": "favourite", "exact": True},
+        {"id": "techland-labs", "name": "Techland Labs", "tag": None, "exact": False},
+    ]
+
+
+def test_suggest_companies_without_text_starts_with_those_dealt_with(client, db_session):
+    for name in ("Acme", "Globex", "Initech"):
+        company_for(db_session, name)
+    company_for(db_session, "Umbrella").tag = "avoid"
+    db_session.commit()
+    client.post("/api/work-history", json={"employer": "Initech", "role": "Engineer", "date_start": "2020-01-01"})
+    wayne = company_for(db_session, "Wayne")
+    job = models.Job(link="https://example.com/jobs/1", source=ensure_source(db_session))
+    parsed = models.JobParseResult(job=job, title="Dev", company=wayne)
+    db_session.add(models.Application(job_parse_result=parsed))
+    db_session.commit()
+
+    assert suggest(client) == ["Initech", "Umbrella", "Wayne", "Acme", "Globex"]
+    assert client.get("/api/companies", params={"limit": 0}).status_code == 422
