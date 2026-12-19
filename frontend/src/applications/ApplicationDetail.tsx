@@ -359,8 +359,8 @@ function EventRow({
   const isStage = locked || event.status.key === APPLIED_STATUS
   // ACCEPTED / DECLINED can only be removed (undoing the answer).
   const statusLocked = event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
-  // An offer has no edit form either: while it is the current state, its panel removes it.
-  const isOffer = event.status.key === OFFER_STATUS
+  // Offer / Rejected / Closed: no edit form either; while current, the panel removes the state.
+  const isOutcome = OUTCOME_STATUSES.includes(event.status.key)
 
   const startEdit = () => {
     setStatus(event.status.key)
@@ -393,8 +393,8 @@ function EventRow({
     if (updated) onChange(updated)
   }
 
-  // The panel's revert (a held round, or Applied or Offer as the current state) needs no confirmation;
-  // the Remove button asks first.
+  // The panel's revert (a held round, or Applied or an outcome as the current state) needs no
+  // confirmation; the Remove button asks first.
   const remove = async (ask = true) => {
     const question =
       event.status.key === ACCEPTED_STATUS
@@ -453,8 +453,13 @@ function EventRow({
           busy={busy}
         />
       )}
-      {current && isOffer && (
-        <RoundPanel label="Offer" revertLabel="Back: remove the offer" onRevert={() => void remove(false)} busy={busy} />
+      {current && isOutcome && (
+        <RoundPanel
+          label={name}
+          revertLabel={`Back: remove the "${name}" state`}
+          onRevert={() => void remove(false)}
+          busy={busy}
+        />
       )}
       {stage && !editing && (
         <RoundPanel
@@ -573,7 +578,7 @@ function EventRow({
             {name}
           </span>
           {current && <span className="sr-only">(current state)</span>}
-          {!isOffer && (
+          {!isOutcome && (
             <span className="app-step-actions">
               <IconButton label="Edit" onClick={startEdit} disabled={busy}>
                 <Pencil size={14} aria-hidden="true" />
@@ -1135,7 +1140,7 @@ export default function ApplicationDetail({
                 <strong>Offer declined.</strong> Remove the “Declined” state to reopen the offer.
               </p>
             ) : final ? (
-              <p className="muted app-final-hint">{status?.label} is final — remove that state to record new ones.</p>
+              <p className="muted app-final-hint">{status?.label} is final — go back with the arrow under its dot to record new states.</p>
             ) : null}
           </div>
         </section>
