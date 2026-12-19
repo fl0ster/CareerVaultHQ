@@ -47,6 +47,7 @@ import StatusBadge from './StatusBadge.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from './OfferActions.tsx'
 import { pageHref } from '../shell/nav.ts'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
+import DurationPicker from '../shell/DurationPicker.tsx'
 import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import { useSaveState } from '../shell/useSaveState.ts'
 import { PREP_NOTES_PLACEHOLDER, ROUND_TYPES } from '../interviews/interviewRounds.ts'
@@ -88,35 +89,6 @@ function useAction() {
 }
 
 const ROUND_TYPES_ID = 'interview-round-types'
-
-const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240]
-
-function DurationSelect({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: number | null
-  onChange: (minutes: number | null) => void
-  disabled?: boolean
-}) {
-  return (
-    <select
-      value={value ?? ''}
-      onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-      disabled={disabled}
-      aria-label="Duration"
-      title="Duration"
-    >
-      <option value="">Duration…</option>
-      {DURATIONS.map((m) => (
-        <option key={m} value={m}>
-          {formatDuration(m)}
-        </option>
-      ))}
-    </select>
-  )
-}
 
 /** Small icon-only button for the actions of a step. */
 function IconButton({
@@ -449,12 +421,8 @@ function EventRow({
               </select>
             )}
             <DateTimePicker value={when} min={min} onChange={setWhen} label={`${name}: date`} timeOptional={isHeldRound} />
+            {isRound && <DurationPicker value={duration} onChange={setDuration} label={`${name}: duration`} />}
           </div>
-          {isRound && (
-            <div className="app-form-row app-round-fields">
-              <DurationSelect value={duration} onChange={setDuration} />
-            </div>
-          )}
           <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for this state" rows={2} />
           <div className="app-buttons">
             <button type="button" className="small" onClick={save} disabled={busy || !!dateError}>
@@ -537,8 +505,8 @@ type RoundDrag = {
 }
 
 /** A planned interview round: a dashed, numbered dot, edited inline (each field saves when it
- * is left; the parent remounts it when the stored name or duration changes; the round's name
- * shows the saves of its notes and date). */
+ * is left; the parent remounts it when the stored name changes; the round's name shows the saves
+ * of its notes, date and duration). */
 function PlannedEventRow({
   application,
   event,
@@ -693,18 +661,18 @@ function PlannedEventRow({
           )}
         </div>
         <div className="app-form-row app-round-fields">
-          <DurationSelect
-            value={event.duration_minutes}
-            onChange={(minutes) => void save({ duration_minutes: minutes })}
-            disabled={busy}
-          />
-          {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on it. */}
+          {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
           <DateTimePicker
             value={toWhen(event.occurred_at)}
             onChange={(when) => void save({ occurred_at: fromWhen(when) }, roundSave.track)}
             label={`Round ${index + 1}: scheduled for`}
             timeOptional
             clearable
+          />
+          <DurationPicker
+            value={event.duration_minutes}
+            onChange={(minutes) => void save({ duration_minutes: minutes }, roundSave.track)}
+            label={`Round ${index + 1}: duration`}
           />
         </div>
         {error && <p className="error">{error}</p>}
@@ -1084,9 +1052,9 @@ export default function ApplicationDetail({
               ))}
               {application.planned_events.map((event, i) => (
                 <PlannedEventRow
-                  // Remounted (fresh field drafts) whenever the stored round changes; not for its
-                  // notes and date, as that would cut their save animation short.
-                  key={`${event.id}:${event.title}:${event.duration_minutes}`}
+                  // Remounted (a fresh name draft) when the stored name changes; not for its notes,
+                  // date and duration, as that would cut their save animation short.
+                  key={`${event.id}:${event.title}`}
                   application={application}
                   event={event}
                   index={held.length + i}
