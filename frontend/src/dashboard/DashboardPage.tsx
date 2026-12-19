@@ -11,10 +11,10 @@ import WorkJournalWidget from './widgets/WorkJournalWidget.tsx'
 
 /**
  * The home page, in two parts like the side menu: Work Nest (the journal, only while a position
- * is held), then Job Search. Tone tells them apart (dashboard.css); their names are for screen
- * readers. New finds lead it; the next interviews stand beside them only while
- * something is scheduled; where the applications are now closes it. (A new account is set up in
- * the onboarding wizard before it ever gets here.)
+ * is held), then Job Search. A wider gap tells them apart; their names are for screen readers.
+ * In Job Search new finds lead; the next interviews stand beside them only while something is
+ * scheduled; where the applications are now closes it. (A new account is set up in the
+ * onboarding wizard before it ever gets here.)
  */
 export default function DashboardPage() {
   const { stats, error, retry } = useDashboardStats()

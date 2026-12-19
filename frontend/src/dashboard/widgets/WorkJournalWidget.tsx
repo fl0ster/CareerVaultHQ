@@ -32,7 +32,7 @@ export default function WorkJournalWidget({ positions }: { positions: WorkHistor
 
   if (!open) {
     return (
-      <section className="dash-card nest" aria-label="Journal">
+      <section className="dash-card" aria-label="Journal">
         <button
           type="button"
           className="quick-log-weekend"
@@ -51,7 +51,7 @@ export default function WorkJournalWidget({ positions }: { positions: WorkHistor
     )
   }
   return (
-    <section className="dash-card nest" aria-label="Journal">
+    <section className="dash-card" aria-label="Journal">
       <ul className="quick-log-list">
         {positions.map((role) => (
           <QuickLogRow key={role.id} role={role} showRole={positions.length > 1} />

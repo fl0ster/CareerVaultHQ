@@ -1,6 +1,6 @@
-/* Dashboard: two sections like the side menu's, told apart by tone: the journal lies in the menu's
- * lilac, Job Search on raised cards. In Job Search one box leads (the new
- * finds), the next interviews stand beside it while there are any, the applications close it. */
+/* Dashboard: two sections like the side menu's, told apart by the wider gap between
+ * them. In Job Search one box leads (the new finds), the next interviews stand beside it while
+ * there are any, the applications close it. */
 .dashboard {
   display: flex;
   flex-direction: column;
@@ -33,22 +33,6 @@
   padding: 20px 22px;
   background: var(--surface);
   border-radius: var(--r-lg);
-}
-
-/* Work Nest: set into the page in the side menu's tone. What is pressed or written on stays raised. */
-.dash-card.nest {
-  background: var(--sidebar);
-
-  .quick-log-day {
-    background: var(--surface);
-  }
-  .quick-log-pill:not([aria-pressed='true']),
-  .quick-log-weekday:not(.logged) .quick-log-dot {
-    background: var(--surface);
-  }
-  .quick-log-weekend:hover {
-    background: var(--hover-tint);
-  }
 }
 
 .dash-head {
