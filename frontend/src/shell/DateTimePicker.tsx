@@ -37,11 +37,34 @@ type Props = {
   timeOptional?: boolean
   /** Offers to clear the date. */
   clearable?: boolean
+  /** What clearing it says ("Clear date"). */
+  clearLabel?: string
+  /** Latest day that can be picked. */
+  max?: string
+  /** A day alone, without the clock: picking it applies it. The month and year can be picked too, as
+   * such a day may be years away. */
+  dateOnly?: boolean
+  /** Shown for the date instead of the day and time, without the icon. */
+  text?: string
+  disabled?: boolean
 }
 
 /** A date and time as underlined text, which opens a calendar with a clock beside it. Picking the
- * minutes, Done or a click outside applies what is picked; Cancel and Escape don't. */
-export default function DateTimePicker({ value, onChange, label, min, timeOptional = false, clearable = false }: Props) {
+ * minutes, Done or a click outside applies what is picked; Cancel and Escape don't. With `dateOnly`
+ * there is just the calendar. */
+export default function DateTimePicker({
+  value,
+  onChange,
+  label,
+  min,
+  max,
+  timeOptional = false,
+  clearable = false,
+  clearLabel = 'Clear date',
+  dateOnly = false,
+  text: ownText,
+  disabled = false,
+}: Props) {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -50,7 +73,7 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
   const [day, setDay] = useState('')
   const [time, setTime] = useState('')
   const picked = day ? new Date(`${day}T00:00`) : undefined
-  const next = day && time ? `${day}T${time}` : timeOptional ? day : ''
+  const next = day && time ? `${day}T${time}` : timeOptional || dateOnly ? day : ''
 
   const close = () => panel.current?.hidePopover()
   const cancel = () => {
@@ -91,7 +114,11 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
     }
   }, [open])
 
-  const text = value ? formatWhen(whenDate(value)) : 'Not scheduled'
+  const text = ownText ?? (value ? formatWhen(whenDate(value)) : 'Not scheduled')
+  const outside = [
+    ...(min ? [{ before: new Date(dateOnly ? `${min}T00:00` : min) }] : []),
+    ...(max ? [{ after: new Date(`${max}T00:00`) }] : []),
+  ]
   return (
     <span className="when" onKeyDown={onKeyDown}>
       <button
@@ -99,10 +126,11 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
         type="button"
         className="when-trigger"
         popoverTarget={id}
+        disabled={disabled}
         aria-haspopup="dialog"
         aria-label={`${label}: ${text}`}
       >
-        <CalendarDays size={14} aria-hidden="true" />
+        {ownText === undefined && <CalendarDays size={14} aria-hidden="true" />}
         <span>{text}</span>
       </button>
       {/* Focusable, so that a click between its controls leaves Escape working. */}
@@ -110,7 +138,7 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
         ref={panel}
         id={id}
         popover="auto"
-        className="when-panel"
+        className={dateOnly ? 'when-panel date-only' : 'when-panel'}
         role="dialog"
         aria-label={label}
         tabIndex={-1}
@@ -129,32 +157,45 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
               weekStartsOn={1}
               defaultMonth={picked}
               selected={picked}
-              disabled={min ? { before: new Date(min) } : undefined}
-              onSelect={(date) => setDay(toLocalInput(date).slice(0, 10))}
+              disabled={outside}
+              {...(dateOnly && {
+                captionLayout: 'dropdown',
+                reverseYears: true,
+                startMonth: new Date(min ? `${min}T00:00` : '1950-01-01T00:00'),
+                endMonth: max ? new Date(`${max}T00:00`) : new Date(new Date().getFullYear() + 10, 11),
+              })}
+              onSelect={(date) => {
+                setDay(toLocalInput(date).slice(0, 10))
+                if (dateOnly) close()
+              }}
               formatters={{ formatCaption: formatMonth, formatWeekdayName: formatWeekday }}
             />
-            <div className="when-time">
-              <TimeClock
-                value={time}
-                onChange={setTime}
-                onDone={() => {
-                  if (day) close()
-                }}
-              />
-              {timeOptional &&
-                (time ? (
-                  <button type="button" className="when-quiet" onClick={() => setTime('')}>
-                    Clear time
-                  </button>
-                ) : (
-                  <span className="when-hint">Time is optional</span>
-                ))}
-            </div>
+            {!dateOnly && (
+              <div className="when-time">
+                <TimeClock
+                  value={time}
+                  onChange={setTime}
+                  onDone={() => {
+                    if (day) close()
+                  }}
+                />
+                {timeOptional &&
+                  (time ? (
+                    <button type="button" className="when-quiet" onClick={() => setTime('')}>
+                      Clear time
+                    </button>
+                  ) : (
+                    <span className="when-hint">Time is optional</span>
+                  ))}
+              </div>
+            )}
             <div className="when-foot">
-              <span role="status">
-                {day ? formatWhen(whenDate(time ? `${day}T${time}` : day)) : 'Pick a day'}
-                {day && !time && <span className="when-hint">, no time</span>}
-              </span>
+              {!dateOnly && (
+                <span role="status">
+                  {day ? formatWhen(whenDate(time ? `${day}T${time}` : day)) : 'Pick a day'}
+                  {day && !time && <span className="when-hint">, no time</span>}
+                </span>
+              )}
               {clearable && value && (
                 <button
                   type="button"
@@ -164,15 +205,17 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
                     onChange('')
                   }}
                 >
-                  Clear date
+                  {clearLabel}
                 </button>
               )}
               <button type="button" className="when-action secondary" onClick={cancel}>
                 Cancel
               </button>
-              <button type="button" className="when-action" onClick={close} disabled={!next}>
-                Done
-              </button>
+              {!dateOnly && (
+                <button type="button" className="when-action" onClick={close} disabled={!next}>
+                  Done
+                </button>
+              )}
             </div>
           </>
         )}

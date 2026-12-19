@@ -51,7 +51,7 @@ def llm(db_session):
     return state
 
 
-def _accepted(db_session) -> WorkHistoryEntry:
+def _accepted(db_session, work_mode: str | None = None, override: str | None = None) -> WorkHistoryEntry:
     interview, offer = status_by_key(db_session, "INTERVIEW"), status_by_key(db_session, "OFFER")
     status_by_key(db_session, "ACCEPTED")
     parsed = JobParseResult(
@@ -60,8 +60,9 @@ def _accepted(db_session) -> WorkHistoryEntry:
         description="We build payments in Warsaw. Python, FastAPI.",
         company=Company(name="Acme", id="acme", notes="Fintech, 200 people"),
         technologies=[{"name": "Python", "key": "python"}],
+        work_mode=work_mode,
     )
-    application = Application(job_parse_result=parsed, notes="Great team")
+    application = Application(job_parse_result=parsed, notes="Great team", work_mode_override=override)
     application.events.append(
         ApplicationEvent(
             status=interview,
@@ -96,6 +97,21 @@ def test_prefill_fills_the_entry_from_the_application(db_session, llm):
     # The prompt is built from the job posting only, not from the user's notes or steps.
     for text in ("Fintech, 200 people", "Great team", "Tech interview", "system design"):
         assert text not in prompt
+
+
+def test_prefill_reads_the_work_mode_from_the_location(db_session, llm):
+    entry = _accepted(db_session)
+    llm["reply"] = {**REPLY, "location": "Hybrid, Warsaw"}
+    entry = prefill(db_session, entry, llm["service"])
+    assert (entry.work_mode, entry.location) == ("hybrid", "Warsaw")
+
+
+def test_the_entry_starts_with_the_work_mode_of_the_application(db_session, llm):
+    entry = _accepted(db_session, work_mode="remote", override="office")
+    assert entry.work_mode == "office"
+    llm["reply"] = {**REPLY, "location": "Hybrid, Warsaw"}
+    entry = prefill(db_session, entry, llm["service"])
+    assert (entry.work_mode, entry.location) == ("office", "Warsaw")
 
 
 def test_prefill_keeps_what_the_user_changed(db_session, llm):

@@ -13,15 +13,36 @@ by the id of its first role.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Protocol
 
+from pica_jobparse.text.work_mode import HYBRID, OFFICE, REMOTE
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import WorkHistoryEntry
 from app.services.companies import normalize_company_name
+
+_PLACE_SEPARATOR = re.compile(r"\s*[,;/|·()]\s*|\s+[-–—]\s+")
+_MODE_WORDS = (
+    (REMOTE, re.compile(r"(?i)((fully|full|100%)\s+)?remote(ly)?(\s+work)?|home office|zdalnie|praca zdalna")),
+    (HYBRID, re.compile(r"(?i)hybrid(\s+work)?|hybrydowo|praca hybrydowa")),
+    (OFFICE, re.compile(r"(?i)on[\s-]?site|(in[\s-])?office|stacjonarnie|praca stacjonarna")),
+)
+
+
+def split_location(text: str | None) -> tuple[str | None, str | None]:
+    """``(work_mode, location)`` of a location that may also say how far the work is remote:
+    "Hybrid, Warsaw" -> ``("hybrid", "Warsaw")``, "Remote" -> ``("remote", None)``. A text that
+    names no work mode on its own, or several, is a location as it stands."""
+    parts = [part for part in _PLACE_SEPARATOR.split(text or "") if part]
+    modes = [next((mode for mode, words in _MODE_WORDS if words.fullmatch(part)), None) for part in parts]
+    named = [mode for mode in modes if mode]
+    if len(named) != 1:
+        return None, text or None
+    return named[0], ", ".join(part for part, mode in zip(parts, modes, strict=True) if not mode) or None
 
 
 class LinkableEntry(Protocol):

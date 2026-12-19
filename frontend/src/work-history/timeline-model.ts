@@ -79,6 +79,11 @@ export function monthLabel(index: number, style: 'short' | 'long' = 'long'): str
   return d.toLocaleDateString(undefined, style === 'long' ? { year: 'numeric', month: 'short' } : { month: 'short' })
 }
 
+/** "Mar 2021" of a `YYYY-MM-DD` date. */
+export function formatMonth(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })
+}
+
 export function formatDuration(months: number): string {
   const total = Math.max(1, Math.round(months))
   const y = Math.floor(total / 12)

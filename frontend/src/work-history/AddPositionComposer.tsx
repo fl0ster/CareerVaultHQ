@@ -1,10 +1,14 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { ArrowRightLeft, Plus, X } from 'lucide-react'
 import '../jobs/jobs.css'
-import type { WorkHistoryInput } from './api.ts'
-import { type Draft, draftError, draftReady, toDraft, toInput, withKind } from './draft.ts'
+import '../applications/applications.css'
+import { formatDay } from '../applications/api.ts'
+import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
+import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
+import { type Draft, draftError, draftReady, nextRoleDraft, toDraft, toInput, withKind } from './draft.ts'
 import { KINDS } from './kinds.ts'
 import KindSwitch from './KindSwitch.tsx'
+import { dayBefore, predecessorCandidate } from './tenure.ts'
 
 const EMPTY: Draft = toDraft()
 
@@ -13,17 +17,29 @@ type TextField = 'role' | 'employer' | 'location' | 'date_start' | 'date_end' | 
 /**
  * Floating "add" button in the bottom-right corner that morphs into a Gmail-style compose
  * window, like the one for adding jobs. It adds a position, an education entry or a
- * certificate (the switch at the top). Clicking outside minimises it back into the button;
- * the draft is kept.
+ * certificate (the switch at the top) or, with `roleChange`, the next role at the employer of an
+ * open one. Clicking outside minimises it back into the button; the draft is kept.
  */
-export default function AddPositionComposer({ onSubmit }: { onSubmit: (input: WorkHistoryInput) => Promise<void> }) {
+export default function AddPositionComposer({
+  roleChange,
+  onSubmit,
+}: {
+  /** The role left for the one to add, and the whole career, to find the role it continues. */
+  roleChange?: { from: WorkHistoryEntry; entries: WorkHistoryEntry[] }
+  onSubmit: (input: WorkHistoryInput) => Promise<void>
+}) {
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<Draft>(EMPTY)
+  // Null until something is typed: until then a role change follows the role it starts from.
+  const [typed, setTyped] = useState<Draft | null>(null)
+  const seed = roleChange ? nextRoleDraft(roleChange.from) : EMPTY
+  const draft = { ...(typed ?? seed), ...(roleChange && { employer: seed.employer }) }
+  const setDraft = (change: (d: Draft) => Draft) => setTyped(change(draft))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const roleRef = useRef<HTMLInputElement>(null)
   const info = KINDS[draft.kind]
+  const previous = roleChange ? predecessorCandidate(roleChange.entries, draft) : null
 
   useEffect(() => {
     if (!open) return
@@ -48,6 +64,9 @@ export default function AddPositionComposer({ onSubmit }: { onSubmit: (input: Wo
 
   const ready = draftReady(draft)
 
+  // Keeps the kind: several certificates or degrees are often added in a row.
+  const reset = () => setTyped(roleChange ? null : withKind(EMPTY, draft.kind))
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!ready || saving) return
@@ -59,9 +78,9 @@ export default function AddPositionComposer({ onSubmit }: { onSubmit: (input: Wo
     setSaving(true)
     setError(null)
     try {
-      await onSubmit(toInput(draft))
-      // Keep the kind: several certificates or degrees are often added in a row.
-      setDraft(withKind(EMPTY, draft.kind))
+      // Without an earlier role at the employer there is nothing to continue.
+      await onSubmit(toInput(previous ? draft : { ...draft, transition: '' }))
+      reset()
       setOpen(false)
     } catch (err) {
       setError(String(err instanceof Error ? err.message : err))
@@ -70,37 +89,64 @@ export default function AddPositionComposer({ onSubmit }: { onSubmit: (input: Wo
     }
   }
 
-  const hasDraft = Object.entries(draft).some(
-    ([key, v]) => typeof v === 'string' && key !== 'kind' && v.trim() !== '',
-  )
+  const hasDraft =
+    draft.work_mode !== seed.work_mode ||
+    Object.entries(draft).some(
+      ([key, v]) =>
+        typeof v === 'string' && key !== 'kind' && key !== 'work_mode' && v.trim() !== seed[key as keyof Draft],
+    )
   const point = draft.kind === 'certificate' && draft.current
 
+  const what = roleChange ? 'role change' : info.noun
+  const hint = roleChange
+    ? `Moved to another role at ${seed.employer}? Add it here.`
+    : 'Add a position, education or certificate'
+
   return (
-    <div ref={rootRef} className={open ? 'add-job add-position open' : 'add-job add-position'}>
+    <div
+      ref={rootRef}
+      className={`add-job add-position${roleChange ? ' role-change' : ''}${open ? ' open' : ''}`}
+    >
       <button
         type="button"
         className="add-job-fab"
         onClick={() => setOpen(true)}
-        aria-label="Add a position, education or certificate"
-        title={hasDraft ? `Continue adding ${info.noun} (draft)` : 'Add a position, education or certificate'}
+        aria-label={roleChange ? undefined : hint}
+        title={hasDraft ? `Continue adding ${what} (draft)` : hint}
         tabIndex={open ? -1 : 0}
       >
-        <Plus size={24} aria-hidden="true" />
+        {roleChange ? (
+          <>
+            <ArrowRightLeft size={18} aria-hidden="true" /> Role change
+          </>
+        ) : (
+          <Plus size={24} aria-hidden="true" />
+        )}
         {hasDraft && <span className="add-job-dot" aria-hidden="true" />}
       </button>
 
       <form className="add-job-panel" onSubmit={submit} aria-hidden={!open} inert={!open}>
         <header className="add-job-head">
-          <span>New {info.noun}</span>
+          <span>{roleChange ? `Role change at ${seed.employer}` : `New ${info.noun}`}</span>
           <button type="button" className="add-job-close" onClick={() => setOpen(false)} aria-label="Minimise">
             <X size={16} aria-hidden="true" />
           </button>
         </header>
-        <KindSwitch
-          className="compact"
-          value={draft.kind}
-          onChange={(kind) => setDraft((d) => withKind(d, kind))}
-        />
+        {!roleChange && (
+          <KindSwitch
+            className="compact"
+            value={draft.kind}
+            onChange={(kind) => setDraft((d) => withKind(d, kind))}
+          />
+        )}
+        {previous && (
+          <p className="add-position-continues">
+            Continues <strong>{previous.role}</strong>
+            {previous.date_end === null && draft.date_start
+              ? `, which ends on ${formatDay(dayBefore(draft.date_start))}`
+              : ''}
+          </p>
+        )}
         <input
           ref={roleRef}
           placeholder={info.titlePlaceholder}
@@ -109,15 +155,30 @@ export default function AddPositionComposer({ onSubmit }: { onSubmit: (input: Wo
           onChange={set('role')}
           required
         />
-        <input
-          placeholder={info.organisationPlaceholder}
-          aria-label={info.organisation}
-          value={draft.employer}
-          onChange={set('employer')}
-          required={info.organisationRequired}
-        />
+        {/* A role change is at the employer in the title. */}
+        {!roleChange && (
+          <input
+            placeholder={info.organisationPlaceholder}
+            aria-label={info.organisation}
+            value={draft.employer}
+            onChange={set('employer')}
+            required={info.organisationRequired}
+          />
+        )}
         {info.showLocation && (
-          <input placeholder="Location (optional)" value={draft.location} onChange={set('location')} />
+          <div className="add-position-place">
+            <input
+              placeholder={info.showWorkMode ? 'City (optional)' : 'Location (optional)'}
+              value={draft.location}
+              onChange={set('location')}
+            />
+            {info.showWorkMode && (
+              <WorkModeSwitch
+                value={draft.work_mode}
+                onPick={(mode) => setDraft((d) => ({ ...d, work_mode: mode === d.work_mode ? null : mode }))}
+              />
+            )}
+          </div>
         )}
         <div className="add-position-dates">
           <label>
@@ -152,14 +213,14 @@ export default function AddPositionComposer({ onSubmit }: { onSubmit: (input: Wo
         {error && <p className="error">{error}</p>}
         <footer className="add-job-foot">
           <button type="submit" disabled={saving || !ready}>
-            {saving ? 'Adding…' : `Add ${info.noun}`}
+            {saving ? 'Adding…' : `Add ${what}`}
           </button>
           {hasDraft && (
             <button
               type="button"
               className="secondary small"
               onClick={() => {
-                setDraft(withKind(EMPTY, draft.kind))
+                reset()
                 setError(null)
               }}
             >

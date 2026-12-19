@@ -26,6 +26,8 @@ export type KindInfo = {
   /** Shorter version for the compose window. */
   openEndedShort: string
   showLocation: boolean
+  /** Remote, hybrid or office; its location is then the city. */
+  showWorkMode: boolean
   showTech: boolean
   contextLabel: string
   contextPlaceholder: string
@@ -47,6 +49,7 @@ export const KINDS: Record<EntryKind, KindInfo> = {
     openEnded: 'Current position',
     openEndedShort: 'Current',
     showLocation: true,
+    showWorkMode: true,
     showTech: true,
     contextLabel: 'Context',
     contextPlaceholder: 'What you did: achievements, team, scope…',
@@ -64,6 +67,7 @@ export const KINDS: Record<EntryKind, KindInfo> = {
     openEnded: 'Currently studying',
     openEndedShort: 'Ongoing',
     showLocation: true,
+    showWorkMode: false,
     showTech: false,
     contextLabel: 'Notes',
     contextPlaceholder: 'Thesis, grade, specialisation…',
@@ -81,6 +85,7 @@ export const KINDS: Record<EntryKind, KindInfo> = {
     openEnded: 'Single date (no duration)',
     openEndedShort: 'Single date',
     showLocation: false,
+    showWorkMode: false,
     showTech: false,
     contextLabel: 'Notes',
     contextPlaceholder: 'Credential ID, score, what it covered…',

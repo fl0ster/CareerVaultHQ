@@ -87,6 +87,42 @@ def test_0016_drops_the_account_extras_and_keeps_the_account(tmp_path):
     assert {"invite_codes", "early_access_requests"} <= set(inspect(engine).get_table_names())
 
 
+def test_0019_reads_work_modes_from_locations(tmp_path):
+    from alembic import command
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    config = alembic_config()
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0018")
+    rows = [("job", "Hybrid, Warsaw"), ("job", "Remote"), ("job", "Kraków"), ("job", None), ("education", "Remote")]
+    with engine.begin() as conn:
+        conn.exec_driver_sql("INSERT INTO tenants (id, created_at) VALUES ('default', '2026-01-01')")
+        for kind, location in rows:
+            conn.exec_driver_sql(
+                "INSERT INTO work_history"
+                " (tenant_id, kind, date_start, employer, role, location, tech, created_at, updated_at)"
+                " VALUES ('default', ?, '2020-01-01', 'A', 'B', ?, '[]', '2026-01-01', '2026-01-01')",
+                (kind, location),
+            )
+
+    init_db(engine)
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT work_mode, location FROM work_history ORDER BY id").all() == [
+            ("hybrid", "Warsaw"),
+            ("remote", None),
+            (None, "Kraków"),
+            (None, None),
+            (None, "Remote"),
+        ]
+
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.downgrade(config, "0018")
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT kind, location FROM work_history ORDER BY id").all() == rows
+
+
 def test_another_version_location_is_migrated_too(tmp_path, monkeypatch):
     """A deployment's own branch (``add_version_location``) runs after ours, and the account
     export still reads our revision."""

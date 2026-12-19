@@ -98,19 +98,18 @@ export function normalizeEmployer(name: string): string {
 }
 
 /**
- * The role a position being added or edited would continue with a transition: the latest earlier
+ * The role a position being added would continue with a transition: the latest earlier
  * position at the same employer (any position there while the start date is still blank).
  */
 export function predecessorCandidate(
   entries: WorkHistoryEntry[],
   draft: { kind: string; employer: string; date_start: string },
-  selfId?: number,
 ): WorkHistoryEntry | null {
   const key = normalizeEmployer(draft.employer)
   if (draft.kind !== 'job' || !key) return null
   let best: WorkHistoryEntry | null = null
   for (const entry of entries) {
-    if (entry.kind !== 'job' || entry.id === selfId || normalizeEmployer(entry.employer) !== key) continue
+    if (entry.kind !== 'job' || normalizeEmployer(entry.employer) !== key) continue
     if (draft.date_start && entry.date_start >= draft.date_start) continue
     if (!best || byStart(best, entry) < 0) best = entry
   }
