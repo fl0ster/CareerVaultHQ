@@ -828,6 +828,8 @@ class Application(TenantMixin, Base):
     ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "work_history_id": str,
     "score": 1-10, "verdict": str, "recommendation": str, "error": str, "generated_at": iso}``
     (the result fields are set once ``done``); ``None``: never assessed."""
+    bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    """The user bookmarked this application: the menu links to it."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

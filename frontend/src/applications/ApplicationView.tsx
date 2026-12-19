@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
-import { type Application, type ApplicationStatus } from './api.ts'
+import { type Application, type ApplicationStatus, applicationsApi } from './api.ts'
 import ApplicationDetail from './ApplicationDetail.tsx'
 import { type EvaluatedJobDetail, jobsApi } from '../jobs/api.ts'
 import RelevanceMeter from '../jobs/RelevanceMeter.tsx'
 import JobLink from '../jobs/JobLink.tsx'
+import BookmarkRibbon from '../shell/BookmarkRibbon.tsx'
 import '../jobs/jobs.css'
 
 type Props = {
@@ -94,6 +95,11 @@ export default function ApplicationView({
               )}
             </div>
           </div>
+          <BookmarkRibbon
+            label="Bookmark this application"
+            bookmarked={application.bookmarked}
+            onToggle={(bookmarked) => applicationsApi.setBookmarked(application.id, bookmarked).then(onChange)}
+          />
         </header>
 
         <ApplicationDetail

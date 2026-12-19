@@ -5,7 +5,7 @@ how many applications there are in total and in the interview / offer stages, an
 many entries the work history holds (the onboarding checklist needs at least one). The
 frontend polls it, so the badges follow changes made by background tasks (scrapes,
 evaluations, the Gmail monitor) as well as those made in the UI. It also lists the
-bookmarked interview rounds, which the menu links to.
+bookmarked applications and interview rounds, which the menu links to.
 """
 
 from __future__ import annotations
@@ -22,7 +22,12 @@ from app.api.routes.jobs import inbox_count
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import WorkHistoryEntry
-from app.services.applications import application_count, bookmarked_rounds, current_stage_counts
+from app.services.applications import (
+    application_count,
+    bookmarked_applications,
+    bookmarked_rounds,
+    current_stage_counts,
+)
 from app.services.work_journal import overdue_role_ids
 
 router = APIRouter()
@@ -30,6 +35,14 @@ router = APIRouter()
 SHORTLISTED_STATUS = "SHORTLISTED"
 INTERVIEW_STATUS = "INTERVIEW"
 OFFER_STATUS = "OFFER"
+
+
+class ApplicationBookmark(BaseModel):
+    """A bookmarked application (``#/applications/<application_id>``)."""
+
+    application_id: int
+    job_title: str | None
+    company: str | None
 
 
 class InterviewBookmark(BaseModel):
@@ -61,6 +74,8 @@ class NavCounts(BaseModel):
     """Positions held now: started, with no end date."""
     journal_overdue: int
     """Positions held now without a work-journal note for a week (see ``app.services.work_journal``)."""
+    application_bookmarks: list[ApplicationBookmark]
+    """Newest application first."""
     interview_bookmarks: list[InterviewBookmark]
     """Newest application first, then in round order."""
 
@@ -89,6 +104,10 @@ def nav_counts(
         )
         or 0,
         journal_overdue=len(overdue_role_ids(session)),
+        application_bookmarks=[
+            ApplicationBookmark(application_id=application_id, job_title=title, company=company)
+            for application_id, title, company in bookmarked_applications(session)
+        ],
         interview_bookmarks=[
             InterviewBookmark(
                 application_id=event.application_id,

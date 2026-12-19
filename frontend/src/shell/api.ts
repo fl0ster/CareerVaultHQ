@@ -1,3 +1,10 @@
+/** A bookmarked application, linked to from the menu. */
+export type ApplicationBookmark = {
+  application_id: number
+  job_title: string | null
+  company: string | null
+}
+
 /** A bookmarked interview round, linked to from the menu. */
 export type InterviewBookmark = {
   application_id: number
@@ -27,6 +34,7 @@ export type NavCounts = {
   employment: number
   /** Positions held now without a work-journal note for a week. */
   journal_overdue: number
+  application_bookmarks: ApplicationBookmark[]
   interview_bookmarks: InterviewBookmark[]
 }
 

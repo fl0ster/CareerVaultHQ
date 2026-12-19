@@ -12,6 +12,7 @@ from app.models import (
     Application,
     ApplicationEvent,
     ApplicationStatus,
+    Company,
     JobDecision,
     JobParseResult,
     WorkHistoryEntry,
@@ -340,6 +341,18 @@ def unapply(session: Session, application: Application) -> None:
 def held_rounds(application: Application) -> list[ApplicationEvent]:
     """Interview rounds that already took place (the stage entry is not one)."""
     return [e for e in application.history if e.status.key == INTERVIEW_STATUS and not e.stage_entry]
+
+
+def bookmarked_applications(session: Session) -> list[tuple[int, str | None, str | None]]:
+    """``(id, job title, company name)`` of the bookmarked applications, newest first."""
+    rows = session.execute(
+        select(Application.id, JobParseResult.title, Company.name)
+        .join(Application.job_parse_result)
+        .outerjoin(JobParseResult.company)
+        .where(Application.bookmarked.is_(True))
+        .order_by(Application.id.desc())
+    )
+    return [(application_id, title, company) for application_id, title, company in rows]
 
 
 def bookmarked_rounds(session: Session) -> list[tuple[ApplicationEvent, int]]:
