@@ -665,10 +665,10 @@ function Placement({ r, editing, applied }: { r: RoleReport; editing: ReportEdit
             disabled={editing.locked}
             onClick={() => pick(p.value)}
           >
-            {p.label}
             {auto === p.value && (
               <span className="pl-auto-dot" aria-label="(chosen automatically)" />
             )}
+            {p.label}
           </button>
         ))}
       </div>

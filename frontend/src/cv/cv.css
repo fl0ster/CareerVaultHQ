@@ -756,10 +756,11 @@
   display: inline-block;
   width: 6px;
   height: 6px;
-  margin-left: 6px;
+  margin-right: 6px;
   border-radius: 50%;
   background: var(--accent);
-  vertical-align: middle;
+  /* The middle of the capitals, in whole pixels. */
+  vertical-align: 1px;
 }
 
 .pl-texts {
@@ -863,6 +864,7 @@
 
   button {
     padding: 3px 11px;
+    white-space: nowrap;
     font-size: 12px;
     font-weight: 600;
     color: var(--text);
