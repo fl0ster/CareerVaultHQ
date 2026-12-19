@@ -513,7 +513,11 @@
 }
 
 .pl-card {
-  border: 1px solid color-mix(in srgb, var(--outcome, var(--border)) 60%, var(--border));
+  --card-line: color-mix(in srgb, var(--outcome, var(--border)) 60%, var(--border));
+  /* The corners inside the card's border. */
+  --card-r: calc(var(--r-sm) - 1px);
+
+  border: 1px solid var(--card-line);
   border-radius: var(--r-sm);
   font-size: 14px;
   scroll-margin-top: 16px;
@@ -531,11 +535,19 @@
   > .pl-card-static {
     display: block;
     padding: 10px 14px 10px 14px;
+    border-radius: var(--card-r) var(--card-r) 0 0;
+    background: color-mix(in srgb, var(--outcome) 5%, transparent);
+  }
+  /* Nothing below the head: it fills the card, bottom corners included. */
+  > .pl-fold:last-child:not([open]) > summary,
+  > .pl-card-static:last-child {
+    border-radius: var(--card-r);
   }
   > .pl-fold > summary {
     list-style: none;
     position: relative;
     padding-right: 34px;
+    transition: background var(--t-fast);
 
     &::-webkit-details-marker {
       display: none;
@@ -554,14 +566,19 @@
       transition: transform var(--t-fast) var(--ease-out);
     }
     &:hover {
-      background: var(--hover-tint);
+      background: color-mix(in srgb, var(--outcome) 10%, transparent);
     }
   }
   > .pl-fold[open] > summary::after {
     transform: rotate(45deg);
   }
+  /* Under an open card's text, not its head: a plain divider. */
+  > .pl-fold[open] + .pl-place {
+    border-top-color: var(--border);
+  }
   .pl-fold-body {
-    padding: 2px 14px 14px;
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--card-line);
   }
 }
 
@@ -723,6 +740,7 @@
   .pl-card.pl-flash {
     animation: none;
   }
+  .pl-card > .pl-fold > summary,
   .pl-card > .pl-fold > summary::after,
   .pl-row-bg,
   .pl-bar {
@@ -862,7 +880,7 @@
   align-items: center;
   gap: 6px 10px;
   padding: 8px 14px 10px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--card-line);
   font-size: 12px;
 }
 
