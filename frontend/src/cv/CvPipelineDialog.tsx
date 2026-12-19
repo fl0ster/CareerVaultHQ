@@ -138,7 +138,7 @@ const ROW_H = 26
 const BAR_H = 14
 
 /** Width of the element the callback ref lands on, so the charts draw at their real pixel
- * size (text stays legible in the narrow CV Settings column instead of being scaled down). */
+ * size (text stays legible in the narrow CV tab instead of being scaled down). */
 function useWidth(fallback = 640) {
   const [el, setEl] = useState<HTMLElement | null>(null)
   const [width, setWidth] = useState(fallback)

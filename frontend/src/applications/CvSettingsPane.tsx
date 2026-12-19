@@ -16,9 +16,9 @@ import { useLlm } from '../llm/store.ts'
 import { qk } from '../shell/queryClient.ts'
 import { type Application, applicationsApi } from './api.ts'
 
-/** The "CV Settings" tab: how the CV was generated, with every choice (picture, theme, headline,
+/** The "CV" tab: how the CV was generated, with every choice (picture, theme, headline,
  * summary, where each role goes) editable for this application only. Each edit is saved at
- * once; the CV section of the left column regenerates the CV with them (or removes them all). */
+ * once; the CV section of the side column regenerates the CV with them (or removes them all). */
 export default function CvSettingsPane({
   application,
   onChange,

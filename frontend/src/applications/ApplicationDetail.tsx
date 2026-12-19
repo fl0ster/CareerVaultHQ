@@ -3,6 +3,7 @@ import { Check, Flag, GripVertical, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { describeError, overrideCount } from '../cv/api.ts'
 import '../cv/cv.css'
 import '../interviews/interviews.css'
+import '../shell/sheet.css'
 import TechPills from '../jobs/TechPills.tsx'
 import { jobsApi, notifyJobsChanged } from '../jobs/api.ts'
 import {
@@ -34,6 +35,7 @@ import {
   toLocalInput,
 } from './api.ts'
 import ApplicationCv from './ApplicationCv.tsx'
+import ApplicationStatusControl from './ApplicationStatusControl.tsx'
 import CvSettingsPane from './CvSettingsPane.tsx'
 import Salary from './Salary.tsx'
 import WorkMode from './WorkMode.tsx'
@@ -385,7 +387,8 @@ function EventRow({
     }
   }
 
-  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}`
+  // Rounds, and any state being edited, are cards; the other states plain lines between them.
+  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${isHeldRound || editing ? ' boxed' : ''}`
   const dot = (
     <span className="app-step-rail">
       <span className="iv-step-dot" aria-hidden="true">
@@ -494,14 +497,14 @@ function EventRow({
               </IconButton>
             )}
           </span>
+          {isRound && event.prep_sheet?.text && (
+            <PrepareLink applicationId={application.id} eventId={event.id} sheet={event.prep_sheet} label={name} />
+          )}
         </div>
         <span className="iv-step-when">{dateLine}</span>
         {event.note && <p className="app-note">{event.note}</p>}
         {error && <p className="error">{error}</p>}
       </div>
-      {isRound && event.prep_sheet?.text && (
-        <PrepareLink applicationId={application.id} eventId={event.id} sheet={event.prep_sheet} label={name} />
-      )}
     </li>
   )
 }
@@ -585,7 +588,7 @@ function PlannedEventRow({
   const dropClass = drag?.dropAt ? ` drop-${drag.dropAt}` : ''
   return (
     <li
-      className={`iv-step is-upcoming app-planned${final ? ' not-held' : ''}${current ? ' is-current has-panel' : ''}${drag?.dragging ? ' dragging' : ''}${dropClass}`}
+      className={`iv-step is-upcoming app-planned boxed${final ? ' not-held' : ''}${current ? ' is-current has-panel' : ''}${drag?.dragging ? ' dragging' : ''}${dropClass}`}
       draggable={!!drag && armed}
       onDragStart={(e) => {
         if (!drag) return
@@ -662,6 +665,14 @@ function PlannedEventRow({
             />
             {final && <span className="app-round-label">· not held</span>}
           </span>
+          {(!final || event.prep_sheet?.text) && (
+            <PrepareLink
+              applicationId={application.id}
+              eventId={event.id}
+              sheet={event.prep_sheet}
+              label={`round ${index + 1}`}
+            />
+          )}
         </div>
         <div className="app-form-row app-round-fields">
           <DurationSelect
@@ -690,14 +701,6 @@ function PlannedEventRow({
         />
         {error && <p className="error">{error}</p>}
       </div>
-      {(!final || event.prep_sheet?.text) && (
-        <PrepareLink
-          applicationId={application.id}
-          eventId={event.id}
-          sheet={event.prep_sheet}
-          label={`round ${index + 1}`}
-        />
-      )}
     </li>
   )
 }
@@ -755,7 +758,8 @@ function OutcomeRow({
   )
 }
 
-/** Number of interview rounds (held + planned): −/+ stepper around an editable count. */
+/** Number of interview rounds (held + planned): −/+ stepper around an editable count. On top of
+ * the timeline, so it stays in place as rounds are added below it. */
 function InterviewPlan({
   application,
   onChange,
@@ -779,10 +783,10 @@ function InterviewPlan({
 
   return (
     <div className="app-plan">
-      <span className="app-stepper">
+      <h3 id={`app-rounds-${application.id}`}>Interview rounds</h3>
+      <span className="app-stepper" role="group" aria-labelledby={`app-rounds-${application.id}`}>
         <button
           type="button"
-          className="secondary small"
           aria-label="One round fewer"
           onClick={() => set(rounds - 1)}
           disabled={busy || rounds <= held}
@@ -803,7 +807,6 @@ function InterviewPlan({
         />
         <button
           type="button"
-          className="secondary small"
           aria-label="One more round"
           onClick={() => set(rounds + 1)}
           disabled={busy || rounds >= MAX_INTERVIEW_ROUNDS}
@@ -866,63 +869,16 @@ function OfferBox({
   )
 }
 
-/** Free-text notes about the position: a draft saved with the Save button (or Ctrl/⌘+Enter). */
-function NotesPane({
-  application,
-  onChange,
-}: {
-  application: Application
-  onChange: (application: Application) => void
-}) {
-  const [draft, setDraft] = useState(application.notes)
-  const [saved, setSaved] = useState(false)
-  const { busy, error, run } = useAction()
-  const dirty = draft !== application.notes
+const PANES = [
+  { key: 'timeline', label: 'Timeline' },
+  { key: 'cv', label: 'CV' },
+  { key: 'post', label: 'Job post' },
+] as const
 
-  const save = async () => {
-    if (!dirty) return
-    const updated = await run(() => applicationsApi.updateNotes(application.id, draft))
-    if (updated) {
-      onChange(updated)
-      setSaved(true)
-    }
-  }
-
-  return (
-    <div className="app-notes">
-      <textarea
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value)
-          setSaved(false)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save()
-        }}
-        placeholder="Your notes about this position…"
-        aria-label="Notes about this position"
-        rows={10}
-        disabled={busy}
-      />
-      <div className="app-buttons">
-        <button type="button" className="small" onClick={() => void save()} disabled={busy || !dirty}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        {dirty && (
-          <button type="button" className="secondary small" onClick={() => setDraft(application.notes)} disabled={busy}>
-            Discard changes
-          </button>
-        )}
-        {saved && !dirty && <span className="muted">Saved.</span>}
-      </div>
-      {error && <p className="error">{error}</p>}
-    </div>
-  )
-}
-
-/** Body of the application view: the CV, salary & work mode, the interview round count and the
- * job's technologies in a narrow column on the left; beside it the status history (a vertical stepper),
- * how the latest CV was generated (CV Settings), notes about the position or the job description, switched by tabs. */
+/** Body of the application view, laid out like an interview round's Prepare view: on the sheet
+ * the timeline, how the latest CV was generated or the job description, switched by tabs, with the
+ * status beside them; in a narrow column left of it (under it on small screens) the CV, salary,
+ * work mode and technologies. */
 export default function ApplicationDetail({
   application,
   statuses,
@@ -932,10 +888,8 @@ export default function ApplicationDetail({
   onAccepted,
   onRemoved,
 }: Props) {
-  const [paneChoice, setPane] = useState<'history' | 'recommendation' | 'cv' | 'notes' | 'description'>('history')
-  const isOffer = application.status?.key === OFFER_STATUS
-  // The Recommendation tab exists only at the offer stage; leaving it falls back to the history.
-  const pane = paneChoice === 'recommendation' && !isOffer ? 'history' : paneChoice
+  const [pane, setPane] = useState<(typeof PANES)[number]['key']>('timeline')
+  const [statusError, setStatusError] = useState<string | null>(null)
   const [cvSeen, setCvSeen] = useState(false)
   const held = heldRounds(application)
   const history = historyEvents(application)
@@ -1014,173 +968,161 @@ export default function ApplicationDetail({
     return event.title || `Round ${round + 1}`
   }
 
+  const tabId = (key: string) => `app-tab-${key}-${application.id}`
+
   return (
     <div className="app-detail">
-      <aside className="app-aside">
-        <ApplicationCv application={application} onChange={onChange} />
-        <section className="app-section app-rounds" aria-labelledby={`app-rounds-${application.id}`}>
-          <h3 id={`app-rounds-${application.id}`}>Interview rounds</h3>
-          <InterviewPlan
-            key={held.length + application.planned_events.length}
-            application={application}
-            onChange={onChange}
-          />
+      <div className="app-main">
+        {status?.key === OFFER_STATUS && (
+          <dl className="offer-facts">
+            <CareerGrowth application={application} leads={false} onChange={onChange} />
+          </dl>
+        )}
+        <section className="sheet app-sheet" aria-label="Status, CV and job post">
+          <header className="sheet-head">
+            <div className="sheet-tabs">
+              <div className="segmented" role="tablist" aria-label="Application">
+                {PANES.map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    role="tab"
+                    id={tabId(p.key)}
+                    className={p.key === pane ? 'tab active' : 'tab'}
+                    aria-selected={p.key === pane}
+                    onClick={() => {
+                      setPane(p.key)
+                      if (p.key === 'cv') setCvSeen(true)
+                    }}
+                  >
+                    {p.label}
+                    {p.key === 'cv' && overrideCount(application.cv_overrides) > 0 && (
+                      <span className="app-tab-dot" title="This CV has your edits" aria-label="(has edits)" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="app-current-status">
+              <ApplicationStatusControl
+                application={application}
+                statuses={statuses}
+                onChange={(updated) => {
+                  setStatusError(null)
+                  onChange(updated)
+                }}
+                onError={setStatusError}
+              />
+            </div>
+          </header>
+          {statusError && (
+            <p className="error app-status-error" role="alert">
+              {statusError}
+            </p>
+          )}
+
+          {/* Mounted once opened and kept while other tabs show (say, the job post while
+              writing the summary), so a text being edited survives. */}
+          {cvSeen && (
+            <div hidden={pane !== 'cv'} className="app-sheet-card">
+              <CvSettingsPane application={application} onChange={onChange} />
+            </div>
+          )}
+          {pane === 'post' && (
+            <div className="job-desc app-sheet-card app-description" role="tabpanel" aria-labelledby={tabId('post')}>
+              {description === undefined ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : description ? (
+                <pre className="description">{description}</pre>
+              ) : (
+                <p className="muted">No parsed description.</p>
+              )}
+            </div>
+          )}
+          {/* Kept mounted while other tabs show, so drafts of planned rounds survive. */}
+          <div hidden={pane !== 'timeline'} className="app-sheet-body" role="tabpanel" aria-labelledby={tabId('timeline')}>
+            <InterviewPlan
+              key={held.length + application.planned_events.length}
+              application={application}
+              onChange={onChange}
+            />
+            <datalist id={ROUND_TYPES_ID}>
+              {ROUND_TYPES.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+            <ol
+              ref={timeline}
+              className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}`}
+            >
+              {history.map((event, i) => (
+                <EventRow
+                  key={`${event.id}:${event.occurred_at}:${event.note}:${event.status.key}:${event.title}:${event.duration_minutes}`}
+                  application={application}
+                  event={event}
+                  name={eventName(event)}
+                  roundName={held.includes(event) ? `Round ${held.indexOf(event) + 1}` : undefined}
+                  current={!upcoming && i === history.length - 1}
+                  panel={roundsDone && i === history.length - 1}
+                  statuses={statuses}
+                  onChange={onChange}
+                  onRemoved={onRemoved}
+                />
+              ))}
+              {application.planned_events.map((event, i) => (
+                <PlannedEventRow
+                  // Remounted (fresh field drafts) whenever the stored round changes.
+                  key={`${event.id}:${event.title}:${event.note}:${event.occurred_at}:${event.duration_minutes}`}
+                  application={application}
+                  event={event}
+                  index={held.length + i}
+                  current={upcoming && i === 0}
+                  lastHeld={held[held.length - 1]}
+                  drag={roundDrag(event.id, i)}
+                  onChange={onChange}
+                />
+              ))}
+              {roundsDone && <OutcomeRow application={application} statuses={statuses} onChange={onChange} />}
+            </ol>
+            {reordering.error && <p className="error">{reordering.error}</p>}
+            {status?.key === OFFER_STATUS ? (
+              <OfferBox
+                key={application.start_date ?? ''}
+                application={application}
+                onChange={onChange}
+                onAccepted={onAccepted}
+              />
+            ) : status?.key === ACCEPTED_STATUS ? (
+              <p className="app-accepted">
+                <span>Offer accepted{application.start_date ? `, starting ${formatDay(application.start_date)}` : ''}.</span>
+                {application.work_history_id != null ? (
+                  <a href={pageHref('work-history', application.work_history_id)}>View in My Career</a>
+                ) : (
+                  <span className="muted">Its My Career entry was deleted.</span>
+                )}
+              </p>
+            ) : status?.key === DECLINED_STATUS ? (
+              <p className="app-declined">
+                <strong>Offer declined.</strong> Remove the “Declined” state to reopen the offer.
+              </p>
+            ) : final ? (
+              <p className="muted app-final-hint">{status?.label} is final — remove that state to record new ones.</p>
+            ) : null}
+          </div>
         </section>
+      </div>
+
+      <aside className="app-side" aria-label="Details">
+        <ApplicationCv application={application} onChange={onChange} />
         <Salary application={application} onChange={onChange} />
         <WorkMode application={application} onChange={onChange} />
         {technologies.length > 0 && (
-          <section className="app-section app-tech" aria-label="Technologies">
-            <h3>Technologies</h3>
+          <section className="app-section app-tech" aria-labelledby={`app-tech-${application.id}`}>
+            <h3 id={`app-tech-${application.id}`}>Technologies</h3>
             <TechPills technologies={technologies} />
           </section>
         )}
       </aside>
-
-      <section className="app-section app-history" aria-labelledby={`app-history-${application.id}`}>
-        <div className="app-tabs" role="tablist" aria-label="Application">
-          <button
-            type="button"
-            role="tab"
-            id={`app-history-${application.id}`}
-            aria-selected={pane === 'history'}
-            onClick={() => setPane('history')}
-          >
-            Status history
-          </button>
-          {isOffer && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pane === 'recommendation'}
-              onClick={() => setPane('recommendation')}
-            >
-              Recommendation
-            </button>
-          )}
-          <button
-            type="button"
-            role="tab"
-            aria-selected={pane === 'cv'}
-            onClick={() => {
-              setPane('cv')
-              setCvSeen(true)
-            }}
-          >
-            CV Settings
-            {overrideCount(application.cv_overrides) > 0 && (
-              <span className="app-tab-dot" title="This CV has your edits" aria-label="(has edits)" />
-            )}
-          </button>
-          <button type="button" role="tab" aria-selected={pane === 'notes'} onClick={() => setPane('notes')}>
-            Notes
-            {application.notes.trim() && (
-              <span className="app-tab-dot" title="This position has notes" aria-label="(has notes)" />
-            )}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={pane === 'description'}
-            onClick={() => setPane('description')}
-          >
-            Description
-          </button>
-        </div>
-        {/* Mounted once opened and kept while other tabs show (say, the description while
-            writing the summary), so a text being edited survives. */}
-        {cvSeen && (
-          <div hidden={pane !== 'cv'}>
-            <CvSettingsPane application={application} onChange={onChange} />
-          </div>
-        )}
-        {/* Kept mounted while other tabs show, so an unsaved draft survives. */}
-        <div hidden={pane !== 'notes'} role="tabpanel">
-          <NotesPane application={application} onChange={onChange} />
-        </div>
-        {pane === 'recommendation' && (
-          <div className="app-recommendation" role="tabpanel">
-            <dl className="offer-facts">
-              <CareerGrowth application={application} leads={false} onChange={onChange} />
-            </dl>
-          </div>
-        )}
-        {pane === 'description' && (
-          <div className="job-desc app-description" role="tabpanel">
-            {description === undefined ? (
-              <span className="spinner" aria-hidden="true" />
-            ) : description ? (
-              <pre className="description">{description}</pre>
-            ) : (
-              <p className="muted">No parsed description.</p>
-            )}
-          </div>
-        )}
-        {/* Kept mounted while the description shows, so drafts of planned rounds survive. */}
-        <div hidden={pane !== 'history'} role="tabpanel" aria-labelledby={`app-history-${application.id}`}>
-        <datalist id={ROUND_TYPES_ID}>
-          {ROUND_TYPES.map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
-        <ol
-          ref={timeline}
-          className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}`}
-        >
-          {history.map((event, i) => (
-            <EventRow
-              key={`${event.id}:${event.occurred_at}:${event.note}:${event.status.key}:${event.title}:${event.duration_minutes}`}
-              application={application}
-              event={event}
-              name={eventName(event)}
-              roundName={held.includes(event) ? `Round ${held.indexOf(event) + 1}` : undefined}
-              current={!upcoming && i === history.length - 1}
-              panel={roundsDone && i === history.length - 1}
-              statuses={statuses}
-              onChange={onChange}
-              onRemoved={onRemoved}
-            />
-          ))}
-          {application.planned_events.map((event, i) => (
-            <PlannedEventRow
-              // Remounted (fresh field drafts) whenever the stored round changes.
-              key={`${event.id}:${event.title}:${event.note}:${event.occurred_at}:${event.duration_minutes}`}
-              application={application}
-              event={event}
-              index={held.length + i}
-              current={upcoming && i === 0}
-              lastHeld={held[held.length - 1]}
-              drag={roundDrag(event.id, i)}
-              onChange={onChange}
-            />
-          ))}
-          {roundsDone && <OutcomeRow application={application} statuses={statuses} onChange={onChange} />}
-        </ol>
-        {reordering.error && <p className="error">{reordering.error}</p>}
-        {status?.key === OFFER_STATUS ? (
-          <OfferBox
-            key={application.start_date ?? ''}
-            application={application}
-            onChange={onChange}
-            onAccepted={onAccepted}
-          />
-        ) : status?.key === ACCEPTED_STATUS ? (
-          <p className="app-accepted">
-            <span>Offer accepted{application.start_date ? `, starting ${formatDay(application.start_date)}` : ''}.</span>
-            {application.work_history_id != null ? (
-              <a href={pageHref('work-history', application.work_history_id)}>View in My Career</a>
-            ) : (
-              <span className="muted">Its My Career entry was deleted.</span>
-            )}
-          </p>
-        ) : status?.key === DECLINED_STATUS ? (
-          <p className="app-declined">
-            <strong>Offer declined.</strong> Remove the “Declined” state to reopen the offer.
-          </p>
-        ) : final ? (
-          <p className="muted app-final-hint">{status?.label} is final — remove that state to record new ones.</p>
-        ) : null}
-        </div>
-      </section>
     </div>
   )
 }
