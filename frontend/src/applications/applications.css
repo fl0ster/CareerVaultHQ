@@ -527,6 +527,10 @@
 .app-timeline .iv-step {
   --dot-drop: 0px;
 
+  /* Without a box the text starts where it does inside one (its border and padding). */
+  .app-step-body {
+    padding-left: 15px;
+  }
   &.boxed {
     --dot-drop: 15px;
 
