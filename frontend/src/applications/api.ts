@@ -246,7 +246,7 @@ export function serverDate(value: string): Date {
   return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(value) ? value : `${value}Z`)
 }
 
-/** `<input type="datetime-local">` value (local time, minutes) for a server timestamp. */
+/** Local `YYYY-MM-DDTHH:MM` (the value of a `DateTimePicker`) for a server timestamp. */
 export function toLocalInput(value: string | Date): string {
   const d = typeof value === 'string' ? serverDate(value) : value
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -258,7 +258,7 @@ export function formatDay(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString()
 }
 
-/** ISO (UTC) string for a `datetime-local` value, or undefined when it is empty. */
+/** ISO (UTC) string for a `toLocalInput` value, or undefined when it is empty. */
 export function fromLocalInput(value: string): string | undefined {
   return value ? new Date(value).toISOString() : undefined
 }

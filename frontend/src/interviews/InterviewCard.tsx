@@ -73,7 +73,14 @@ export default function InterviewCard({ application: a, statuses, onOpen, onOpen
         <div className="iv-card-side">
           {rounds.length > 0 && (
             <div className="iv-stepper-wrap">
-              <InterviewStepper application={a} rounds={rounds} current={current} />
+              <InterviewStepper
+                application={a}
+                rounds={rounds}
+                current={current}
+                onSchedule={(eventId, occurred_at, track) =>
+                  void run(() => track(applicationsApi.updateEvent(a.id, eventId, { occurred_at })))
+                }
+              />
             </div>
           )}
         </div>

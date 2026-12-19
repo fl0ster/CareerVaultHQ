@@ -292,7 +292,6 @@
   }
 
   textarea,
-  input[type='datetime-local'],
   input[type='text'],
   select {
     font: inherit;
@@ -434,6 +433,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+
+  .when {
+    margin-left: 4px;
+    font-size: 13px;
+  }
 }
 
 /* Status history: the interview stepper's layout (a dot per state joined by a line), with

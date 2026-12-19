@@ -43,12 +43,13 @@ export function interviewRounds(application: Application): { rounds: Round[]; cu
   return { rounds, current }
 }
 
-/** "Thu, 28 Nov, 14:00" in the user's locale. */
+/** "Thu, 28 Nov, 14:00" in the user's locale, with the year unless it is this one. */
 export function formatWhen(value: Date): string {
   return value.toLocaleString(undefined, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    year: value.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   })

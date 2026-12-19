@@ -1,0 +1,223 @@
+/* At rest a date is text among text: an icon and an underline say it can be clicked. */
+.when {
+  anchor-scope: --when;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.when button.when-trigger {
+  anchor-name: --when;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+
+  > svg {
+    flex: none;
+  }
+  > span {
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+  &:is(:hover, :focus-visible),
+  &:has(+ :popover-open) {
+    color: var(--accent);
+
+    > span {
+      text-decoration-color: currentColor;
+    }
+  }
+}
+
+/* The panel, in the top layer: nothing around the text cuts it off. Centred where the browser
+   can't anchor it, on phones, and when there is no room beside the text. */
+.when-panel {
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 400;
+  cursor: default;
+
+  &:focus {
+    outline: none;
+  }
+  &:popover-open {
+    display: grid;
+    grid-template-columns: auto 92px;
+    gap: 10px 14px;
+    animation: fade-in var(--t-fast) ease;
+  }
+
+  @supports (position-area: bottom) {
+    @media (min-width: 601px) {
+      position-anchor: --when;
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --when-centered;
+      inset: auto;
+      margin: 6px 0;
+    }
+  }
+
+  .rdp-root {
+    --rdp-accent-color: var(--accent);
+    --rdp-day-width: 36px;
+    --rdp-day-height: 36px;
+    --rdp-day_button-width: 34px;
+    --rdp-day_button-height: 34px;
+    --rdp-day_button-border: 0;
+    --rdp-selected-border: 0;
+    --rdp-nav-height: 34px;
+    --rdp-nav_button-width: 34px;
+    --rdp-nav_button-height: 34px;
+    --rdp-outside-opacity: 0.5;
+    --rdp-disabled-opacity: 0.35;
+    --rdp-weekday-opacity: 1;
+    --rdp-weekday-padding: 6px 0;
+  }
+  .rdp-month_caption {
+    align-items: center;
+    font-size: 14px;
+    font-weight: 680;
+  }
+  .rdp-weekday {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .rdp-chevron {
+    width: 18px;
+    height: 18px;
+  }
+  .rdp-day {
+    padding: 0;
+  }
+  .rdp-day_button {
+    margin: auto;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .rdp-today .rdp-day_button {
+    font-weight: 750;
+  }
+  .rdp-selected {
+    font-size: inherit;
+  }
+  :is(.rdp-day_button, .rdp-button_next, .rdp-button_previous):hover:not(:disabled),
+  .when-time-list button:hover:not(:disabled) {
+    background: var(--hover-tint);
+  }
+  .rdp-selected .rdp-day_button,
+  .rdp-selected .rdp-day_button:hover:not(:disabled),
+  .when-time-list button[aria-pressed='true'],
+  .when-time-list button[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--accent-fill);
+    color: var(--on-accent-fill);
+    font-weight: 700;
+  }
+  /* Phones: the times still fit beside the calendar. */
+  @media (max-width: 600px) {
+    padding: 12px 10px;
+
+    &:popover-open {
+      grid-template-columns: auto 84px;
+      column-gap: 8px;
+    }
+    .rdp-root {
+      --rdp-day-width: 32px;
+      --rdp-day_button-width: 32px;
+    }
+  }
+}
+
+@position-try --when-centered {
+  position-area: none;
+  inset: 0;
+  margin: auto;
+}
+
+/* As tall as the calendar beside it, whose height sets the panel's. */
+.when-times {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 0;
+  min-height: 100%;
+
+  input[type='time'] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 8px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+
+    /* Typed into; the list below replaces the browser's own. */
+    &::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+  }
+}
+
+.when-time-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+
+  button {
+    display: block;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    background: none;
+    color: var(--text-h);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+}
+
+.when-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  button {
+    width: auto;
+    padding: 4px 10px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font-size: 13px;
+
+    &:hover:not(:disabled) {
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+    }
+  }
+}
