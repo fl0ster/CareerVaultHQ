@@ -1612,15 +1612,20 @@ button.accept-dialog-submit {
   }
 }
 
-/* CV tab: the dot beside the label shows that this CV has edits. */
+/* CV tab: the dot before the label shows that this CV has edits. Raised to the middle of the
+   capitals. */
 .app-tab-dot {
   display: inline-block;
-  margin-left: 6px;
-  vertical-align: middle;
+  margin-right: 6px;
+  vertical-align: calc(0.5cap - 3px);
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--accent);
+
+  .tab.active > & {
+    background: currentColor;
+  }
 }
 
 /* Phones: the list row has no room for the round dots; the application view still shows them. */
