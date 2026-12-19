@@ -28,7 +28,6 @@ export type Question = Evidence & {
 }
 
 export type Gap = { requirement: string; answer: string }
-export type AskThem = { question: string; posting: string | null }
 
 export type PrepBoardModel = {
   brief: string | null
@@ -40,7 +39,7 @@ export type PrepBoardModel = {
   gaps: Gap[]
   /** The sheet says that nothing important is missing. */
   noGaps: boolean
-  askThem: AskThem[]
+  askThem: string[]
   /** Markdown that belongs to none of the above (the user's additions). */
   rest: string
 }
@@ -188,8 +187,8 @@ export function parsePrepSheet(markdown: string): PrepBoardModel | null {
       }
     } else if (section === 'ask') {
       if ((m = line.match(ASK))) {
-        const { text, posting } = takePosting(m[1])
-        model.askThem.push({ question: text, posting })
+        // The passage of the posting is not shown: the question says enough.
+        model.askThem.push(takePosting(m[1]).text)
       } else {
         rest.push(line)
       }
