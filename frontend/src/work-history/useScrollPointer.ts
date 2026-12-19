@@ -1,7 +1,10 @@
 import { type RefObject, useEffect, useState } from 'react'
 import type { Bar } from './timeline-model.ts'
 
+/** How far below the timeline the last item can scroll up to. */
 const READ_OFFSET = 12
+/** The gap between the timeline and the list before scrolling (the margin of .wh-tl). */
+const LIST_GAP = 16
 
 type ScrollPointer = { activeId: number | null; pointer: number | null; spacer: number }
 const IDLE: ScrollPointer = { activeId: null, pointer: null, spacer: 0 }
@@ -9,12 +12,12 @@ const IDLE: ScrollPointer = { activeId: null, pointer: null, spacer: 0 }
 /**
  * Maps the page scroll position onto the work history timeline.
  *
- * The "reading line" sits just below the sticky timeline. The list item it crosses is the
- * active position, and how far through that item the line is gives a point in time: the
- * item's top is the position's end, its bottom is its start (the list is newest first).
+ * The topmost item whose title is still clear of the sticky timeline is the active position: the
+ * next one takes over as soon as a title starts to slide under. How far the scroll is between the
+ * two handovers gives a point in time, from the position's end to its start (the list is newest first).
  *
  * Also returns `spacer`: the height of padding needed after the list so the last item can still
- * scroll up to the reading line.
+ * become active.
  */
 export function useScrollPointer(
   enabled: boolean,
@@ -33,7 +36,7 @@ export function useScrollPointer(
       const timeline = view.current?.querySelector<HTMLElement>('.wh-tl')
       if (!timeline) return
       const tlRect = timeline.getBoundingClientRect()
-      const line = tlRect.bottom + READ_OFFSET
+      const line = tlRect.bottom
 
       const els = order.map((id) => cards.current.get(id))
       const last = els[els.length - 1]
@@ -44,13 +47,16 @@ export function useScrollPointer(
 
       let id = order[0]
       let f = 0
+      let from: number | null = null
       for (let i = 0; i < els.length; i++) {
         const el = els[i]
         if (!el) continue
-        const r = el.getBoundingClientRect()
-        if (line < r.top) break
+        const to = (el.querySelector('.wh-title') ?? el).getBoundingClientRect().top
+        from ??= el.getBoundingClientRect().top - LIST_GAP
         id = order[i]
-        f = Math.min(1, (line - r.top) / Math.max(1, r.height))
+        f = Math.min(1, Math.max(0, (line - from) / Math.max(1, to - from)))
+        if (to >= line) break
+        from = to
       }
       const bar = byId.get(id)
       if (!bar) return
