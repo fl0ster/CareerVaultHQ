@@ -132,14 +132,21 @@
     opacity: 0.55;
   }
 
-  dd {
+  dd,
+  &.plain {
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
 
+  /* No tile: the score takes the bubble's top right corner and the words wrap around it. */
+  &.plain .offer-growth-score {
+    float: right;
+    margin: 0 0 6px 16px;
+  }
+
   /* On the tile's surface-2 the magpie's bubble is plain surface: its hairline is enough. */
-  .magpie-says {
+  &.offer-fact .magpie-says {
     --says-tint: transparent;
   }
 }

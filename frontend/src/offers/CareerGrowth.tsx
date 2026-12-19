@@ -8,7 +8,10 @@ import MagpieSays from '../mascot/MagpieSays.tsx'
 type Props = {
   application: Application
   /** This offer has the highest current score among the offers. */
-  leads: boolean
+  leads?: boolean
+  /** No tile or label, only the magpie and its bubble, which holds the score: for a page about this
+   * one application. Not for a `dl`. */
+  plain?: boolean
   onChange: (updated: Application) => void
 }
 
@@ -21,7 +24,7 @@ const CALL = /^(?:not )?recommended\b[^:.]{0,50}:/i
  * short recommendation, made by the worker when the application reached the offer stage. Said by the
  * magpie, as a recommendation to weigh, not a judgement.
  */
-export default function CareerGrowth({ application, leads, onChange }: Props) {
+export default function CareerGrowth({ application, leads = false, plain = false, onChange }: Props) {
   const growth = application.career_growth
   const llm = useLlm()
   const [busy, setBusy] = useState(false)
@@ -58,61 +61,72 @@ export default function CareerGrowth({ application, leads, onChange }: Props) {
     </button>
   )
 
+  const score = hasResult && (
+    <span className="offer-growth-score">
+      {plain && <span className="sr-only">Career growth:</span>}
+      <span className="offer-growth-number">
+        {growth.score}
+        <span className="offer-growth-of">/10</span>
+      </span>
+      {growth.verdict}
+    </span>
+  )
+
+  const body = (
+    <>
+      {hasResult ? (
+        <MagpieSays>
+          {plain && score}
+          <p className="offer-growth-text">
+            {call && <strong className="offer-growth-call">{call}</strong>}
+            {recommendation.slice(call.length)}
+          </p>
+        </MagpieSays>
+      ) : queued ? (
+        <MagpieSays>
+          <p className="offer-growth-pending" aria-live="polite">
+            Weighing this role against your work history…
+            <span className="offer-growth-skeleton" aria-hidden="true" />
+          </p>
+        </MagpieSays>
+      ) : null}
+
+      <p className="offer-growth-foot muted">
+        {queued && hasResult ? (
+          <span aria-live="polite">Your work history changed: reassessing…</span>
+        ) : growth?.status === 'failed' ? (
+          <>
+            <span>Could not assess this role{growth.error ? ` (${growth.error})` : ''}.</span>
+            {action('Retry')}
+          </>
+        ) : growth?.outdated ? (
+          <>
+            <span>Your work history changed since this was made.</span>
+            {action('Reassess')}
+          </>
+        ) : !growth ? (
+          <>
+            <span>{plain ? 'No career growth assessment yet.' : 'No assessment yet.'}</span>
+            {action('Assess')}
+          </>
+        ) : null}
+      </p>
+      {error && <p className="error">{error}</p>}
+    </>
+  )
+
+  const className = `offer-growth${stale ? ' stale' : ''}`
+  if (plain) return <div className={`${className} plain`}>{body}</div>
+
   return (
-    <div className={`offer-fact offer-growth wide${stale ? ' stale' : ''}`} data-no-open>
+    <div className={`offer-fact ${className} wide`} data-no-open>
       <dt className="offer-fact-label">
         <TrendingUp size={13} aria-hidden="true" />
         Career growth
         {leads && <span className="offer-lead">Highest</span>}
-        {hasResult && (
-          <span className="offer-growth-score">
-            <span className="offer-growth-number">
-              {growth.score}
-              <span className="offer-growth-of">/10</span>
-            </span>
-            {growth.verdict}
-          </span>
-        )}
+        {score}
       </dt>
-      <dd>
-        {hasResult ? (
-          <MagpieSays>
-            <p className="offer-growth-text">
-              {call && <strong className="offer-growth-call">{call}</strong>}
-              {recommendation.slice(call.length)}
-            </p>
-          </MagpieSays>
-        ) : queued ? (
-          <MagpieSays>
-            <p className="offer-growth-pending" aria-live="polite">
-              Weighing this role against your work history…
-              <span className="offer-growth-skeleton" aria-hidden="true" />
-            </p>
-          </MagpieSays>
-        ) : null}
-
-        <p className="offer-growth-foot muted">
-          {queued && hasResult ? (
-            <span aria-live="polite">Your work history changed: reassessing…</span>
-          ) : growth?.status === 'failed' ? (
-            <>
-              <span>Could not assess this role{growth.error ? ` (${growth.error})` : ''}.</span>
-              {action('Retry')}
-            </>
-          ) : growth?.outdated ? (
-            <>
-              <span>Your work history changed since this was made.</span>
-              {action('Reassess')}
-            </>
-          ) : !growth ? (
-            <>
-              <span>No assessment yet.</span>
-              {action('Assess')}
-            </>
-          ) : null}
-        </p>
-        {error && <p className="error">{error}</p>}
-      </dd>
+      <dd>{body}</dd>
     </div>
   )
 }
