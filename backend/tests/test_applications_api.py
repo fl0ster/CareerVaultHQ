@@ -721,6 +721,27 @@ def test_planned_rounds_can_be_reordered(client, db_session):
     assert client.put(f"{url}/planned-order", json={"event_ids": ids}).status_code == 409
 
 
+def test_a_round_can_be_dated_without_a_time(client, db_session):
+    app_id = _new_application(client, db_session, "APPLIED", "INTERVIEW")
+    url = f"{BASE}/{app_id}"
+    ids = [e["id"] for e in client.patch(url, json={"interview_rounds": 2}).json()["planned_events"]]
+
+    def update(event_id, **changes):
+        return client.patch(f"{url}/events/{event_id}", json=changes).json()
+
+    day = {"occurred_at": "2030-01-02T11:00:00Z", "date_only": True}
+    assert [e["date_only"] for e in update(ids[0], **day)["planned_events"]] == [True, False]
+    # Kept by other changes, by reordering and when the round is held.
+    assert update(ids[0], note="n")["planned_events"][0]["date_only"] is True
+    moved = client.put(f"{url}/planned-order", json={"event_ids": ids[::-1]}).json()["planned_events"]
+    assert [e["date_only"] for e in moved] == [False, True]
+    assert update(ids[1], planned=False)["events"][-1]["date_only"] is True
+    # Gone with a time, and with the date.
+    assert update(ids[1], occurred_at="2030-01-02T14:00:00Z")["events"][-1]["date_only"] is False
+    update(ids[0], **day)
+    assert update(ids[0], occurred_at=None)["planned_events"][0]["date_only"] is False
+
+
 def test_manual_events_are_marked_manual(client, db_session):
     evaluation = seed_evaluation(db_session)
     seed_cv_inputs(client, db_session)

@@ -5,6 +5,7 @@ import {
   type ApplicationStatus,
   applicationsApi,
   roundLabel,
+  whenUpdate,
 } from '../applications/api.ts'
 import ApplicationStatusControl from '../applications/ApplicationStatusControl.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
@@ -77,8 +78,8 @@ export default function InterviewCard({ application: a, statuses, onOpen, onOpen
                 application={a}
                 rounds={rounds}
                 current={current}
-                onSchedule={(eventId, occurred_at, track) =>
-                  void run(() => track(applicationsApi.updateEvent(a.id, eventId, { occurred_at })))
+                onSchedule={(eventId, when, track) =>
+                  void run(() => track(applicationsApi.updateEvent(a.id, eventId, whenUpdate(when))))
                 }
               />
             </div>

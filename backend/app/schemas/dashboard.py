@@ -57,6 +57,8 @@ class UpcomingRound(BaseModel):
     round: int
     """1-based round number."""
     scheduled_at: datetime
+    date_only: bool = False
+    """Only the day of ``scheduled_at`` is known."""
 
 
 class DashboardStats(BaseModel):

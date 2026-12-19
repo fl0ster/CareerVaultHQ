@@ -2,11 +2,10 @@ import { type Ref, useLayoutEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import {
   type Application,
+  eventWhen,
   formatDuration,
-  fromLocalInput,
   isFinalStatus,
   roundLabel,
-  toLocalInput,
 } from '../applications/api.ts'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
@@ -17,8 +16,8 @@ type Props = {
   application: Application
   rounds: Round[]
   current: Round | null
-  /** Dates a round (`null`: no date). `track` follows the request, for the round's name to show it. */
-  onSchedule: (eventId: number, occurredAt: string | null, track: ReturnType<typeof useSaveState>['track']) => void
+  /** Dates a round at a `DateTimePicker` value. `track` follows the request, for the round's name to show it. */
+  onSchedule: (eventId: number, when: string, track: ReturnType<typeof useSaveState>['track']) => void
 }
 
 /** The interview rounds top to bottom: held rounds checked, the current one ringed, the rest
@@ -105,9 +104,10 @@ function Step({
         <SaveAnnouncement state={state} />
         <span className="iv-step-when">
           <DateTimePicker
-            value={event.occurred_at ? toLocalInput(event.occurred_at) : ''}
-            onChange={(when) => onSchedule(event.id, fromLocalInput(when) ?? null, track)}
+            value={eventWhen(event)}
+            onChange={(when) => onSchedule(event.id, when, track)}
             label={`${label}: ${held ? 'held on' : 'scheduled for'}`}
+            timeOptional
             clearable={!held}
           />
         </span>

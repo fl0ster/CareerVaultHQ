@@ -99,7 +99,14 @@ def test_upcoming_lists_scheduled_rounds(client, db_session):
         "title": "Technical",
         "round": 3,
         "scheduled_at": None,
+        "date_only": False,
     }
+
+    # Dated without a time (so at noon), a round is upcoming until its day ends.
+    for hours_ago, listed in ((11, True), (13, False)):
+        noon = datetime.now(UTC) - timedelta(hours=hours_ago)
+        client.patch(f"{BASE}/{app_id}/events/{planned[1]['id']}", json={"occurred_at": noon.isoformat(), "date_only": True})
+        assert [r["date_only"] for r in client.get(URL).json()["upcoming"]] == [True] * listed
 
 
 def test_flow_splits_every_way_an_application_can_stop(client, db_session):

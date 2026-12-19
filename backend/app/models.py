@@ -909,6 +909,8 @@ class ApplicationEvent(TenantMixin, Base):
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_default_occurred_at)
     """When the state was reached (defaults to when it was recorded; editable). For a planned
     round the optional scheduled time; always set on held events."""
+    date_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    """Only the day of ``occurred_at`` is known: it is then noon of that day where the user is."""
     source: Mapped[str] = mapped_column(String(16), default="manual", server_default="manual")
     """Who recorded the state: ``SOURCE_MANUAL`` (the user) or ``SOURCE_GMAIL`` (the Gmail
     rejection monitor, shown with a lightning bolt in the UI)."""

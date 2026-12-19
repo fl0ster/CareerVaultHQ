@@ -1,0 +1,117 @@
+/* Large digits over a clock face; the digits being set are the ones the hand moves. */
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.clock-digits {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-h);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  input[type='text'] {
+    box-sizing: border-box;
+    width: 46px;
+    height: 36px;
+    padding: 0;
+    border-color: transparent;
+    background: var(--surface-2);
+    color: inherit;
+    font: inherit;
+    text-align: center;
+
+    &.active {
+      background: var(--accent-bg);
+      color: var(--accent);
+    }
+  }
+  button {
+    width: auto;
+    margin-left: 4px;
+    padding: 5px 9px;
+    font-size: 13px;
+  }
+}
+
+.clock-face {
+  --ring: 42%;
+  position: relative;
+  width: 196px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface-2);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+
+  .inner {
+    --ring: 26%;
+  }
+  /* The pin in the middle */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 3px);
+    border-radius: 50%;
+    background: var(--accent-fill);
+  }
+}
+
+.clock-mark {
+  position: absolute;
+  left: calc(50% + sin(var(--turn)) * var(--ring));
+  top: calc(50% - cos(var(--turn)) * var(--ring));
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  animation: fade-in var(--t-med) ease;
+
+  &.inner {
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  &.picked {
+    background: var(--accent-fill);
+    color: var(--on-accent-fill);
+    font-weight: 700;
+  }
+}
+
+.clock-hand {
+  position: absolute;
+  bottom: 50%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: var(--ring);
+  border-radius: 1px;
+  background: var(--accent-fill);
+  transform-origin: bottom;
+  rotate: var(--turn);
+
+  /* Its tip, for minutes typed between two marks */
+  &::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: inherit;
+  }
+}

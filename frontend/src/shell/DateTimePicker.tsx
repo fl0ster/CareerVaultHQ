@@ -4,45 +4,63 @@ import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/style.css'
 import { toLocalInput } from '../applications/api.ts'
 import { formatWhen } from '../interviews/interviewRounds.ts'
+import TimeClock from './TimeClock.tsx'
 import './dateTimePicker.css'
-
-/** Every half hour of the day, `HH:MM`. */
-const TIMES = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
-/** Where the list of times starts while none is set. */
-const FIRST_TIME = '09:00'
 
 const names = (options: Intl.DateTimeFormatOptions) => (date: Date) => date.toLocaleDateString(undefined, options)
 const formatMonth = names({ month: 'long', year: 'numeric' })
 const formatWeekday = names({ weekday: 'short' })
-const formatPicked = names({ weekday: 'short', day: 'numeric', month: 'short' })
-const formatTime = (time: string) =>
-  new Date(`2000-01-01T${time}`).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+
+/** "Thu, 28 Nov, 14:00", or "Thu, 28 Nov" for a day alone. */
+const format = (value: string) =>
+  value.length > 10 ? formatWhen(new Date(value)) : formatWhen(new Date(`${value}T00:00`), true)
+
+/** Puts the panel under the text, or over it where there is no room, always inside the window.
+ * By hand, as Safari 26 stretches a popover placed by CSS anchors to the window's height. */
+function place(panel: HTMLElement, text: HTMLElement) {
+  const at = text.getBoundingClientRect()
+  const { clientWidth, clientHeight } = document.documentElement
+  const { offsetWidth, offsetHeight } = panel
+  const gap = 6
+  const edge = 8
+  const below = at.bottom + gap
+  const top = below + offsetHeight <= clientHeight - edge ? below : at.top - gap - offsetHeight
+  panel.style.left = `${Math.max(edge, Math.min(at.left, clientWidth - offsetWidth - edge))}px`
+  panel.style.top = `${Math.max(edge, Math.min(top, clientHeight - offsetHeight - edge))}px`
+}
 
 type Props = {
-  /** Local `YYYY-MM-DDTHH:MM` (`toLocalInput`), empty while nothing is set. */
+  /** Local `YYYY-MM-DDTHH:MM`, `YYYY-MM-DD` for a day without a time, empty while nothing is set. */
   value: string
   /** Called once, when the panel closes on a changed date; with '' when it was cleared. */
   onChange: (value: string) => void
   label: string
-  /** Earliest value that can be picked. */
+  /** Earliest day that can be picked (and time, which the caller checks). */
   min?: string
+  /** The time can be left out. */
+  timeOptional?: boolean
   /** Offers to clear the date. */
   clearable?: boolean
 }
 
-/** A date and time as underlined text, which opens a calendar with the times beside it. Picking
- * the time (or leaving with both set) applies it; Escape cancels. */
-export default function DateTimePicker({ value, onChange, label, min, clearable = false }: Props) {
+/** A date and time as underlined text, which opens a calendar with a clock beside it. Picking the
+ * minutes, Done or a click outside applies what is picked; Cancel and Escape don't. */
+export default function DateTimePicker({ value, onChange, label, min, timeOptional = false, clearable = false }: Props) {
   const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const times = useRef<HTMLDivElement>(null)
   const cancelled = useRef(false)
   const [open, setOpen] = useState(false)
   const [day, setDay] = useState('')
   const [time, setTime] = useState('')
   const picked = day ? new Date(`${day}T00:00`) : undefined
+  const next = day && time ? `${day}T${time}` : timeOptional ? day : ''
 
   const close = () => panel.current?.hidePopover()
+  const cancel = () => {
+    cancelled.current = true
+    close()
+  }
 
   const onToggle = (e: ToggleEvent<HTMLDivElement>) => {
     const opened = e.newState === 'open'
@@ -51,8 +69,8 @@ export default function DateTimePicker({ value, onChange, label, min, clearable 
       cancelled.current = false
       setDay(value.slice(0, 10))
       setTime(value.slice(11))
-    } else if (!cancelled.current && day && time && `${day}T${time}` !== value) {
-      onChange(`${day}T${time}`)
+    } else if (!cancelled.current && next && next !== value) {
+      onChange(next)
     }
   }
 
@@ -61,15 +79,27 @@ export default function DateTimePicker({ value, onChange, label, min, clearable 
   }
 
   useLayoutEffect(() => {
-    if (!open || !times.current) return
-    const from = TIMES.findLastIndex((t) => t <= (value.slice(11) || FIRST_TIME))
-    times.current.scrollTop = (times.current.children[from] as HTMLElement).offsetTop
-  }, [open, value])
+    if (!open || !panel.current) return
+    const follow = () => {
+      if (panel.current && trigger.current) place(panel.current, trigger.current)
+    }
+    // At once, and as what is picked changes its size.
+    const observer = new ResizeObserver(follow)
+    observer.observe(panel.current)
+    window.addEventListener('scroll', follow, true)
+    window.addEventListener('resize', follow)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', follow, true)
+      window.removeEventListener('resize', follow)
+    }
+  }, [open])
 
-  const text = value ? formatWhen(new Date(value)) : 'Not scheduled'
+  const text = value ? format(value) : 'Not scheduled'
   return (
     <span className="when" onKeyDown={onKeyDown}>
       <button
+        ref={trigger}
         type="button"
         className="when-trigger"
         popoverTarget={id}
@@ -104,67 +134,49 @@ export default function DateTimePicker({ value, onChange, label, min, clearable 
               defaultMonth={picked}
               selected={picked}
               disabled={min ? { before: new Date(min) } : undefined}
-              onSelect={(date) => {
-                setDay(toLocalInput(date).slice(0, 10))
-                // The time was picked first: this was the last thing missing.
-                if (!value && time) close()
-              }}
+              onSelect={(date) => setDay(toLocalInput(date).slice(0, 10))}
               formatters={{ formatCaption: formatMonth, formatWeekdayName: formatWeekday }}
             />
-            <div className="when-times">
-              <input
-                type="time"
+            <div className="when-time">
+              <TimeClock
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return
-                  // Closing focuses the date, which this key would otherwise click open again.
-                  e.preventDefault()
-                  if (day && time) close()
+                onChange={setTime}
+                onDone={() => {
+                  if (day) close()
                 }}
-                aria-label="Time"
               />
-              {/* Out of the tab order: 48 stops, for what the field above does by keyboard. */}
-              <div ref={times} className="when-time-list" role="group" aria-label="Common times">
-                {TIMES.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    tabIndex={-1}
-                    aria-pressed={t === time}
-                    disabled={!!min && !!day && `${day}T${t}` < min}
-                    onClick={() => {
-                      setTime(t)
-                      if (day) close()
-                    }}
-                  >
-                    {formatTime(t)}
+              {timeOptional &&
+                (time ? (
+                  <button type="button" className="when-quiet" onClick={() => setTime('')}>
+                    Clear time
                   </button>
+                ) : (
+                  <span className="when-hint">Time is optional</span>
                 ))}
-              </div>
             </div>
             <div className="when-foot">
               <span role="status">
-                {picked && time
-                  ? formatWhen(new Date(`${day}T${time}`))
-                  : picked
-                    ? `${formatPicked(picked)}: pick a time`
-                    : time
-                      ? `${formatTime(time)}: pick a day`
-                      : 'Pick a day'}
+                {day ? format(time ? `${day}T${time}` : day) : 'Pick a day'}
+                {day && !time && <span className="when-hint">, no time</span>}
               </span>
               {clearable && value && (
                 <button
                   type="button"
+                  className="when-quiet"
                   onClick={() => {
-                    cancelled.current = true
-                    close()
+                    cancel()
                     onChange('')
                   }}
                 >
                   Clear date
                 </button>
               )}
+              <button type="button" className="secondary small" onClick={cancel}>
+                Cancel
+              </button>
+              <button type="button" className="small" onClick={close} disabled={!next}>
+                Done
+              </button>
             </div>
           </>
         )}

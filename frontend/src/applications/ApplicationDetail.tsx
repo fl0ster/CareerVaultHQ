@@ -25,15 +25,16 @@ import {
   REJECTED_STATUS,
   pickableStatuses,
   applicationsApi,
+  eventWhen,
   formatDay,
   formatDuration,
-  fromLocalInput,
   heldRounds,
   historyEvents,
   isAutoEvent,
   notifyApplicationsChanged,
   serverDate,
   toLocalInput,
+  whenUpdate,
 } from './api.ts'
 import ApplicationCv from './ApplicationCv.tsx'
 import ApplicationStatusControl from './ApplicationStatusControl.tsx'
@@ -304,7 +305,7 @@ function EventRow({
   const [status, setStatus] = useState(event.status.key)
   const [note, setNote] = useState(event.note)
   const [duration, setDuration] = useState(event.duration_minutes)
-  const [when, setWhen] = useState(toLocalInput(event.occurred_at))
+  const [when, setWhen] = useState(eventWhen(event))
   const { busy, error, run } = useAction()
   // Removing a held interview round turns it back into a planned one.
   const isHeldRound = event.status.key === INTERVIEW_STATUS && !event.stage_entry
@@ -315,26 +316,26 @@ function EventRow({
     locked || isHeldRound || event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
   const isRound = status === INTERVIEW_STATUS
   const min = earliestFor(application, status, event.id)
-  const dateError = when !== toLocalInput(event.occurred_at) ? tooEarly(when, min) : null
+  const dateError = when !== eventWhen(event) ? tooEarly(when, min) : null
 
   const startEdit = () => {
     setStatus(event.status.key)
     setNote(event.note)
     setDuration(event.duration_minutes)
-    setWhen(toLocalInput(event.occurred_at))
+    setWhen(eventWhen(event))
     setEditing(true)
   }
 
   const save = async () => {
     // The input only has minute precision: re-sending an untouched value would truncate
     // the stored timestamp, so the date is sent only when the user actually changed it.
-    const dateChanged = when !== toLocalInput(event.occurred_at)
+    const dateChanged = when !== eventWhen(event)
     const updated = await run(() =>
       applicationsApi.updateEvent(application.id, event.id, {
         ...(statusLocked ? {} : { status }),
         note,
         duration_minutes: duration,
-        ...(dateChanged ? { occurred_at: fromLocalInput(when) } : {}),
+        ...(dateChanged ? whenUpdate(when) : {}),
       }),
     )
     if (updated) {
@@ -446,7 +447,7 @@ function EventRow({
                   ))}
               </select>
             )}
-            <DateTimePicker value={when} min={min} onChange={setWhen} label={`${name}: date`} />
+            <DateTimePicker value={when} min={min} onChange={setWhen} label={`${name}: date`} timeOptional={isHeldRound} />
           </div>
           {isRound && (
             <div className="app-form-row app-round-fields">
@@ -469,7 +470,10 @@ function EventRow({
   }
 
   const dateLine = [
-    serverDate(event.occurred_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+    serverDate(event.occurred_at).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: event.date_only ? undefined : 'short',
+    }),
     formatDuration(event.duration_minutes),
   ]
     .filter(Boolean)
@@ -695,9 +699,10 @@ function PlannedEventRow({
           />
           {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on it. */}
           <DateTimePicker
-            value={event.occurred_at ? toLocalInput(event.occurred_at) : ''}
-            onChange={(when) => void save({ occurred_at: fromLocalInput(when) ?? null }, roundSave.track)}
+            value={eventWhen(event)}
+            onChange={(when) => void save(whenUpdate(when), roundSave.track)}
             label={`Round ${index + 1}: scheduled for`}
+            timeOptional
             clearable
           />
         </div>

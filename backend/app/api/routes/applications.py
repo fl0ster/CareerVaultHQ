@@ -278,6 +278,8 @@ class EventOut(BaseModel):
     duration_minutes: int | None = None
     occurred_at: datetime | None
     """When it happened; for a planned round the optional scheduled time."""
+    date_only: bool = False
+    """Only the day of ``occurred_at`` (noon of it, for the user) is known."""
     source: Literal["manual", "gmail"] = "manual"
     """``gmail`` when the state was recorded automatically by the Gmail rejection monitor."""
     stage_entry: bool = False
@@ -487,6 +489,8 @@ class EventUpdate(BaseModel):
     note: str | None = None
     occurred_at: datetime | None = None
     """Only applied when sent; ``null`` clears the schedule of a planned round."""
+    date_only: bool = False
+    """Goes with ``occurred_at``: only its day is known. Send noon of that day, local time."""
     title: str | None = Field(default=None, max_length=128)
     duration_minutes: int | None = Field(default=None, ge=0, le=24 * 60)
     """Only applied when sent; ``null`` clears it."""
@@ -564,6 +568,7 @@ def _event_out(e: ApplicationEvent, prep_changed: list[str]) -> EventOut:
         title=e.title or "",
         duration_minutes=e.duration_minutes,
         occurred_at=e.occurred_at,
+        date_only=bool(e.date_only),
         source=e.source or ApplicationEvent.SOURCE_MANUAL,
         stage_entry=bool(e.stage_entry),
         prep_sheet=_prep_sheet_out(e.prep_sheet, prep_changed),
@@ -1145,6 +1150,7 @@ def update_event(
         event.note = payload.note
     if "occurred_at" in sent and (payload.occurred_at is not None or event.planned):
         event.occurred_at = payload.occurred_at  # null only clears a planned round's schedule
+        event.date_only = payload.date_only and payload.occurred_at is not None
     if payload.title is not None:
         event.title = payload.title.strip()
     if "duration_minutes" in sent:

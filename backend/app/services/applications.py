@@ -190,6 +190,7 @@ def record_event(
     if key == INTERVIEW_STATUS and plan and not entering:
         # Hold the next planned round instead of adding a new one.
         event = plan[0]
+        event.date_only = event.date_only and occurred_at is None
         event.occurred_at = occurred_at or held_at(event)
         event.planned = False
         event.note = note or event.note
@@ -396,7 +397,7 @@ def reorder_plan(application: Application, event_ids: list[int]) -> None:
     by_id = {e.id: e for e in plan}
     if sorted(event_ids) != sorted(by_id):
         raise EventRejected("event_ids must list every planned round exactly once", "invalid")
-    fields = ("title", "note", "duration_minutes", "occurred_at", "prep_sheet", "bookmarked")
+    fields = ("title", "note", "duration_minutes", "occurred_at", "date_only", "prep_sheet", "bookmarked")
     contents = [[getattr(by_id[i], field) for field in fields] for i in event_ids]
     for slot, values in zip(plan, contents, strict=True):
         for field, value in zip(fields, values, strict=True):

@@ -28,6 +28,8 @@ export type ApplicationEvent = {
   title: string
   duration_minutes: number | null
   occurred_at: string
+  /** Only the day of `occurred_at` is known (see `eventWhen`). */
+  date_only: boolean
   /** `gmail` when the Gmail rejection monitor recorded the state automatically. */
   source: EventSource
   /** The INTERVIEW state that entered the interview stage; not a round. */
@@ -234,6 +236,8 @@ export type EventUpdate = {
   note?: string
   /** `null` clears the schedule of a planned round. */
   occurred_at?: string | null
+  /** Goes with `occurred_at` (see `whenUpdate`). */
+  date_only?: boolean
   title?: string
   duration_minutes?: number | null
   /** `false` marks a planned round as held. */
@@ -246,7 +250,7 @@ export function serverDate(value: string): Date {
   return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(value) ? value : `${value}Z`)
 }
 
-/** Local `YYYY-MM-DDTHH:MM` (the value of a `DateTimePicker`) for a server timestamp. */
+/** Local `YYYY-MM-DDTHH:MM` for a server timestamp. */
 export function toLocalInput(value: string | Date): string {
   const d = typeof value === 'string' ? serverDate(value) : value
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -258,9 +262,16 @@ export function formatDay(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString()
 }
 
-/** ISO (UTC) string for a `toLocalInput` value, or undefined when it is empty. */
-export function fromLocalInput(value: string): string | undefined {
-  return value ? new Date(value).toISOString() : undefined
+/** A `DateTimePicker` value for an event: `toLocalInput`, its day alone when only that is known,
+ * or empty while it has no date. */
+export function eventWhen(event: { occurred_at: string | null; date_only: boolean }): string {
+  return event.occurred_at ? toLocalInput(event.occurred_at).slice(0, event.date_only ? 10 : undefined) : ''
+}
+
+/** The change that dates an event at a `DateTimePicker` value; a day alone is stored as its noon. */
+export function whenUpdate(when: string): Pick<EventUpdate, 'occurred_at' | 'date_only'> {
+  const date_only = when.length === 10
+  return { occurred_at: when ? new Date(date_only ? `${when}T12:00` : when).toISOString() : null, date_only }
 }
 
 async function parse<T>(res: Response): Promise<T> {
