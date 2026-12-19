@@ -323,15 +323,15 @@ function OwnQuestionCard({
   )
 }
 
-/** Which records a question rests on. One that rests on none says so, unless that is not known
- * (an edited sheet, or one made before questions had to say it: `checked` is false). */
+/** Which of the user's records a question rests on. One that rests on nothing says so; one that
+ * rests on the posting alone shows no tag, nor does one where that is not known (an edited sheet,
+ * or one made before questions had to say it: `checked` is false). */
 function Tags({ evidence, checked }: { evidence: Evidence; checked: boolean }) {
   const tags = [
     evidence.cv && 'Your CV',
-    evidence.posting && 'Posting',
     evidence.notes.length > 0 && 'Your journal',
   ].filter((t): t is string => !!t)
-  if (tags.length === 0 && !checked) return null
+  if (tags.length === 0 && (evidence.posting || !checked)) return null
   return (
     <span className="prep-tags">
       {tags.length > 0 ? (
