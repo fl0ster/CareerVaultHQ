@@ -9,7 +9,7 @@ type Props = {
   application: Application
   /** This offer has the highest current score among the offers. */
   leads?: boolean
-  /** No tile or label, only the magpie and its bubble, with the score to their right: for a page about
+  /** No tile or label, only the magpie and its bubble, with the score above them: for a page about
    * this one application. Not for a `dl`. */
   plain?: boolean
   onChange: (updated: Application) => void
