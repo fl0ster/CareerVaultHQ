@@ -443,6 +443,8 @@ A round's prep sheet is a board to take in at a glance, never a page of text. Th
 - The rest of the sheet can't be edited. **Regenerate** replaces what was edited (it asks first) and keeps added questions. It is a secondary button in the page header, right of the round, and only shows once the round's type or a record the sheet was made from changed, next to a few words on what. Nothing here is a sun pill. While it is being made, Pica says so above skeleton cards.
 
 ### Offer Card
+The facts are `surface-2` tiles. Career growth has no tile: its label and score, then Pica's bubble, stand directly on the card.
+
 The decision fills the foot of the card edge to edge: Decline on the left half (`surface-2`), Accept on the right (`data-teal-bg`), 52px tall. The whole card answers the half under the pointer or keyboard focus: toward Accept it rises 4px and its hairline turns teal, and for Decline it shrinks back to 98.8% and its hairline turns coral. Its ground stays `surface`. There is no shadow; the move and the edge carry it. With reduced motion only the hairline changes. The jobs swipe card uses the same bar and edge colours (`shell/decision.css`), labelled Pass and Apply, but keeps still, with the round undo button under the deck. A row in the jobs "To decide" list answers its ✓ / ✕ with a teal or coral hairline around the whole row and keeps still.
 
 ### Dialogs and Panels
