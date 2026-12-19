@@ -1122,7 +1122,10 @@ export default function ApplicationDetail({
             ) : null}
           </div>
         </section>
-        <CareerGrowth application={application} plain onChange={onChange} />
+        {/* Part of the timeline; kept mounted so it asks for a missing assessment only once. */}
+        <div hidden={pane !== 'timeline'}>
+          <CareerGrowth application={application} plain onChange={onChange} />
+        </div>
       </div>
 
       <aside className="app-side" aria-label="Details">
