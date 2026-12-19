@@ -24,6 +24,7 @@
     background: none;
     /* Part of the card's edge until it is used; on dark, where that edge is too faint, the outline of a secondary button */
     color: light-dark(var(--border), var(--border-strong));
+    transition: color var(--t-med) var(--ease-out);
 
     &:hover {
       background: none;
@@ -31,11 +32,39 @@
     }
     &[aria-pressed='true'] {
       color: var(--accent);
+
+      .bookmark-ribbon-fill {
+        transform: none;
+        transition-duration: var(--t-slow);
+      }
+      .bookmark-ribbon-outline {
+        opacity: 0;
+        transition: opacity var(--t-med) ease;
+      }
     }
     &:focus-visible {
       outline: none;
       box-shadow: var(--focus-ring);
     }
+  }
+  /* The svg's top is the card's edge and clips it, so the ribbon slides out from behind the
+     edge, and back up a little quicker */
+  svg {
+    overflow: hidden;
+  }
+  /* Fades out under the ribbon coming in, and back in once the ribbon is mostly gone */
+  .bookmark-ribbon-outline {
+    transition: opacity var(--t-med) ease 160ms;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-delay: 0s;
+    }
+  }
+  .bookmark-ribbon-fill {
+    fill: var(--accent);
+    stroke: var(--accent);
+    transform: translateY(-100%);
+    transition: transform var(--t-med) var(--ease-slide);
   }
 }
 

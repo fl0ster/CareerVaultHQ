@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ChevronRight, Coffee } from 'lucide-react'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
@@ -40,10 +41,10 @@ type Props = {
   /** Opens a group (My Profile, Settings) on its last-used tab. */
   onOpenGroup: (id: NavGroup['id']) => void
   badges: Badges
-  /** Listed under Applications. */
-  applicationBookmarks: ApplicationBookmark[]
-  /** The bookmarked rounds, listed under Interviews. */
-  interviewBookmarks: InterviewBookmark[]
+  /** Listed under Applications. Undefined until loaded. */
+  applicationBookmarks: ApplicationBookmark[] | undefined
+  /** The bookmarked rounds, listed under Interviews. Undefined until loaded. */
+  interviewBookmarks: InterviewBookmark[] | undefined
   /** The page and detail view on screen, as a link to it. */
   openHref: string
   mobileOpen: boolean
@@ -123,6 +124,18 @@ const roundLink = (b: InterviewBookmark): BookmarkLink => {
   }
 }
 
+/** The links added since the list was first loaded, until `settle` is called: they slide in. */
+function useArrivals(links: BookmarkLink[] | undefined) {
+  const [seen, setSeen] = useState<string[] | null>(null)
+  const [arriving, setArriving] = useState<string[]>([])
+  const hrefs = links?.map((link) => link.href)
+  if (hrefs && hrefs.join() !== seen?.join()) {
+    setSeen(hrefs)
+    if (seen) setArriving(hrefs.filter((href) => !seen.includes(href) || arriving.includes(href)))
+  }
+  return { arriving, settle: () => setArriving([]) }
+}
+
 /** A page's entry with its bookmarks under it, which its chevron shows or hides. The open one
  * carries the bookmark tab while the list shows it, else the page's entry does. */
 function BookmarksEntry({
@@ -131,7 +144,7 @@ function BookmarksEntry({
   badge,
   name,
   storageKey,
-  links,
+  links: loadedLinks,
   openHref,
   onNavigate,
   onCloseMobile,
@@ -143,12 +156,15 @@ function BookmarksEntry({
   name: string
   /** Where it is remembered whether the list is open. */
   storageKey: string
-  links: BookmarkLink[]
+  /** Undefined until loaded. */
+  links: BookmarkLink[] | undefined
   openHref: string
   onNavigate: (id: PageId) => void
   onCloseMobile: () => void
 }) {
   const [state, setState] = useStoredState(storageKey, ['open', 'closed'], 'open')
+  const { arriving, settle } = useArrivals(loadedLinks)
+  const links = loadedLinks ?? []
   const open = state === 'open' && links.length > 0
   const linkMarked = open && links.some((link) => link.href === openHref)
   return (
@@ -161,7 +177,10 @@ function BookmarksEntry({
           aria-label={name[0].toUpperCase() + name.slice(1)}
           aria-expanded={open}
           title={`${open ? 'Hide' : 'Show'} ${name}`}
-          onClick={() => setState(open ? 'closed' : 'open')}
+          onClick={() => {
+            settle()
+            setState(open ? 'closed' : 'open')
+          }}
         >
           <ChevronRight size={16} aria-hidden="true" />
         </button>
@@ -171,7 +190,11 @@ function BookmarksEntry({
           {links.map((link) => {
             const current = link.href === openHref
             return (
-              <li key={link.href}>
+              <li
+                key={link.href}
+                className={arriving.includes(link.href) ? 'arriving' : undefined}
+                onAnimationEnd={settle}
+              >
                 <a
                   href={link.href}
                   className={`nav-item${current ? ' active bookmark' : ''}`}
@@ -218,16 +241,16 @@ export default function Sidebar({
   // "Buy me a coffee" joins the menu once the first offer has been accepted.
   const { unlocked: supportUnlocked } = useSupport()
 
-  const bookmarkLists: Partial<Record<PageId, { name: string; storageKey: string; links: BookmarkLink[] }>> = {
+  const bookmarkLists: Partial<Record<PageId, { name: string; storageKey: string; links: BookmarkLink[] | undefined }>> = {
     applications: {
       name: 'bookmarked applications',
       storageKey: 'pica-application-bookmarks',
-      links: applicationBookmarks.map(applicationLink),
+      links: applicationBookmarks?.map(applicationLink),
     },
     interviews: {
       name: 'bookmarked rounds',
       storageKey: 'pica-interview-bookmarks',
-      links: interviewBookmarks.map(roundLink),
+      links: interviewBookmarks?.map(roundLink),
     },
   }
 

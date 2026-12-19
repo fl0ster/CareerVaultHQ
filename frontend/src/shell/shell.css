@@ -432,9 +432,39 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   border-left: 1px solid var(--border-strong);
 
   .nav-item {
+    flex: none;
     height: 44px;
     font-size: 13px;
     line-height: 1.35;
+  }
+
+  /* Just bookmarked: slides down from behind the entry above while the ones below make room.
+     Clipped at the top only, as the bookmark tab reaches past the other edges. */
+  .arriving {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 44px;
+    clip-path: inset(0 -20px -20px 0);
+    animation: nav-arrive var(--t-slow) var(--ease-slide);
+  }
+  /* The first one brings the list with it */
+  &:not(:has(> li:not(.arriving))) {
+    animation: nav-sub-arrive var(--t-slow) var(--ease-slide);
+  }
+}
+
+@keyframes nav-arrive {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes nav-sub-arrive {
+  from {
+    margin-block: 0;
+    border-color: transparent;
   }
 }
 

@@ -238,8 +238,8 @@ function App() {
             magpie: true,
           },
         }}
-        applicationBookmarks={counts?.application_bookmarks ?? []}
-        interviewBookmarks={counts?.interview_bookmarks ?? []}
+        applicationBookmarks={counts?.application_bookmarks}
+        interviewBookmarks={counts?.interview_bookmarks}
         openHref={pageHref(page, route.detail) + (route.anchor ? `/${route.anchor}` : '')}
         mobileOpen={menuOpen}
         onCloseMobile={() => setMenuOpen(false)}
