@@ -974,9 +974,7 @@ export default function ApplicationDetail({
     <div className="app-detail">
       <div className="app-main">
         {status?.key === OFFER_STATUS && (
-          <dl className="offer-facts">
-            <CareerGrowth application={application} leads={false} onChange={onChange} />
-          </dl>
+          <CareerGrowth application={application} plain onChange={onChange} />
         )}
         <section className="sheet app-sheet" aria-label="Status, CV and job post">
           <header className="sheet-head">
