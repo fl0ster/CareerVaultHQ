@@ -379,6 +379,19 @@ def test_edited_cv_reuses_the_base_without_any_llm_call(task_engine, requests_se
     assert rendered["categories"] == [("Mobile", ["React Native"]), ("Languages", ["TypeScript"])]
 
 
+@pytest.mark.parametrize("mine", [["Kotlin", "CI & CD"], []])
+def test_edited_cv_prints_the_users_headline_technologies(task_engine, requests_seen, rendered, mine):
+    base_id = _base(task_engine, requests_seen)
+    cv_id = _edited(task_engine, base_id, core_technologies=mine)
+
+    assert generate_task.generate_cv(cv_id)["status"] == "finished"
+
+    assert requests_seen == []
+    assert rendered["core_technologies"] == mine  # none at all when the user removed them
+    with session_factory(task_engine)() as session:
+        assert session.get(models.GeneratedCV, cv_id).core_technologies == mine
+
+
 def test_edited_cv_puts_roles_where_the_user_did(task_engine, requests_seen, rendered):
     base_id = _base(task_engine, requests_seen)
     cv_id = _edited(

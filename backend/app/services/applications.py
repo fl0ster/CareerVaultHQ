@@ -494,7 +494,7 @@ def set_cv_edits(session: Session, application: Application, edits: dict | None,
     application.cv_overrides = data or None
 
 
-USER_EDITS = ("headline_role", "summary", "roles", "contexts", "techs")
+USER_EDITS = ("headline_role", "core_technologies", "summary", "roles", "contexts", "techs")
 """The keys of ``Application.cv_overrides`` the user writes to change what the CV says
 (``theme`` and ``photo`` only change how it looks; ``tailored`` is the server's)."""
 

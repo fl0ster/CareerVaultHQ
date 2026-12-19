@@ -819,7 +819,8 @@ class Application(TenantMixin, Base):
     ``JobParseResult.work_mode``; ``None``: use the parsed one."""
     cv_overrides: Mapped[dict | None] = mapped_column(JSON)
     """The user's edits to how this application's CV is generated:
-    ``{"headline_role"?: str, "summary"?: str, "roles"?: {"<work_history id>": "main" | "early" | "drop"},
+    ``{"headline_role"?: str, "core_technologies"?: [str], "summary"?: str,
+    "roles"?: {"<work_history id>": "main" | "early" | "drop"},
     "contexts"?: {"<work_history id>": str}, "techs"?: {"<work_history id>": [str]}, "theme"?: str, "photo"?: bool}``
     (applied by ``app.tasks.cv.generate``); ``None``: no edits."""
     career_growth: Mapped[dict | None] = mapped_column(JSON)

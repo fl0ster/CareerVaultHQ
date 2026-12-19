@@ -75,7 +75,7 @@ export default function ApplicationCv({ application, edits: cvEdits }: Props) {
   const removeEdits = () => {
     if (
       !window.confirm(
-        'Remove all your edits to the CV (picture, theme, headline, summary, roles)? The next CV is generated from scratch.',
+        'Remove all your edits to the CV (picture, theme, headline and its technologies, summary, roles)? The next CV is generated from scratch.',
       )
     )
       return

@@ -408,16 +408,32 @@ function TechDiff({ entry }: { entry: PipelineEntry }) {
   )
 }
 
-/** The technologies of a listed role as clickable pills: a lit one is in the CV (click to
- * drop it), a struck-through one is not (click to add it back); pills keep their place. Choosing exactly
- * what the CV already shows is no edit at all. */
-function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
-  const id = String(r.role.id)
-  const mine = editing.pending?.techs?.[id] ?? null
-  const original = workHistoryOf(r, editing.pending).tech
-  // The tailoring step's pick: this CV's, or the one made when the role was moved here (the
-  // work history's whole list until then).
-  const generated = tailoredFor(r, 'listed', editing.pending)?.tech ?? original
+/** Technologies as clickable pills: a lit one is in the CV (click to drop it), a
+ * struck-through one is not (click to add it back); pills keep their place. Choosing exactly
+ * what the LLM picked is no edit at all. */
+function TechPills({
+  label,
+  hint,
+  mine,
+  generated,
+  original,
+  locked,
+  onChange,
+  onError,
+}: {
+  label: string
+  hint?: string
+  /** The user's choice (`null`: none). */
+  mine: string[] | null
+  /** The LLM's pick. */
+  generated: string[]
+  /** What the LLM picked from, offered as well. */
+  original: string[]
+  locked: boolean
+  /** Stores what `change` makes of the user's choice (`null`: none, before or after). */
+  onChange: (change: (mine: string[] | null) => string[] | null) => Promise<unknown>
+  onError: (error: unknown) => void
+}) {
   const current = mine ?? generated
   const key = (t: string) => t.toLowerCase()
   const on = new Set(current.map(key))
@@ -436,14 +452,11 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
   /** `change` gets the technologies as they are once the edits before are saved. */
   const save = (change: (list: string[]) => string[]) =>
     void track(
-      editing.onChange((edits) => {
-        const techs = { ...edits.techs }
-        const list = change(techs[id] ?? generated)
-        if (list.length === generated.length && list.every((t, i) => t === generated[i])) delete techs[id]
-        else techs[id] = list
-        return { ...edits, techs }
+      onChange((before) => {
+        const list = change(before ?? generated)
+        return list.length === generated.length && list.every((t, i) => t === generated[i]) ? null : list
       }),
-    ).catch(editing.onError)
+    ).catch(onError)
   // The CV lists them in the order shown.
   const put = (name: string, inCv: boolean) =>
     save((list) => {
@@ -469,7 +482,7 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
           className={inCv ? (fromHistory.has(key(name)) ? 'chip-kept' : 'chip-added') : 'chip-removed'}
           aria-pressed={inCv}
           title={custom ? 'Added by you: click to remove it' : inCv ? 'In the CV: click to drop it' : 'Not in the CV: click to add it'}
-          disabled={editing.locked}
+          disabled={locked}
           onClick={() => put(name, !inCv)}
         >
           {name}
@@ -481,15 +494,17 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
   return (
     <div className="pl-tech pl-edit">
       <FieldHead
-        label="Technologies"
+        label={label}
         state={state}
         revert={{
           edited: mine !== null,
           onRevert: () => save(() => generated),
           label: 'Edited by you. Revert to the technologies the LLM picked (your additions are removed)',
-          disabled: editing.locked,
+          disabled: locked,
         }}
-      />
+      >
+        {hint && <span className="muted pl-edit-hint">{hint}</span>}
+      </FieldHead>
       <ul className="pl-chips pl-chips-edit">
         {shown.map((t) => chip(t, on.has(key(t))))}
         <li>
@@ -498,7 +513,7 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
               type="button"
               className="chip-plus"
               onClick={() => setAdding('')}
-              disabled={editing.locked}
+              disabled={locked}
               aria-label="Add a technology"
             >
               + Add
@@ -526,6 +541,33 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
         </li>
       </ul>
     </div>
+  )
+}
+
+/** The technologies of a listed role. */
+function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
+  const id = String(r.role.id)
+  const original = workHistoryOf(r, editing.pending).tech
+  return (
+    <TechPills
+      label="Technologies"
+      mine={editing.pending?.techs?.[id] ?? null}
+      // The tailoring step's pick: this CV's, or the one made when the role was moved here (the
+      // work history's whole list until then).
+      generated={tailoredFor(r, 'listed', editing.pending)?.tech ?? original}
+      original={original}
+      locked={editing.locked}
+      onChange={(change) =>
+        editing.onChange((edits) => {
+          const techs = { ...edits.techs }
+          const list = change(techs[id] ?? null)
+          if (list) techs[id] = list
+          else delete techs[id]
+          return { ...edits, techs }
+        })
+      }
+      onError={editing.onError}
+    />
   )
 }
 
@@ -940,8 +982,8 @@ function groupTitle(outcome: Outcome, count: number) {
 /** What the generation of `cv` did (`GET /api/cv/{id}/pipeline`), most useful first: the
  * timeline of what the CV kept, then each role and how its description changed, most
  * relevant first. Condensed and dropped roles, the scoring, the timeline decisions, skill
- * categories and raw data start folded. With `editing`, the headline, the summary and where
- * each role goes can be changed for the next CV. */
+ * categories and raw data start folded. With `editing`, the headline, its technologies, the
+ * summary and where each role goes can be changed for the next CV. */
 export function CvPipelineReport({
   cv,
   editing,
@@ -1012,8 +1054,9 @@ export function CvPipelineReport({
 
   const applied = cv.overrides
   const edit = { editing, applied }
-  // An edited CV prints its base's (known before the edits are applied).
-  const core = (cv.base ?? cv).core_technologies
+  const generatedCore = (cv.base ?? cv).core_technologies
+  // An edited CV prints the user's, else its base's (known before the edits are applied).
+  const core = applied?.core_technologies ?? generatedCore
   const coreTech = core.length > 0 && <span className="muted"> · {core.join(' · ')}</span>
 
   return (
@@ -1031,7 +1074,21 @@ export function CvPipelineReport({
               hint="a job title, up to 6 words"
               singleLine
             />
-            {core.length > 0 && <p className="muted pl-core">{core.join(' · ')}</p>}
+            <TechPills
+              label="Headline technologies"
+              hint="printed next to the headline, one or two"
+              mine={editing.pending?.core_technologies ?? null}
+              generated={generatedCore}
+              original={generatedCore}
+              locked={editing.locked}
+              onChange={(change) =>
+                editing.onChange((edits) => ({
+                  ...edits,
+                  core_technologies: change(edits.core_technologies ?? null),
+                }))
+              }
+              onError={editing.onError}
+            />
           </div>
           <CvText
             label="Summary"

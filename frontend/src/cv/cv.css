@@ -851,11 +851,6 @@
   }
 }
 
-.pl-core {
-  margin: 2px 0 0;
-  font-size: 13px;
-}
-
 /* A quiet action on a text: no box of its own. */
 .pl-text-button {
   padding: 2px 0;
