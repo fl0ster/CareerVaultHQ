@@ -301,6 +301,28 @@ def test_a_new_sheet_drops_every_edit(with_key, db_session, fake_queue, llm):
     assert after_run() == ("done", {}, {}, [])
 
 
+def test_the_sheet_is_read_only_while_a_new_one_is_made(with_key, db_session, fake_queue, llm):
+    _, round_id, url = _made(with_key, db_session, fake_queue, llm)
+
+    def edits() -> set[int]:
+        own = {"section": "likely", "question": "Why us?"}
+        return {
+            with_key.put(f"{url}/answers", json={"question": "Why Python?", "answer": "Mine"}).status_code,
+            with_key.put(f"{url}/questions", json={"question": ASK[0], "wording": "x"}).status_code,
+            with_key.put(f"{url}/questions/a", json=own).status_code,
+        }
+
+    with_key.post(url)
+    assert edits() == {409}
+    _run(db_session, llm, fake_queue)
+    assert edits() == {200}
+    # Adding what to watch out for keeps the edits.
+    with_key.post(f"{url}?if_missing=true")
+    assert edits() == {200}
+    event = _run(db_session, llm, fake_queue)
+    assert event.prep_sheet["answers"] == {"Why Python?": "Mine"}
+
+
 def test_the_sheet_says_what_changed_since_it_was_made(with_key, db_session, fake_queue, llm):
     app_id, round_id, note_id = _setup(with_key, db_session)
     url = f"{BASE}/{app_id}/events/{round_id}"

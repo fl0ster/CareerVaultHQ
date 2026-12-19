@@ -16,6 +16,8 @@ import { useOwnQuestions } from './useOwnQuestions.ts'
 type Props = {
   sheet: PrepSheet
   model: PrepBoardModel
+  /** Nothing can be edited. */
+  locked: boolean
   /** Stores the user's own answer to a question of the sheet; an empty one goes back to the sheet's. */
   onSaveAnswer: (question: string, answer: string) => Promise<unknown>
   /** Stores the user's wording of a question of the sheet; an empty one removes it. */
@@ -64,12 +66,10 @@ function remaining<Q extends { question: string }>(sheet: PrepSheet, questions: 
 /** What the interviewers will ask: the round's likely questions, and one per line of the CV, each
  * followed by those the user added. All are open, until the interviewer is pressed: in quiz mode they
  * are closed, and opening one closes the rest. */
-function Questions({ sheet, model, onSaveAnswer, onSaveQuestion, onSaveOwn }: Props) {
+function Questions({ sheet, model, locked, onSaveAnswer, onSaveQuestion, onSaveOwn }: Props) {
   const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
   const likely = remaining(sheet, model.likely, 'likely')
   const probes = remaining(sheet, model.probes, 'probes')
-  // About to be replaced by a new one.
-  const locked = sheet.status === 'queued'
   const tabs = ([
     { key: 'likely', label: 'Most likely', questions: likely, own: own.filter((q) => q.section === 'likely') },
     { key: 'probes', label: 'About your CV', questions: probes, own: own.filter((q) => q.section === 'probes') },
@@ -174,9 +174,8 @@ function AddQuestion({ onAdd }: { onAdd: () => void }) {
 }
 
 /** What to ask the interviewers: the sheet's questions, then the user's. */
-function AskThem({ sheet, model, onSaveQuestion, onSaveOwn }: Props) {
+function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
   const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
-  const locked = sheet.status === 'queued'
   return (
     <section aria-labelledby="prep-ask-them">
       <h3 id="prep-ask-them">Ask them</h3>

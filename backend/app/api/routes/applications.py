@@ -55,7 +55,8 @@
   it was made from that is different now, which is when making it again is worth it.
   ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions,
   ``PUT .../prep-sheet/questions`` rewords or removes one and ``PUT .../prep-sheet/questions/{id}``
-  stores one they added. Making the sheet again drops all of these.
+  stores one they added. Making the sheet again drops all of these, and refuses them (``409``)
+  until it is done.
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
@@ -1210,9 +1211,13 @@ def make_prep_sheet(
 
 
 def _written_sheet_or_409(event: ApplicationEvent) -> dict:
+    """The round's sheet, to be edited: not while a new one is being made, which would drop the edit
+    (its "Watch out for" part is only added to it)."""
     sheet = event.prep_sheet or {}
     if not sheet.get("text"):
         raise HTTPException(status.HTTP_409_CONFLICT, "this round has no prep sheet")
+    if sheet["status"] == PREP_QUEUED and sheet.get("part") != PREP_WATCH_OUT:
+        raise HTTPException(status.HTTP_409_CONFLICT, "a new prep sheet is being made")
     return sheet
 
 

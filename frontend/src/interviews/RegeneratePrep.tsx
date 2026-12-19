@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type RefObject, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import {
   type Application,
@@ -22,15 +22,22 @@ const isEdited = (sheet: PrepSheet) =>
 export default function RegeneratePrep({
   application,
   event,
+  saves,
+  busy,
+  onBusy,
   onChange,
 }: {
   application: Application
   event: ApplicationEvent | PlannedRound
+  /** Edits to the sheet being stored. */
+  saves: RefObject<Set<Promise<unknown>>>
+  /** The new sheet is being asked for. */
+  busy: boolean
+  onBusy: (busy: boolean) => void
   onChange: (updated: Application) => void
 }) {
   const sheet = event.prep_sheet
   const llm = useLlm()
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (!sheet?.text) return null
   if (sheet.status === 'queued') {
@@ -45,14 +52,16 @@ export default function RegeneratePrep({
   if (!event.title.trim() || (!edited && sheet.changed.length === 0)) return null
 
   const regenerate = () => {
-    if (edited && !window.confirm('Regenerate? Your custom edits will be removed.')) return
-    setBusy(true)
+    // Clicking the button leaves the text being edited, which may still be on its way.
+    const pending = [...saves.current]
+    if ((edited || pending.length > 0) && !window.confirm('Regenerate? Your custom edits will be removed.')) return
+    onBusy(true)
     setError(null)
-    applicationsApi
-      .makePrepSheet(application.id, event.id)
+    Promise.allSettled(pending)
+      .then(() => applicationsApi.makePrepSheet(application.id, event.id))
       .then(onChange)
       .catch((e) => setError(describeError(e)))
-      .finally(() => setBusy(false))
+      .finally(() => onBusy(false))
   }
 
   return (

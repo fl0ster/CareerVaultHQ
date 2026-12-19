@@ -20,6 +20,10 @@ type Props = {
   event: ApplicationEvent | PlannedRound
   /** The round is held: its sheet (if any) is shown, no new one is made. */
   held: boolean
+  /** A new sheet was just asked for: this one can't be edited any more. */
+  locked: boolean
+  /** Told of every edit being stored. */
+  trackSave: <T>(save: Promise<T>) => Promise<T>
   onChange: (updated: Application) => void
 }
 
@@ -30,7 +34,7 @@ type Props = {
  * notes, and three questions to ask them. Made by the worker once the round's type is set: by
  * itself when the round has none yet, and after that only when the user asks (RegeneratePrep).
  */
-export default function PrepSheet({ application, event, held, onChange }: Props) {
+export default function PrepSheet({ application, event, held, locked, trackSave, onChange }: Props) {
   const sheet = event.prep_sheet
   const roundType = event.title.trim()
   const llm = useLlm()
@@ -163,13 +167,17 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
           key={sheet!.generated_at}
           sheet={sheet!}
           model={model}
+          // Edits made from now on would be lost with it.
+          locked={locked || queued}
           onSaveAnswer={(question, answer) =>
-            applicationsApi.savePrepAnswer(application.id, event.id, question, answer).then(onChange)
+            trackSave(applicationsApi.savePrepAnswer(application.id, event.id, question, answer).then(onChange))
           }
           onSaveQuestion={(question, wording) =>
-            applicationsApi.savePrepQuestion(application.id, event.id, question, wording).then(onChange)
+            trackSave(applicationsApi.savePrepQuestion(application.id, event.id, question, wording).then(onChange))
           }
-          onSaveOwn={(question) => applicationsApi.saveOwnQuestion(application.id, event.id, question).then(onChange)}
+          onSaveOwn={(question) =>
+            trackSave(applicationsApi.saveOwnQuestion(application.id, event.id, question).then(onChange))
+          }
         />
       ) : (
         <PrepMarkdown text={text} />
