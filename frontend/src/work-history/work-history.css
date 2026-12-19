@@ -1016,21 +1016,22 @@ a.wh-origin {
   align-items: center;
   border-bottom: 1px solid var(--border);
 
-  label {
+  label,
+  .add-position-date {
     display: flex;
     align-items: center;
     gap: 6px;
+    padding-block: 10px;
     padding-left: 16px;
     font-size: 13px;
     color: var(--text);
   }
 
-  input[type='date'] {
-    border-bottom: 0;
-    padding: 10px 8px;
+  .picker {
+    color: var(--text-h);
   }
 
-  input[type='date']:disabled {
+  .picker-trigger:disabled {
     opacity: 0.45;
   }
 }
