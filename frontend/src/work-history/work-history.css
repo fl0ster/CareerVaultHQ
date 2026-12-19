@@ -1715,15 +1715,13 @@ p.journal-hint {
 .wh-journal-says {
   margin: 14px 0 0;
 }
-/* Right in the sheet's header, which is no taller for it. */
+/* Right in the sheet's header, reaching into its padding to keep it low. */
 .wh-sheet-head .wh-journal-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   width: auto;
-  margin: -4px 0 -4px auto;
-  padding: 5px 13px;
-  font-size: 13px;
+  margin: -6px 0 -6px auto;
 
   /* Phones: only as much as fits beside the title. */
   @media (max-width: 600px) {
