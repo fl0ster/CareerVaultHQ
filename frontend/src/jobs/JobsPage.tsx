@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { Search, Send } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './jobs.css'
 import '../applications/applications.css'
@@ -163,8 +163,13 @@ function JobRow({
             <div className="job-meta">
               {job.application_id != null && (
                 <span>
-                  <span className="badge job-application-pill" title="Application created">
-                    Application
+                  <span
+                    className="badge job-application-pill"
+                    role="img"
+                    title="Application created"
+                    aria-label="Application created"
+                  >
+                    <Send size={12} aria-hidden="true" />
                   </span>
                 </span>
               )}

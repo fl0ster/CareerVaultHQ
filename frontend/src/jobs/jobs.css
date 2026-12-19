@@ -375,15 +375,14 @@
   }
 }
 
-/* The job has an application: a pill before the company, as tall as the company pill
-   beside it. */
+/* The job has an application: an airplane pill before the company, as tall as the company pill
+   beside it and in the colours of the ✓ button that creates the application. */
 .job-application-pill {
-  padding: 3px 8px;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: nowrap;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 10px;
+  background: var(--data-teal-solid);
+  color: var(--on-data-solid);
   vertical-align: middle;
 }
 
