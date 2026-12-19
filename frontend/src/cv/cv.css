@@ -582,13 +582,6 @@
   > .pl-card-static:last-child {
     border-radius: var(--card-r);
   }
-  > .pl-fold > summary {
-    transition: background var(--t-fast);
-
-    &:hover {
-      background: color-mix(in srgb, var(--outcome) 10%, transparent);
-    }
-  }
   /* Under an open card's text, not its head: a plain divider. */
   > .pl-fold[open] + .pl-place {
     border-top-color: var(--border);
@@ -757,7 +750,6 @@
   .pl-card.pl-flash {
     animation: none;
   }
-  .pl-card > .pl-fold > summary,
   .pl-chevron,
   .pl-row-bg,
   .pl-bar {
