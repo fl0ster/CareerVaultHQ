@@ -536,7 +536,7 @@
     display: block;
     padding: 10px 14px 10px 14px;
     border-radius: var(--card-r) var(--card-r) 0 0;
-    background: color-mix(in srgb, var(--outcome) 10%, transparent);
+    background: color-mix(in srgb, var(--outcome) 5%, transparent);
   }
   /* Nothing below the head: it fills the card, bottom corners included. */
   > .pl-fold:last-child:not([open]) > summary,
@@ -566,11 +566,15 @@
       transition: transform var(--t-fast) var(--ease-out);
     }
     &:hover {
-      background: color-mix(in srgb, var(--outcome) 20%, transparent);
+      background: color-mix(in srgb, var(--outcome) 10%, transparent);
     }
   }
   > .pl-fold[open] > summary::after {
     transform: rotate(45deg);
+  }
+  /* Under an open card's text, not its head: a plain divider. */
+  > .pl-fold[open] + .pl-place {
+    border-top-color: var(--border);
   }
   .pl-fold-body {
     padding: 12px 14px 14px;
