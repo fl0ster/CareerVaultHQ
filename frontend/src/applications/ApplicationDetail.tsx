@@ -253,6 +253,9 @@ function StepCard({
   const final = isFinalStatus(application.status)
   const isRound = index !== undefined
   const defaultName = isRound ? `Round ${index + 1}` : event.status.label
+  // Shortlisted / Applied: only the day matters, so no time is shown or asked for.
+  const dayOnly = [INITIAL_ONLY_STATUS, APPLIED_STATUS].includes(event.status.key)
+  const when = toWhen(event.occurred_at)
   const placeholder = isRound
     ? held
       ? 'How did it go?'
@@ -307,10 +310,11 @@ function StepCard({
       <div className="app-form-row app-round-fields">
         {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
         <DateTimePicker
-          value={toWhen(event.occurred_at)}
-          onChange={(when) => void save({ occurred_at: fromWhen(when) }, cardSave.track)}
+          value={dayOnly ? when.slice(0, 10) : when}
+          onChange={(value) => void save({ occurred_at: fromWhen(value) }, cardSave.track)}
           label={`${defaultName}: ${!isRound ? 'date' : held ? 'held on' : 'scheduled for'}`}
           timeOptional
+          dateOnly={dayOnly}
           // A recorded state always has a date: the API only clears a planned round's.
           clearable={!held}
         />
