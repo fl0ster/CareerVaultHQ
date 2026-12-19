@@ -418,7 +418,14 @@
   &::-webkit-details-marker {
     display: none;
   }
-  &:hover > .pl-chevron {
+  /* As on clickable cards and rows (shell/clickable.css): the chevron gets a circle, the
+     title turns accent. */
+  &:is(:hover, :focus-visible) > .pl-chevron {
+    color: var(--accent);
+    background: var(--accent-bg);
+  }
+  &:hover > .pl-fold-title,
+  &:hover > .pl-fold-title :is(h3, strong) {
     color: var(--accent);
   }
 
@@ -435,10 +442,15 @@
 
 .pl-chevron {
   flex: none;
-  margin-top: 1px;
+  /* The hover circle reaches out of the icon's place without moving anything. */
+  box-sizing: content-box;
+  padding: 6px;
+  margin: -5px -6px -6px;
+  border-radius: 50%;
   color: var(--text);
   transition:
     transform var(--t-fast) ease,
+    background var(--t-fast),
     color var(--t-fast);
 
   .pl-fold[open] > summary > & {
@@ -487,10 +499,6 @@
   .pl-fold > summary {
     padding: 6px 4px;
     color: var(--text-h);
-
-    &:hover {
-      background: var(--hover-tint);
-    }
   }
   .pl-fold-body {
     padding: 4px 4px 12px 18px;
