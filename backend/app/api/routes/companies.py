@@ -6,6 +6,7 @@ reference it and its latest parsed jobs.
 ``PATCH /api/companies/{id}`` with ``{"notes": "..."}`` and/or ``{"tag": "favourite" | null}``
 updates the company's notes / tag (one of ``Company.TAGS``);
 ``{"filtered_out": true}`` keeps the company's jobs out of the jobs inbox ("To decide").
+``GET /api/companies?q=...`` suggests companies by name, for a field that names one.
 ``GET /api/companies/application-stats`` counts each company's applications by outcome.
 """
 
@@ -16,7 +17,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
@@ -29,11 +30,12 @@ from app.models import (
     JobParseResult,
     WorkHistoryEntry,
 )
-from app.services.companies import company_by_id, resolve_career_companies
+from app.services.companies import company_by_id, company_key, resolve_career_companies
 
 router = APIRouter()
 
 MAX_COMPANY_JOBS = 100
+MAX_SUGGESTIONS = 100
 
 
 class CompanyOut(BaseModel):
@@ -68,6 +70,14 @@ class CompanyFull(CompanyOut):
     jobs: list[CompanyJobOut]
     """Up to ``jobs_limit`` parsed jobs, most recently parsed first (``job_count`` has the
     total)."""
+
+
+class CompanySuggestion(BaseModel):
+    id: str
+    name: str
+    tag: str | None = None
+    exact: bool = False
+    """The text searched for names this company (same ``company_key``)."""
 
 
 class CompanyUpdate(BaseModel):
@@ -160,6 +170,39 @@ def application_stats(session: Annotated[Session, Depends(get_session)]) -> dict
         counts = stats.setdefault(company.id, {})
         counts[CAREER] = counts.get(CAREER, 0) + 1
     return stats
+
+
+@router.get("", response_model=list[CompanySuggestion])
+def suggest_companies(
+    session: Annotated[Session, Depends(get_session)],
+    q: Annotated[str, Query(max_length=256)] = "",
+    limit: Annotated[int, Query(ge=1, le=MAX_SUGGESTIONS)] = 30,
+) -> list[CompanySuggestion]:
+    """Companies whose name contains ``q`` (any case, accents and punctuation), the closest
+    matches first: the company ``q`` names, then names starting with it, then names with a word
+    starting with it. Among equals, and without ``q``, the companies the user dealt with (tagged,
+    applied to or worked at) come first, then by name."""
+    text = q.strip()
+    key = company_key(text)
+    query = select(Company)
+    order = []
+    if text:
+        matches = [func.lower(Company.name).contains(text.lower(), autoescape=True)]
+        if key is not None:
+            matches.append(Company.id.contains(key, autoescape=True))
+            order.append(
+                case(
+                    (Company.id == key, 0),
+                    (Company.id.startswith(key, autoescape=True), 1),
+                    (Company.id.contains(f"-{key}", autoescape=True), 2),
+                    else_=3,
+                )
+            )
+        query = query.where(or_(*matches))
+    dealt_with = or_(Company.tag.is_not(None), Company.id.in_(application_stats(session)))
+    order += [case((dealt_with, 0), else_=1), func.lower(Company.name), Company.id]
+    found = session.scalars(query.order_by(*order).limit(limit))
+    return [CompanySuggestion(id=c.id, name=c.name, tag=c.tag, exact=c.id == key) for c in found]
 
 
 @router.get("/{company_id}", response_model=CompanyFull)

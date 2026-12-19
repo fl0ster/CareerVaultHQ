@@ -435,7 +435,6 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
               newer={ordered?.[openIndex - 1] ?? null}
               older={ordered?.[openIndex + 1] ?? null}
               onOpen={onOpen}
-              onOpenCompany={setCompanyId}
               onBack={onBack}
               onUpdate={update(open.id)}
               onAddNext={addNext}

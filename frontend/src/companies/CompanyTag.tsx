@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import CompanyLink from '../applications/CompanyLink.tsx'
 import { PickerPill } from '../applications/StatusBadge.tsx'
 import { describeError } from '../cv/api.ts'
-import { OUTCOMES, useCompanyApplicationStats } from './applicationStats.ts'
+import { type CompanyStats, OUTCOMES, useCompanyApplicationStats } from './applicationStats.ts'
 import { COMPANY_TAGS, nextTag, setCompanyTag, tagInfo, useCompanyFilteredOut, useCompanyTag } from './tags.ts'
 import './tags.css'
 
@@ -40,6 +40,40 @@ const OPTIONS = [...COMPANY_TAGS.map((t) => t.key), NONE].map((key) => ({
   label: pill(key),
 }))
 
+/** The applications by outcome and the positions held, or null without any. */
+function statsBadges(stats: CompanyStats) {
+  const shown = OUTCOMES.filter((o) => (stats[o.key] ?? 0) > 0)
+  if (!shown.length) return null
+  return (
+    <span className="company-app-stats">
+      {shown.map((o) => (
+        <span key={o.key} className={`company-app-stat ${o.key.toLowerCase()}`} title={`${o.label}: ${stats[o.key]}`}>
+          <span className="company-app-stat-icon" aria-hidden="true">
+            {o.icon}
+          </span>
+          {stats[o.key]}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** The company's tag and stats as a pill that only shows them, for a list to pick a company from. */
+export function CompanyPill({ companyId, tag }: { companyId: string; tag: string | null }) {
+  const info = tagInfo(useCompanyTag(companyId, tag))
+  const stats = statsBadges(useCompanyApplicationStats(companyId))
+  return (
+    <span className={`badge company-tag ${info ? `tag-${info.key}` : 'none'} app-status-control`}>
+      <span className={stats ? 'app-status-main' : 'app-status-main alone'} title={info?.label ?? 'No tag'}>
+        <span aria-hidden="true">{info?.icon ?? '☆'}</span>
+        <span className="visually-hidden">{info?.label ?? 'No tag'}</span>
+      </span>
+      {stats && <span className="app-status-sep" aria-hidden="true" />}
+      {stats}
+    </span>
+  )
+}
+
 /** The company's tag pill. With `name`, the pill reads: tag icon | company name | stats. Clicking
  * the tag cycles the tag (none → each tag → none); the right part counts the applications to the
  * company by outcome and the positions held there (💼), when there are any. Safe to use inside
@@ -61,19 +95,7 @@ export function CompanyTagBadge({ companyId, tag, name, onOpenCompany, filteredO
     }
   }
 
-  const shown = OUTCOMES.filter((o) => (stats[o.key] ?? 0) > 0)
-  const statsEl = shown.length ? (
-    <span className="company-app-stats">
-      {shown.map((o) => (
-        <span key={o.key} className={`company-app-stat ${o.key.toLowerCase()}`} title={`${o.label}: ${stats[o.key]}`}>
-          <span className="company-app-stat-icon" aria-hidden="true">
-            {o.icon}
-          </span>
-          {stats[o.key]}
-        </span>
-      ))}
-    </span>
-  ) : null
+  const statsEl = statsBadges(stats)
   const nameEl =
     name != null ? (
       <span

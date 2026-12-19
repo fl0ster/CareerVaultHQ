@@ -2,6 +2,7 @@ import { type ReactNode, useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { formatDay, type WorkMode } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
+import CompanyPicker from '../companies/CompanyPicker.tsx'
 import { describeError } from '../cv/api.ts'
 import { splitTech } from '../cv/pipeline.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
@@ -172,31 +173,44 @@ export function KindPill({ entry, locked, onSave, onError }: HeaderProps) {
   )
 }
 
-/** The employer, institution or issuer. A role that continues `previous` is at its employer. */
-export function OrganisationField({ entry, previous, locked, onSave }: FieldProps & { previous?: WorkHistoryEntry }) {
-  const { state, track } = useSaveState()
+/** The employer, institution or issuer, by its name alone. An employer is picked from the known
+ * companies or typed; one that continues `previous` stays at its employer. */
+export function OrganisationField({ entry, previous, locked, onSave, onError }: HeaderProps & { previous?: WorkHistoryEntry }) {
   const info = KINDS[entry.kind]
+  if (previous) {
+    return (
+      <span className="wh-org" title={`The employer of ${previous.role}, which this role continues`}>
+        {entry.employer}
+      </span>
+    )
+  }
+  if (entry.kind === 'job') {
+    return (
+      <CompanyPicker
+        value={entry.employer}
+        companyId={entry.company_id}
+        label={info.organisation}
+        disabled={locked}
+        onChange={(employer) => {
+          onError(null)
+          onSave({ employer }).catch((e) => onError(describeError(e)))
+        }}
+      />
+    )
+  }
   return (
-    <Fact title={info.organisation} state={state}>
-      {previous ? (
-        <p className="wh-fact-text" title={`The employer of ${previous.role}, which this role continues`}>
-          {entry.employer}
-        </p>
-      ) : (
-        <EditableText
-          className="wh-fact-text"
-          value={entry.employer}
-          label={info.organisation}
-          placeholder={`Add the ${info.organisation.toLowerCase()}`}
-          singleLine
-          disabled={locked}
-          onSave={(employer) => track(onSave({ employer }))}
-          onEmpty={info.organisationRequired ? () => {} : undefined}
-        >
-          {(text) => text}
-        </EditableText>
-      )}
-    </Fact>
+    <span className="wh-org">
+      <EditableText
+        value={entry.employer}
+        label={info.organisation}
+        placeholder={`Add the ${info.organisation.toLowerCase()}`}
+        singleLine
+        disabled={locked}
+        onSave={(employer) => onSave({ employer })}
+      >
+        {(text) => text}
+      </EditableText>
+    </span>
   )
 }
 

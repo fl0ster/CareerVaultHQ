@@ -178,7 +178,6 @@ type Props = {
   newer: WorkHistoryEntry | null
   older: WorkHistoryEntry | null
   onOpen: (id: number) => void
-  onOpenCompany: (companyId: string) => void
   onBack: () => void
   /** Saves the given fields. */
   onUpdate: (changes: Partial<WorkHistoryInput>) => Promise<void>
@@ -198,7 +197,6 @@ export default function EntryDetail({
   newer,
   older,
   onOpen,
-  onOpenCompany,
   onBack,
   onUpdate,
   onAddNext,
@@ -209,7 +207,7 @@ export default function EntryDetail({
   const previous = tenure.find((role) => role.id === entry.previous_role_id)
   const isLatestRole = entry.kind === 'job' && tenure[tenure.length - 1].id === entry.id
   const field = { entry, locked: filling, onSave: onUpdate }
-  // The role, the type and the dates share the header, so its heading shows the saves of them all.
+  // The role, the type, the employer and the dates share the header, so its heading shows the saves of them all.
   const { state, track } = useSaveState()
   const [headerError, setHeaderError] = useState<string | null>(null)
   const headerField = {
@@ -222,8 +220,8 @@ export default function EntryDetail({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || editable(e.target)) return
-      // The company popup, the form of a role change, or a calendar.
-      if (document.querySelector('dialog[open], .add-job.open, .when-panel:popover-open')) return
+      // A popup, the form of a role change, or a picker.
+      if (document.querySelector('dialog[open], .add-job.open, .picker-panel:popover-open')) return
       const to = e.key === 'ArrowLeft' ? older : e.key === 'ArrowRight' ? newer : null
       if (!to) return
       e.preventDefault()
@@ -247,7 +245,7 @@ export default function EntryDetail({
           <div className="wh-meta">
             {entry.exclude_from_cv && <OffCvBadge />}
             <KindPill {...headerField} />
-            <Organisation entry={entry} onOpenCompany={onOpenCompany} />
+            <OrganisationField {...headerField} previous={previous} />
             <PeriodField {...headerField} duration={bar && !entry.pending && !isPoint(entry) ? formatDuration(bar.end - bar.start) : null} />
             {entry.application_id != null && (
               <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
@@ -281,7 +279,6 @@ export default function EntryDetail({
             <ContextSheet {...field} />
           </div>
           <aside className="app-side" aria-label="Details">
-            <OrganisationField {...field} previous={previous} />
             {info.showWorkMode ? <WorkModeField {...field} /> : info.showLocation && <LocationField {...field} />}
             {info.showTech && <TechField {...field} />}
             <OffCvField {...field} />

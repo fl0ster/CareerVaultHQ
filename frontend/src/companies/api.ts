@@ -26,6 +26,12 @@ export type CompanyDetail = Company & {
   jobs: CompanyJob[]
 }
 
+/** A company proposed for a typed name. */
+export type CompanySuggestion = Pick<Company, 'id' | 'name' | 'tag'> & {
+  /** The text typed names this very company, if spelled differently. */
+  exact: boolean
+}
+
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T
   let message = `HTTP ${res.status}`
@@ -40,6 +46,11 @@ async function parse<T>(res: Response): Promise<T> {
 
 export function getCompany(id: string, jobsLimit = 20, signal?: AbortSignal): Promise<CompanyDetail> {
   return fetch(`${API}/${encodeURIComponent(id)}?jobs_limit=${jobsLimit}`, { signal }).then((res) => parse<CompanyDetail>(res))
+}
+
+/** The companies `text` may name, the closest first; without it, those dealt with first. */
+export function suggestCompanies(text: string, signal?: AbortSignal): Promise<CompanySuggestion[]> {
+  return fetch(`${API}?${new URLSearchParams({ q: text })}`, { signal }).then((res) => parse<CompanySuggestion[]>(res))
 }
 
 /** Changes only the fields given; ``tag: null`` clears the tag. */
