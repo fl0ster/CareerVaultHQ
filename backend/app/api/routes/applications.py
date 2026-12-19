@@ -38,7 +38,7 @@
   offer of an application in ``OFFER`` (``409`` otherwise): it records the final state
   ``DECLINED``. Like ``ACCEPTED`` it cannot be added or switched to/from any other way
   (``422``); removing it reopens the offer.
-* Career growth: when an application is first opened (the UI asks with ``?if_missing=true``) or
+* Career growth: when an application still in progress is first opened (the UI asks with ``?if_missing=true``) or
   reaches ``OFFER`` (created in it, or a state added, changed or removed so that it is
   current) the worker assesses its role against the work history
   (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
