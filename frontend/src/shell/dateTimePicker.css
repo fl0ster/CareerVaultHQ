@@ -1,74 +1,9 @@
-/* At rest a date is text among text: an icon and an underline say it can be clicked. */
-.when {
-  display: inline-flex;
-  min-width: 0;
-}
-
-.when button.when-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  width: auto;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  text-align: left;
-
-  > svg {
-    flex: none;
-  }
-  > span {
-    text-decoration: underline;
-    text-decoration-color: var(--border-strong);
-    text-underline-offset: 3px;
-  }
-  &:is(:hover:not(:disabled), :focus-visible),
-  &:has(+ :popover-open) {
-    color: var(--accent);
-
-    > span {
-      text-decoration-color: currentColor;
-    }
-  }
-}
-
-/* The panel, in the top layer: nothing around the text cuts it off. DateTimePicker.tsx places it. */
+/* The calendar with the clock beside it, in the panel of picker.css. */
 .when-panel {
-  box-sizing: border-box;
-  inset: auto;
-  margin: 0;
-  /* Not by the room right of and below it, which changes as it is placed. */
-  width: max-content;
-  height: max-content;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px);
-  overflow: auto;
-  padding: 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  color: var(--text-h);
-  font-size: 14px;
-  font-weight: 400;
-  cursor: default;
-
-  &:focus {
-    outline: none;
-  }
   &:popover-open {
-    display: grid;
     grid-template-columns: auto auto;
-    align-content: start;
-    gap: 12px 20px;
-    animation: fade-in var(--t-fast) ease;
+    column-gap: 20px;
   }
-
   .rdp-root {
     --rdp-accent-color: var(--accent);
     --rdp-day-width: 36px;
@@ -103,6 +38,8 @@
     padding: 0;
   }
   .rdp-day_button {
+    /* Over the application page's own button width on phones */
+    width: var(--rdp-day_button-width);
     margin: auto;
     font-size: 14px;
     font-weight: 500;
@@ -125,13 +62,6 @@
   /* The calendar alone. Its month and year are picked from menus. */
   &.date-only:popover-open {
     grid-template-columns: auto;
-  }
-  &.date-only .when-foot {
-    justify-content: flex-end;
-
-    .when-quiet {
-      margin-right: auto;
-    }
   }
   .rdp-caption_label .rdp-chevron {
     width: 14px;
@@ -173,64 +103,6 @@
   gap: 4px;
 }
 
-.when-hint {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
-}
-.when-time > .when-hint {
+.when-time > .picker-hint {
   line-height: 26px;
-}
-
-.when-panel button.when-quiet {
-  width: auto;
-  padding: 3px 10px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font-size: 13px;
-
-  &:hover:not(:disabled) {
-    background: var(--hover-tint);
-    color: var(--text-h);
-  }
-}
-
-.when-foot {
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-
-  > [role='status'] {
-    margin-right: auto;
-  }
-  button.when-action {
-    width: auto;
-    min-height: 40px;
-    padding: 8px 20px;
-  }
-
-  /* Phones: the buttons on a line of their own, in view however short the screen is. */
-  @media (max-width: 600px) {
-    position: sticky;
-    bottom: -14px;
-    justify-content: flex-end;
-    margin-bottom: -14px;
-    padding-bottom: 14px;
-    background: var(--surface);
-
-    > [role='status'] {
-      flex-basis: 100%;
-    }
-    .when-quiet {
-      margin-right: auto;
-    }
-  }
 }

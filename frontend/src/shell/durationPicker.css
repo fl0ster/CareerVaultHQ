@@ -1,0 +1,117 @@
+/* A length, not a moment: a straight ruler, where the date has a round clock. */
+.duration-digits {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+
+  input[type='text'] {
+    box-sizing: border-box;
+    width: 58px;
+    height: 44px;
+    padding: 0;
+    border-color: transparent;
+    background: var(--surface-2);
+    color: var(--text-h);
+    font: inherit;
+    font-size: 26px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  span + input {
+    margin-left: 8px;
+  }
+}
+
+.duration-ruler {
+  position: relative;
+  width: 336px;
+  /* The last mark's label is centred on the ruler's end. */
+  max-width: calc(100% - 20px);
+  margin: 0 10px;
+  padding-bottom: 32px;
+  border-radius: var(--r-sm);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.duration-track {
+  display: grid;
+  align-items: center;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+
+  .picker-hint {
+    text-align: center;
+  }
+}
+
+/* The interview, as long as it lasts, with a grip on the edge that moves. */
+.duration-block {
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  transition: width var(--t-fast) ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 9px);
+    right: 6px;
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--on-accent-fill);
+  }
+  /* Longer than the ruler: its edge is past the end. */
+  &.beyond::after {
+    content: none;
+  }
+}
+
+/* A tick under the track; on the hour and the half with its label. */
+.duration-mark {
+  position: absolute;
+  top: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  translate: -50%;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 1px;
+    height: 5px;
+    background: var(--border-strong);
+  }
+  &.half::before {
+    height: 8px;
+  }
+  &.hour {
+    color: var(--text-h);
+    font-size: 13px;
+    font-weight: 700;
+
+    &::before {
+      width: 2px;
+      height: 8px;
+      border-radius: 1px;
+      background: var(--text);
+    }
+  }
+}
