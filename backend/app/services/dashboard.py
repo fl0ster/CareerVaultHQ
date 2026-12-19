@@ -21,6 +21,7 @@ from app.services.applications import (
     CLOSED_STATUS,
     DECLINED_STATUS,
     FINAL_STATUSES,
+    INITIAL_ONLY_STATUS,
     INTERVIEW_STATUS,
     OFFER_STATUS,
     REJECTED_STATUS,
@@ -183,6 +184,7 @@ def upcoming_rounds(session: Session, now: datetime, limit: int = UPCOMING_LIMIT
     rows = session.execute(
         select(
             ApplicationEvent.application_id,
+            ApplicationEvent.id,
             ApplicationEvent.title,
             ApplicationEvent.occurred_at,
             (held_interviews + place_in_plan).label("round"),
@@ -199,13 +201,14 @@ def upcoming_rounds(session: Session, now: datetime, limit: int = UPCOMING_LIMIT
     return [
         UpcomingRound(
             application_id=app_id,
+            event_id=event_id,
             job_title=job_title,
             company=company,
             title=title or "",
             round=round_number,
             scheduled_at=_as_utc(scheduled_at),
         )
-        for app_id, title, scheduled_at, round_number, job_title, company in rows
+        for app_id, event_id, title, scheduled_at, round_number, job_title, company in rows
     ]
 
 
@@ -289,6 +292,8 @@ def dashboard_stats(
         flow=build_flow(outcomes, interview_outcomes(session)),
         jobs_inbox=jobs_inbox,
         active=outcomes.total - sum(stages.get(key, 0) for key in FINAL_STATUSES),
+        to_apply=stages.get(INITIAL_ONLY_STATUS, 0),
+        awaiting_reply=stages.get(APPLIED_STATUS, 0),
         interviews=stages.get(INTERVIEW_STATUS, 0),
         offers=stages.get(OFFER_STATUS, 0),
         responded=outcomes.responded,

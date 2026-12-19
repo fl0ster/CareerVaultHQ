@@ -69,6 +69,9 @@ def test_funnel_counts_stages_reached(client, db_session):
         assert sum(v for (s, _), v in links(stats).items() if s == node) == totals[node]
     # Shortlisted, applied and interviewing are still open.
     assert (stats["active"], stats["interviews"], stats["offers"]) == (3, 1, 0)
+    assert (stats["to_apply"], stats["awaiting_reply"]) == (1, 1)
+    # Where the open applications are now: every one of them in exactly one stage.
+    assert stats["active"] == sum(stats[k] for k in ("to_apply", "awaiting_reply", "interviews", "offers"))
     assert (stats["applied"], stats["responded"]) == (4, 3)
 
 
@@ -90,6 +93,7 @@ def test_upcoming_lists_scheduled_rounds(client, db_session):
     assert len(upcoming) == 1  # the unscheduled round is left out
     assert upcoming[0] | {"scheduled_at": None} == {
         "application_id": app_id,
+        "event_id": planned[1]["id"],
         "job_title": "Title 0",
         "company": "Acme 0",
         "title": "Technical",

@@ -1,179 +1,237 @@
-/* Dashboard: a grid of widget cards. Wide widgets span two columns where there is room. */
+/* Dashboard: two labelled sections like the side menu's. In Job Search one box leads (the new
+ * finds), the next interviews stand beside it while there are any, the applications close it. */
 .dashboard {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
 }
 
-/* Widget frame */
-.widget {
+.dash-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* As in the side menu: the section's name, then its hairline. */
+.dash-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 720;
+  letter-spacing: -0.01em;
+  color: var(--text);
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border-strong);
+  }
+}
+
+.dash-cols {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+
+  &.with-side {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+
+    @media (max-width: 1100px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+.dash-card {
   min-width: 0;
+  box-sizing: border-box;
   padding: 20px 22px;
-  background-color: var(--surface);
+  background: var(--surface);
   border-radius: var(--r-lg);
 }
 
-.widget--wide {
-  grid-column: span 2;
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+
+  h3 {
+    margin: 0;
+    font-family: var(--heading);
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+  }
 }
 
-.widget--full {
-  grid-column: 1 / -1;
+.dash-note {
+  font-size: 13px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 640px) {
-  .widget--wide {
-    grid-column: auto;
+.dash-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
   }
 }
 
 /* The shimmer comes from the shared `.skeleton` class; only the colour is set here, so the
  * shorthand doesn't wipe its gradient. */
-.widget--skeleton {
-  min-height: 160px;
+.dash-skeleton {
+  min-height: 170px;
+  border-radius: var(--r-lg);
   background-color: var(--surface-2);
-}
 
-.widget--skeleton.widget--flow {
-  grid-column: 1 / -1;
-  min-height: 320px;
-}
-
-.widget--skeleton.widget--stats {
-  grid-column: 1 / -1;
-  min-height: 96px;
-}
-
-.widget-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-
-  h2 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 720;
-    letter-spacing: -0.02em;
-    color: var(--text-h);
+  &.new-finds {
+    min-height: 300px;
   }
 }
 
-.widget-link {
+/* New finds: what waits for a decision on the sun, beside the jobs that brought it in. */
+.new-finds {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.55fr) minmax(0, 1fr);
+  min-height: 300px;
+  padding: 0;
+  overflow: hidden;
+
+  /* Nothing waiting: no bird to make room for. */
+  &.clear {
+    min-height: 220px;
+  }
+}
+
+.finds-review {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 24px 24px 22px;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  color: var(--text-h);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--text-h);
+    background: var(--surface-2);
+  }
+  &:focus-visible {
+    outline: none;
+    border-radius: var(--r-lg) 0 0 var(--r-lg);
+    box-shadow: inset var(--focus-ring);
+  }
+  &:hover .finds-label svg {
+    translate: 2px 0;
+  }
+
+  &.sun {
+    border-right: 0;
+    background: var(--sun);
+    color: var(--on-sun);
+
+    &:hover {
+      background: var(--sun-hover);
+    }
+    /* The ring's feather blue is lost on the sun. */
+    &:focus-visible {
+      box-shadow: inset 0 0 0 3px var(--on-sun);
+    }
+  }
+}
+
+.finds-count {
+  font-family: var(--heading);
+  font-size: 84px;
+  font-weight: 760;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+
+  &.long {
+    font-size: 64px;
+  }
+}
+
+.finds-clear {
+  font-family: var(--heading);
+  font-size: 30px;
+  font-weight: 760;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.finds-label {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 13px;
-  color: var(--accent);
-  text-decoration: none;
-  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 680;
 
-  &:hover {
-    color: var(--accent-hover);
-    text-decoration: underline;
+  svg {
+    transition: translate var(--t-fast) ease;
   }
 }
 
-.widget-muted {
-  color: var(--text);
-  font-size: 12px;
+/* The magpie stands on the area's bottom edge, which crops it, and stretches a little on hover. */
+.finds-bird {
+  position: absolute;
+  right: 4px;
+  bottom: -26px;
+  transition: translate var(--t-slow) var(--ease-spring);
+  animation: finds-bird-in 620ms var(--ease-spring) 160ms both;
+
+  .finds-review:hover & {
+    translate: 0 -8px;
+  }
 }
 
-.widget-headline {
-  margin: 0 0 12px;
-  color: var(--text);
+@keyframes finds-bird-in {
+  from {
+    transform: translateY(70%);
+  }
+}
+
+.finds-incoming {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 22px 16px;
+}
+
+.daily-today {
+  margin: 2px 0 0;
+  font-size: 14px;
 
   strong {
     font-family: var(--heading);
     font-size: 30px;
     font-weight: 760;
     letter-spacing: -0.03em;
+    margin-right: 2px;
     color: var(--text-h);
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* Stat tiles: one segmented band of headline numbers; the canvas shows through the seams. */
-.stat-tiles {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 3px;
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
-
-.stat-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 118px;
-  padding: 18px 20px 16px;
-  box-sizing: border-box;
-  background: var(--surface);
-  border-radius: 6px;
-  color: inherit;
-  text-decoration: none;
-  transition: background-color var(--t-fast) ease;
-}
-
-a.stat-tile:hover {
-  background: var(--surface-2);
-}
-
-a.stat-tile:focus-visible {
-  outline: none;
-  box-shadow: inset var(--focus-ring);
-}
-
-/* New finds: the sun tile, with the magpie keeping watch while there is something to review. */
-.stat-tile.sun {
-  background: var(--sun);
-  color: var(--on-sun);
-
-  .stat-value,
-  .stat-label {
-    color: var(--on-sun);
-  }
-  &:hover {
-    background: var(--sun-hover);
-  }
-  .magpie {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    transform-origin: 70% 85%;
-    animation: magpie-peek 620ms var(--ease-spring) 200ms both;
-  }
-  &:hover .magpie {
-    animation: magpie-tilt 520ms var(--ease-out);
-  }
-}
-
-.stat-value {
-  margin-top: auto;
-  font-family: var(--heading);
-  font-size: 46px;
-  font-weight: 760;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: var(--text-h);
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-label {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.stat-hint {
-  font-size: 12px;
-  color: var(--text);
-  opacity: 0.8;
+.daily-today-relevant {
+  font-weight: 650;
+  color: var(--data-teal-fg);
 }
 
 /* Flow (Sankey): node colour = where the flow ends; every node also has a text label */
@@ -277,6 +335,7 @@ a.stat-tile:focus-visible {
 }
 
 .daily {
+  flex: 1;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -323,16 +382,17 @@ a.stat-tile:focus-visible {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 96px;
+  flex: 1;
+  min-height: 110px;
   border-bottom: 1px solid var(--border);
 }
 
 .daily-bar {
   display: flex;
   align-items: flex-end;
-  width: 60%;
-  max-width: 22px;
-  border-radius: 4px 4px 0 0;
+  width: 66%;
+  max-width: 28px;
+  border-radius: 5px 5px 0 0;
   overflow: hidden;
   background: var(--daily-new);
 }
@@ -343,11 +403,21 @@ a.stat-tile:focus-visible {
 }
 
 .daily-x {
-  min-height: 1.4em;
+  height: 18px;
+  line-height: 18px;
   font-size: 11px;
   color: var(--text);
   text-align: center;
   white-space: nowrap;
+
+  /* Wider than its column: centred over it all the same. */
+  display: flex;
+  justify-content: center;
+
+  .today & {
+    font-weight: 750;
+    color: var(--text-h);
+  }
 }
 
 .daily-legend {
@@ -377,61 +447,207 @@ a.stat-tile:focus-visible {
   background: var(--daily-relevant);
 }
 
-/* Upcoming interviews */
-.upcoming {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* The next interview: the round that comes first, large, then the ones after it as rows. */
+.next-round {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 14px;
 }
 
-.upcoming-item {
+.next-round-main {
+  flex: 1;
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-h);
+
+  /* Today or tomorrow: the yellow of the current round on the Interviews page. */
+  &.soon {
+    border-color: var(--sun);
+    background: var(--interview-bg);
+  }
+  .iv-prepare {
+    margin-top: auto;
+  }
+}
+
+.next-round-day {
+  font-family: var(--heading);
+  font-size: 30px;
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.next-round-when {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.next-round-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 14px 0 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+
+  a {
+    font-size: 16px;
+    font-weight: 680;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+}
+
+.next-round-job {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.later-rounds {
+  list-style: none;
+  margin: 0 -8px -8px;
+  padding: 0;
+}
+
+.later-round {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  padding: 8px;
-  margin: 0 -8px;
+  padding: 7px 8px;
   border-radius: var(--r-sm);
-  color: inherit;
+  color: var(--text);
   text-decoration: none;
 
   &:hover {
     background: var(--hover-tint);
+    color: var(--text);
+  }
+  time {
+    flex: none;
+    min-width: 46px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-.upcoming-date {
-  display: flex;
-  flex-direction: column;
-  min-width: 6.5em;
-  font-size: 13px;
-  color: var(--text-h);
-  font-variant-numeric: tabular-nums;
-}
-
-.upcoming-what {
-  display: flex;
-  flex-direction: column;
+.later-round-what {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 
   > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .item-title {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--text-h);
+  }
 }
 
-.upcoming-company {
-  font-size: 14px;
-  font-weight: 600;
+.later-round-kind {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+/* Where the applications are: one segmented band, the card showing through its seams. */
+.pipeline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pipeline-stages {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  list-style: none;
+
+  @media (max-width: 640px) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pipeline-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: var(--surface-2);
   color: var(--text-h);
+  text-decoration: none;
+  transition: background-color var(--t-fast) ease;
+
+  &:hover {
+    background: var(--neutral-bg);
+    color: var(--text-h);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset var(--focus-ring);
+  }
+  /* Nobody there: the number steps back. */
+  &.none .pipeline-value {
+    color: var(--neutral-solid);
+  }
 }
 
-/* Narrow screens: a lone last tile spans the band instead of leaving a hole */
-@media (max-width: 640px) {
-  .stat-tile:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+.pipeline-value {
+  font-family: var(--heading);
+  font-size: 40px;
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 0 0 -4px -10px;
+  padding: 5px 10px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+
+  &:hover {
+    background: var(--accent-bg);
+  }
+  svg {
+    transition: rotate var(--t-fast) ease;
+  }
+  &[aria-expanded='true'] svg {
+    rotate: 180deg;
   }
 }
 
@@ -466,37 +682,47 @@ a.stat-tile:focus-visible {
   gap: 10px 20px;
 }
 
-.quick-log-who {
+.quick-log-title {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   margin: 0;
-  font-family: var(--sans);
-  font-size: 16px;
-  font-weight: 400;
+  font-family: var(--heading);
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 
   svg {
-    align-self: center;
+    flex: none;
     color: var(--accent);
   }
 }
 
-.quick-log-employer {
-  font-weight: 720;
-  color: var(--text-h);
-}
-
 .quick-log-role {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--text);
 }
 
-/* The week dots sit right beside the Today / Yesterday switch, on the title's line when it fits. */
+.quick-log-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  font-size: 13px;
+}
+
+/* The last week and the way to the journal, on the title's line when they fit. */
 .quick-log-when {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 8px 18px;
+  margin-left: auto;
 }
 
 /* The last seven days: a feather dot per logged day, a ring on the day being logged. */
@@ -654,35 +880,6 @@ a.stat-tile:focus-visible {
   }
 }
 
-.quick-log-done {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--r-md);
-  background: var(--accent-bg);
-  color: var(--accent);
-
-  button {
-    all: unset;
-    margin-left: auto;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 650;
-    color: var(--accent);
-
-    &:hover {
-      text-decoration: underline;
-    }
-    &:focus-visible {
-      border-radius: 4px;
-      box-shadow: var(--focus-ring);
-    }
-  }
-}
-
-
 /* Weekend: the log starts collapsed to the magpie on its beach day. The whole row opens it. */
 .quick-log-weekend {
   all: unset;
@@ -733,4 +930,24 @@ a.stat-tile:focus-visible {
 .quick-log-weekend:hover .quick-log-weekend-text span {
   color: var(--accent);
   text-decoration: underline;
+}
+
+/* Narrow: what waits sits over the jobs coming in. */
+@media (max-width: 640px) {
+  .new-finds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finds-review {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+
+    &.sun {
+      min-height: 150px;
+      box-sizing: border-box;
+      border-bottom: 0;
+    }
+    &:focus-visible {
+      border-radius: var(--r-lg) var(--r-lg) 0 0;
+    }
+  }
 }
