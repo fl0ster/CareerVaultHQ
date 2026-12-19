@@ -53,7 +53,7 @@ export default function BookmarkRibbon({
         onClick={toggle}
       >
         <svg width="22" height="34" viewBox="0 0 22 34" fill="none" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-          <path d={RIBBON} stroke="currentColor" />
+          <path className="bookmark-ribbon-outline" d={RIBBON} stroke="currentColor" />
           <path className="bookmark-ribbon-fill" d={RIBBON} />
         </svg>
       </button>

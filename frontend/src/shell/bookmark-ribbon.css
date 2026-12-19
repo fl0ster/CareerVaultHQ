@@ -37,6 +37,10 @@
         transform: none;
         transition-duration: var(--t-slow);
       }
+      .bookmark-ribbon-outline {
+        opacity: 0;
+        transition: opacity var(--t-med) ease;
+      }
     }
     &:focus-visible {
       outline: none;
@@ -47,6 +51,14 @@
      edge, and back up a little quicker */
   svg {
     overflow: hidden;
+  }
+  /* Fades out under the ribbon coming in, and back in once the ribbon is mostly gone */
+  .bookmark-ribbon-outline {
+    transition: opacity var(--t-med) ease 160ms;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-delay: 0s;
+    }
   }
   .bookmark-ribbon-fill {
     fill: var(--accent);
