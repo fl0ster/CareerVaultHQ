@@ -802,9 +802,7 @@ function HeadlineTech({ generated, editing }: { generated: string[]; editing: Re
           label: 'Edited by you. Revert to the technologies the LLM picked',
           disabled: editing.locked,
         }}
-      >
-        <span className="muted pl-edit-hint">separated by commas, shown as dots in the CV</span>
-      </FieldHead>
+      />
       <EditableText
         key={resets}
         className="pl-edit-text pl-summary"
