@@ -36,9 +36,9 @@ type Props = {
   disabled?: boolean
 }
 
-/** A date and time as underlined text, which opens a calendar with a clock beside it. Picking the
- * minutes, Done or a click outside applies what is picked; Cancel and Escape don't. With `dateOnly`
- * there is just the calendar. */
+/** A date and time as underlined text, which opens a calendar with a clock beside it. Done,
+ * Enter in the time or a click outside applies what is picked; Cancel and Escape don't. With
+ * `dateOnly` there is just the calendar, and picking a day applies it. */
 export default function DateTimePicker({
   value,
   onChange,

@@ -24,7 +24,7 @@ type Props = {
   /** `HH:MM`, empty while there is none. */
   value: string
   onChange: (value: string) => void
-  /** The time is complete: the minutes were picked, or Enter pressed. */
+  /** Enter was pressed on a complete time. */
   onDone: () => void
 }
 
@@ -127,9 +127,7 @@ export default function TimeClock({ value, onChange, onDone }: Props) {
         }}
         onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && turn(e)}
         onPointerUp={(e) => {
-          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-          if (hand === 'hour') setHand('minute')
-          else onDone()
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) setHand('minute')
         }}
       >
         {place !== null && (
