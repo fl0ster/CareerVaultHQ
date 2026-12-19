@@ -100,11 +100,19 @@ class TailoredRole(BaseModel):
     """Number of OpenRouter calls it made."""
 
 
+def _unique_names(names: list[str]) -> list[str]:
+    """``names`` stripped, without the blank and repeated ones."""
+    return list(dict.fromkeys(n.strip() for n in names if n.strip()))
+
+
 class CvOverrides(BaseModel):
     """The user's edits to how one application's CV is generated (see ``Application.cv_overrides``)."""
 
     headline_role: str | None = Field(default=None, max_length=256)
     """Used as the headline as is, instead of the one the LLM picks."""
+    core_technologies: Annotated[list[Annotated[str, Field(max_length=128)]], Field(max_length=10)] | None = None
+    """The technologies printed next to the headline, in order, used as is; ``None``: the ones
+    the LLM picked."""
     summary: str | None = Field(default=None, max_length=2000)
     """Used as the summary as is, instead of the generated one."""
     roles: dict[int, RolePlacement] = {}
@@ -135,12 +143,14 @@ class CvOverrides(BaseModel):
             value = (getattr(self, key) or "").strip()
             if value:
                 data[key] = value
+        if self.core_technologies is not None:  # an empty list is kept: none next to the headline
+            data["core_technologies"] = _unique_names(self.core_technologies)
         if self.roles:
             data["roles"] = {str(k): v for k, v in sorted(self.roles.items())}
         contexts = {str(k): v.strip() for k, v in sorted(self.contexts.items()) if v.strip()}
         if contexts:
             data["contexts"] = contexts
-        techs = {str(k): list(dict.fromkeys(t.strip() for t in v if t.strip())) for k, v in sorted(self.techs.items())}
+        techs = {str(k): _unique_names(v) for k, v in sorted(self.techs.items())}
         if techs:
             data["techs"] = techs  # an empty list is kept: the user removed every technology
         if self.theme:

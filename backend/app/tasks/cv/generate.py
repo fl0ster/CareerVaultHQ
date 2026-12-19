@@ -684,7 +684,7 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
     * ``contexts`` / ``techs``: printed as they are.
     * A moved role without the user's text prints what the tailoring made when it was moved
       (``tailored``), else its work-history description and technologies.
-    * ``headline_role`` / ``summary``: printed as they are.
+    * ``headline_role`` / ``core_technologies`` / ``summary``: printed as they are.
     * The technology categories are fitted to the listed roles' technologies.
 
     The candidate's details, education and consent clause are the current ones. Returns
@@ -767,7 +767,10 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
     )
     headline_role = overrides.get("headline_role") or base.headline_role or ""
     summary = overrides.get("summary") or base.summary or ""
-    core_technologies = list(base.core_technologies or [])
+    core_technologies = overrides.get("core_technologies")
+    if core_technologies is None:  # an empty list is the user's: none next to the headline
+        core_technologies = base.core_technologies or []
+    core_technologies = list(core_technologies)
 
     out_dir = cv_dir(settings, cv.id)
     out_dir.mkdir(parents=True, exist_ok=True)

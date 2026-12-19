@@ -44,6 +44,8 @@ export type RolePlacement = 'main' | 'early' | 'drop'
  * roles are left to the pipeline. */
 export type CvOverrides = {
   headline_role: string | null
+  /** The technologies printed next to the headline, in order (`null`/missing: the LLM's pick). */
+  core_technologies?: string[] | null
   summary: string | null
   /** `work_history.id` -> placement. */
   roles: Record<string, RolePlacement>
@@ -86,11 +88,12 @@ export function isTailoring(o: CvOverrides | null | undefined): boolean {
   )
 }
 
-/** Number of separate edits (headline, summary, theme, photo, each placed role, each description). */
+/** Number of separate edits (headline, its technologies, summary, theme, photo, each placed role, each description). */
 export function overrideCount(o: CvOverrides | null | undefined): number {
   if (!o) return 0
   return (
     (o.headline_role ? 1 : 0) +
+    (o.core_technologies ? 1 : 0) +
     (o.theme ? 1 : 0) +
     (o.photo != null ? 1 : 0) +
     (o.summary ? 1 : 0) +
@@ -108,6 +111,7 @@ export function sameOverrides(a: CvOverrides | null | undefined, b: CvOverrides 
   const key = (o: CvOverrides | null | undefined) =>
     JSON.stringify([
       o?.headline_role || null,
+      o?.core_technologies ?? null,
       o?.summary || null,
       sorted(o?.roles),
       sorted(o?.contexts),

@@ -779,6 +779,50 @@ function CvText({
   )
 }
 
+/** The technologies printed next to the headline, edited as one comma-separated text (the CV
+ * puts a dot for each comma). Emptied, the CV prints none; reverted, the LLM's pick. */
+function HeadlineTech({ generated, editing }: { generated: string[]; editing: ReportEditing }) {
+  const { state, track } = useSaveState()
+  // Reverting starts the editor over, without what it may still hold unsaved.
+  const [resets, setResets] = useState(0)
+  const mine = editing.pending?.core_technologies ?? null
+  const label = 'Headline technologies'
+
+  const save = (list: string[] | null) =>
+    track(editing.onChange((edits) => ({ ...edits, core_technologies: list })))
+
+  return (
+    <div className="pl-edit">
+      <FieldHead
+        label={label}
+        state={state}
+        revert={{
+          edited: mine !== null,
+          onRevert: () => void save(null).then(() => setResets((n) => n + 1), editing.onError),
+          label: 'Edited by you. Revert to the technologies the LLM picked',
+          disabled: editing.locked,
+        }}
+      />
+      <EditableText
+        key={resets}
+        className="pl-edit-text pl-summary"
+        value={(mine ?? generated).join(', ')}
+        label={label}
+        placeholder="None in the CV. Click to write some"
+        singleLine
+        disabled={editing.locked}
+        onSave={(text) => {
+          const list = splitTech(text)
+          // Exactly the LLM's pick is no edit at all.
+          return save(list.join() === generated.join() ? null : list)
+        }}
+      >
+        {(text) => text}
+      </EditableText>
+    </div>
+  )
+}
+
 function roleDates(r: RoleReport): string | null {
   const e = r.entry
   if (e) return `${e.date_start} – ${e.date_end}`
@@ -940,8 +984,8 @@ function groupTitle(outcome: Outcome, count: number) {
 /** What the generation of `cv` did (`GET /api/cv/{id}/pipeline`), most useful first: the
  * timeline of what the CV kept, then each role and how its description changed, most
  * relevant first. Condensed and dropped roles, the scoring, the timeline decisions, skill
- * categories and raw data start folded. With `editing`, the headline, the summary and where
- * each role goes can be changed for the next CV. */
+ * categories and raw data start folded. With `editing`, the headline, its technologies, the
+ * summary and where each role goes can be changed for the next CV. */
 export function CvPipelineReport({
   cv,
   editing,
@@ -1012,27 +1056,26 @@ export function CvPipelineReport({
 
   const applied = cv.overrides
   const edit = { editing, applied }
-  // An edited CV prints its base's (known before the edits are applied).
-  const core = (cv.base ?? cv).core_technologies
+  const generatedCore = (cv.base ?? cv).core_technologies
+  // An edited CV prints the user's, else its base's (known before the edits are applied).
+  const core = applied?.core_technologies ?? generatedCore
   const coreTech = core.length > 0 && <span className="muted"> · {core.join(' · ')}</span>
 
   return (
     <div className="pl-report">
       {editing ? (
         <div className="pl-texts">
-          <div>
-            <CvText
-              label="Headline"
-              mine={editing.pending?.headline_role ?? null}
-              generated={(cv.base ?? cv).headline_role}
-              locked={editing.locked}
-              onSave={(text) => editing.onChange((edits) => ({ ...edits, headline_role: text }))}
-              maxLength={256}
-              hint="a job title, up to 6 words"
-              singleLine
-            />
-            {core.length > 0 && <p className="muted pl-core">{core.join(' · ')}</p>}
-          </div>
+          <CvText
+            label="Headline"
+            mine={editing.pending?.headline_role ?? null}
+            generated={(cv.base ?? cv).headline_role}
+            locked={editing.locked}
+            onSave={(text) => editing.onChange((edits) => ({ ...edits, headline_role: text }))}
+            maxLength={256}
+            hint="a job title, up to 6 words"
+            singleLine
+          />
+          <HeadlineTech generated={generatedCore} editing={editing} />
           <CvText
             label="Summary"
             mine={editing.pending?.summary ?? null}

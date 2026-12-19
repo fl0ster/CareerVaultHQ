@@ -189,6 +189,7 @@ def test_cv_overrides_are_saved_and_used_by_the_next_cv(client, db_session, fake
         json={
             "cv_overrides": {
                 "headline_role": "  Mobile Lead ",
+                "core_technologies": [" Go ", "Go", "", "Rust"],
                 "summary": " ",
                 "roles": {"7": "drop", "3": "early"},
                 "contexts": {"3": " Did things. ", "4": "  "},
@@ -199,6 +200,7 @@ def test_cv_overrides_are_saved_and_used_by_the_next_cv(client, db_session, fake
     assert res.status_code == 200
     saved = res.json()["cv_overrides"]
     assert saved["headline_role"] == "Mobile Lead"
+    assert saved["core_technologies"] == ["Go", "Rust"]
     assert saved["summary"] is None  # blank: left out
     assert saved["roles"] == {"3": "early", "7": "drop"}
     assert saved["contexts"] == {"3": "Did things."}
@@ -214,6 +216,12 @@ def test_cv_overrides_are_saved_and_used_by_the_next_cv(client, db_session, fake
     assert new_cv["overrides"]["headline_role"] == "Mobile Lead"
     assert new_cv["overrides"]["roles"] == {"3": "early", "7": "drop"}
     assert new_cv["base"]["id"] == cv.id  # the edits are applied to the last generated CV
+
+    # No technologies next to the headline is an edit too; `null` is none.
+    res = client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"core_technologies": []}})
+    assert res.json()["cv_overrides"]["core_technologies"] == []
+    res = client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"core_technologies": None}})
+    assert res.json()["cv_overrides"] is None
 
     # Removing every edit (or sending only blanks) clears them.
     assert client.patch(f"{BASE}/{app_id}", json={"cv_overrides": {"summary": ""}}).json()["cv_overrides"] is None
