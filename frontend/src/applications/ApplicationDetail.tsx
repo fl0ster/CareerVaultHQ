@@ -26,7 +26,6 @@ import {
   pickableStatuses,
   applicationsApi,
   formatDay,
-  formatDuration,
   fromWhen,
   heldRounds,
   historyEvents,
@@ -34,7 +33,6 @@ import {
   isDayOnly,
   notifyApplicationsChanged,
   serverDate,
-  toLocalInput,
   toWhen,
 } from './api.ts'
 import ApplicationCv from './ApplicationCv.tsx'
@@ -120,26 +118,6 @@ function IconButton({
 
 /** Colour class of a step: each state's dot (and the line below it) takes the state's colour. */
 const stepTone = (key: string) => `tone-${key.toLowerCase()}`
-
-/** Earliest local `YYYY-MM-DDTHH:MM` value a state of `key` may be dated at (`undefined`: no limit):
- * not before APPLIED once it is recorded, and APPLIED itself not before SHORTLISTED. Interview
- * rounds (held or planned) may be dated any time, even before applying. `self` is the event being edited, left out of the reference points. */
-function earliestFor(application: Application, key: string, self?: number): string | undefined {
-  if (key === INITIAL_ONLY_STATUS || key === INTERVIEW_STATUS) return undefined
-  const at = (status: string) =>
-    application.events.find((e) => e.id !== self && e.status.key === status && e.occurred_at)?.occurred_at
-  const applied = key === APPLIED_STATUS ? undefined : at(APPLIED_STATUS)
-  if (applied) return toLocalInput(applied)
-  if (key !== APPLIED_STATUS) return undefined
-  const shortlisted = at(INITIAL_ONLY_STATUS)
-  return shortlisted ? toLocalInput(shortlisted) : undefined
-}
-
-/** Error message when `when` (a `toLocalInput` value) is before `min`. */
-function tooEarly(when: string, min: string | undefined): string | null {
-  // Same fixed-width format, so the strings compare like the dates.
-  return when && min && when < min ? `Pick a date on or after ${new Date(min).toLocaleString()}.` : null
-}
 
 /** A round's name (its custom one, or `defaultName` such as "Round 2"), clicked to rename it in
  * place. Enter or leaving the field saves, Escape cancels; an empty name restores the default. */
@@ -246,13 +224,108 @@ function RoundPanel({
   )
 }
 
+/** The card of an interview round, held or planned alike: its name, date, duration and notes are
+ * edited in place. Each field saves when it is left, and the round's name shows the saves of the
+ * notes, date and duration. */
+function RoundBody({
+  application,
+  event,
+  index,
+  held = false,
+  action: { busy, error, run },
+  onChange,
+}: {
+  application: Application
+  event: ApplicationEvent | PlannedRound
+  /** Position among all rounds (0-based). */
+  index: number
+  held?: boolean
+  /** The row's action, shared with its round panel. */
+  action: ReturnType<typeof useAction>
+  onChange: (application: Application) => void
+}) {
+  const [note, setNote] = useState(event.note)
+  const [storedNote, setStoredNote] = useState(event.note)
+  const roundSave = useSaveState()
+  const final = isFinalStatus(application.status)
+  const defaultName = `Round ${index + 1}`
+
+  // The stored notes changed (saved here, or moved along with a reordered round).
+  if (event.note !== storedNote) {
+    setStoredNote(event.note)
+    setNote(event.note)
+  }
+
+  const save = async (changes: EventUpdate, track = <T,>(request: Promise<T>) => request) => {
+    const updated = await run(() => track(applicationsApi.updateEvent(application.id, event.id, changes)))
+    if (updated) onChange(updated)
+  }
+  const saveNote = () => {
+    if (note !== event.note) void save({ note }, roundSave.track)
+  }
+
+  return (
+    <div className="app-step-body">
+      <div className="app-step-head">
+        <SaveSlide state={roundSave.state}>
+          <span className="iv-step-name">
+            <RoundName
+              title={event.title}
+              defaultName={defaultName}
+              onSave={(title) => void save({ title })}
+              disabled={busy}
+            />
+            {final && !held && <span className="app-round-label">· not held</span>}
+          </span>
+        </SaveSlide>
+        <SaveAnnouncement state={roundSave.state} />
+        {((!final && !held) || event.prep_sheet?.text) && (
+          <PrepareLink
+            applicationId={application.id}
+            eventId={event.id}
+            sheet={event.prep_sheet}
+            label={`round ${index + 1}`}
+          />
+        )}
+      </div>
+      <div className="app-form-row app-round-fields">
+        {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
+        <DateTimePicker
+          value={toWhen(event.occurred_at)}
+          onChange={(when) => void save({ occurred_at: fromWhen(when) }, roundSave.track)}
+          label={`${defaultName}: ${held ? 'held on' : 'scheduled for'}`}
+          timeOptional
+          // A held round always has a date: the API only clears a planned one's.
+          clearable={!held}
+        />
+        <DurationPicker
+          value={event.duration_minutes}
+          onChange={(minutes) => void save({ duration_minutes: minutes }, roundSave.track)}
+          label={`${defaultName}: duration`}
+        />
+      </div>
+      {error && <p className="error">{error}</p>}
+      {/* Last: it fills the box down to its bottom edge. */}
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={saveNote}
+        placeholder={held ? 'How did it go?' : PREP_NOTES_PLACEHOLDER}
+        aria-label={`${defaultName}: ${held ? 'notes' : 'prep notes'}`}
+        disabled={busy}
+      />
+    </div>
+  )
+}
+
 /** A recorded state: a filled, checked dot in the state's colour, its name and date beside it
- * and the note under it. The latest one (the application's current state) is ringed. */
+ * and the note under it. Shortlisted and Applied only have their date to change, in place; a held round has its card instead (`RoundBody`). The latest one (the
+ * application's current state) is ringed. */
 function EventRow({
   application,
   event,
   name,
-  roundName,
+  roundIndex,
   current,
   panel,
   statuses,
@@ -267,8 +340,8 @@ function EventRow({
   panel?: boolean
   /** "Applied", "Technical"… */
   name: string
-  /** For a held round, its default name ("Round 2"): the name is then renamed in place. */
-  roundName?: string
+  /** For a held round, its position among all rounds (0-based). */
+  roundIndex?: number
   /** The application's current state. */
   current: boolean
   statuses: ApplicationStatus[]
@@ -277,24 +350,19 @@ function EventRow({
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(event.status.key)
   const [note, setNote] = useState(event.note)
-  const [duration, setDuration] = useState(event.duration_minutes)
   const [when, setWhen] = useState(toWhen(event.occurred_at))
-  const { busy, error, run } = useAction()
-  // Removing a held interview round turns it back into a planned one.
-  const isHeldRound = event.status.key === INTERVIEW_STATUS && !event.stage_entry
-  // SHORTLISTED is fixed for good; ACCEPTED / DECLINED can only be removed (undoing the answer);
-  // a held round stays a round.
+  const action = useAction()
+  const { busy, error, run } = action
+  const dateSave = useSaveState()
   const locked = event.status.key === INITIAL_ONLY_STATUS
-  const statusLocked =
-    locked || isHeldRound || event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
-  const isRound = status === INTERVIEW_STATUS
-  const min = earliestFor(application, status, event.id)
-  const dateError = when !== toWhen(event.occurred_at) ? tooEarly(when, min) : null
+  // Shortlisted / Applied: no edit form, the date is changed in place.
+  const isStage = locked || event.status.key === APPLIED_STATUS
+  // ACCEPTED / DECLINED can only be removed (undoing the answer).
+  const statusLocked = event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
 
   const startEdit = () => {
     setStatus(event.status.key)
     setNote(event.note)
-    setDuration(event.duration_minutes)
     setWhen(toWhen(event.occurred_at))
     setEditing(true)
   }
@@ -307,7 +375,6 @@ function EventRow({
       applicationsApi.updateEvent(application.id, event.id, {
         ...(statusLocked ? {} : { status }),
         note,
-        duration_minutes: duration,
         ...(dateChanged ? { occurred_at: fromWhen(when) } : {}),
       }),
     )
@@ -317,8 +384,10 @@ function EventRow({
     }
   }
 
-  const rename = async (title: string) => {
-    const updated = await run(() => applicationsApi.updateEvent(application.id, event.id, { title }))
+  const saveDate = async (value: string) => {
+    const updated = await run(() =>
+      dateSave.track(applicationsApi.updateEvent(application.id, event.id, { occurred_at: fromWhen(value) })),
+    )
     if (updated) onChange(updated)
   }
 
@@ -338,7 +407,7 @@ function EventRow({
 
   // The current Shortlisted / Applied state gets the same panel: advance to the state's default
   // successor, or revert (Applied back to Shortlisted; Shortlisted out of the applications).
-  const stage = current && (event.status.key === INITIAL_ONLY_STATUS || event.status.key === APPLIED_STATUS)
+  const stage = current && isStage
   const nextStatus = stage ? statuses.find((s) => s.key === event.status.next_key) : undefined
 
   const advance = async () => {
@@ -369,7 +438,7 @@ function EventRow({
   }
 
   // Rounds, and any state being edited, are cards; the other states plain lines between them.
-  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${isHeldRound || editing ? ' boxed' : ''}`
+  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${roundIndex !== undefined || editing ? ' boxed' : ''}`
   const dot = (
     <span className="app-step-rail">
       <span className="iv-step-dot" aria-hidden="true">
@@ -394,6 +463,22 @@ function EventRow({
       )}
     </span>
   )
+
+  if (roundIndex !== undefined) {
+    return (
+      <li className={`${stepClass} app-round`} aria-current={current ? 'step' : undefined}>
+        {dot}
+        <RoundBody
+          application={application}
+          event={event}
+          index={roundIndex}
+          held
+          action={action}
+          onChange={onChange}
+        />
+      </li>
+    )
+  }
 
   if (editing) {
     return (
@@ -420,33 +505,55 @@ function EventRow({
                   ))}
               </select>
             )}
-            <DateTimePicker value={when} min={min} onChange={setWhen} label={`${name}: date`} timeOptional={isHeldRound} />
-            {isRound && <DurationPicker value={duration} onChange={setDuration} label={`${name}: duration`} />}
+            <DateTimePicker value={when} onChange={setWhen} label={`${name}: date`} />
           </div>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for this state" rows={2} />
           <div className="app-buttons">
-            <button type="button" className="small" onClick={save} disabled={busy || !!dateError}>
+            <button type="button" className="small" onClick={save} disabled={busy}>
               {busy ? 'Saving…' : 'Save'}
             </button>
             <button type="button" className="secondary small" onClick={() => setEditing(false)} disabled={busy}>
               Cancel
             </button>
           </div>
-          {(dateError || error) && <p className="error">{dateError || error}</p>}
+          {error && <p className="error">{error}</p>}
         </div>
       </li>
     )
   }
 
-  const dateLine = [
-    serverDate(event.occurred_at).toLocaleString(undefined, {
-      dateStyle: 'medium',
-      timeStyle: isDayOnly(serverDate(event.occurred_at)) ? undefined : 'short',
-    }),
-    formatDuration(event.duration_minutes),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  if (isStage) {
+    return (
+      <li className={stepClass}>
+        {dot}
+        <div className="app-step-body">
+          <div className="app-step-head">
+            <SaveSlide state={dateSave.state}>
+              <span className="iv-step-name">{name}</span>
+            </SaveSlide>
+            <SaveAnnouncement state={dateSave.state} />
+            {current && <span className="sr-only">(current state)</span>}
+          </div>
+          <div className="app-form-row app-round-fields">
+            <DateTimePicker
+              value={toWhen(event.occurred_at)}
+              onChange={(value) => void saveDate(value)}
+              label={`${name}: date`}
+              timeOptional
+            />
+          </div>
+          {error && <p className="error">{error}</p>}
+          {event.note && <p className="app-note">{event.note}</p>}
+        </div>
+      </li>
+    )
+  }
+
+  const occurredAt = serverDate(event.occurred_at)
+  const dateLine = occurredAt.toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: isDayOnly(occurredAt) ? undefined : 'short',
+  })
   return (
     <li className={stepClass}>
       {dot}
@@ -458,27 +565,17 @@ function EventRow({
                 ⚡
               </span>
             )}
-            {roundName ? (
-              <RoundName title={event.title} defaultName={roundName} onSave={(t) => void rename(t)} disabled={busy} />
-            ) : (
-              name
-            )}
+            {name}
           </span>
           {current && <span className="sr-only">(current state)</span>}
           <span className="app-step-actions">
             <IconButton label="Edit" onClick={startEdit} disabled={busy}>
               <Pencil size={14} aria-hidden="true" />
             </IconButton>
-            {/* A held round and Applied are undone only from the current step's panel. */}
-            {!locked && !isHeldRound && event.status.key !== APPLIED_STATUS && (
-              <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
-                <Trash2 size={14} aria-hidden="true" />
-              </IconButton>
-            )}
+            <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
+              <Trash2 size={14} aria-hidden="true" />
+            </IconButton>
           </span>
-          {isRound && event.prep_sheet?.text && (
-            <PrepareLink applicationId={application.id} eventId={event.id} sheet={event.prep_sheet} label={name} />
-          )}
         </div>
         <span className="iv-step-when">{dateLine}</span>
         {error && <p className="error">{error}</p>}
@@ -504,9 +601,7 @@ type RoundDrag = {
   onMove: (delta: -1 | 1) => void
 }
 
-/** A planned interview round: a dashed, numbered dot, edited inline (each field saves when it
- * is left; the parent remounts it when the stored name changes; the round's name shows the saves
- * of its notes, date and duration). */
+/** A planned interview round: a dashed, numbered dot and the round's card (`RoundBody`). */
 function PlannedEventRow({
   application,
   event,
@@ -532,26 +627,13 @@ function PlannedEventRow({
   // The row is only draggable while the pointer is down on its handle, so its fields keep
   // their own mouse behaviour (selecting text...).
   const [armed, setArmed] = useState(false)
-  const [note, setNote] = useState(event.note)
-  const [storedNote, setStoredNote] = useState(event.note)
-  const roundSave = useSaveState()
-  const { busy, error, run } = useAction()
+  const action = useAction()
+  const { busy, run } = action
   const final = isFinalStatus(application.status)
 
-  // The stored notes changed (saved here, or moved along with a reordered round).
-  if (event.note !== storedNote) {
-    setStoredNote(event.note)
-    setNote(event.note)
-  }
-
-  const save = async (changes: EventUpdate, track = <T,>(request: Promise<T>) => request) => {
-    const updated = await run(() => track(applicationsApi.updateEvent(application.id, event.id, changes)))
+  const hold = async () => {
+    const updated = await run(() => applicationsApi.updateEvent(application.id, event.id, { planned: false }))
     if (updated) onChange(updated)
-  }
-
-  const defaultName = `Round ${index + 1}`
-  const saveNote = () => {
-    if (note !== event.note) void save({ note }, roundSave.track)
   }
 
   const revert = async () => {
@@ -571,7 +653,7 @@ function PlannedEventRow({
   const dropClass = drag?.dropAt ? ` drop-${drag.dropAt}` : ''
   return (
     <li
-      className={`iv-step is-upcoming app-planned boxed${final ? ' not-held' : ''}${current ? ' is-current has-panel' : ''}${drag?.dragging ? ' dragging' : ''}${dropClass}`}
+      className={`iv-step is-upcoming app-planned app-round boxed${final ? ' not-held' : ''}${current ? ' is-current has-panel' : ''}${drag?.dragging ? ' dragging' : ''}${dropClass}`}
       draggable={!!drag && armed}
       onDragStart={(e) => {
         if (!drag) return
@@ -631,61 +713,13 @@ function PlannedEventRow({
                   ? 'Back to Applied (the planned rounds are kept)'
                   : 'No held round to undo'
             }
-            onHold={() => void save({ planned: false })}
+            onHold={() => void hold()}
             onRevert={lastHeld ? () => void revert() : firstRound ? () => void leaveStage() : undefined}
             busy={busy}
           />
         )}
       </span>
-      <div className="app-step-body">
-        <div className="app-step-head">
-          <SaveSlide state={roundSave.state}>
-            <span className="iv-step-name">
-              <RoundName
-                title={event.title}
-                defaultName={defaultName}
-                onSave={(title) => void save({ title })}
-                disabled={busy}
-              />
-              {final && <span className="app-round-label">· not held</span>}
-            </span>
-          </SaveSlide>
-          <SaveAnnouncement state={roundSave.state} />
-          {(!final || event.prep_sheet?.text) && (
-            <PrepareLink
-              applicationId={application.id}
-              eventId={event.id}
-              sheet={event.prep_sheet}
-              label={`round ${index + 1}`}
-            />
-          )}
-        </div>
-        <div className="app-form-row app-round-fields">
-          {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
-          <DateTimePicker
-            value={toWhen(event.occurred_at)}
-            onChange={(when) => void save({ occurred_at: fromWhen(when) }, roundSave.track)}
-            label={`Round ${index + 1}: scheduled for`}
-            timeOptional
-            clearable
-          />
-          <DurationPicker
-            value={event.duration_minutes}
-            onChange={(minutes) => void save({ duration_minutes: minutes }, roundSave.track)}
-            label={`Round ${index + 1}: duration`}
-          />
-        </div>
-        {error && <p className="error">{error}</p>}
-        {/* Last: it fills the box down to its bottom edge. */}
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          onBlur={saveNote}
-          placeholder={PREP_NOTES_PLACEHOLDER}
-          aria-label={`Round ${index + 1}: prep notes`}
-          disabled={busy}
-        />
-      </div>
+      <RoundBody application={application} event={event} index={index} action={action} onChange={onChange} />
     </li>
   )
 }
@@ -1020,7 +1054,7 @@ export default function ApplicationDetail({
               )}
             </div>
           )}
-          {/* Kept mounted while other tabs show, so drafts of planned rounds survive. */}
+          {/* Kept mounted while other tabs show, so drafts of round notes survive. */}
           <div hidden={pane !== 'timeline'} className="app-sheet-body" role="tabpanel" aria-labelledby={tabId('timeline')}>
             <InterviewPlan
               key={held.length + application.planned_events.length}
@@ -1038,11 +1072,17 @@ export default function ApplicationDetail({
             >
               {history.map((event, i) => (
                 <EventRow
-                  key={`${event.id}:${event.occurred_at}:${event.note}:${event.status.key}:${event.title}:${event.duration_minutes}`}
+                  // Those edited in place are not remounted for what was saved, as that would cut
+                  // the save animation short; a round only for its name, as the planned ones below.
+                  key={
+                    held.includes(event) || [INITIAL_ONLY_STATUS, APPLIED_STATUS].includes(event.status.key)
+                      ? `${event.id}:${event.title}`
+                      : `${event.id}:${event.occurred_at}:${event.note}:${event.status.key}`
+                  }
                   application={application}
                   event={event}
                   name={eventName(event)}
-                  roundName={held.includes(event) ? `Round ${held.indexOf(event) + 1}` : undefined}
+                  roundIndex={held.includes(event) ? held.indexOf(event) : undefined}
                   current={!upcoming && i === history.length - 1}
                   panel={roundsDone && i === history.length - 1}
                   statuses={statuses}

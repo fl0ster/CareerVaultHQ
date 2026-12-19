@@ -538,10 +538,6 @@
     .app-step-head {
       min-height: 36px;
     }
-    .iv-step-when {
-      display: block;
-      margin-top: -4px;
-    }
   }
   &:not(:last-child)::after {
     top: calc(var(--dot-drop) + var(--iv-dot) + 3px);
@@ -559,9 +555,6 @@
 /* Right of the round's name. */
 .app-step-head .iv-prepare {
   margin-left: auto;
-}
-.app-step-actions + .iv-prepare {
-  margin-left: 0;
 }
 /* Phones: a smaller button, and a long name wraps beside it instead of being cut off. */
 @media (max-width: 600px) {
@@ -642,7 +635,7 @@
 }
 
 /* Right on the tint, where its own ground would not show. */
-.app-timeline .iv-step:not(.boxed) .app-note {
+.app-timeline .app-note {
   background: var(--surface);
 }
 
@@ -665,7 +658,7 @@
   }
 }
 
-/* A planned round's name reads as plain text; a dotted underline on hover hints it can be
+/* A round's name reads as plain text; a dotted underline on hover hints it can be
    clicked to rename the round, which swaps it for an input of the same size. */
 .app-detail button.app-round-name {
   margin: 0;
@@ -858,27 +851,23 @@
   }
 }
 
-/* A planned round's date and duration, where a held one has them. */
+/* A round's date and duration, right under its name. */
 .app-round-fields {
   margin-top: -2px;
 }
 
 /* A round's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
    the interview card. */
-.app-planned textarea,
-.app-timeline .boxed .app-note {
-  width: auto;
+.app-round textarea {
+  display: block;
+  width: calc(100% + 26px);
+  min-height: 64px;
   margin: 12px -12px -12px -14px;
   padding: 10px 14px 12px;
   border: 0;
   border-top: 1px solid var(--border);
   border-radius: 0;
   background: transparent;
-}
-.app-planned textarea {
-  display: block;
-  width: calc(100% + 26px);
-  min-height: 64px;
   resize: none;
   field-sizing: content;
 
@@ -889,7 +878,7 @@
     box-shadow: none;
   }
 }
-.app-timeline .app-planned.boxed .app-step-body:has(textarea:focus) {
+.app-timeline .app-round.boxed .app-step-body:has(textarea:focus) {
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
 }
