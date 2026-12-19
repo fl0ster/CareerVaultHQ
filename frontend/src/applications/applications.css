@@ -816,24 +816,14 @@
   margin-top: 6px;
 }
 
-/* Soft pills in the colour of the state each one records; filled on hover. */
+/* Standard buttons in the colour of the state each one records; filled on hover. */
 .app-detail button.app-outcome-btn {
   --tone-bg: var(--neutral-bg);
   --tone-fg: var(--neutral-fg);
   --tone-solid: var(--neutral-solid);
-  margin: 0;
-  padding: 4px 14px;
   border: 1px solid color-mix(in srgb, var(--tone-solid) 45%, transparent);
-  border-radius: 999px;
   background: var(--tone-bg);
   color: var(--tone-fg);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    color 0.12s,
-    border-color 0.12s;
 
   &.tone-offer {
     --tone-bg: var(--success-bg);
