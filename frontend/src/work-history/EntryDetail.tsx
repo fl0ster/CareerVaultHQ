@@ -241,12 +241,12 @@ export default function EntryDetail({
         </button>
       </nav>
 
-      <div className="detail-card wh-detail-card">
+      <div className="detail-card">
         <header className="wh-detail-head">
           <RoleTitle {...headerField} id={`wh-entry-${entry.id}`} state={state} />
           <div className="wh-meta">
-            <Organisation entry={entry} onOpenCompany={onOpenCompany} />
             <KindPill {...headerField} />
+            <Organisation entry={entry} onOpenCompany={onOpenCompany} />
             <PeriodField {...headerField} duration={bar && !entry.pending && !isPoint(entry) ? formatDuration(bar.end - bar.start) : null} />
             {entry.application_id != null && (
               <a className="wh-origin" href={pageHref('applications', entry.application_id)}>

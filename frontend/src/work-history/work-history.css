@@ -215,10 +215,6 @@
   }
 }
 
-.wh-detail-card {
-  border-color: color-mix(in srgb, var(--tone-fg, var(--kind-fg, var(--border))) 55%, transparent);
-}
-
 .wh-detail-head {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
