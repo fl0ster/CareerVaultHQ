@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, EyeOff, Trash2 } from 'lucide-react'
+import { ArrowLeft, EyeOff, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import '../jobs/jobs.css'
 import '../applications/applications.css'
@@ -262,14 +262,6 @@ export default function EntryDetail({
               </span>
             )}
             {previous && <TransitionChip entry={entry} previous={previous} />}
-            {entry.kind === 'job' && (entry.journal_count > 0 || (entry.date_end === null && !entry.pending)) && (
-              <a className="wh-journal-link" href={pageHref('employment', entry.id)}>
-                <BookOpen size={13} aria-hidden="true" /> Work journal
-                {entry.journal_count > 0
-                  ? ` · ${entry.journal_count} note${entry.journal_count === 1 ? '' : 's'}`
-                  : ''}
-              </a>
-            )}
           </div>
           <SaveError error={headerError} />
           <PrefillStatus entry={entry} />
