@@ -128,6 +128,17 @@ def test_a_held_round_is_not_prepared(with_key, db_session, fake_queue):
     assert with_key.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet").status_code == 409
 
 
+def test_the_sheet_of_a_held_round_is_made_again(with_key, db_session, fake_queue, llm):
+    app_id, round_id, url = _made(with_key, db_session, fake_queue, llm)
+    with_key.put(f"{url}/questions", json={"question": ASK[0], "wording": ""})
+    with_key.patch(f"{BASE}/{app_id}/events/{round_id}", json={"planned": False})
+    with_key.post(f"{BASE}/{app_id}/events", json={"status": "OFFER"})
+    assert with_key.post(url).status_code == 202
+    _run(db_session, llm, fake_queue)
+    sheet = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
+    assert (sheet["status"], sheet["questions"]) == ("done", {})
+
+
 def test_no_key_means_no_sheet(client, db_session, fake_queue):
     app_id, round_id, _ = _setup(client, db_session)
     assert client.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet").status_code == 503

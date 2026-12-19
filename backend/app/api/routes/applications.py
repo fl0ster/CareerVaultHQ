@@ -49,7 +49,7 @@
   itself once its type (``title``) is set (``app.tasks.interview_prep``), and never a second one.
   ``POST /api/applications/{id}/events/{event_id}/prep-sheet`` queues one for any planned round,
   replacing its sheet (``?if_missing=true``: only if it never had one, or just its missing
-  "Watch out for" part): ``409`` for a held round
+  "Watch out for" part): ``409`` for a held round without a sheet
   or one without a type. The round's ``prep_sheet`` is ``queued``, then ``done``
   with its Markdown ``text`` (or ``failed``, keeping the previous text). ``changed`` lists what
   it was made from that is different now, which is when making it again is worth it.
@@ -1184,12 +1184,12 @@ def make_prep_sheet(
     settings: Annotated[Settings, Depends(get_settings)],
     if_missing: bool = False,
 ) -> ApplicationOut:
-    """Queue the prep sheet of a planned interview round (again: it replaces the previous one
-    once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
+    """Queue the prep sheet of a planned interview round, or of a held one that has a sheet (again:
+    it replaces the previous one once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
     queued changes nothing, and neither does ``if_missing`` for a round that has (had) one,
     except that a sheet without its "Watch out for" part gets that, once.
 
-    ``409`` for a held round, a round without a type (``title``) or an empty work history,
+    ``409`` for a held round without a sheet, a round without a type (``title``) or an empty work history,
     ``503`` while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
     event = _event_or_404(application, event_id)
@@ -1198,7 +1198,7 @@ def make_prep_sheet(
             enqueue_prep_sheet(session, queue, application, event, settings, part=PREP_WATCH_OUT)
             return _reload_out(session, application_id, request, queue)
         return _to_out(application, request, session, queue)
-    if not event.planned:
+    if not event.planned and not (event.prep_sheet or {}).get("text"):
         raise HTTPException(status.HTTP_409_CONFLICT, "only an upcoming round can be prepared for")
     if not (event.title or "").strip():
         raise HTTPException(status.HTTP_409_CONFLICT, "set the round type first")

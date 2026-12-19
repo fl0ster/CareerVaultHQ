@@ -6,7 +6,6 @@ import {
   type PlannedRound,
   type PrepSheet,
   applicationsApi,
-  isFinalStatus,
 } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
 import { useLlm } from '../llm/store.ts'
@@ -19,17 +18,14 @@ const isEdited = (sheet: PrepSheet) =>
   Object.entries(sheet.questions).some(([original, wording]) => wording !== original)
 
 /** Makes a round's prep sheet again from scratch. Stands in the Prepare view's header once the user
- * edited the sheet or something it was made from changed; shows nothing before. */
+ * edited the sheet (also of a held round) or something it was made from changed; shows nothing before. */
 export default function RegeneratePrep({
   application,
   event,
-  held,
   onChange,
 }: {
   application: Application
   event: ApplicationEvent | PlannedRound
-  /** The round is held: its sheet is not made again. */
-  held: boolean
   onChange: (updated: Application) => void
 }) {
   const sheet = event.prep_sheet
@@ -45,8 +41,8 @@ export default function RegeneratePrep({
     )
   }
   const edited = isEdited(sheet)
-  const open = !held && event.title.trim() !== '' && !isFinalStatus(application.status)
-  if (!open || (!edited && sheet.changed.length === 0)) return null
+  // Without a type there is nothing to make it for.
+  if (!event.title.trim() || (!edited && sheet.changed.length === 0)) return null
 
   const regenerate = () => {
     if (edited && !window.confirm('Regenerate? Your custom edits will be removed.')) return
