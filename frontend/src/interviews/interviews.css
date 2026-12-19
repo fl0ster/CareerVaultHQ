@@ -759,22 +759,6 @@
   font-size: 14px;
 }
 
-.prep-quote {
-  display: block;
-  font-size: 13px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-
-  q {
-    font-style: italic;
-  }
-}
-
-.prep-quote-source {
-  font-weight: 650;
-  color: var(--text-h);
-}
-
 .prep-ask-them {
   counter-reset: ask;
 
@@ -812,9 +796,6 @@
   .prep-q {
     display: block;
     font-weight: 600;
-  }
-  .prep-quote {
-    margin-top: 3px;
   }
 }
 

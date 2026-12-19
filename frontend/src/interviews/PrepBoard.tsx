@@ -155,14 +155,13 @@ function AskThem({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
     <section aria-labelledby="prep-ask-them">
       <h3 id="prep-ask-them">Ask them</h3>
       <ol className="prep-ask-them">
-        {model.askThem.map((q, i) => (
+        {model.askThem.map((question, i) => (
           <AskItem
             key={i}
-            value={sheet.answers[q.question] ?? q.question}
-            original={q.question}
-            posting={q.posting}
+            value={sheet.answers[question] ?? question}
+            original={question}
             locked={sheet.status === 'queued'}
-            onSave={(text) => onSaveAnswer(q.question, text === q.question ? '' : text)}
+            onSave={(text) => onSaveAnswer(question, text === question ? '' : text)}
           />
         ))}
         {own
@@ -184,7 +183,6 @@ function AskThem({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
 function AskItem({
   value,
   original,
-  posting,
   locked,
   onSave,
   onEmpty,
@@ -192,7 +190,6 @@ function AskItem({
   value: string
   /** The sheet's wording, which an emptied question goes back to; the user's own have none. */
   original?: string
-  posting?: string | null
   locked?: boolean
   onSave: (question: string) => Promise<unknown>
   onEmpty?: () => void
@@ -220,7 +217,6 @@ function AskItem({
         </EditableText>
       </CardTitle>
       <SaveAnnouncement state={state} />
-      {posting && <Quote source="Posting">{posting}</Quote>}
     </li>
   )
 }
@@ -347,14 +343,6 @@ function Tags({ evidence, checked }: { evidence: Evidence; checked: boolean }) {
       ) : (
         <span className="prep-tag typical">Typical for this kind of round</span>
       )}
-    </span>
-  )
-}
-
-function Quote({ source, children }: { source: string; children: string }) {
-  return (
-    <span className="prep-quote">
-      <span className="prep-quote-source">{source}</span> <q>{children}</q>
     </span>
   )
 }
