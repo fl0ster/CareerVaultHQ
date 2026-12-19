@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { describeError } from '../cv/api.ts'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import { noteOfferAccepted } from '../support/store.ts'
-import { type Application, applicationsApi, formatDay } from './api.ts'
+import { type Application, applicationsApi } from './api.ts'
 
 /** Today as a `YYYY-MM-DD` date input value (local time). */
 function today(): string {
@@ -193,13 +193,11 @@ export function DeclineOfferDialog({
  * the status pills. */
 function PillButton({
   className,
-  busy,
   title,
   onActivate,
   children,
 }: {
   className: string
-  busy: boolean
   title: string
   onActivate: () => void
   children: ReactNode
@@ -207,15 +205,13 @@ function PillButton({
   const activate = (e: React.SyntheticEvent) => {
     e.stopPropagation()
     e.preventDefault()
-    if (!busy) onActivate()
+    onActivate()
   }
   return (
     <span
       role="button"
-      tabIndex={busy ? -1 : 0}
-      aria-disabled={busy}
-      aria-busy={busy}
-      className={`${className}${busy ? ' busy' : ''}`}
+      tabIndex={0}
+      className={className}
       onClick={activate}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') activate(e)
@@ -227,48 +223,24 @@ function PillButton({
   )
 }
 
-type ButtonProps = {
+/** Accepts the application's offer after asking for its start date (the known one is filled in). */
+export function AcceptOfferButton({
+  application,
+  onAccepted,
+}: {
   application: Application
   onAccepted: (application: Application) => void
-  onError?: (message: string) => void
-  label?: string
-}
-
-/**
- * Accepts the application's offer: straight away when its start date is already known,
- * otherwise after asking for it.
- */
-export function AcceptOfferButton({ application, onAccepted, onError, label = 'Accept' }: ButtonProps) {
+}) {
   const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  const accept = async () => {
-    if (!application.start_date) {
-      setAsking(true)
-      return
-    }
-    setBusy(true)
-    try {
-      onAccepted(await acceptOffer(application, application.start_date))
-    } catch (e) {
-      onError?.(`Could not accept the offer: ${describeError(e)}`)
-      setBusy(false)
-    }
-  }
 
   return (
     <>
       <PillButton
         className="accept-offer"
-        busy={busy}
-        onActivate={() => void accept()}
-        title={
-          application.start_date
-            ? `Accept the offer, starting ${formatDay(application.start_date)}`
-            : 'Accept the offer and add the position to My Career'
-        }
+        onActivate={() => setAsking(true)}
+        title="Accept the offer and add the position to My Career"
       >
-        <span aria-hidden="true">✓</span> {busy ? 'Accepting…' : label}
+        <span aria-hidden="true">✓</span> Accept
       </PillButton>
       {asking && (
         <AcceptOfferDialog
@@ -288,11 +260,9 @@ export function AcceptOfferButton({ application, onAccepted, onError, label = 'A
 export function DeclineOfferButton({
   application,
   onDeclined,
-  label = 'Decline',
 }: {
   application: Application
   onDeclined: (application: Application) => void
-  label?: string
 }) {
   const [asking, setAsking] = useState(false)
 
@@ -300,11 +270,10 @@ export function DeclineOfferButton({
     <>
       <PillButton
         className="decline-offer"
-        busy={false}
         onActivate={() => setAsking(true)}
         title="Decline the offer (closes the application)"
       >
-        <span aria-hidden="true">✕</span> {label}
+        <span aria-hidden="true">✕</span> Decline
       </PillButton>
       {asking && (
         <DeclineOfferDialog

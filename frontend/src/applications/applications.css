@@ -169,6 +169,11 @@
   padding: 14px;
 }
 
+/* With an offer, the decision (shell/decision.css) fills its foot. */
+.app-sheet.decision-card {
+  --decision-radius: calc(var(--r-lg) - 1px);
+}
+
 /* The CV and the job post: one card on the tint. */
 .app-sheet-card {
   margin: 12px;
@@ -1447,10 +1452,6 @@
     outline: none;
     box-shadow: var(--focus-ring);
   }
-  &.busy {
-    opacity: 0.6;
-    cursor: progress;
-  }
 }
 /* Declining an offer: a quiet outlined pill next to "Accept". */
 .decline-offer {
@@ -1480,51 +1481,12 @@
     outline: none;
     box-shadow: var(--focus-ring);
   }
-  &.busy {
-    opacity: 0.6;
-    cursor: progress;
-  }
 }
 .app-badges .accept-offer {
   padding: 7px 14px;
 }
 .app-badges .decline-offer {
   padding: 6px 13px;
-}
-.app-offer-box .decline-offer:not(:hover) {
-  background: var(--surface);
-}
-
-/* Start date + "Accept offer" under the status history of an application with an offer. */
-.app-offer-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-  margin-top: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  background: var(--success-bg);
-
-  .app-offer-hint,
-  .error {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: 13px;
-  }
-}
-.app-offer-start {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-h);
-
-  input {
-    padding: 4px 8px;
-  }
 }
 
 .app-accepted {
@@ -1552,7 +1514,8 @@
 
 /* Start date asked when accepting an offer. */
 .accept-dialog {
-  width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box;
+  width: min(470px, calc(100vw - 32px));
   padding: 20px 24px;
   text-align: left;
 

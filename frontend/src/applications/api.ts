@@ -384,8 +384,6 @@ export const applicationsApi = {
     fetch(`${API}/${id}/events/${eventId}/prep-sheet/questions/${questionId}`, json('PUT', question)).then((r) =>
       parse<Application>(r),
     ),
-  setStartDate: (id: number, startDate: string | null) =>
-    fetch(`${API}/${id}`, json('PATCH', { start_date: startDate })).then((r) => parse<Application>(r)),
   /** Accepts the offer: the application becomes `ACCEPTED` and the position is added to My
    * Career, starting on `startDate` (the stored `start_date` when omitted). */
   accept: (id: number, startDate?: string) =>
