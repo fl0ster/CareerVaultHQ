@@ -3,6 +3,7 @@ import {
   type ApplicationEvent,
   type PlannedRound,
   heldRounds,
+  isDayOnly,
   isFinalStatus,
 } from '../applications/api.ts'
 
@@ -43,14 +44,15 @@ export function interviewRounds(application: Application): { rounds: Round[]; cu
   return { rounds, current }
 }
 
-/** "Thu, 28 Nov, 14:00" in the user's locale. */
+/** "Thu, 28 Nov, 14:00" in the user's locale, with the year unless it is this one;
+ * "Thu, 28 Nov" for a day without a time. */
 export function formatWhen(value: Date): string {
   return value.toLocaleString(undefined, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
+    year: value.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+    ...(isDayOnly(value) ? {} : { hour: '2-digit', minute: '2-digit' }),
   })
 }
 

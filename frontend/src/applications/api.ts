@@ -246,7 +246,7 @@ export function serverDate(value: string): Date {
   return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(value) ? value : `${value}Z`)
 }
 
-/** `<input type="datetime-local">` value (local time, minutes) for a server timestamp. */
+/** Local `YYYY-MM-DDTHH:MM` for a server timestamp. */
 export function toLocalInput(value: string | Date): string {
   const d = typeof value === 'string' ? serverDate(value) : value
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -258,9 +258,30 @@ export function formatDay(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString()
 }
 
-/** ISO (UTC) string for a `datetime-local` value, or undefined when it is empty. */
-export function fromLocalInput(value: string): string | undefined {
-  return value ? new Date(value).toISOString() : undefined
+/** A day without a time is stored as its last second, which the picker's whole minutes never are:
+ * it sorts after the day's other rounds and is upcoming until the day ends.
+ * shortcut: seen from another time zone it shows with a time, store a flag if that matters. */
+const DAY_ONLY = 'T23:59:59'
+
+/** Only the day of `value` is known. */
+export function isDayOnly(value: Date): boolean {
+  return value.toTimeString().startsWith(DAY_ONLY.slice(1)) && value.getMilliseconds() === 0
+}
+
+/** The moment of a `DateTimePicker` value, `YYYY-MM-DDTHH:MM` or a day alone. */
+export function whenDate(when: string): Date {
+  return new Date(when.length === 10 ? when + DAY_ONLY : when)
+}
+
+/** The `DateTimePicker` value of a server timestamp; empty without one. */
+export function toWhen(occurredAt: string | null): string {
+  if (!occurredAt) return ''
+  return toLocalInput(occurredAt).slice(0, isDayOnly(serverDate(occurredAt)) ? 10 : undefined)
+}
+
+/** The server timestamp of a `DateTimePicker` value; `null` when it is empty. */
+export function fromWhen(when: string): string | null {
+  return when ? whenDate(when).toISOString() : null
 }
 
 async function parse<T>(res: Response): Promise<T> {

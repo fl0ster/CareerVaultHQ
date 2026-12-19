@@ -4,6 +4,7 @@ import {
   type Application,
   type ApplicationStatus,
   applicationsApi,
+  fromWhen,
   roundLabel,
 } from '../applications/api.ts'
 import ApplicationStatusControl from '../applications/ApplicationStatusControl.tsx'
@@ -73,7 +74,14 @@ export default function InterviewCard({ application: a, statuses, onOpen, onOpen
         <div className="iv-card-side">
           {rounds.length > 0 && (
             <div className="iv-stepper-wrap">
-              <InterviewStepper application={a} rounds={rounds} current={current} />
+              <InterviewStepper
+                application={a}
+                rounds={rounds}
+                current={current}
+                onSchedule={(eventId, when, track) =>
+                  void run(() => track(applicationsApi.updateEvent(a.id, eventId, { occurred_at: fromWhen(when) })))
+                }
+              />
             </div>
           )}
         </div>

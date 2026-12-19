@@ -1,17 +1,28 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { type Ref, useLayoutEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
-import { type Application, formatDuration, isFinalStatus, roundLabel, serverDate } from '../applications/api.ts'
-import { type Round, formatShortDay } from './interviewRounds.ts'
+import {
+  type Application,
+  formatDuration,
+  isFinalStatus,
+  roundLabel,
+  toWhen,
+} from '../applications/api.ts'
+import DateTimePicker from '../shell/DateTimePicker.tsx'
+import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
+import { useSaveState } from '../shell/useSaveState.ts'
+import type { Round } from './interviewRounds.ts'
 
 type Props = {
   application: Application
   rounds: Round[]
   current: Round | null
+  /** Dates a round at a `DateTimePicker` value. `track` follows the request, for the round's name to show it. */
+  onSchedule: (eventId: number, when: string, track: ReturnType<typeof useSaveState>['track']) => void
 }
 
 /** The interview rounds top to bottom: held rounds checked, the current one ringed, the rest
- * still to come. */
-export default function InterviewStepper({ application, rounds, current }: Props) {
+ * still to come. A round's date is set right on it. */
+export default function InterviewStepper({ application, rounds, current, onSchedule }: Props) {
   const final = isFinalStatus(application.status) ? application.status!.key.toLowerCase() : null
   const heldCount = rounds.filter((r) => r.held).length
   const summary = `${heldCount} of ${rounds.length} interview rounds held`
@@ -51,30 +62,57 @@ export default function InterviewStepper({ application, rounds, current }: Props
     <ol
       ref={listRef}
       className={`iv-stepper${final ? ` ${final}` : ''}${cut.top ? ' cut-top' : ''}${cut.bottom ? ' cut-bottom' : ''}`} aria-label={summary}>
-      {rounds.map((round) => {
-        const isCurrent = round === current
-        const state = isCurrent ? 'current' : round.held ? 'held' : 'upcoming'
-        const when = round.event.occurred_at ? formatShortDay(serverDate(round.event.occurred_at)) : null
-        const label = roundLabel(round.event, round.index)
-        const hint = [label, formatDuration(round.event.duration_minutes), round.held ? 'held' : 'planned', when]
-          .filter(Boolean)
-          .join(' · ')
-        return (
-          <li
-            key={round.event.id}
-            ref={isCurrent ? currentRef : undefined}
-            className={`iv-step is-${state}${round.held ? ' is-done' : ''}`} title={hint}>
-            <span className="iv-step-dot" aria-hidden="true">
-              {round.held && (!isCurrent || round === rounds[rounds.length - 1]) ? <Check size={12} strokeWidth={3} /> : round.index + 1}
-            </span>
-            <span className="iv-step-label">
-              <span className="iv-step-name">{label}</span>
-              <span className="iv-step-when">{when ?? (round.held ? 'held' : 'not scheduled')}</span>
-            </span>
-            {isCurrent && <span className="sr-only">(current step)</span>}
-          </li>
-        )
-      })}
+      {rounds.map((round) => (
+        <Step
+          key={round.event.id}
+          ref={round === current ? currentRef : undefined}
+          round={round}
+          current={round === current}
+          last={round === rounds[rounds.length - 1]}
+          onSchedule={onSchedule}
+        />
+      ))}
     </ol>
+  )
+}
+
+function Step({
+  ref,
+  round,
+  current,
+  last,
+  onSchedule,
+}: {
+  ref?: Ref<HTMLLIElement>
+  round: Round
+  current: boolean
+  last: boolean
+} & Pick<Props, 'onSchedule'>) {
+  const { event, index, held } = round
+  const { state, track } = useSaveState()
+  const label = roundLabel(event, index)
+  const hint = [label, formatDuration(event.duration_minutes), held ? 'held' : 'planned'].filter(Boolean).join(' · ')
+  return (
+    <li ref={ref} className={`iv-step is-${current ? 'current' : held ? 'held' : 'upcoming'}${held ? ' is-done' : ''}`}>
+      <span className="iv-step-dot" aria-hidden="true">
+        {held && (!current || last) ? <Check size={12} strokeWidth={3} /> : index + 1}
+      </span>
+      <div className="iv-step-label">
+        <SaveSlide state={state} title={hint}>
+          <span className="iv-step-name">{label}</span>
+        </SaveSlide>
+        <SaveAnnouncement state={state} />
+        <span className="iv-step-when">
+          <DateTimePicker
+            value={toWhen(event.occurred_at)}
+            onChange={(when) => onSchedule(event.id, when, track)}
+            label={`${label}: ${held ? 'held on' : 'scheduled for'}`}
+            timeOptional
+            clearable={!held}
+          />
+        </span>
+      </div>
+      {current && <span className="sr-only">(current step)</span>}
+    </li>
   )
 }

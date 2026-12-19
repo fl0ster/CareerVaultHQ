@@ -27,13 +27,15 @@ import {
   applicationsApi,
   formatDay,
   formatDuration,
-  fromLocalInput,
+  fromWhen,
   heldRounds,
   historyEvents,
   isAutoEvent,
+  isDayOnly,
   notifyApplicationsChanged,
   serverDate,
   toLocalInput,
+  toWhen,
 } from './api.ts'
 import ApplicationCv from './ApplicationCv.tsx'
 import ApplicationStatusControl from './ApplicationStatusControl.tsx'
@@ -44,6 +46,7 @@ import WorkMode from './WorkMode.tsx'
 import StatusBadge from './StatusBadge.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from './OfferActions.tsx'
 import { pageHref } from '../shell/nav.ts'
+import DateTimePicker from '../shell/DateTimePicker.tsx'
 import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import { useSaveState } from '../shell/useSaveState.ts'
 import { PREP_NOTES_PLACEHOLDER, ROUND_TYPES } from '../interviews/interviewRounds.ts'
@@ -146,7 +149,7 @@ function IconButton({
 /** Colour class of a step: each state's dot (and the line below it) takes the state's colour. */
 const stepTone = (key: string) => `tone-${key.toLowerCase()}`
 
-/** Earliest `datetime-local` value a state of `key` may be dated at (`undefined`: no limit):
+/** Earliest local `YYYY-MM-DDTHH:MM` value a state of `key` may be dated at (`undefined`: no limit):
  * not before APPLIED once it is recorded, and APPLIED itself not before SHORTLISTED. Interview
  * rounds (held or planned) may be dated any time, even before applying. `self` is the event being edited, left out of the reference points. */
 function earliestFor(application: Application, key: string, self?: number): string | undefined {
@@ -160,7 +163,7 @@ function earliestFor(application: Application, key: string, self?: number): stri
   return shortlisted ? toLocalInput(shortlisted) : undefined
 }
 
-/** Error message when `when` (a `datetime-local` value) is before `min`. */
+/** Error message when `when` (a `toLocalInput` value) is before `min`. */
 function tooEarly(when: string, min: string | undefined): string | null {
   // Same fixed-width format, so the strings compare like the dates.
   return when && min && when < min ? `Pick a date on or after ${new Date(min).toLocaleString()}.` : null
@@ -303,7 +306,7 @@ function EventRow({
   const [status, setStatus] = useState(event.status.key)
   const [note, setNote] = useState(event.note)
   const [duration, setDuration] = useState(event.duration_minutes)
-  const [when, setWhen] = useState(toLocalInput(event.occurred_at))
+  const [when, setWhen] = useState(toWhen(event.occurred_at))
   const { busy, error, run } = useAction()
   // Removing a held interview round turns it back into a planned one.
   const isHeldRound = event.status.key === INTERVIEW_STATUS && !event.stage_entry
@@ -314,26 +317,26 @@ function EventRow({
     locked || isHeldRound || event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
   const isRound = status === INTERVIEW_STATUS
   const min = earliestFor(application, status, event.id)
-  const dateError = when !== toLocalInput(event.occurred_at) ? tooEarly(when, min) : null
+  const dateError = when !== toWhen(event.occurred_at) ? tooEarly(when, min) : null
 
   const startEdit = () => {
     setStatus(event.status.key)
     setNote(event.note)
     setDuration(event.duration_minutes)
-    setWhen(toLocalInput(event.occurred_at))
+    setWhen(toWhen(event.occurred_at))
     setEditing(true)
   }
 
   const save = async () => {
     // The input only has minute precision: re-sending an untouched value would truncate
     // the stored timestamp, so the date is sent only when the user actually changed it.
-    const dateChanged = when !== toLocalInput(event.occurred_at)
+    const dateChanged = when !== toWhen(event.occurred_at)
     const updated = await run(() =>
       applicationsApi.updateEvent(application.id, event.id, {
         ...(statusLocked ? {} : { status }),
         note,
         duration_minutes: duration,
-        ...(dateChanged ? { occurred_at: fromLocalInput(when) } : {}),
+        ...(dateChanged ? { occurred_at: fromWhen(when) } : {}),
       }),
     )
     if (updated) {
@@ -445,7 +448,7 @@ function EventRow({
                   ))}
               </select>
             )}
-            <input type="datetime-local" value={when} min={min} onChange={(e) => setWhen(e.target.value)} />
+            <DateTimePicker value={when} min={min} onChange={setWhen} label={`${name}: date`} timeOptional={isHeldRound} />
           </div>
           {isRound && (
             <div className="app-form-row app-round-fields">
@@ -468,7 +471,10 @@ function EventRow({
   }
 
   const dateLine = [
-    serverDate(event.occurred_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+    serverDate(event.occurred_at).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: isDayOnly(serverDate(event.occurred_at)) ? undefined : 'short',
+    }),
     formatDuration(event.duration_minutes),
   ]
     .filter(Boolean)
@@ -531,8 +537,8 @@ type RoundDrag = {
 }
 
 /** A planned interview round: a dashed, numbered dot, edited inline (each field saves when it
- * is left; the parent remounts it when the stored values but the notes change, whose save the
- * round's name shows). */
+ * is left; the parent remounts it when the stored name or duration changes; the round's name
+ * shows the saves of its notes and date). */
 function PlannedEventRow({
   application,
   event,
@@ -560,8 +566,7 @@ function PlannedEventRow({
   const [armed, setArmed] = useState(false)
   const [note, setNote] = useState(event.note)
   const [storedNote, setStoredNote] = useState(event.note)
-  const noteSave = useSaveState()
-  const [when, setWhen] = useState(event.occurred_at ? toLocalInput(event.occurred_at) : '')
+  const roundSave = useSaveState()
   const { busy, error, run } = useAction()
   const final = isFinalStatus(application.status)
 
@@ -578,11 +583,7 @@ function PlannedEventRow({
 
   const defaultName = `Round ${index + 1}`
   const saveNote = () => {
-    if (note !== event.note) void save({ note }, noteSave.track)
-  }
-  const saveWhen = () => {
-    const stored = event.occurred_at ? toLocalInput(event.occurred_at) : ''
-    if (when !== stored) void save({ occurred_at: when ? fromLocalInput(when) : null })
+    if (note !== event.note) void save({ note }, roundSave.track)
   }
 
   const revert = async () => {
@@ -670,7 +671,7 @@ function PlannedEventRow({
       </span>
       <div className="app-step-body">
         <div className="app-step-head">
-          <SaveSlide state={noteSave.state}>
+          <SaveSlide state={roundSave.state}>
             <span className="iv-step-name">
               <RoundName
                 title={event.title}
@@ -681,7 +682,7 @@ function PlannedEventRow({
               {final && <span className="app-round-label">· not held</span>}
             </span>
           </SaveSlide>
-          <SaveAnnouncement state={noteSave.state} />
+          <SaveAnnouncement state={roundSave.state} />
           {(!final || event.prep_sheet?.text) && (
             <PrepareLink
               applicationId={application.id}
@@ -697,14 +698,13 @@ function PlannedEventRow({
             onChange={(minutes) => void save({ duration_minutes: minutes })}
             disabled={busy}
           />
-          <input
-            type="datetime-local"
-            value={when}
-            onChange={(e) => setWhen(e.target.value)}
-            onBlur={saveWhen}
-            aria-label={`Round ${index + 1}: scheduled for`}
-            title="Scheduled for (optional)"
-            disabled={busy}
+          {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on it. */}
+          <DateTimePicker
+            value={toWhen(event.occurred_at)}
+            onChange={(when) => void save({ occurred_at: fromWhen(when) }, roundSave.track)}
+            label={`Round ${index + 1}: scheduled for`}
+            timeOptional
+            clearable
           />
         </div>
         {error && <p className="error">{error}</p>}
@@ -1085,8 +1085,8 @@ export default function ApplicationDetail({
               {application.planned_events.map((event, i) => (
                 <PlannedEventRow
                   // Remounted (fresh field drafts) whenever the stored round changes; not for its
-                  // notes, as that would cut their save animation short.
-                  key={`${event.id}:${event.title}:${event.occurred_at}:${event.duration_minutes}`}
+                  // notes and date, as that would cut their save animation short.
+                  key={`${event.id}:${event.title}:${event.duration_minutes}`}
                   application={application}
                   event={event}
                   index={held.length + i}
