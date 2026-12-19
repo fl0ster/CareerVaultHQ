@@ -215,94 +215,154 @@
   }
 }
 
-.wh-detail-step {
-  display: inline-flex;
-  gap: 6px;
-}
-
 .wh-detail-card {
   border-color: color-mix(in srgb, var(--tone-fg, var(--kind-fg, var(--border))) 55%, transparent);
 }
 
 .wh-detail-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 
-.wh-detail-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-
-  .wh-kind-badge,
-  .wh-pending {
+  .wh-meta {
+    align-items: center;
+    margin: 6px 0 0;
+    font-size: 14px;
+  }
+  .badge {
     margin: 0;
   }
+}
+
+.wh-role {
   h2 {
-    flex-basis: 100%;
-    margin: 4px 0 0;
+    margin: 0;
     color: var(--text-h);
   }
-}
-
-.wh-detail-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-  flex-shrink: 0;
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .danger {
-    color: var(--danger-fg);
+  /* A failed save says so under the role, not as a heading. */
+  .error {
+    display: block;
+    margin-top: 4px;
+    font: 400 14px/1.5 var(--sans);
+    letter-spacing: normal;
   }
 }
 
-.wh-detail-card > .wh-meta {
-  margin: 10px 0 16px;
-  font-size: 14px;
+/* The sheet with the entry's text: its title names it, the text is a card on the tint. */
+.wh-sheet-head {
+  padding-block: 12px;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+  }
 }
 
-.wh-detail-tech {
-  margin-bottom: 18px;
-}
-
-.wh-detail-section h3 {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text);
-}
-
-.wh-detail-context {
-  margin: 0 0 16px;
+.wh-context {
+  max-width: 75ch;
   color: var(--text-h);
   line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
-.wh-detail-empty {
-  margin: 0 0 16px;
+/* The facts beside the sheet, each edited where it stands. */
+.wh-fact {
+  gap: 6px;
 
-  button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+  p {
+    margin: 0;
+  }
+  .error {
+    font-size: 13px;
+  }
+}
+
+/* The type: a pill in its colour; one that can be changed is a menu. */
+.wh-kind-fact {
+  align-self: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 12px 4px 10px;
+  font-size: 13px;
+
+  &:has(select:not(:disabled):hover, select:focus-visible) {
+    box-shadow: 0 0 0 1px currentColor;
+  }
+}
+.app-detail .wh-kind-fact select {
+  margin: -4px -30px -4px -30px;
+  padding: 4px 30px;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  option {
+    color: var(--text-h);
+    background: var(--surface);
+  }
+  + svg {
+    pointer-events: none;
+  }
+}
+
+/* The way out of the entry for good: last in the column, easy to hit and hard to hit by mistake. */
+.wh-delete {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  padding: 11px 22px;
+}
+
+.wh-fact-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-h);
+}
+
+.wh-fact-hint {
+  font-size: 12.5px;
+}
+
+.wh-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  label:not(.wh-fact-check) {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: center;
+    font-size: 13px;
+  }
+  input[type='date'] {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 170px;
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+}
+
+.wh-fact-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-h);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    margin: 2px 0 0;
+  }
+  small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--text);
   }
 }
 
@@ -330,33 +390,6 @@
   border: 1px dashed var(--border-strong);
   color: var(--text);
   font-size: 11.5px;
-}
-
-.wh-off-cv-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 12px 0 4px;
-  padding: 10px 12px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text);
-
-  svg {
-    flex: none;
-    margin-top: 1px;
-    color: var(--text-h);
-  }
-
-  strong {
-    color: var(--text-h);
-  }
-}
-
-.wh-off-cv-check {
-  align-self: start;
 }
 
 .wh-origin {
@@ -390,82 +423,13 @@ a.wh-origin {
   }
 }
 
-.wh-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  margin-bottom: 24px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-
-  h2 {
-    margin: 0;
-    font-size: 18px;
-  }
-
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 14px;
-    color: var(--text);
-  }
-
-  input:not([type='checkbox']),
-  textarea {
-    font: inherit;
-    font-size: 15px;
-    padding: 6px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text-h);
-    box-sizing: border-box;
-    width: 100%;
-  }
-
-  textarea {
-    resize: vertical;
-    min-height: 120px;
-  }
-}
-
-.wh-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.wh-check {
-  flex-direction: row !important;
-  align-items: center;
-  align-self: end;
-  gap: 8px !important;
-  padding-bottom: 8px;
-}
-
-.wh-actions {
-  display: flex;
-  gap: 10px;
-}
-
 @media (max-width: 600px) {
-  .wh-grid {
-    grid-template-columns: 1fr;
-  }
-  .wh-detail-head {
-    flex-direction: column;
-  }
-  .wh-detail-actions {
-    justify-content: flex-start;
-  }
-  .wh-detail-actions button,
   .wh-detail-nav button {
     width: auto;
   }
-  .wh-actions {
-    flex-direction: column;
+  /* Room for the floating button below the last one of the column. */
+  .wh-detail:has(> .role-change) {
+    padding-bottom: 60px;
   }
 }
 
@@ -1004,6 +968,39 @@ a.wh-origin {
   height: min(600px, calc(100vh - 96px));
 }
 
+/* The role change of an open entry: a pill that says so, as the arrows alone would not. */
+.add-position.role-change {
+  &:not(.open) {
+    width: 158px;
+    height: 52px;
+    border-radius: 26px;
+  }
+  .add-job-fab {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .add-job-dot {
+    right: 14px;
+  }
+}
+
+.add-position-continues {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-bg);
+  font-size: 13px;
+
+  strong {
+    color: var(--text-h);
+  }
+}
+
 .add-position-dates {
   display: flex;
   align-items: center;
@@ -1132,29 +1129,6 @@ a.wh-origin {
  * Promotions and role changes: roles held one after another at one employer (a tenure)
  * --------------------------------------------------------------------------- */
 
-/* The employer of a role change: fixed to the role it continues. */
-.wh-form input[readonly] {
-  background: var(--surface-2);
-  color: var(--text);
-  cursor: default;
-}
-
-/* "Role change at Acme: continues Software Engineer (…)" in the form. */
-.wh-transition-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--accent-bg);
-  color: var(--text);
-  font-size: 13px;
-
-  svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
-  strong { color: var(--text-h); font-weight: 600; }
-}
-
 /* "Promoted from Software Engineer" */
 .wh-transition-chip {
   display: inline-flex;
@@ -1223,23 +1197,17 @@ a.wh-origin {
 
 /* Detail: every role at the employer, oldest first. */
 .wh-progression {
-  margin: 0 0 18px;
-
-  h3 {
-    margin: 0 0 8px;
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+  h3 span {
+    display: block;
+    margin-top: 2px;
+    font: 400 13px/1.4 var(--sans);
+    letter-spacing: normal;
     color: var(--text);
-
-    span { text-transform: none; letter-spacing: 0; font-weight: 400; }
   }
 
   ol {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     gap: 6px;
     margin: 0;
     padding: 0;
@@ -1248,7 +1216,7 @@ a.wh-origin {
 
   li {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 6px;
   }
 
@@ -1734,15 +1702,11 @@ p.journal-hint {
 
 /* My Career: the journal's description in place of an empty one, and the link to the journal. */
 .wh-journal-says {
-  margin: -6px 0 16px;
+  margin: 14px 0 0;
 }
 .wh-journal-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--accent);
-}
-.wh-journal-hint {
-  margin: -4px 0 0;
-  font-size: 12px;
 }

@@ -127,11 +127,12 @@ export const workHistoryApi = {
     })
       .then((r) => parse<WorkHistoryEntry>(r))
       .then(notifyChanged),
-  update: (id: number, input: WorkHistoryInput) =>
+  /** Changes the given fields only. */
+  update: (id: number, changes: Partial<WorkHistoryInput>) =>
     fetch(`${API}/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify(changes),
     })
       .then((r) => parse<WorkHistoryEntry>(r))
       .then(notifyChanged),

@@ -1,7 +1,7 @@
 import type { EntryKind, Transition, WorkHistoryEntry, WorkHistoryInput } from './api.ts'
 import { KINDS } from './kinds.ts'
 
-/** Editable form state of a career event; shared by the edit form and the add composer. */
+/** Editable form state of a career event; shared by the role change form and the add composer. */
 export type Draft = {
   kind: EntryKind
   date_start: string
@@ -80,7 +80,7 @@ export function draftReady(d: Draft): boolean {
 }
 
 /** Client-side validation message, or null when the draft can be submitted. */
-export function draftError(d: Draft): string | null {
+export function draftError(d: Pick<Draft, 'date_start' | 'date_end' | 'current'>): string | null {
   if (!d.current && d.date_end && d.date_end < d.date_start) return 'End date must not be earlier than start date.'
   return null
 }

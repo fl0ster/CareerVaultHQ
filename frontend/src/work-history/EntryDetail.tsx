@@ -1,16 +1,27 @@
-import { ArrowLeft, ArrowRightLeft, BookOpen, EyeOff, Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, BookOpen, EyeOff, Trash2 } from 'lucide-react'
+import { useEffect } from 'react'
 import '../jobs/jobs.css'
+import '../applications/applications.css'
+import '../cv/cv.css'
+import '../shell/sheet.css'
 import { pageHref } from '../shell/nav.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { formatDay } from '../applications/api.ts'
-import MagpieSays from '../mascot/MagpieSays.tsx'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
-import { nextRoleDraft } from './draft.ts'
+import AddPositionComposer from './AddPositionComposer.tsx'
+import {
+  ContextSheet,
+  DatesField,
+  KindField,
+  LocationField,
+  OffCvField,
+  OrganisationField,
+  RoleTitle,
+  TechField,
+} from './EntryFields.tsx'
 import { isPoint, KINDS } from './kinds.ts'
 import { linkedTransition, TRANSITIONS } from './tenure.ts'
 import { type Bar, formatDuration, monthIndex, todayIndex } from './timeline-model.ts'
-import WorkHistoryForm from './WorkHistoryForm.tsx'
 
 function formatMonth(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })
@@ -107,9 +118,9 @@ function Progression({ roles, current, onOpen }: { roles: WorkHistoryEntry[]; cu
     (last.date_end ? monthIndex(last.date_end) + 1 : Math.max(todayIndex(), monthIndex(last.date_start) + 1)) -
     monthIndex(roles[0].date_start)
   return (
-    <section className="wh-progression" aria-label={`Roles at ${last.employer}`}>
+    <section className="app-section wh-progression" aria-label={`Roles at ${last.employer}`}>
       <h3>
-        At {last.employer} <span>· {formatDuration(months)} in {roles.length} roles</span>
+        Roles here <span>{formatDuration(months)} in {roles.length} roles</span>
       </h3>
       <ol>
         {roles.map((role) => {
@@ -162,7 +173,7 @@ type Props = {
   bar: Bar | undefined
   /** The roles held at the entry's employer, oldest first (just the entry when it stands alone). */
   tenure: WorkHistoryEntry[]
-  /** The whole career, for the forms. */
+  /** The whole career, for the role change form. */
   entries: WorkHistoryEntry[]
   /** The neighbouring entries in the list: newer (above) and older (below). */
   newer: WorkHistoryEntry | null
@@ -170,13 +181,16 @@ type Props = {
   onOpen: (id: number) => void
   onOpenCompany: (companyId: string) => void
   onBack: () => void
-  onUpdate: (input: WorkHistoryInput) => Promise<void>
+  /** Saves the given fields. */
+  onUpdate: (changes: Partial<WorkHistoryInput>) => Promise<void>
   /** Adds a role change at the entry's employer (and opens it). */
   onAddNext: (input: WorkHistoryInput) => Promise<void>
   onDelete: () => void
 }
 
-/** The details of one career entry, shown under the timeline in place of the list. */
+/** The details of one career entry, shown under the timeline in place of the list. Laid out like
+ * the application view: its text on the sheet, its facts in a narrow column left of it (under it on
+ * small screens). Everything is edited where it stands (EntryFields). */
 export default function EntryDetail({
   entry,
   bar,
@@ -191,24 +205,18 @@ export default function EntryDetail({
   onAddNext,
   onDelete,
 }: Props) {
-  /** Showing the details, editing them, or adding a role change at the employer. */
-  const [mode, setMode] = useState<'view' | 'edit' | 'next'>('view')
-  const editing = mode !== 'view'
-  const setEditing = (on: boolean) => setMode(on ? 'edit' : 'view')
-  const { icon: Icon, label: kindLabel } = KINDS[entry.kind]
+  const info = KINDS[entry.kind]
   const filling = entry.prefill_state === 'queued'
   const previous = tenure.find((role) => role.id === entry.previous_role_id)
-  // A role change is added from the latest role at the employer.
-  const canAddNext = entry.kind === 'job' && tenure[tenure.length - 1].id === entry.id
-  // The user's own skills, else those from the work journal.
-  const tech = entry.tech.length ? entry.tech : entry.journal_tech
+  const isLatestRole = entry.kind === 'job' && tenure[tenure.length - 1].id === entry.id
+  const field = { entry, locked: filling, onSave: onUpdate }
 
   // ← / → step to the older / newer entry (not while typing or on the timeline, which steps itself).
   useEffect(() => {
-    if (editing) return
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || editable(e.target)) return
-      if (document.querySelector('dialog[open]')) return // e.g. the company popup
+      // The company popup, or the form of a role change.
+      if (document.querySelector('dialog[open], .add-job.open')) return
       const to = e.key === 'ArrowLeft' ? older : e.key === 'ArrowRight' ? newer : null
       if (!to) return
       e.preventDefault()
@@ -216,7 +224,7 @@ export default function EntryDetail({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [editing, newer, older, onOpen])
+  }, [newer, older, onOpen])
 
   return (
     <article className={`detail-view wh-detail kind-${entry.kind}${bar ? ` tone-${bar.tone}` : ''}`} aria-labelledby={`wh-entry-${entry.id}`}>
@@ -227,144 +235,60 @@ export default function EntryDetail({
       </nav>
 
       <div className="detail-card wh-detail-card">
-        {mode === 'edit' ? (
-          <WorkHistoryForm
-            key={entry.id}
-            initial={entry}
-            entries={entries}
-            onSubmit={async (input) => {
-              await onUpdate(input)
-              setEditing(false)
-            }}
-            onCancel={() => setEditing(false)}
-          />
-        ) : mode === 'next' ? (
-          <WorkHistoryForm
-            key={`next-${entry.id}`}
-            seed={nextRoleDraft(entry)}
-            heading={`Role change at ${entry.employer}`}
-            entries={entries}
-            onSubmit={onAddNext}
-            onCancel={() => setMode('view')}
-          />
-        ) : (
-          <>
-            <header className="wh-detail-head">
-              <div className="wh-detail-title">
-                <span className="wh-kind-badge" title={kindLabel}>
-                  <Icon size={13} aria-hidden="true" />
-                  {kindLabel}
-                </span>
-                {entry.pending && (
-                  <span
-                    className="badge wh-pending"
-                    title="Not started yet: left out of your CVs and candidate profile until the start date."
-                  >
-                    Pending
-                  </span>
-                )}
-                {entry.exclude_from_cv && <OffCvBadge />}
-                <h2 id={`wh-entry-${entry.id}`}>{entry.role}</h2>
-                <Organisation entry={entry} onOpenCompany={onOpenCompany} />
-              </div>
-              <div className="wh-detail-actions">
-                {canAddNext && (
-                  <button
-                    type="button"
-                    className="secondary small"
-                    onClick={() => setMode('next')}
-                    disabled={filling}
-                    title={`Moved to another role at ${entry.employer}? Add it here.`}
-                  >
-                    <ArrowRightLeft size={14} aria-hidden="true" /> Role change
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="secondary small"
-                  onClick={() => setEditing(true)}
-                  disabled={filling}
-                  title={filling ? 'Available once the details are filled in' : undefined}
-                >
-                  <Pencil size={14} aria-hidden="true" /> Edit
-                </button>
-                <button type="button" className="secondary small danger" onClick={onDelete}>
-                  <Trash2 size={14} aria-hidden="true" /> Delete
-                </button>
-              </div>
-            </header>
-
-            {entry.exclude_from_cv && (
-              <p className="wh-off-cv-note">
-                <EyeOff size={16} aria-hidden="true" />
-                <span>
-                  <strong>Kept out of your CV.</strong> This {kindLabel.toLowerCase()} never appears on a generated CV. It
-                  still counts toward job scoring and the skills match.
-                </span>
-              </p>
+        <header className="wh-detail-head">
+          <RoleTitle {...field} id={`wh-entry-${entry.id}`} />
+          <div className="wh-meta">
+            <Organisation entry={entry} onOpenCompany={onOpenCompany} />
+            <EntryPeriod entry={entry} bar={bar} />
+            {entry.application_id != null && (
+              <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
+                From an accepted offer
+              </a>
             )}
-
-            <div className="wh-meta">
-              <EntryPeriod entry={entry} bar={bar} />
-              {entry.location && <span>{entry.location}</span>}
-              {entry.application_id != null && (
-                <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
-                  From an accepted offer
-                </a>
-              )}
-              {previous && <TransitionChip entry={entry} previous={previous} />}
-              {entry.kind === 'job' && (entry.journal_count > 0 || (entry.date_end === null && !entry.pending)) && (
-                <a className="wh-journal-link" href={pageHref('employment', entry.id)}>
-                  <BookOpen size={13} aria-hidden="true" /> Work journal
-                  {entry.journal_count > 0 ? ` · ${entry.journal_count} note${entry.journal_count === 1 ? '' : 's'}` : ''}
-                </a>
-              )}
-            </div>
-
-            <PrefillStatus entry={entry} />
-
-            {tenure.length > 1 && <Progression roles={tenure} current={entry.id} onOpen={onOpen} />}
-
-            {tech.length > 0 && (
-              <ul
-                className="job-tech wh-detail-tech"
-                aria-label={entry.tech.length ? 'Skills' : 'Skills from your work journal'}
-                title={entry.tech.length ? undefined : 'From your work journal'}
+            {entry.pending && (
+              <span
+                className="badge wh-pending"
+                title="Not started yet: left out of your CVs and candidate profile until the start date."
               >
-                {tech.map((t) => (
-                  <li key={t} className="badge job-tech-pill">
-                    {t}
-                  </li>
-                ))}
-              </ul>
+                Pending
+              </span>
             )}
+            {entry.exclude_from_cv && <OffCvBadge />}
+            {previous && <TransitionChip entry={entry} previous={previous} />}
+            {entry.kind === 'job' && (entry.journal_count > 0 || (entry.date_end === null && !entry.pending)) && (
+              <a className="wh-journal-link" href={pageHref('employment', entry.id)}>
+                <BookOpen size={13} aria-hidden="true" /> Work journal
+                {entry.journal_count > 0
+                  ? ` · ${entry.journal_count} note${entry.journal_count === 1 ? '' : 's'}`
+                  : ''}
+              </a>
+            )}
+          </div>
+          <PrefillStatus entry={entry} />
+        </header>
 
-            {entry.context ? (
-              <section className="wh-detail-section">
-                <h3>{KINDS[entry.kind].contextLabel}</h3>
-                <p className="wh-detail-context">{entry.context}</p>
-              </section>
-            ) : entry.journal_context ? (
-              <section className="wh-detail-section">
-                <h3>{KINDS[entry.kind].contextLabel}</h3>
-                <p className="wh-detail-context">{entry.journal_context}</p>
-                <MagpieSays compact className="wh-journal-says">
-                  I wrote this from your work journal. Write your own to replace it.
-                </MagpieSays>
-              </section>
-            ) : (
-              !filling && (
-                <p className="muted wh-detail-empty">
-                  No {KINDS[entry.kind].contextLabel.toLowerCase()} yet.{' '}
-                  <button type="button" className="link" onClick={() => setEditing(true)}>
-                    Add some
-                  </button>
-                </p>
-              )
-            )}
-          </>
-        )}
+        <div className="app-detail">
+          <div className="app-main">
+            <ContextSheet {...field} />
+          </div>
+          <aside className="app-side" aria-label="Details">
+            <KindField {...field} />
+            <OrganisationField {...field} previous={previous} />
+            {/* Another kind shows other dates ("Single date"), so it starts over. */}
+            <DatesField key={entry.kind} {...field} />
+            {info.showLocation && <LocationField {...field} />}
+            {info.showTech && <TechField {...field} />}
+            <OffCvField {...field} />
+            {tenure.length > 1 && <Progression roles={tenure} current={entry.id} onOpen={onOpen} />}
+            <button type="button" className="secondary danger wh-delete" onClick={onDelete}>
+              <Trash2 size={16} aria-hidden="true" /> Delete {info.noun}
+            </button>
+          </aside>
+        </div>
       </div>
+
+      {/* A role change is added from the latest role at the employer. */}
+      {isLatestRole && !filling && <AddPositionComposer roleChange={{ from: entry, entries }} onSubmit={onAddNext} />}
     </article>
   )
 }

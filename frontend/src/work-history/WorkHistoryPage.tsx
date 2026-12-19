@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import './work-history.css'
 import { type WorkHistoryEntry, type WorkHistoryExport, type WorkHistoryInput, workHistoryApi } from './api.ts'
-import { useWorkHistory } from './queries.ts'
+import { setWorkHistory, useWorkHistory } from './queries.ts'
 import { type Bar, formatDuration, layout, type TenureSpan, todayIndex } from './timeline-model.ts'
 import { orderForList, tenureOf, tenures, type Tenures } from './tenure.ts'
 import { useScrollPointer } from './useScrollPointer.ts'
@@ -281,9 +281,11 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
     onOpen(created.id)
   }
 
-  const update = (id: number) => async (input: WorkHistoryInput) => {
-    await workHistoryApi.update(id, input)
-    await load()
+  /** Saves changed fields of an entry; what else they changed (its company, the role before it)
+   * comes with the reload every change sets off. */
+  const update = (id: number) => async (changes: Partial<WorkHistoryInput>) => {
+    const updated = await workHistoryApi.update(id, changes)
+    setWorkHistory((prev) => prev.map((e) => (e.id === id ? updated : e)))
   }
 
   const remove = async (entry: WorkHistoryEntry) => {
