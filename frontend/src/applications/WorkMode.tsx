@@ -63,12 +63,12 @@ export default function WorkMode({ application, onChange }: Props) {
               role="radio"
               className={mode === m.key ? 'tab active' : 'tab'}
               aria-checked={mode === m.key}
+              aria-label={m.label}
               onClick={() => pickMode(m.key)}
               disabled={busy}
               title={m.key === parsedMode ? `${m.label} (parsed from the job)` : m.label}
             >
-              <Icon size={18} aria-hidden="true" />
-              {m.label}
+              <Icon size={16} aria-hidden="true" />
             </button>
           )
         })}
