@@ -57,6 +57,18 @@ export function Organisation({
   )
 }
 
+/** Marks an entry that starts in the future. */
+export function PendingBadge() {
+  return (
+    <span
+      className="badge wh-pending"
+      title="Not started yet: left out of your CVs and candidate profile until the start date."
+    >
+      Pending
+    </span>
+  )
+}
+
 /** Marks an entry kept out of generated CVs (it still counts toward job scoring). */
 export function OffCvBadge() {
   return (
@@ -244,14 +256,7 @@ export default function EntryDetail({
           <div className="wh-meta">
             {entry.exclude_from_cv && <OffCvBadge />}
             <KindPill {...headerField} />
-            {entry.pending && (
-              <span
-                className="badge wh-pending"
-                title="Not started yet: left out of your CVs and candidate profile until the start date."
-              >
-                Pending
-              </span>
-            )}
+            {entry.pending && <PendingBadge />}
             <OrganisationField {...headerField} previous={previous} />
             <PeriodField {...headerField} />
             {bar && !entry.pending && !isPoint(entry) && <span>{formatDuration(bar.end - bar.start)}</span>}
