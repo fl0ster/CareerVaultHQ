@@ -159,6 +159,10 @@
   &:empty {
     display: none;
   }
+  /* As tall as the pill of a known company. */
+  .wh-org-plain {
+    padding-block: 3px;
+  }
 }
 
 /* Details of one entry, under the timeline */
@@ -417,18 +421,17 @@
 }
 
 /* An entry kept out of generated CVs (it still counts toward job scoring): an outlined,
-   crossed-out-eye badge in the muted ink, so it reads as "hidden", not as a state colour. */
+   crossed-out-eye badge in the muted ink, so it reads as "hidden", not as a state colour.
+   Sized like the company pill beside it: the border takes 1px of its padding. */
 .wh-off-cv {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 8px;
-  vertical-align: 1px;
-  padding: 0 8px;
+  padding: 2px 15px;
   background: transparent;
   border: 1px dashed var(--border-strong);
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 12px;
 
   /* In the entry's header, as tall as the type beside it: the border takes 1px of its padding. */
   .wh-detail-head & {

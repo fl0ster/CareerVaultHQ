@@ -82,16 +82,16 @@ function EntryCard({
       <div className="wh-main">
         <div className="wh-title">
           <strong className="item-title">{entry.role}</strong>
-          {entry.exclude_from_cv && <OffCvBadge />}
           <span className="wh-meta">
             <EntryPeriod entry={entry} bar={bar} />
             {placeOf(entry) && <span>{placeOf(entry)}</span>}
           </span>
         </div>
-        {(!continuation || entry.pending) && (
+        {(!continuation || entry.pending || entry.exclude_from_cv) && (
           <div className="wh-org-line">
             {entry.kind !== 'job' && <span className="wh-kind-badge">{KINDS[entry.kind].label}</span>}
             {!continuation && <Organisation entry={entry} onOpenCompany={onOpenCompany} />}
+            {entry.exclude_from_cv && <OffCvBadge />}
             {entry.pending && <PendingBadge />}
             {place === 'first' && tenure && (
               <span className="wh-tenure-total">
