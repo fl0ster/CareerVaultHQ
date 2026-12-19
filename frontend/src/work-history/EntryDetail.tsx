@@ -4,7 +4,6 @@ import '../jobs/jobs.css'
 import '../applications/applications.css'
 import '../cv/cv.css'
 import '../shell/sheet.css'
-import { pageHref } from '../shell/nav.ts'
 import { useSaveState } from '../shell/useSaveState.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { formatDay } from '../applications/api.ts'
@@ -245,14 +244,6 @@ export default function EntryDetail({
           <div className="wh-meta">
             {entry.exclude_from_cv && <OffCvBadge />}
             <KindPill {...headerField} />
-            <OrganisationField {...headerField} previous={previous} />
-            <PeriodField {...headerField} />
-            {bar && !entry.pending && !isPoint(entry) && <span>{formatDuration(bar.end - bar.start)}</span>}
-            {entry.application_id != null && (
-              <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
-                From an accepted offer
-              </a>
-            )}
             {entry.pending && (
               <span
                 className="badge wh-pending"
@@ -261,6 +252,9 @@ export default function EntryDetail({
                 Pending
               </span>
             )}
+            <OrganisationField {...headerField} previous={previous} />
+            <PeriodField {...headerField} />
+            {bar && !entry.pending && !isPoint(entry) && <span>{formatDuration(bar.end - bar.start)}</span>}
             {previous && <TransitionChip entry={entry} previous={previous} />}
           </div>
           <SaveError error={headerError} />

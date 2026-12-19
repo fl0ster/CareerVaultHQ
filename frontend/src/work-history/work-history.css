@@ -358,6 +358,12 @@
   color: var(--tone-fg, var(--text-h));
   font-size: 11.5px;
   padding: 0 8px;
+
+  /* In the entry's header, as tall as the type beside it: the border takes 1px of its padding. */
+  .wh-detail-head & {
+    padding: 2px 9px;
+    font-size: 13px;
+  }
 }
 
 /* An entry kept out of generated CVs (it still counts toward job scoring): an outlined,
@@ -385,14 +391,6 @@
 .wh-origin {
   color: var(--success-fg);
   font-weight: 600;
-}
-
-a.wh-origin {
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
 }
 
 .wh-prefill {
@@ -1717,16 +1715,25 @@ p.journal-hint {
   margin: 14px 0 0;
 }
 /* Right in the sheet's header, reaching into its padding to keep it low. */
-.wh-sheet-head .wh-journal-link {
-  display: inline-flex;
-  align-items: center;
+.wh-sheet-links {
+  display: flex;
   gap: 6px;
-  width: auto;
   margin: -6px 0 -6px auto;
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+  }
 
   /* Phones: only as much as fits beside the title. */
   @media (max-width: 600px) {
-    .wh-journal-notes {
+    .button {
+      padding-inline: 10px;
+    }
+    .wh-journal-notes,
+    .button:not(:last-child) > span {
       display: none;
     }
   }

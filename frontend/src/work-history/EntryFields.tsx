@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react'
-import { BookOpen, ChevronDown } from 'lucide-react'
+import { BookOpen, ChevronDown, Trophy } from 'lucide-react'
 import { formatDay, type WorkMode } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
 import CompanyPicker from '../companies/CompanyPicker.tsx'
@@ -353,12 +353,23 @@ function JournalLink({ entry }: { entry: WorkHistoryEntry }) {
   const current = entry.date_end === null && !entry.pending
   if (entry.kind !== 'job' || (!notes && !current)) return null
   return (
-    <a className="button secondary wh-journal-link" href={pageHref('employment', entry.id)}>
+    <a className="button secondary" href={pageHref('employment', entry.id)}>
       <BookOpen size={14} aria-hidden="true" />
       <span>
         Work journal
         {notes > 0 && <span className="wh-journal-notes">{` · ${notes} note${notes === 1 ? '' : 's'}`}</span>}
       </span>
+    </a>
+  )
+}
+
+/** To the application whose accepted offer created the entry. */
+function OfferLink({ entry }: { entry: WorkHistoryEntry }) {
+  if (entry.application_id === null) return null
+  return (
+    <a className="button secondary" href={pageHref('applications', entry.application_id)} aria-label="Accepted offer">
+      <Trophy size={14} aria-hidden="true" />
+      <span>Accepted offer</span>
     </a>
   )
 }
@@ -402,7 +413,10 @@ export function ContextSheet({ entry, locked, onSave }: FieldProps) {
           </SaveSlide>
         </h3>
         <SaveAnnouncement state={state} />
-        <JournalLink entry={entry} />
+        <div className="wh-sheet-links">
+          <OfferLink entry={entry} />
+          <JournalLink entry={entry} />
+        </div>
       </header>
       <div className="app-sheet-card">
         <EditableText
