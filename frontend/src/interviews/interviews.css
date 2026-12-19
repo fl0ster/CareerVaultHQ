@@ -33,6 +33,13 @@
   gap: 12px;
 }
 
+/* The divider under the head, as on the job and application views. Offer cards share the head
+ * but go without it. */
+.iv-card:not(.offer-card) > .iv-card-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
 .iv-card-title {
   min-width: 0;
   display: flex;
@@ -89,25 +96,28 @@
   gap: 8px;
 }
 
-/* The current step: the round being prepared for (or the last one held) and its notes. */
+/* The current step: the round being prepared for (or the last one held) on a tinted header, its
+ * notes filling the rest of the box (as an open gap card, .prep-card.gap). */
 .iv-current {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
-  padding: 14px;
-  background: var(--interview-bg);
+  overflow: hidden;
+  background: var(--surface);
   border: 1px solid var(--sun);
   border-radius: var(--r-md);
   color: var(--text-h);
 
-  &.held {
-    background: var(--surface-2);
+  &.held,
+  &.muted {
     border-color: var(--border);
   }
   &.muted {
+    padding: 14px;
     background: var(--surface-2);
-    border-color: var(--border);
+  }
+  /* The notes have no edge of their own: the box shows their focus. */
+  &:has(textarea:focus) {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
   }
 
   textarea {
@@ -116,8 +126,29 @@
     resize: vertical;
     min-height: 120px;
     display: block;
-    padding: 10px 12px;
-    background: var(--surface);
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+
+    &:focus {
+      outline: none;
+      box-shadow: none;
+    }
+  }
+}
+
+/* The round's name, with its Prepare button on the right. */
+.iv-current-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--interview-bg);
+
+  .iv-current.held & {
+    background: var(--surface-2);
   }
 }
 
@@ -144,15 +175,6 @@
   font-weight: 650;
 }
 
-.iv-current-when {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-}
-
 .iv-current-notes {
   display: block;
   position: relative;
@@ -169,14 +191,6 @@
 
 .iv-saved {
   font-size: 12px;
-}
-
-/* The round's name, with its Prepare button on the right. */
-.iv-current-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 /* Opens the round's Prepare view. */

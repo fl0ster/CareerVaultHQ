@@ -43,7 +43,7 @@ import WorkMode from './WorkMode.tsx'
 import StatusBadge from './StatusBadge.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from './OfferActions.tsx'
 import { pageHref } from '../shell/nav.ts'
-import { ROUND_TYPES } from '../interviews/interviewRounds.ts'
+import { PREP_NOTES_PLACEHOLDER, ROUND_TYPES } from '../interviews/interviewRounds.ts'
 import PrepareLink from '../interviews/PrepareLink.tsx'
 import '../offers/offers.css'
 import CareerGrowth from '../offers/CareerGrowth.tsx'
@@ -503,8 +503,8 @@ function EventRow({
           )}
         </div>
         <span className="iv-step-when">{dateLine}</span>
-        {event.note && <p className="app-note">{event.note}</p>}
         {error && <p className="error">{error}</p>}
+        {event.note && <p className="app-note">{event.note}</p>}
       </div>
     </li>
   )
@@ -691,16 +691,16 @@ function PlannedEventRow({
             disabled={busy}
           />
         </div>
+        {error && <p className="error">{error}</p>}
+        {/* Last: it fills the box down to its bottom edge. */}
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
           onBlur={saveNote}
-          placeholder="Note (optional)"
-          aria-label={`Round ${index + 1}: note`}
-          rows={1}
+          placeholder={PREP_NOTES_PLACEHOLDER}
+          aria-label={`Round ${index + 1}: prep notes`}
           disabled={busy}
         />
-        {error && <p className="error">{error}</p>}
       </div>
     </li>
   )

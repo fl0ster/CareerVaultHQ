@@ -1,13 +1,10 @@
 import { useState } from 'react'
-import { CalendarClock } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
 import {
   type Application,
   type ApplicationStatus,
   applicationsApi,
-  formatDuration,
   roundLabel,
-  serverDate,
 } from '../applications/api.ts'
 import ApplicationStatusControl from '../applications/ApplicationStatusControl.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
@@ -15,7 +12,7 @@ import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import InterviewStepper from './InterviewStepper.tsx'
 import PrepareLink from './PrepareLink.tsx'
-import { type Round, formatWhen, interviewRounds, relativeDay } from './interviewRounds.ts'
+import { PREP_NOTES_PLACEHOLDER, type Round, interviewRounds } from './interviewRounds.ts'
 
 type Props = {
   application: Application
@@ -115,8 +112,6 @@ function CurrentStep({
   const { event } = round
   const [note, setNote] = useState(event.note)
   const [saved, setSaved] = useState(false)
-  const when = event.occurred_at ? serverDate(event.occurred_at) : null
-  const duration = formatDuration(event.duration_minutes)
   const kind = event.title || null
   const sheet = event.prep_sheet
 
@@ -127,7 +122,7 @@ function CurrentStep({
 
   return (
     <section className={`iv-current${round.held ? ' held' : ''}`} aria-label="Current interview step" data-no-open>
-      <div className="iv-current-top">
+      <header className="iv-current-header">
         <div className="iv-current-head">
           <span className="iv-current-eyebrow">
             {round.held ? 'Last round' : 'Next round'} · {round.index + 1} of {total}
@@ -142,19 +137,7 @@ function CurrentStep({
             label={`round ${round.index + 1}`}
           />
         )}
-      </div>
-      <p className="iv-current-when">
-        <CalendarClock size={14} aria-hidden="true" />
-        {when ? (
-          <>
-            <span>{formatWhen(when)}</span>
-            <span className="muted">({relativeDay(when)})</span>
-          </>
-        ) : (
-          <span className="muted">Not scheduled</span>
-        )}
-        {duration && <span className="muted">· {duration}</span>}
-      </p>
+      </header>
       <label className="iv-current-notes">
         <span className="sr-only">Notes for round {round.index + 1} at {application.job.company ?? 'this company'}</span>
         <textarea
@@ -164,7 +147,7 @@ function CurrentStep({
             setSaved(false)
           }}
           onBlur={saveNote}
-          placeholder={round.held ? 'How did it go?' : 'Prep notes: who you meet, topics, questions to ask…'}
+          placeholder={round.held ? 'How did it go?' : PREP_NOTES_PLACEHOLDER}
           rows={6}
           disabled={busy}
         />

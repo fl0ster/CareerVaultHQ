@@ -6,6 +6,9 @@ import {
   isFinalStatus,
 } from '../applications/api.ts'
 
+/** In the empty notes of a round still to come, on its interview card and in the timeline. */
+export const PREP_NOTES_PLACEHOLDER = 'Prep notes: who you meet, topics, questions…'
+
 /** Suggestions for the kind of an interview round. */
 export const ROUND_TYPES = [
   'HR screening',
