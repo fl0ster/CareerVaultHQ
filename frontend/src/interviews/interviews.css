@@ -33,6 +33,13 @@
   gap: 12px;
 }
 
+/* The divider under the head, as on the job and application views. Offer cards share the head
+ * but go without it. */
+.iv-card:not(.offer-card) > .iv-card-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
 .iv-card-title {
   min-width: 0;
   display: flex;
