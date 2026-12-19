@@ -38,10 +38,11 @@
   offer of an application in ``OFFER`` (``409`` otherwise): it records the final state
   ``DECLINED``. Like ``ACCEPTED`` it cannot be added or switched to/from any other way
   (``422``); removing it reopens the offer.
-* Career growth: when an application is first opened (the UI asks with ``?if_missing=true``,
-  except for rejected and closed ones) or reaches ``OFFER`` (created in it, or a state added,
-  changed or removed so that it is
-  current) the worker assesses its role against the work history
+* Career growth: when an application is opened, or its offer card shown, without an assessment
+  for the current work history (the UI asks with ``?if_needed=true``, except for rejected and
+  closed ones, and for accepted and declined ones that have an outdated one) or reaches
+  ``OFFER`` (created in it, or a state added, changed or removed so that it is current) the
+  worker assesses its role against the work history
   (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
   with a 1-10 score, a verdict and a recommendation (or ``failed``). It is ``outdated`` once
   the work history changes; ``POST /api/applications/{id}/career-growth`` queues it again.
@@ -419,8 +420,8 @@ class ApplicationOut(BaseModel):
     """The job's technologies split by whether the work history uses them; ``None`` when they
     were not extracted (yet)."""
     career_growth: CareerGrowthOut | None = None
-    """The career-growth assessment of the role, queued when the application is first
-    opened or reaches ``OFFER``; ``None`` when never assessed."""
+    """The career-growth assessment of the role, queued when the application is
+    opened without a current one or reaches ``OFFER``; ``None`` when never assessed."""
     bookmarked: bool = False
     """The application is bookmarked: the menu links to it (``GET /api/nav/counts``)."""
 
@@ -1029,17 +1030,21 @@ def reassess_career_growth(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
-    if_missing: bool = False,
+    if_needed: bool = False,
 ) -> ApplicationOut:
     """Queue the career-growth assessment, whatever the application's status (again: this
     retries a failed or outdated one). ``202`` with ``career_growth`` ``queued``; asking again
-    while one is queued changes nothing, and neither does ``if_missing`` for an application
-    that has (had) one.
+    while one is queued changes nothing, and neither does ``if_needed`` unless the
+    application has no assessment or a finished one that is outdated (a failed one is left for
+    the user to retry).
 
     ``409`` when the work history is empty, ``503`` while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
-    if if_missing and application.career_growth:
-        return _to_out(application, request, session, queue)
+    growth = application.career_growth
+    if if_needed and growth:
+        history = _history_context(session)
+        if growth.get("status") != CAREER_DONE or not is_outdated(growth, history.work_history_id):
+            return _to_out(application, request, session, queue, history=history)
     if not started_positions(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
     require_llm(session, settings)

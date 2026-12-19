@@ -833,7 +833,8 @@ class Application(TenantMixin, Base):
     (applied by ``app.tasks.cv.generate``); ``None``: no edits."""
     career_growth: Mapped[dict | None] = mapped_column(JSON)
     """The LLM's career-growth assessment of the role against the work history, made by
-    ``app.tasks.career_growth`` when the application is first opened or reaches ``OFFER``:
+    ``app.tasks.career_growth`` when the application is opened without a current one or reaches
+    ``OFFER``:
     ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "work_history_id": str,
     "score": 1-10, "verdict": str, "recommendation": str, "error": str, "generated_at": iso}``
     (the result fields are set once ``done``); ``None``: never assessed."""
