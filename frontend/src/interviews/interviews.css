@@ -177,20 +177,6 @@
 
 .iv-current-notes {
   display: block;
-  position: relative;
-
-  /* Save status sits inside the textarea's bottom-right corner, taking no room below it. */
-  .iv-saved {
-    position: absolute;
-    right: 18px;
-    bottom: 6px;
-    pointer-events: none;
-  }
-}
-
-
-.iv-saved {
-  font-size: 12px;
 }
 
 /* Opens the round's Prepare view. */
