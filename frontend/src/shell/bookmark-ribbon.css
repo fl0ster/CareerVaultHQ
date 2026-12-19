@@ -24,6 +24,7 @@
     background: none;
     /* Part of the card's edge until it is used; on dark, where that edge is too faint, the outline of a secondary button */
     color: light-dark(var(--border), var(--border-strong));
+    transition: color var(--t-med) var(--ease-out);
 
     &:hover {
       background: none;
@@ -31,11 +32,28 @@
     }
     &[aria-pressed='true'] {
       color: var(--accent);
+
+      .bookmark-ribbon-fill {
+        transform: none;
+        transition-duration: var(--t-slow);
+      }
     }
     &:focus-visible {
       outline: none;
       box-shadow: var(--focus-ring);
     }
+  }
+  /* The svg's top is the card's edge and clips it, so the ribbon slides out from behind the
+     edge, and back up a little quicker */
+  svg {
+    overflow: hidden;
+  }
+  .bookmark-ribbon-fill {
+    fill: var(--accent);
+    stroke: var(--accent);
+    transform: translateY(-100%);
+    /* Softer than --ease-out, which covers most of this short way at once and reads as a jump */
+    transition: transform var(--t-med) cubic-bezier(0.45, 0.05, 0.2, 1);
   }
 }
 
