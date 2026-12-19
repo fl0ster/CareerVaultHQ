@@ -474,6 +474,11 @@
   .iv-step.is-upcoming:not(.is-current) .iv-step-dot {
     color: var(--text);
   }
+  /* The line below a step still to come. In dark, --border all but matches the sheet,
+     so it takes the colour of the sheet header's divider. */
+  .iv-step:not(.is-done, :last-child)::after {
+    background: light-dark(var(--border), var(--border-strong));
+  }
 }
 
 /* Each state's colour (dot and the line down to the next state) and the ink of its check mark:
