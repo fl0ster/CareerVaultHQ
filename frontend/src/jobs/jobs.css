@@ -780,8 +780,11 @@ button.detail-back {
   max-height: none;
 }
 
+/* A block, so its margins collapse into the neighbours': the same gap above and below. */
 .job-posting-view.segmented {
-  margin: 14px 0 0;
+  display: flex;
+  width: fit-content;
+  margin: 18px 0;
 }
 
 .job-posting-frame {
