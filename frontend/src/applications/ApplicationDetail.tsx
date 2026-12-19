@@ -33,7 +33,6 @@ import {
   isDayOnly,
   notifyApplicationsChanged,
   serverDate,
-  toLocalInput,
   toWhen,
 } from './api.ts'
 import ApplicationCv from './ApplicationCv.tsx'
@@ -119,26 +118,6 @@ function IconButton({
 
 /** Colour class of a step: each state's dot (and the line below it) takes the state's colour. */
 const stepTone = (key: string) => `tone-${key.toLowerCase()}`
-
-/** Earliest local `YYYY-MM-DDTHH:MM` value a state of `key` may be dated at (`undefined`: no limit):
- * not before APPLIED once it is recorded, and APPLIED itself not before SHORTLISTED. Interview
- * rounds (held or planned) may be dated any time, even before applying. `self` is the event being edited, left out of the reference points. */
-function earliestFor(application: Application, key: string, self?: number): string | undefined {
-  if (key === INITIAL_ONLY_STATUS || key === INTERVIEW_STATUS) return undefined
-  const at = (status: string) =>
-    application.events.find((e) => e.id !== self && e.status.key === status && e.occurred_at)?.occurred_at
-  const applied = key === APPLIED_STATUS ? undefined : at(APPLIED_STATUS)
-  if (applied) return toLocalInput(applied)
-  if (key !== APPLIED_STATUS) return undefined
-  const shortlisted = at(INITIAL_ONLY_STATUS)
-  return shortlisted ? toLocalInput(shortlisted) : undefined
-}
-
-/** Error message when `when` (a `toLocalInput` value) is before `min`. */
-function tooEarly(when: string, min: string | undefined): string | null {
-  // Same fixed-width format, so the strings compare like the dates.
-  return when && min && when < min ? `Pick a date on or after ${new Date(min).toLocaleString()}.` : null
-}
 
 /** A round's name (its custom one, or `defaultName` such as "Round 2"), clicked to rename it in
  * place. Enter or leaving the field saves, Escape cancels; an empty name restores the default. */
@@ -340,7 +319,7 @@ function RoundBody({
 }
 
 /** A recorded state: a filled, checked dot in the state's colour, its name and date beside it
- * and the note under it; a held round has its card instead (`RoundBody`). The latest one (the
+ * and the note under it. Shortlisted and Applied only have their date to change, in place; a held round has its card instead (`RoundBody`). The latest one (the
  * application's current state) is ringed. */
 function EventRow({
   application,
@@ -374,11 +353,12 @@ function EventRow({
   const [when, setWhen] = useState(toWhen(event.occurred_at))
   const action = useAction()
   const { busy, error, run } = action
-  // SHORTLISTED is fixed for good; ACCEPTED / DECLINED can only be removed (undoing the answer).
+  const dateSave = useSaveState()
   const locked = event.status.key === INITIAL_ONLY_STATUS
-  const statusLocked = locked || event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
-  const min = earliestFor(application, status, event.id)
-  const dateError = when !== toWhen(event.occurred_at) ? tooEarly(when, min) : null
+  // Shortlisted / Applied: no edit form, the date is changed in place.
+  const isStage = locked || event.status.key === APPLIED_STATUS
+  // ACCEPTED / DECLINED can only be removed (undoing the answer).
+  const statusLocked = event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
 
   const startEdit = () => {
     setStatus(event.status.key)
@@ -404,6 +384,13 @@ function EventRow({
     }
   }
 
+  const saveDate = async (value: string) => {
+    const updated = await run(() =>
+      dateSave.track(applicationsApi.updateEvent(application.id, event.id, { occurred_at: fromWhen(value) })),
+    )
+    if (updated) onChange(updated)
+  }
+
   // The panel's revert (a held round, or Applied as the current state) needs no confirmation;
   // the Remove button asks first.
   const remove = async (ask = true) => {
@@ -420,7 +407,7 @@ function EventRow({
 
   // The current Shortlisted / Applied state gets the same panel: advance to the state's default
   // successor, or revert (Applied back to Shortlisted; Shortlisted out of the applications).
-  const stage = current && (event.status.key === INITIAL_ONLY_STATUS || event.status.key === APPLIED_STATUS)
+  const stage = current && isStage
   const nextStatus = stage ? statuses.find((s) => s.key === event.status.next_key) : undefined
 
   const advance = async () => {
@@ -518,18 +505,45 @@ function EventRow({
                   ))}
               </select>
             )}
-            <DateTimePicker value={when} min={min} onChange={setWhen} label={`${name}: date`} />
+            <DateTimePicker value={when} onChange={setWhen} label={`${name}: date`} />
           </div>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for this state" rows={2} />
           <div className="app-buttons">
-            <button type="button" className="small" onClick={save} disabled={busy || !!dateError}>
+            <button type="button" className="small" onClick={save} disabled={busy}>
               {busy ? 'Saving…' : 'Save'}
             </button>
             <button type="button" className="secondary small" onClick={() => setEditing(false)} disabled={busy}>
               Cancel
             </button>
           </div>
-          {(dateError || error) && <p className="error">{dateError || error}</p>}
+          {error && <p className="error">{error}</p>}
+        </div>
+      </li>
+    )
+  }
+
+  if (isStage) {
+    return (
+      <li className={stepClass}>
+        {dot}
+        <div className="app-step-body">
+          <div className="app-step-head">
+            <SaveSlide state={dateSave.state}>
+              <span className="iv-step-name">{name}</span>
+            </SaveSlide>
+            <SaveAnnouncement state={dateSave.state} />
+            {current && <span className="sr-only">(current state)</span>}
+          </div>
+          <div className="app-form-row app-round-fields">
+            <DateTimePicker
+              value={toWhen(event.occurred_at)}
+              onChange={(value) => void saveDate(value)}
+              label={`${name}: date`}
+              timeOptional
+            />
+          </div>
+          {error && <p className="error">{error}</p>}
+          {event.note && <p className="app-note">{event.note}</p>}
         </div>
       </li>
     )
@@ -558,12 +572,9 @@ function EventRow({
             <IconButton label="Edit" onClick={startEdit} disabled={busy}>
               <Pencil size={14} aria-hidden="true" />
             </IconButton>
-            {/* Applied is undone only from the current step's panel. */}
-            {!locked && event.status.key !== APPLIED_STATUS && (
-              <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
-                <Trash2 size={14} aria-hidden="true" />
-              </IconButton>
-            )}
+            <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
+              <Trash2 size={14} aria-hidden="true" />
+            </IconButton>
           </span>
         </div>
         <span className="iv-step-when">{dateLine}</span>
@@ -1061,9 +1072,10 @@ export default function ApplicationDetail({
             >
               {history.map((event, i) => (
                 <EventRow
-                  // A round is remounted only for its name, as the planned ones below.
+                  // Those edited in place are not remounted for what was saved, as that would cut
+                  // the save animation short; a round only for its name, as the planned ones below.
                   key={
-                    held.includes(event)
+                    held.includes(event) || [INITIAL_ONLY_STATUS, APPLIED_STATUS].includes(event.status.key)
                       ? `${event.id}:${event.title}`
                       : `${event.id}:${event.occurred_at}:${event.note}:${event.status.key}`
                   }

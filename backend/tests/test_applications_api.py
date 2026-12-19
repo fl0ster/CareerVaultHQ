@@ -792,28 +792,39 @@ def test_held_parsed_round_comes_after_applied(client, db_session):
     assert [e["status"]["key"] for e in body["events"]] == expected
 
 
-def test_states_cannot_be_dated_before_applied(client, db_session):
+def test_states_can_be_dated_out_of_order_and_ahead(client, db_session):
     seed_cv_inputs(client, db_session)
     app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
     url = f"{BASE}/{app_id}/events"
     now = datetime.now(UTC)
-    applied = client.post(url, json={"status": "APPLIED", "occurred_at": now.isoformat()})
-    applied_id = next(e["id"] for e in applied.json()["events"] if e["status"]["key"] == "APPLIED")
+    past, future = ((now + timedelta(days=d)).isoformat() for d in (-30, 30))
+    # Applied before shortlisted, rejected before both.
+    assert client.post(url, json={"status": "APPLIED", "occurred_at": past}).status_code == 201
+    earlier = (now - timedelta(days=60)).isoformat()
+    body = client.post(url, json={"status": "REJECTED", "occurred_at": earlier}).json()
+    ids = {e["status"]["key"]: e["id"] for e in body["events"]}
 
-    before = (now - timedelta(days=1)).isoformat()
-    assert client.post(url, json={"status": "REJECTED", "occurred_at": before}).status_code == 422
+    for key in ("SHORTLISTED", "APPLIED"):
+        res = client.patch(f"{url}/{ids[key]}", json={"occurred_at": future})
+        assert res.status_code == 200, res.text
+    # A state dated before APPLIED can still be edited.
+    assert client.patch(f"{url}/{ids['REJECTED']}", json={"note": "x"}).status_code == 200
+    body = client.get(f"{BASE}/{app_id}").json()
+    assert [e["status"]["key"] for e in body["events"]] == ["SHORTLISTED", "APPLIED", "REJECTED"]
+    assert [e["occurred_at"][:10] for e in body["events"]] == [future[:10], future[:10], earlier[:10]]
+    assert body["status"]["key"] == "REJECTED"
 
-    after = (now + timedelta(hours=1)).isoformat()
-    res = client.post(url, json={"status": "REJECTED", "occurred_at": after})
-    assert res.status_code == 201
-    rejected_id = next(e["id"] for e in res.json()["events"] if e["status"]["key"] == "REJECTED")
 
-    # Moving the state before APPLIED, or APPLIED after the state, is refused.
-    assert client.patch(f"{url}/{rejected_id}", json={"occurred_at": before}).status_code == 422
-    later = (now + timedelta(days=1)).isoformat()
-    assert client.patch(f"{url}/{applied_id}", json={"occurred_at": later}).status_code == 422
-    keys = [e["status"]["key"] for e in client.get(f"{BASE}/{app_id}").json()["events"]]
-    assert keys == ["SHORTLISTED", "APPLIED", "REJECTED"]
+def test_outcome_after_a_round_dated_ahead_is_the_current_state(client, db_session):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    url = f"{BASE}/{app_id}/events"
+    client.post(url, json={"status": "APPLIED"})
+    ahead = (datetime.now(UTC) + timedelta(days=30)).isoformat()
+    client.post(url, json={"status": "INTERVIEW", "occurred_at": ahead})
+
+    body = client.post(url, json={"status": "OFFER"}).json()
+    assert body["status"]["key"] == "OFFER"
 
 
 def test_interview_rounds_can_be_dated_any_time(client, db_session):
@@ -840,14 +851,6 @@ def test_interview_rounds_can_be_dated_any_time(client, db_session):
     body = client.get(f"{BASE}/{app_id}").json()
     assert [e["status"]["key"] for e in body["events"]] == ["SHORTLISTED", "APPLIED", "INTERVIEW"]
     assert body["status"]["key"] == "INTERVIEW"
-
-
-def test_applied_cannot_be_dated_before_shortlisted(client, db_session):
-    seed_cv_inputs(client, db_session)
-    body = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()
-    url = f"{BASE}/{body['id']}/events"
-    before = (datetime.now(UTC) - timedelta(days=1)).isoformat()
-    assert client.post(url, json={"status": "APPLIED", "occurred_at": before}).status_code == 422
 
 
 def test_no_parsed_interview_steps_means_no_planned_rounds(client, db_session):

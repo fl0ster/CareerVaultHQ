@@ -134,7 +134,6 @@ from app.services.applications import (
     reject_if_final,
     reject_initial_only,
     reject_offer_decision,
-    reject_out_of_order,
     reorder_plan,
     set_cv_edits,
     set_interview_rounds,
@@ -1146,7 +1145,8 @@ def update_event(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Change a recorded state's note, date, status, title or duration, or (``planned:
-    false``) mark a planned round as held; omitted fields are kept."""
+    false``) mark a planned round as held; omitted fields are kept. Dates are not checked: they may
+    be out of order or in the future."""
     application = _get_or_404(session, application_id)
     event = _event_or_404(application, event_id)
     sent = payload.model_fields_set
@@ -1160,13 +1160,6 @@ def update_event(
         if payload.status.upper() == APPLIED_STATUS and any(e.status.key == APPLIED_STATUS for e in application.events):
             raise HTTPException(status.HTTP_409_CONFLICT, "application is already APPLIED")
         event.status = _status_or_422(session, payload.status)
-    if not event.planned:
-        new_key = payload.status or event.status.key
-        new_time = payload.occurred_at if payload.occurred_at is not None else event.occurred_at
-        try:
-            reject_out_of_order(application, new_key, new_time, event=event)
-        except EventRejected as exc:
-            raise _http_error(exc) from exc
     if payload.note is not None:
         event.note = payload.note
     if "occurred_at" in sent and (payload.occurred_at is not None or event.planned):
