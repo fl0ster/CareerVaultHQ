@@ -511,13 +511,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 }
 
-/* The nod, used by the dashboard's magpie on hover. */
-@keyframes magpie-tilt {
-  40% {
-    transform: rotate(-14deg);
-  }
-}
-
 .sidebar-foot {
   display: flex;
   align-items: center;

@@ -76,7 +76,6 @@ The head means **"something is here for you"**. It is static and never animated 
 |---|---|---|
 | Favicon / touch icon | 16, 32, 64, 180 | blue square / full-bleed sun (baked in) |
 | Sidebar "finds" counter (new jobs, overdue journal) | 22px tall | sun pill. The head peeks out at the pill's right edge |
-| "Jobs to review" stat tile | 30px | sun tile, top-right corner |
 | Inline tip (empty state that explains) | 28px tip mark on the disc, its bulb rising 8px above it | 28px `stage` disc |
 
 The plain one-line empty state isn't a mark any more: it shows the `weekend` bird, cropped (Level 2).
@@ -105,17 +104,19 @@ The bird is the app's **status character**. Its mood always means something.
 | Pica speaks (AI-written advice) | 64px **still** `idle` frame, facing right, cropped to head, chest and shoulder | 40px, left of its bubble |
 | Pica speaks, compact or in an ink popup | 45px, the same crop | 28px |
 | Weekend work log (dashboard) | 84px, the `weekend` scene | 84px |
+| Jobs to review (dashboard) | 150px **still** `idle` frame, its feet cropped by the box's bottom edge | none: the sun area itself (see below) |
 
-- It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
+- It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size, except the finds bird below. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
 - Horizontally, the disc's centre is the centre of the head and body, not of all the bird's pixels. The long, thin tail would otherwise pull the bird left. The rig's `FRAME` in `build_rig.py` bakes this in, so never nudge the canvas with CSS.
 - The animated bird's minimum size is **40px**. Below that, use the mark.
-- **The inline weekend bust** is a cropped bird: `<Magpie mood="weekend" still size={48} />` in the 28px disc, offset so the head, beak and the top of the shirt fill it and the sky shows above the crown. It's a still frame (the `still` prop: one frame, never ticking), so several can share a screen and they don't count toward the two animated birds. The crop lives in `.empty-state.inline` in `mascot.css`. The other two crops are the Pica speaks bust (below) and the inline error bust: a still 36px `error` frame in the 28px rose disc, showing the head, open beak, crossed-out eye and stars (`.error-state.inline`). Don't crop the bird anywhere else.
+- **The inline weekend bust** is a cropped bird: `<Magpie mood="weekend" still size={48} />` in the 28px disc, offset so the head, beak and the top of the shirt fill it and the sky shows above the crown. It's a still frame (the `still` prop: one frame, never ticking), so several can share a screen and they don't count toward the two animated birds. The crop lives in `.empty-state.inline` in `mascot.css`. The other two crops are the Pica speaks bust (below) and the inline error bust: a still 36px `error` frame in the 28px rose disc, showing the head, open beak, crossed-out eye and stars (`.error-state.inline`). Apart from the finds bird's feet, don't crop the bird anywhere else.
 - **Pica speaks** (`MagpieSays`) is how AI-written advice is shown. It replaces the usual sparkle icon: never mark AI content with sparkles.
   - The bust faces **right**, toward its words, and its bubble's tail points back at the beak. This is the only place the bird is mirrored and the only speech bubble, so both always mean "Pica says". The mirror and the crop live in `.magpie-says` in `mascot.css`; don't repeat them elsewhere.
   - Show the bird down to its chest and wing, never the head mark: a bare head on a disc looks severed. The disc has no border. Only the black chest and blue wing reach its edge; the white shoulder stays inside, because white at the edge melts into a white card and leaves a nick in the circle.
   - It says only text addressed to the user: the offer recommendation, why a job scored as it did, what an interview round will centre on and the one trap to watch out for in it. The suggested answers on the prep board are in the user's own voice, so they stay out of the bubble. Text in the user's own voice, such as a role description for the CV, stays plain, and the bird may add a compact remark on where it came from.
   - Errors, retries and "this is outdated" notes are never in the bubble.
   - The bubble is `accent-bg` with an `accent-border` hairline, or plain `surface` inside a `surface-2` or tinted box. The bird is a still frame, so several may share a screen, one per component, and they don't count toward the two animated birds.
+- **The finds bird** is the one full bird that stands on sun, and without a disc: on the bottom edge of the dashboard's "Jobs to review" area, which crops its feet, as the interviewer stands on the prep board's header. It faces left and looks at the count. It is a still frame (it doesn't count toward the two animated birds), it rises into place once on load and stretches up 8px on hover, both as a move of the whole image. It is there only while jobs wait. The crop lives in `.finds-bird` in `dashboard.css`; don't repeat it elsewhere.
 - Use the page empty state only for genuinely empty collections. Never use it for a missing field or as decoration.
 - **Errors get one bird.** When something fails to load, the stunned `error` bird stands in for it, on a rose `stage-danger` disc. However many loads failed in an area, they share one `<ErrorState>`, listed under one bird, and an empty state never shows beside it. A retry is a roomy "Try again" button under the messages, beside the bird. The bird itself is never a control: no click, no hover ring. Only failed loads get the bird; a failed save or click stays a plain line of `danger-fg` text by the control.
 - **Empty states take the day off.** Every empty state shows the `weekend` bird: nothing to do here, so the bird is at the beach. A page empty state shows the whole animated scene; a one-line empty state shows the still bust. The one exception is the tip mark (Level 1), for one-line empty states whose copy explains something.
@@ -156,16 +157,16 @@ All three are `linear-gradient(180deg, …)` values in `index.css`, used as `bac
 - **The weather follows the worker's mood**, switched by the `mood-waiting`, `mood-error` and `mood-hungry` classes on the worker pill and panel. Empty states, the support dialog, the dashboard work log and the setup wizard always use `--stage`; error states always use `--stage-danger`.
 - **A `hungry` bird always stands on `--stage-danger`**, wherever it appears: running out of LLM credits is an error the user has to act on, so it gets the error's rose dusk.
 
-**The head mark** stands on `--sun` (pills, tile, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground. **The Pica speaks bust** stands on a `--stage` disc too, 40px or 28px.
+**The head mark** stands on `--sun` (pills, home-screen icon), or on `--accent` in the browser favicon. **The tip mark** stands only on the small 28px `--stage` disc, as does the inline weekend bust. Its bulb rises above the disc into the surrounding background, which is fine: the bulb is sun and reads on every ground. **The Pica speaks bust** stands on a `--stage` disc too, 40px or 28px.
 
 **Forbidden:**
 - Any dark stage: ink, black, near-black, or a dark tint of a status colour. The black bird disappears on it.
 - A stage that changes with the theme.
-- The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage.
+- The full bird directly on `surface`, `canvas` or any Sunset ground, with no stage. The sun is light in both themes, so the finds bird reads on it.
 - `--accent-fill` or any feather-blue fill. It fights the wing and breaks the Two Lights rule.
 - A flat pastel disc. It's too close to the belly and the UI, so the bird floats on nothing.
 - Any other gradient (diagonal, radial or multi-hue), and photos, patterns, textures or illustrations. Patterns turn into noise at 40px. The one exception is the `celebrate` ray burst (section 5): a rig prop that exists only during that animation, never a stage of its own.
-- The full bird on sun. Sun belongs to the head and means "new".
+- The full bird on sun, apart from the finds bird on the dashboard (section 3). Sun means "new", and there it counts new finds.
 - More than one magpie inside one component.
 
 **Clear space:** keep at least 1/8 of the bird's size free on every side of the stage disc. Nothing may overlap the bird except the worker job count badge on the pill. The tip mark's bulb, which rises 8px over its disc's top edge, counts as part of the mark: keep the clear space around it too.
@@ -195,7 +196,7 @@ Rules:
   - every bird renders one still frame of its mood (for error, the bird leaning back with the stars spread over its crown; for hungry, the bird looking up, beak open and tummy rumbling);
   - `celebrate` is skipped and reports done straight away;
   - CSS peeks on the mark collapse to 1ms through the global rule in `index.css`.
-- Motion is always character motion: breathing, tugging, looking. The bird never moves around the layout or leaves its stage.
+- Motion is always character motion: breathing, tugging, looking. The bird never moves around the layout or leaves its stage (the finds bird's rise and stretch, section 3, are the one exception).
 - **No camera moves.** Every animation, `celebrate` included, keeps the bird at the same size and in the same spot on its stage. At the 40px pill the props carry a celebration: the turning rays, the sun hat on the black head, the coral blowout and the falling confetti read where a small hop or a zoom on the face did not.
 - **Hungry means out of credits, and only that.** It's an error state with one cause: the user's monthly LLM allowance is used up. A missing API key is not hunger: the worker keeps its mood and its panel says AI features are off. Don't use it for a failed job, an empty list or a slow worker.
 - **Props come and go inside the animation.** The rays, party hat, blowout and confetti exist only during `celebrate`: the rays fade in and out, the hat falls in from above the canvas, the confetti falls out past its bottom, and the hat and blowout pop away before the end. The stage is bare again when the next mood starts.
@@ -204,15 +205,15 @@ Rules:
 
 **Do:**
 - Use `<Magpie>` for every appearance, at the sizes in section 3.
-- Put the full bird on a sky stage disc, and switch the sky's weather with the worker mood.
+- Put the full bird on a sky stage disc (the finds bird aside), and switch the sky's weather with the worker mood.
 - Face the bird toward what it watches. By a counter that means facing left, on the counter's right.
 - Let the mood carry the meaning, and keep the copy next to it plain.
 
 **Don't:**
-- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in crop to its disc and the inline weekend, inline error and Pica speaks busts are the exceptions). Never mirror it outside Pica speaks.
+- Recolour, tint, outline, add a drop shadow to, stretch, rotate, or crop the head of the bird (the tip mark's built-in crop to its disc and the inline weekend, inline error and Pica speaks busts and the finds bird's feet are the exceptions). Never mirror it outside Pica speaks.
 - Add speech bubbles (other than `MagpieSays`), accessories, text or props beyond the rig's own (worm and dirt, sun and moon, dizzy stars, the weekend's shirt and coconut drink, the celebration's rays, party hat, blowout and confetti, the hungry bird's rumble marks, and the tip mark's bulb). The shirt is worn in `weekend` only, the party hat in `celebrate` only. Never give the hungry bird food, a dish or anything to peck at: it pecks the bare ground.
 - Zoom or scale the bird's canvas, with CSS or in the rig.
-- Use the head on anything that isn't new or empty, or the full bird on sun.
+- Use the head on anything that isn't new or empty, or the full bird on sun outside the dashboard's finds box.
 - Show the old round SVG magpie, the pre-D1 concepts or any other mascot.
 - Animate the bird with CSS transforms on its parts. All rig motion lives in the Spine animations.
 

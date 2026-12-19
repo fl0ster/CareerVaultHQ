@@ -25,6 +25,8 @@ export type DayCount = {
 
 export type UpcomingRound = {
   application_id: number
+  /** The planned round itself, whose Prepare view it opens. */
+  event_id: number
   job_title: string | null
   company: string | null
   /** Kind of round ("Technical", ...); empty when not named. */
@@ -38,8 +40,12 @@ export type UpcomingRound = {
 export type DashboardStats = {
   flow: Flow
   jobs_inbox: number
-  /** Applications whose current state is not final. */
+  /** Applications whose current state is not final: the four counts below, plus any in a custom status. */
   active: number
+  /** Shortlisted, not applied to yet. */
+  to_apply: number
+  /** Sent, nothing heard back yet. */
+  awaiting_reply: number
   interviews: number
   offers: number
   /** Applied applications that heard back (interview, rejection or offer). */

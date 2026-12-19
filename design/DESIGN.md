@@ -66,7 +66,7 @@ colors:
 typography:
   display:
     fontFamily: "Bricolage Grotesque Variable, Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "46px"
+    fontSize: "40px"
     fontWeight: 760
     lineHeight: 1
     letterSpacing: "-0.04em"
@@ -206,14 +206,18 @@ components:
     textColor: "{colors.on-accent-fill}"
     rounded: "{rounded.pill}"
     padding: "6px 16px"
-  stat-tile:
+  finds-box:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text-h}"
-    typography: "{typography.display}"
-    padding: "18px 20px 16px"
-  stat-tile-sun:
+    rounded: "{rounded.lg}"
+  finds-box-sun:
     backgroundColor: "{colors.sun}"
     textColor: "{colors.on-sun}"
+    padding: "24px 24px 22px"
+  stage-tile:
+    backgroundColor: "{colors.surface-2}"
+    textColor: "{colors.text-h}"
+    padding: "14px 16px"
   profile-card:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.lg}"
@@ -243,7 +247,7 @@ Pica is a flat, saturated field of colour, lit like the sky at either end of the
 
 It is an operate-mode app shell, dense and calm. The world is carried by type, palette, density and one signature move, not by decoration. Headings and big numbers are set in heavy Bricolage Grotesque, so the page reads as confident and a little playful. Every control is a pill and every container is a generously curved rectangle. Depth comes only from tone steps: canvas, sidebar, surface and surface-2 sit at different lightnesses and do the work a shadow would do elsewhere. Hairlines appear only where tone alone cannot separate two things.
 
-The magpie is the brand: a minimal, flat, black-white-and-blue bird with a pointed beak and a long tail. It appears as a head on a blue square in the browser favicon and on a full-bleed sun square in the home-screen icon, it peeks out of the sun-yellow new-jobs counter and the sun stat tile wherever something shiny has arrived, and it stands on a golden-hour sky stage as the animated worker-status character and in empty states. The full rules are in [`design/mascot-brand-guide.md`](design/mascot-brand-guide.md). There are no forest, landscape or scenery motifs in the app. The painted exception is the setup wizard's parallax panel. Outside it and the mascot's sky stage, the golden-hour idea lives entirely in the palette.
+The magpie is the brand: a minimal, flat, black-white-and-blue bird with a pointed beak and a long tail. It appears as a head on a blue square in the browser favicon and on a full-bleed sun square in the home-screen icon, it peeks out of the sun-yellow new-jobs counter wherever something shiny has arrived, it stands at the dashboard's count of jobs to review, and it stands on a golden-hour sky stage as the animated worker-status character and in empty states. The full rules are in [`design/mascot-brand-guide.md`](design/mascot-brand-guide.md). There are no forest, landscape or scenery motifs in the app. The painted exception is the setup wizard's parallax panel. Outside it and the mascot's sky stage, the golden-hour idea lives entirely in the palette.
 
 **Key Characteristics:**
 - Flat by rule: every shadow token is `none`; depth is tone.
@@ -258,7 +262,7 @@ The magpie is the brand: a minimal, flat, black-white-and-blue bird with a point
 Three roles and no more. Feather blue marks selection and where you are; the dark ink violet carries the grounds; sun yellow highlights what to press and what is new. Everything else is a soft tinted status pair or a data tone, never chrome.
 
 ### Primary
-- **Marigold Sun** (`sun`; Sunset `sunset-sun`): the one thing to press and the one thing that is new. Form submit buttons and `.primary` pills, the add-job button, the new-jobs counter in the sidebar, the "Jobs to review" stat tile when there is something to review, the brand disc behind the magpie, the setup wizard's progress segments, and text selection. Text on it is always **Sun Ink** (`on-sun`), never white. Hover deepens to `sun-hover` in Sunrise and brightens in Sunset.
+- **Marigold Sun** (`sun`; Sunset `sunset-sun`): the one thing to press and the one thing that is new. Form submit buttons and `.primary` pills, the add-job button, the new-jobs counter in the sidebar, the dashboard's "jobs to review" area when there is something to review, the brand disc behind the magpie, the setup wizard's progress segments, and text selection. Text on it is always **Sun Ink** (`on-sun`), never white. Hover deepens to `sun-hover` in Sunrise and brightens in Sunset.
 - **Pale Sun** (`sun-bg`) with **Amber Ink** (`sun-fg`): the tinted, non-pressable form of sun, for soft highlights that are not actions.
 
 ### Secondary
@@ -302,14 +306,14 @@ The magpie is raster art in three fixed colours: magpie black `#16161a`, magpie 
 **Character:** A heavy, slightly quirky grotesque with tight tracking for headings and numbers, over a round, friendly humanist sans for everything you read and click.
 
 ### Hierarchy
-- **Display** (760, 46px, 1.0, -0.04em, tabular figures): the big numbers on stat tiles.
+- **Display** (760, 40px, 1.0, -0.04em, tabular figures): the big numbers on the dashboard's stage tiles. The count of jobs to review is the one larger number, at 84px (64px from 1,000 up).
 - **Headline** (760, 40px, 1.04, -0.035em; 30px below 900px): page `h1`, balanced wrap.
 - **Title** (760, 21px, 1.2, -0.02em): section `h2`.
 - **Wordmark** (800, 23px, -0.04em): the "Pica" wordmark beside the brand mark. The profile name uses the same face at 19px/760, with the surname at 450.
 - **Subtitle** (Jakarta 680, 15px, 1.35): `h3` and row titles.
 - **Body** (400, 15px, 1.5): default text; intro paragraphs cap at 64 to 76ch.
 - **Control** (650, 14px, 1.3): buttons, inputs, nav items (nav at 550, active at 700).
-- **Label** (600, 13.5px): stat labels, segmented tabs, small meta.
+- **Label** (600, 13.5px): segmented tabs, small meta.
 - **Counter** (750, 12px, tabular): nav counters.
 
 ### Named Rules
@@ -321,7 +325,7 @@ The magpie is raster art in three fixed colours: magpie black `#16161a`, magpie 
 
 A two-column app shell: a sticky 260px side menu (collapsible to a 76px icon rail) and a content column. The content column has a sticky 68px top bar on the canvas, with breadcrumbs on the left and the worker magpie on the right, separated from the page by one hairline. Page content is centred at a max width of 1120px with 36px top, 40px side and 80px bottom padding. Page headers sit 26px above the work area.
 
-The dashboard opens with a stat band: tiles of at least 150px in an auto-fit grid, separated by 3px seams where the canvas shows through, the whole band clipped to the large radius.
+The dashboard is split like the side menu, into **Work Nest** (only while a position is held) and **Job Search**. Both are cards on `surface`; only the wider gap between them tells them apart, with no label, line or tone. In Job Search the finds box leads, with the next interview in a narrower column beside it (1.85 to 1) only while something is scheduled; below 1100px it moves under it. Cards are 16px apart, the sections 30px.
 
 Spacing is compact and rhythm-based (2, 4, 8, 14, 18, 26px), suited to an operate-mode tool rather than a marketing page.
 
@@ -340,7 +344,7 @@ The system is flat. `--shadow-sm`, `--shadow-md`, `--shadow-lg` and `--shadow` a
 
 ## Shapes
 
-Two shape families. Actions are pills: buttons, nav items (the bookmark keeps its left pill end), counters, segmented controls, the theme switch and progress bars all use a full radius (999px). Containers are curved rectangles on three steps: small (10px) for inputs, selects and small inner boxes; medium (16px) for cards and lists; large (24px) for dialogs, floating panels, the profile card, dashboard widgets and the stat band. Avatars, the brand disc and the mascot stages are circles. Stat tiles inside the band have a small 6px corner so the seams read as cuts in one shape.
+Two shape families. Actions are pills: buttons, nav items (the bookmark keeps its left pill end), counters, segmented controls, the theme switch and progress bars all use a full radius (999px). Containers are curved rectangles on three steps: small (10px) for inputs, selects and small inner boxes; medium (16px) for cards and lists; large (24px) for dialogs, floating panels, the profile card and dashboard cards. Avatars, the brand disc and the mascot stages are circles. The dashboard's stage tiles have a small 6px corner inside their band so the seams read as cuts in one shape.
 
 ## Components
 
@@ -392,11 +396,15 @@ A 24px-radius `surface` card in the sidebar that links to the dashboard. It hold
 ### Setup Wizard
 A new account is set up in a full-screen wizard before the app opens, on the sign-in screen's two columns: the ink brand panel (`tip-bg`, with faint rings centred on the stage disc) on the left, the step on `canvas` on the right. Its four steps are Account (choosing the password), CV, Details and Career, and each has its own still magpie scene on the `stage` disc: holding a key, carrying a CV, beside a name badge, on a stack of papers. The scenes crossfade from step to step, with the step's heading and one line beneath them. Above the step's card, a row of four 6px pill segments fills in sun up to the current step, so the first segment is already filled when the wizard opens, and the step just reached fills from the left. The steps are top-aligned so the bar stays put while the cards change height. Skipping is a quiet text link; the step's one action is the sun pill, bottom right. Values read from the CV carry a small feather-mist "from your CV" pill beside the label.
 
-### Stat Band (signature)
-One segmented band of headline numbers: tiles on `surface` with 46px display numerals and 13.5px labels, 3px canvas seams, 24px outer radius. The "Jobs to review" tile turns sun with sun-ink text when there are new jobs, and the magpie head (30px) watches from its top-right corner, peeking in with a spring and tilting on hover.
+### Dashboard (signature)
+One thing leads, as on the prep board, and what is situational appears only when it has something to say.
+- **Work Nest:** the journal of each position held, as a question ("What did you work on at Acme today?") with the last seven days and the way to the full journal on its line. Once the day is logged, only that line is left, saying so.
+- **Finds box:** one box joining cause and effect, with no padding of its own. Left, the sun area: the count of jobs to review at 84px, its label with a chevron, and the magpie standing on the area's bottom edge, looking at the count. The whole area is one link to Jobs. With nothing waiting it turns to plain `surface` behind a hairline, says "All caught up", and has no bird: yellow always means something waits. Right, **Jobs coming in**: today's numbers over two weeks of bars, all new jobs in `data-teal-bg` with the relevant ones inside in `data-teal-solid`, today's label in heading ink.
+- **Next interview:** the soonest round, its day first ("Tomorrow") at 30px, with its Prepare link. The panel is `surface-2`, and the interview yellow (`interview-bg`, sun hairline) once the round is today or tomorrow. Later rounds are rows below it. Nothing scheduled, no column: there is no empty state.
+- **Your applications:** one segmented band of stage tiles on `surface-2`, 3px seams, 16px outer radius: To apply, Awaiting reply, Interviewing, Offer. Each is a 40px number over the stage's status pill, and a stage with nobody in it has its number in `neutral-solid`. They all count where applications are *now*, never mixed with all-time totals; those are in the one quiet line at the top right. Under it, always in view, the flow graph (Sankey) shows how every application went.
 
 ### The Magpie Signature
-On a sun background, the magpie head means "something is here for you" and appears in these places only: the home-screen icon (the head rising from the bottom of a full-bleed sun square), the sun nav counters for new jobs and an overdue Employment journal (a sun pill with the head peeking out at its right edge, looking at the count, hidden on the rail), and the sun stat tile. The full-bodied magpie is the worker-status character on the pale feather `stage` disc, which turns pale sun while it waits and rose when in error. It has one Spine animation per mood (idle, working, waiting, error), blinks on top of them, and, once a busy queue drains, throws itself a party where it stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it settles back into its idle pose (`celebrate`). On Saturdays and Sundays the dashboard's Work log starts collapsed to a `Weekend` row: the magpie on a beach day in a Hawaiian shirt, wobbling gently by a coconut drink (`weekend`), on an 84px stage disc; a click on the row opens the log as usual until the dashboard is next loaded. When something fails to load, the stunned `error` bird on a rose `stage-danger` disc takes its place (`ErrorState`): one bird per area, however many loads failed, with a "Try again" button under the messages (the bird itself isn't clickable). The full bird always stands on a stage disc, including the support dialog's 96px one, because the black bird disappears on Sunset's dark grounds.
+On a sun background, the magpie head means "something is here for you" and appears in these places only: the home-screen icon (the head rising from the bottom of a full-bleed sun square) and the sun nav counters for new jobs and an overdue Employment journal (a sun pill with the head peeking out at its right edge, looking at the count, hidden on the rail). On the dashboard the whole bird says it, as a still frame standing on the bottom edge of the sun "jobs to review" area: the one full bird without a stage disc. The full-bodied magpie is the worker-status character on the pale feather `stage` disc, which turns pale sun while it waits and rose when in error. It has one Spine animation per mood (idle, working, waiting, error), blinks on top of them, and, once a busy queue drains, throws itself a party where it stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it settles back into its idle pose (`celebrate`). On Saturdays and Sundays the dashboard's Work log starts collapsed to a `Weekend` row: the magpie on a beach day in a Hawaiian shirt, wobbling gently by a coconut drink (`weekend`), on an 84px stage disc; a click on the row opens the log as usual until the dashboard is next loaded. When something fails to load, the stunned `error` bird on a rose `stage-danger` disc takes its place (`ErrorState`): one bird per area, however many loads failed, with a "Try again" button under the messages (the bird itself isn't clickable). The full bird always stands on a stage disc, including the support dialog's 96px one, because the black bird disappears on Sunset's dark grounds.
 
 **Empty states** (`mascot/EmptyState.tsx`) are the magpie's other home, always on the pale feather `stage` disc, never on sun. The magpie is always off on its `weekend` beach day there, in the Hawaiian shirt. The `page` variant puts the animated full-body `weekend` bird on an 84px disc beside the message, inside a `surface` block at the 24px radius; below 600px it stacks and centres. The `inline` variant puts a still `weekend` frame, cropped to the head and shirt, on a 28px disc before a 14px line, for empty widgets, charts, dialog sections and the end of the jobs feed. The `tip` variant is the same line with the tip mark (the head on the disc, with a flat sun bulb centred over it that rises above the disc's top edge), for empty lines whose copy explains something, such as when the section fills in. Use them only for genuinely empty collections, never for a missing field (such as "No parsed description") or as decoration.
 
@@ -440,5 +448,5 @@ Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening wi
 - **Don't** put more than one sun pill in a page header or toolbar.
 - **Don't** use forest, tree, landscape or other scenery motifs, outside the setup wizard's parallax.
 - **Don't** set body text, labels or controls in Bricolage Grotesque.
-- **Don't** recolour or restyle the magpie per surface, put the full bird anywhere but a stage disc, or animate it with CSS. Its motion lives in the Spine rig.
+- **Don't** recolour or restyle the magpie per surface, put the full bird anywhere but a stage disc (the dashboard's finds box is the one exception), or animate it with CSS. Its motion lives in the Spine rig.
 - **Don't** use peach (`peach-bg` / `peach-fg`) outside the work-history certificate tone, or add a fourth chrome colour for warmth.

@@ -1,48 +1,63 @@
-import { type ComponentType, Fragment } from 'react'
 import '../shell/skeleton.css'
 import './dashboard.css'
 import ErrorState from '../mascot/ErrorState.tsx'
-import type { DashboardStats } from './api.ts'
+import { isCurrentPosition } from '../work-history/api.ts'
+import { useWorkHistory } from '../work-history/queries.ts'
 import { useDashboardStats } from './useDashboardStats.ts'
-import SankeyWidget from './widgets/SankeyWidget.tsx'
-import StatTilesWidget from './widgets/StatTilesWidget.tsx'
-import DailyJobsWidget from './widgets/DailyJobsWidget.tsx'
+import FindsWidget from './widgets/FindsWidget.tsx'
+import PipelineWidget from './widgets/PipelineWidget.tsx'
 import UpcomingInterviewsWidget from './widgets/UpcomingInterviewsWidget.tsx'
 import WorkJournalWidget from './widgets/WorkJournalWidget.tsx'
 
-/** The dashboard's widgets, in display order. Each takes the shared stats and picks what it
- * needs; add a widget by appending it here. */
-const WIDGETS: { id: string; Component: ComponentType<{ stats: DashboardStats }> }[] = [
-  { id: 'stats', Component: StatTilesWidget },
-  { id: 'flow', Component: ({ stats }) => <SankeyWidget flow={stats.flow} /> },
-  { id: 'daily', Component: ({ stats }) => <DailyJobsWidget days={stats.daily_jobs} /> },
-  { id: 'upcoming', Component: ({ stats }) => <UpcomingInterviewsWidget rounds={stats.upcoming} /> },
-]
-
-/** The home page: widgets summarising the job search. (A new account is set up in the
- * onboarding wizard before it ever gets here.) */
+/**
+ * The home page, in two parts like the side menu: Work Nest (the journal, only while a position
+ * is held), then Job Search. A wider gap tells them apart; their names are for screen readers.
+ * In Job Search new finds lead; the next interviews stand beside them only while something is
+ * scheduled; where the applications are now closes it. (A new account is set up in the
+ * onboarding wizard before it ever gets here.)
+ */
 export default function DashboardPage() {
   const { stats, error, retry } = useDashboardStats()
-  if (!stats) {
-    return error ? (
-      <ErrorState errors={`Could not load the dashboard: ${error}`} onRetry={retry} />
-    ) : (
-      <div className="dashboard" aria-busy="true">
-        {WIDGETS.map((w) => (
-          <div key={w.id} className={`widget widget--skeleton skeleton widget--${w.id}`} />
-        ))}
-      </div>
-    )
+  const history = useWorkHistory()
+  if (error && !stats) {
+    return <ErrorState errors={`Could not load the dashboard: ${error}`} onRetry={retry} />
   }
+  // The journal sits on top, so its positions are waited for: it would push the page down
+  // otherwise. A failed load just leaves it out.
+  if (!stats || (history.isPending && history.failureCount === 0)) return <Skeleton />
+
+  const positions = (history.data ?? []).filter(isCurrentPosition)
   return (
     <div className="dashboard">
-      {WIDGETS.map(({ id, Component }) => (
-        <Fragment key={id}>
-          <Component stats={stats} />
-          {/* Under the headline tiles; loads its own data and shows only while a position is held. */}
-          {id === 'stats' && <WorkJournalWidget />}
-        </Fragment>
-      ))}
+      {positions.length > 0 && (
+        <section className="dash-section" aria-labelledby="dash-work">
+          <h2 id="dash-work" className="sr-only">
+            Work Nest
+          </h2>
+          <WorkJournalWidget positions={positions} />
+        </section>
+      )}
+      <section className="dash-section" aria-labelledby="dash-search">
+        <h2 id="dash-search" className="sr-only">
+          Job Search
+        </h2>
+        <div className={`dash-cols${stats.upcoming.length > 0 ? ' with-side' : ''}`}>
+          <FindsWidget inbox={stats.jobs_inbox} days={stats.daily_jobs} />
+          {stats.upcoming.length > 0 && <UpcomingInterviewsWidget rounds={stats.upcoming} />}
+        </div>
+        <PipelineWidget stats={stats} />
+      </section>
+    </div>
+  )
+}
+
+function Skeleton() {
+  return (
+    <div className="dashboard" aria-busy="true">
+      <div className="dash-section">
+        <div className="dash-skeleton skeleton new-finds" />
+        <div className="dash-skeleton skeleton" />
+      </div>
     </div>
   )
 }

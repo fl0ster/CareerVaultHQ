@@ -48,6 +48,8 @@ class DayCount(BaseModel):
 
 class UpcomingRound(BaseModel):
     application_id: int
+    event_id: int
+    """The planned round itself, whose Prepare view it opens."""
     job_title: str | None
     company: str | None
     title: str
@@ -61,7 +63,11 @@ class DashboardStats(BaseModel):
     flow: Flow
     jobs_inbox: int
     active: int
-    """Applications whose current state is not final."""
+    """Applications whose current state is not final: the four counts below, plus any in a custom status."""
+    to_apply: int
+    """Applications shortlisted but not applied to yet."""
+    awaiting_reply: int
+    """Applications sent, with nothing heard back yet."""
     interviews: int
     """Applications currently in the interview stage."""
     offers: int
