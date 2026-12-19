@@ -221,7 +221,8 @@
 
   .wh-meta {
     align-items: center;
-    margin: 6px 0 0;
+    gap: 6px 22px;
+    margin: 8px 0 0;
     font-size: 14px;
   }
   .badge {

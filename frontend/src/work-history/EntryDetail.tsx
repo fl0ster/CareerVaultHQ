@@ -246,7 +246,8 @@ export default function EntryDetail({
             {entry.exclude_from_cv && <OffCvBadge />}
             <KindPill {...headerField} />
             <OrganisationField {...headerField} previous={previous} />
-            <PeriodField {...headerField} duration={bar && !entry.pending && !isPoint(entry) ? formatDuration(bar.end - bar.start) : null} />
+            <PeriodField {...headerField} />
+            {bar && !entry.pending && !isPoint(entry) && <span>{formatDuration(bar.end - bar.start)}</span>}
             {entry.application_id != null && (
               <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
                 From an accepted offer

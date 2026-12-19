@@ -93,9 +93,9 @@ export function RoleTitle({ entry, locked, onSave, id, state }: FieldProps & { i
   )
 }
 
-/** "Mar 2021 – present · 3 yrs 2 mos", "Issued Jun 2020", "Starts 1 Jan 2027": a click on the start or
+/** "Mar 2021 – present", "Issued Jun 2020", "Starts 1 Jan 2027": a click on the start or
  * the end picks another day. The end can be no earlier than the start. */
-export function PeriodField({ entry, locked, onSave, onError, duration }: HeaderProps & { duration: string | null }) {
+export function PeriodField({ entry, locked, onSave, onError }: HeaderProps) {
   const { date_start: start, date_end: end } = entry
   const point = isPoint(entry)
   const save = (changes: Partial<WorkHistoryInput>) => {
@@ -126,7 +126,6 @@ export function PeriodField({ entry, locked, onSave, onError, duration }: Header
         disabled={locked}
         onChange={(date) => save({ date_end: date || null })}
       />
-      {duration && ` · ${duration}`}
     </span>
   )
 }
