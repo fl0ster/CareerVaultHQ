@@ -593,7 +593,7 @@ a.wh-origin {
   pointer-events: none;
 
   &:nth-child(even) {
-    background: var(--hover-tint);
+    background: var(--year-alt);
   }
 }
 
