@@ -408,32 +408,16 @@ function TechDiff({ entry }: { entry: PipelineEntry }) {
   )
 }
 
-/** Technologies as clickable pills: a lit one is in the CV (click to drop it), a
- * struck-through one is not (click to add it back); pills keep their place. Choosing exactly
- * what the LLM picked is no edit at all. */
-function TechPills({
-  label,
-  hint,
-  mine,
-  generated,
-  original,
-  locked,
-  onChange,
-  onError,
-}: {
-  label: string
-  hint?: string
-  /** The user's choice (`null`: none). */
-  mine: string[] | null
-  /** The LLM's pick. */
-  generated: string[]
-  /** What the LLM picked from, offered as well. */
-  original: string[]
-  locked: boolean
-  /** Stores what `change` makes of the user's choice (`null`: none, before or after). */
-  onChange: (change: (mine: string[] | null) => string[] | null) => Promise<unknown>
-  onError: (error: unknown) => void
-}) {
+/** The technologies of a listed role as clickable pills: a lit one is in the CV (click to
+ * drop it), a struck-through one is not (click to add it back); pills keep their place. Choosing exactly
+ * what the CV already shows is no edit at all. */
+function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
+  const id = String(r.role.id)
+  const mine = editing.pending?.techs?.[id] ?? null
+  const original = workHistoryOf(r, editing.pending).tech
+  // The tailoring step's pick: this CV's, or the one made when the role was moved here (the
+  // work history's whole list until then).
+  const generated = tailoredFor(r, 'listed', editing.pending)?.tech ?? original
   const current = mine ?? generated
   const key = (t: string) => t.toLowerCase()
   const on = new Set(current.map(key))
@@ -452,11 +436,14 @@ function TechPills({
   /** `change` gets the technologies as they are once the edits before are saved. */
   const save = (change: (list: string[]) => string[]) =>
     void track(
-      onChange((before) => {
-        const list = change(before ?? generated)
-        return list.length === generated.length && list.every((t, i) => t === generated[i]) ? null : list
+      editing.onChange((edits) => {
+        const techs = { ...edits.techs }
+        const list = change(techs[id] ?? generated)
+        if (list.length === generated.length && list.every((t, i) => t === generated[i])) delete techs[id]
+        else techs[id] = list
+        return { ...edits, techs }
       }),
-    ).catch(onError)
+    ).catch(editing.onError)
   // The CV lists them in the order shown.
   const put = (name: string, inCv: boolean) =>
     save((list) => {
@@ -482,7 +469,7 @@ function TechPills({
           className={inCv ? (fromHistory.has(key(name)) ? 'chip-kept' : 'chip-added') : 'chip-removed'}
           aria-pressed={inCv}
           title={custom ? 'Added by you: click to remove it' : inCv ? 'In the CV: click to drop it' : 'Not in the CV: click to add it'}
-          disabled={locked}
+          disabled={editing.locked}
           onClick={() => put(name, !inCv)}
         >
           {name}
@@ -494,17 +481,15 @@ function TechPills({
   return (
     <div className="pl-tech pl-edit">
       <FieldHead
-        label={label}
+        label="Technologies"
         state={state}
         revert={{
           edited: mine !== null,
           onRevert: () => save(() => generated),
           label: 'Edited by you. Revert to the technologies the LLM picked (your additions are removed)',
-          disabled: locked,
+          disabled: editing.locked,
         }}
-      >
-        {hint && <span className="muted pl-edit-hint">{hint}</span>}
-      </FieldHead>
+      />
       <ul className="pl-chips pl-chips-edit">
         {shown.map((t) => chip(t, on.has(key(t))))}
         <li>
@@ -513,7 +498,7 @@ function TechPills({
               type="button"
               className="chip-plus"
               onClick={() => setAdding('')}
-              disabled={locked}
+              disabled={editing.locked}
               aria-label="Add a technology"
             >
               + Add
@@ -541,33 +526,6 @@ function TechPills({
         </li>
       </ul>
     </div>
-  )
-}
-
-/** The technologies of a listed role. */
-function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
-  const id = String(r.role.id)
-  const original = workHistoryOf(r, editing.pending).tech
-  return (
-    <TechPills
-      label="Technologies"
-      mine={editing.pending?.techs?.[id] ?? null}
-      // The tailoring step's pick: this CV's, or the one made when the role was moved here (the
-      // work history's whole list until then).
-      generated={tailoredFor(r, 'listed', editing.pending)?.tech ?? original}
-      original={original}
-      locked={editing.locked}
-      onChange={(change) =>
-        editing.onChange((edits) => {
-          const techs = { ...edits.techs }
-          const list = change(techs[id] ?? null)
-          if (list) techs[id] = list
-          else delete techs[id]
-          return { ...edits, techs }
-        })
-      }
-      onError={editing.onError}
-    />
   )
 }
 
@@ -821,6 +779,52 @@ function CvText({
   )
 }
 
+/** The technologies printed next to the headline, edited as one comma-separated text (the CV
+ * puts a dot for each comma). Emptied, the CV prints none; reverted, the LLM's pick. */
+function HeadlineTech({ generated, editing }: { generated: string[]; editing: ReportEditing }) {
+  const { state, track } = useSaveState()
+  // Reverting starts the editor over, without what it may still hold unsaved.
+  const [resets, setResets] = useState(0)
+  const mine = editing.pending?.core_technologies ?? null
+  const label = 'Headline technologies'
+
+  const save = (list: string[] | null) =>
+    track(editing.onChange((edits) => ({ ...edits, core_technologies: list })))
+
+  return (
+    <div className="pl-edit">
+      <FieldHead
+        label={label}
+        state={state}
+        revert={{
+          edited: mine !== null,
+          onRevert: () => void save(null).then(() => setResets((n) => n + 1), editing.onError),
+          label: 'Edited by you. Revert to the technologies the LLM picked',
+          disabled: editing.locked,
+        }}
+      >
+        <span className="muted pl-edit-hint">separated by commas, shown as dots in the CV</span>
+      </FieldHead>
+      <EditableText
+        key={resets}
+        className="pl-edit-text pl-summary"
+        value={(mine ?? generated).join(', ')}
+        label={label}
+        placeholder="None in the CV. Click to write some"
+        singleLine
+        disabled={editing.locked}
+        onSave={(text) => {
+          const list = splitTech(text)
+          // Exactly the LLM's pick is no edit at all.
+          return save(list.join() === generated.join() ? null : list)
+        }}
+      >
+        {(text) => text}
+      </EditableText>
+    </div>
+  )
+}
+
 function roleDates(r: RoleReport): string | null {
   const e = r.entry
   if (e) return `${e.date_start} – ${e.date_end}`
@@ -1063,33 +1067,17 @@ export function CvPipelineReport({
     <div className="pl-report">
       {editing ? (
         <div className="pl-texts">
-          <div>
-            <CvText
-              label="Headline"
-              mine={editing.pending?.headline_role ?? null}
-              generated={(cv.base ?? cv).headline_role}
-              locked={editing.locked}
-              onSave={(text) => editing.onChange((edits) => ({ ...edits, headline_role: text }))}
-              maxLength={256}
-              hint="a job title, up to 6 words"
-              singleLine
-            />
-            <TechPills
-              label="Headline technologies"
-              hint="printed next to the headline, one or two"
-              mine={editing.pending?.core_technologies ?? null}
-              generated={generatedCore}
-              original={generatedCore}
-              locked={editing.locked}
-              onChange={(change) =>
-                editing.onChange((edits) => ({
-                  ...edits,
-                  core_technologies: change(edits.core_technologies ?? null),
-                }))
-              }
-              onError={editing.onError}
-            />
-          </div>
+          <CvText
+            label="Headline"
+            mine={editing.pending?.headline_role ?? null}
+            generated={(cv.base ?? cv).headline_role}
+            locked={editing.locked}
+            onSave={(text) => editing.onChange((edits) => ({ ...edits, headline_role: text }))}
+            maxLength={256}
+            hint="a job title, up to 6 words"
+            singleLine
+          />
+          <HeadlineTech generated={generatedCore} editing={editing} />
           <CvText
             label="Summary"
             mine={editing.pending?.summary ?? null}
