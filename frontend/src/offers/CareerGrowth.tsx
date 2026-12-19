@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, TrendingUp } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
 import { useLlm, useLlmStatus } from '../llm/store.ts'
-import { type Application, OFFER_STATUS, applicationsApi, isFinalStatus } from '../applications/api.ts'
+import { type Application, CLOSED_STATUS, REJECTED_STATUS, applicationsApi } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 
 type Props = {
@@ -11,7 +11,7 @@ type Props = {
   leads?: boolean
   /** No tile or label, only the magpie and its bubble, with the score above them: for a page about
    * this one application. Not for a `dl`. Asks for the assessment itself when there is none yet;
-   * a closed application without one shows nothing. */
+   * a rejected or closed application without one shows nothing. */
   plain?: boolean
   onChange: (updated: Application) => void
 }
@@ -34,7 +34,7 @@ export default function CareerGrowth({ application, leads = false, plain = false
   // The first time the application is opened. A failed assessment is left for the user to try
   // again: every attempt costs money.
   const llmStatus = useLlmStatus()
-  const closed = isFinalStatus(application.status) && application.status?.key !== OFFER_STATUS
+  const closed = application.status?.key === REJECTED_STATUS || application.status?.key === CLOSED_STATUS
   const ask = plain && !growth && !closed && llmStatus?.available === true
   const asked = useRef(false)
   useEffect(() => {
