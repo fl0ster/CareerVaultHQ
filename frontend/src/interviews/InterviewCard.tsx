@@ -127,34 +127,36 @@ function CurrentStep({
 
   return (
     <section className={`iv-current${round.held ? ' held' : ''}`} aria-label="Current interview step" data-no-open>
-      <div className="iv-current-top">
-        <div className="iv-current-head">
-          <span className="iv-current-eyebrow">
-            {round.held ? 'Last round' : 'Next round'} · {round.index + 1} of {total}
-          </span>
-          <span className="iv-current-name">{kind ?? roundLabel(event, round.index)}</span>
+      <header className="iv-current-header">
+        <div className="iv-current-top">
+          <div className="iv-current-head">
+            <span className="iv-current-eyebrow">
+              {round.held ? 'Last round' : 'Next round'} · {round.index + 1} of {total}
+            </span>
+            <span className="iv-current-name">{kind ?? roundLabel(event, round.index)}</span>
+          </div>
+          {(!round.held || sheet?.text) && (
+            <PrepareLink
+              applicationId={application.id}
+              eventId={event.id}
+              sheet={sheet}
+              label={`round ${round.index + 1}`}
+            />
+          )}
         </div>
-        {(!round.held || sheet?.text) && (
-          <PrepareLink
-            applicationId={application.id}
-            eventId={event.id}
-            sheet={sheet}
-            label={`round ${round.index + 1}`}
-          />
-        )}
-      </div>
-      <p className="iv-current-when">
-        <CalendarClock size={14} aria-hidden="true" />
-        {when ? (
-          <>
-            <span>{formatWhen(when)}</span>
-            <span className="muted">({relativeDay(when)})</span>
-          </>
-        ) : (
-          <span className="muted">Not scheduled</span>
-        )}
-        {duration && <span className="muted">· {duration}</span>}
-      </p>
+        <p className="iv-current-when">
+          <CalendarClock size={14} aria-hidden="true" />
+          {when ? (
+            <>
+              <span>{formatWhen(when)}</span>
+              <span className="muted">({relativeDay(when)})</span>
+            </>
+          ) : (
+            <span className="muted">Not scheduled</span>
+          )}
+          {duration && <span className="muted">· {duration}</span>}
+        </p>
+      </header>
       <label className="iv-current-notes">
         <span className="sr-only">Notes for round {round.index + 1} at {application.job.company ?? 'this company'}</span>
         <textarea

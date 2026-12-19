@@ -89,25 +89,28 @@
   gap: 8px;
 }
 
-/* The current step: the round being prepared for (or the last one held) and its notes. */
+/* The current step: the round being prepared for (or the last one held) on a tinted header, its
+ * notes filling the rest of the box (as an open gap card, .prep-card.gap). */
 .iv-current {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
-  padding: 14px;
-  background: var(--interview-bg);
+  overflow: hidden;
+  background: var(--surface);
   border: 1px solid var(--sun);
   border-radius: var(--r-md);
   color: var(--text-h);
 
-  &.held {
-    background: var(--surface-2);
+  &.held,
+  &.muted {
     border-color: var(--border);
   }
   &.muted {
+    padding: 14px;
     background: var(--surface-2);
-    border-color: var(--border);
+  }
+  /* The notes have no edge of their own: the box shows their focus. */
+  &:has(textarea:focus) {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
   }
 
   textarea {
@@ -116,8 +119,27 @@
     resize: vertical;
     min-height: 120px;
     display: block;
-    padding: 10px 12px;
-    background: var(--surface);
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+
+    &:focus {
+      outline: none;
+      box-shadow: none;
+    }
+  }
+}
+
+.iv-current-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--interview-bg);
+
+  .iv-current.held & {
+    background: var(--surface-2);
   }
 }
 
