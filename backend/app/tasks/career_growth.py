@@ -1,6 +1,6 @@
 """Assessing an application's role as a career move, as a background (RQ) job.
 
-When an application is first opened, or reaches ``OFFER`` (``app.api.routes.applications`` calls
+When an application is opened without a current assessment, or reaches ``OFFER`` (``app.api.routes.applications`` calls
 :func:`enqueue_career_growth` for both), its
 ``Application.career_growth`` is marked ``queued`` and :func:`assess_career_growth` is put on
 the queue. The task gives the chat model the work history (the same export the candidate
@@ -12,7 +12,8 @@ The answer is a 1-10 score, a short verdict and a recommendation addressed to th
 
 The assessment is tied to the work history it was made against (``work_history_id``, the
 hash of ``candidate_profile._work_history_payload``): once the work history changes it is
-reported ``outdated`` and the next trigger (or the retry endpoint) queues a new one.
+reported ``outdated`` and the next trigger (opening the application or the offers, or the
+retry endpoint) queues a new one.
 """
 
 from __future__ import annotations

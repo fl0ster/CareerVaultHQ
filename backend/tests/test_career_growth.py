@@ -1,5 +1,5 @@
 """``app.tasks.career_growth``: an application's role assessed as a career move, queued when
-the application is first opened or reaches ``OFFER`` and run by the worker."""
+the application is opened without a current one or reaches ``OFFER`` and run by the worker."""
 
 import json
 from datetime import date
@@ -193,16 +193,31 @@ def test_opening_any_application_queues_one_assessment(with_key, db_session, fak
     app_id = _offer(with_key, db_session, states=("APPLIED",))
     url = f"{BASE}/{app_id}/career-growth"
     for _ in range(2):
-        res = with_key.post(url, params={"if_missing": True})
+        res = with_key.post(url, params={"if_needed": True})
         assert res.status_code == 202 and res.json()["career_growth"]["status"] == "queued"
     assert len(_jobs(fake_queue)) == 1
 
     # One already made stays, also when it failed: only the user asks again.
     llm["status"] = 500
     _run(db_session, app_id, llm, fake_queue)
-    assert with_key.post(url, params={"if_missing": True}).json()["career_growth"]["status"] == "failed"
+    assert with_key.post(url, params={"if_needed": True}).json()["career_growth"]["status"] == "failed"
     assert len(_jobs(fake_queue)) == 1
     assert with_key.post(url).json()["career_growth"]["status"] == "queued"
+    assert len(_jobs(fake_queue)) == 2
+
+
+def test_opening_an_application_reassesses_only_an_outdated_result(with_key, db_session, fake_queue, llm):
+    app_id = _offer(with_key, db_session)
+    url = f"{BASE}/{app_id}/career-growth"
+    _run(db_session, app_id, llm, fake_queue)
+    assert with_key.post(url, params={"if_needed": True}).json()["career_growth"]["status"] == "done"
+    assert len(_jobs(fake_queue)) == 1
+
+    db_session.add(WorkHistoryEntry(date_start=date(2022, 1, 1), employer="Beta", role="Lead", tech=["Go"]))
+    db_session.commit()
+    for _ in range(2):
+        growth = with_key.post(url, params={"if_needed": True}).json()["career_growth"]
+        assert growth["status"] == "queued" and growth["score"] == 8
     assert len(_jobs(fake_queue)) == 2
 
 
