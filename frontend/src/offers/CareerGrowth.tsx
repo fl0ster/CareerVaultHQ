@@ -65,8 +65,9 @@ export default function CareerGrowth({ application, leads = false, plain = false
   if (plain && closed && !growth) return null
 
   const queued = growth?.status === 'queued' || (ask && !error)
-  const hasResult = growth?.score != null
-  const stale = hasResult && (growth.outdated || queued)
+  // Being reassessed looks like the first time: the old result gives way to the skeleton.
+  const hasResult = growth?.score != null && !queued
+  const stale = hasResult && growth.outdated
   const recommendation = growth?.recommendation ?? ''
   const call = CALL.exec(recommendation)?.[0] ?? ''
 
@@ -116,9 +117,7 @@ export default function CareerGrowth({ application, leads = false, plain = false
       ) : null}
 
       <p className="offer-growth-foot muted">
-        {queued && hasResult ? (
-          <span aria-live="polite">Your work history changed: reassessing…</span>
-        ) : growth?.status === 'failed' ? (
+        {queued ? null : growth?.status === 'failed' ? (
           <>
             <span>Could not assess this role{growth.error ? ` (${growth.error})` : ''}.</span>
             {action('Retry')}
@@ -128,7 +127,7 @@ export default function CareerGrowth({ application, leads = false, plain = false
             <span>Your work history changed since this was made.</span>
             {action('Reassess')}
           </>
-        ) : !growth && !queued ? (
+        ) : !growth ? (
           <>
             <span>{plain ? 'No career growth assessment yet.' : 'No assessment yet.'}</span>
             {action('Assess')}
@@ -147,7 +146,7 @@ export default function CareerGrowth({ application, leads = false, plain = false
       <dt className="offer-fact-label">
         <TrendingUp size={13} aria-hidden="true" />
         Career growth
-        {leads && <span className="offer-lead">Highest</span>}
+        {leads && hasResult && <span className="offer-lead">Highest</span>}
         {score}
       </dt>
       <dd>{body}</dd>
