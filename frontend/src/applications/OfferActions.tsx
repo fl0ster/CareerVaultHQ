@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { describeError } from '../cv/api.ts'
+import DateTimePicker from '../shell/DateTimePicker.tsx'
 import { noteOfferAccepted } from '../support/store.ts'
 import { type Application, applicationsApi, formatDay } from './api.ts'
 
@@ -40,6 +41,8 @@ function OfferDialog({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  // A click beside an open picker closes the picker alone.
+  const pickerOpen = useRef(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -54,9 +57,12 @@ function OfferDialog({
       ref={ref}
       className={`accept-dialog${className ? ` ${className}` : ''}`}
       onClose={onClose}
+      onPointerDown={() => {
+        pickerOpen.current = !!ref.current?.querySelector(':popover-open')
+      }}
       onClick={(e) => {
         e.stopPropagation()
-        if (e.target === ref.current) onClose()
+        if (e.target === ref.current && !pickerOpen.current) onClose()
       }}
       onKeyDown={(e) => e.stopPropagation()}
     >
@@ -108,10 +114,18 @@ export function AcceptOfferDialog({ application, onAccepted, onClose }: DialogPr
 
   return (
     <OfferDialog title="Accept the offer" application={application} onSubmit={submit} onClose={onClose}>
-      <label className="accept-dialog-field">
+      <div className="accept-dialog-field">
         <span>Start date</span>
-        <input type="date" required autoFocus value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-      </label>
+        <DateTimePicker
+          dateOnly
+          confirm
+          value={startDate}
+          text={startDate ? undefined : 'Pick a date'}
+          label="Start date"
+          disabled={busy}
+          onChange={setStartDate}
+        />
+      </div>
       <p className="muted accept-dialog-hint">
         The position moves to My Career, filled in from this application.
         {future && ' It stays pending — left out of your CVs and profile — until it starts.'}

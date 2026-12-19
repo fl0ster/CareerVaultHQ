@@ -31,6 +31,8 @@ type Props = {
   /** A day alone, without the clock: picking it applies it. The month and year can be picked too, as
    * such a day may be years away. */
   dateOnly?: boolean
+  /** With `dateOnly`: the panel stays open once a day is picked, and Done applies it. */
+  confirm?: boolean
   /** Shown for the date instead of the day and time, without the icon. */
   text?: string
   disabled?: boolean
@@ -38,7 +40,7 @@ type Props = {
 
 /** A date and time as underlined text, which opens a calendar with a clock beside it. Done,
  * Enter in the time or a click outside applies what is picked; Cancel and Escape don't. With
- * `dateOnly` there is just the calendar, and picking a day applies it. */
+ * `dateOnly` there is just the calendar, and picking a day applies it, unless it is to `confirm`. */
 export default function DateTimePicker({
   value,
   onChange,
@@ -49,10 +51,12 @@ export default function DateTimePicker({
   clearable = false,
   clearLabel = 'Clear date',
   dateOnly = false,
+  confirm = false,
   text,
   disabled = false,
 }: Props) {
   const panel = useRef<HTMLDivElement>(null)
+  const pickCloses = dateOnly && !confirm
   const [day, setDay] = useState('')
   const [time, setTime] = useState('')
   const picked = day ? new Date(`${day}T00:00`) : undefined
@@ -70,7 +74,7 @@ export default function DateTimePicker({
       label={label}
       panelClass={dateOnly ? 'when-panel date-only' : 'when-panel'}
       disabled={disabled}
-      pickCloses={dateOnly}
+      pickCloses={pickCloses}
       onOpen={() => {
         setDay(value.slice(0, 10))
         setTime(value.slice(11))
@@ -79,10 +83,10 @@ export default function DateTimePicker({
         if (next && next !== value) onChange(next)
       }}
       status={
-        !dateOnly && (
+        !pickCloses && (
           <>
             {day ? formatWhen(whenDate(time ? `${day}T${time}` : day)) : 'Pick a day'}
-            {day && !time && <span className="picker-hint">, no time</span>}
+            {day && !time && !dateOnly && <span className="picker-hint">, no time</span>}
           </>
         )
       }
@@ -109,7 +113,7 @@ export default function DateTimePicker({
         })}
         onSelect={(date) => {
           setDay(toLocalInput(date).slice(0, 10))
-          if (dateOnly) panel.current?.hidePopover()
+          if (pickCloses) panel.current?.hidePopover()
         }}
         formatters={{ formatCaption: formatMonth, formatWeekdayName: formatWeekday }}
       />
