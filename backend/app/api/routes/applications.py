@@ -264,6 +264,9 @@ class PrepSheetOut(BaseModel):
     """Markdown; kept while a new sheet is queued or after one failed."""
     edited: bool = False
     """The user changed ``text`` since it was made (possible in earlier versions)."""
+    replacing: bool = False
+    """A new sheet is being made, which will drop every edit: until then none is taken. Not while only
+    the "Watch out for" part is being added."""
     sources: PrepSourcesOut | None = None
     """``None`` for a sheet made before they were recorded."""
     changed: list[Literal["round", "cv", "posting", "history", "journal", "unknown"]] = []
@@ -551,6 +554,10 @@ def _reject_fixed_status(key: str) -> None:
         raise _http_error(exc) from exc
 
 
+def _being_replaced(sheet: dict) -> bool:
+    return sheet.get("status") == PREP_QUEUED and sheet.get("part") != PREP_WATCH_OUT
+
+
 def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | None:
     if not sheet or sheet.get("status") not in (PREP_QUEUED, PREP_DONE, PREP_FAILED):
         return None
@@ -559,6 +566,7 @@ def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | No
         round_type=sheet.get("round_type"),
         text=sheet.get("text"),
         edited=bool(sheet.get("edited")),
+        replacing=_being_replaced(sheet),
         sources=sheet.get("sources"),
         changed=changed,
         answers=sheet.get("answers") or {},
@@ -1216,7 +1224,7 @@ def _written_sheet_or_409(event: ApplicationEvent) -> dict:
     sheet = event.prep_sheet or {}
     if not sheet.get("text"):
         raise HTTPException(status.HTTP_409_CONFLICT, "this round has no prep sheet")
-    if sheet["status"] == PREP_QUEUED and sheet.get("part") != PREP_WATCH_OUT:
+    if _being_replaced(sheet):
         raise HTTPException(status.HTTP_409_CONFLICT, "a new prep sheet is being made")
     return sheet
 

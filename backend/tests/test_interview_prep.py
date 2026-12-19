@@ -312,12 +312,13 @@ def test_the_sheet_is_read_only_while_a_new_one_is_made(with_key, db_session, fa
             with_key.put(f"{url}/questions/a", json=own).status_code,
         }
 
-    with_key.post(url)
+    assert _round(with_key.post(url).json(), round_id)["prep_sheet"]["replacing"] is True
     assert edits() == {409}
     _run(db_session, llm, fake_queue)
     assert edits() == {200}
     # Adding what to watch out for keeps the edits.
-    with_key.post(f"{url}?if_missing=true")
+    sheet = _round(with_key.post(f"{url}?if_missing=true").json(), round_id)["prep_sheet"]
+    assert (sheet["status"], sheet["replacing"]) == ("queued", False)
     assert edits() == {200}
     event = _run(db_session, llm, fake_queue)
     assert event.prep_sheet["answers"] == {"Why Python?": "Mine"}

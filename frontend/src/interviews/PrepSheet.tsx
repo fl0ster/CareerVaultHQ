@@ -84,6 +84,7 @@ export default function PrepSheet({ application, event, held, locked, trackSave,
   }
 
   const queued = sheet?.status === 'queued'
+  const replacing = locked || sheet?.replacing === true
   const failed = sheet?.status === 'failed'
   const text = sheet?.text ?? null
   const listId = `prep-round-types-${event.id}`
@@ -157,7 +158,8 @@ export default function PrepSheet({ application, event, held, locked, trackSave,
   }
 
   return (
-    <div className="prep-sheet">
+    // Dimmed and out of reach while a new one is made: edits would be lost with it.
+    <div className="prep-sheet" inert={replacing} aria-busy={replacing}>
       {failed && (
         <p className="error">Could not make a new prep sheet{sheet?.error ? ` (${sheet.error})` : ''}; this is the last one.</p>
       )}
@@ -167,8 +169,7 @@ export default function PrepSheet({ application, event, held, locked, trackSave,
           key={sheet!.generated_at}
           sheet={sheet!}
           model={model}
-          // Edits made from now on would be lost with it.
-          locked={locked || queued}
+          locked={replacing}
           onSaveAnswer={(question, answer) =>
             trackSave(applicationsApi.savePrepAnswer(application.id, event.id, question, answer).then(onChange))
           }

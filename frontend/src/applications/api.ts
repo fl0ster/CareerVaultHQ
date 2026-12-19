@@ -50,6 +50,9 @@ export type PrepSheet = {
   text: string | null
   /** The user changed `text` since it was made (possible in earlier versions). */
   edited: boolean
+  /** A new sheet is being made, which will drop every edit: until then none is taken. Not while only the
+   * "Watch out for" part is being added. */
+  replacing: boolean
   /** What it was made from; null for a sheet made before that was recorded. */
   sources: { cv_lines: number; posting: boolean; journal_notes: number } | null
   /** What is different since it was made: the round's type or a record it was made from.

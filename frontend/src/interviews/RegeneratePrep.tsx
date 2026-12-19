@@ -40,10 +40,10 @@ export default function RegeneratePrep({
   const llm = useLlm()
   const [error, setError] = useState<string | null>(null)
   if (!sheet?.text) return null
-  if (sheet.status === 'queued') {
+  if (busy || sheet.status === 'queued') {
     return (
       <div className="iv-prep-refresh muted" role="status">
-        <span className="spinner" aria-hidden="true" /> Updating…
+        <span className="spinner" aria-hidden="true" /> {busy || sheet.replacing ? 'Regenerating…' : 'Updating…'}
       </div>
     )
   }
@@ -71,7 +71,7 @@ export default function RegeneratePrep({
         type="button"
         className="secondary small"
         onClick={regenerate}
-        disabled={busy || !llm.available}
+        disabled={!llm.available}
         title={llm.message ?? undefined}
       >
         <RefreshCw size={15} aria-hidden="true" /> Regenerate

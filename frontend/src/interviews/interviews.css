@@ -319,7 +319,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: opacity var(--t-med) ease;
 
+  /* A new one is being made, as on the application's CV (.app-cv-report). */
+  &[inert] {
+    opacity: 0.45;
+  }
   .error {
     margin: 0;
   }
