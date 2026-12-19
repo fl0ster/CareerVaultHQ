@@ -380,7 +380,7 @@ function TechDiff({ entry }: { entry: PipelineEntry }) {
   if (entry.original_tech === undefined) {
     return (
       <div className="pl-tech">
-        <span className="pl-field">Technologies</span>
+        <span className="pl-field">Skills</span>
         <p>{entry.tech}</p>
       </div>
     )
@@ -389,7 +389,7 @@ function TechDiff({ entry }: { entry: PipelineEntry }) {
   return (
     <div className="pl-tech">
       <span className="pl-field">
-        Technologies{' '}
+        Skills{' '}
         <span className="muted">
           {removed === 0 && added === 0
             ? 'reordered only'
@@ -408,7 +408,7 @@ function TechDiff({ entry }: { entry: PipelineEntry }) {
   )
 }
 
-/** The technologies of a listed role as clickable pills: a lit one is in the CV (click to
+/** The skills of a listed role as clickable pills: a lit one is in the CV (click to
  * drop it), a struck-through one is not (click to add it back); pills keep their place. Choosing exactly
  * what the CV already shows is no edit at all. */
 function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
@@ -429,11 +429,11 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
     ...new Map([...generated, ...original, ...list].map((t) => [key(t), t])).values(),
   ]
   const shown = ordered(current)
-  /** The text of a technology being added (`null`: not adding). */
+  /** The text of a skill being added (`null`: not adding). */
   const [adding, setAdding] = useState<string | null>(null)
   const { state, track } = useSaveState()
 
-  /** `change` gets the technologies as they are once the edits before are saved. */
+  /** `change` gets the skills as they are once the edits before are saved. */
   const save = (change: (list: string[]) => string[]) =>
     void track(
       editing.onChange((edits) => {
@@ -481,12 +481,12 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
   return (
     <div className="pl-tech pl-edit">
       <FieldHead
-        label="Technologies"
+        label="Skills"
         state={state}
         revert={{
           edited: mine !== null,
           onRevert: () => save(() => generated),
-          label: 'Edited by you. Revert to the technologies the LLM picked (your additions are removed)',
+          label: 'Edited by you. Revert to the skills the LLM picked (your additions are removed)',
           disabled: editing.locked,
         }}
       />
@@ -499,7 +499,7 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
               className="chip-plus"
               onClick={() => setAdding('')}
               disabled={editing.locked}
-              aria-label="Add a technology"
+              aria-label="Add a skill"
             >
               + Add
             </button>
@@ -516,8 +516,8 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
                 } else if (e.key === 'Escape') setAdding(null)
               }}
               onBlur={add}
-              placeholder="Technology"
-              aria-label="New technology"
+              placeholder="Skill"
+              aria-label="New skill"
               maxLength={128}
               size={Math.max(10, adding.length + 1)}
               autoFocus
@@ -595,7 +595,7 @@ function tailoredFor(r: RoleReport, where: Outcome, pending: CvOverrides | null)
   return made && (made.status ?? 'done') === 'done' && made.context != null ? made : undefined
 }
 
-/** The role's description and technologies in the work history: from this CV's report, else
+/** The role's description and skills in the work history: from this CV's report, else
  * from a tailoring made when the role was moved (older CVs recorded them only for the roles
  * they printed). */
 function workHistoryOf(r: RoleReport, pending: CvOverrides | null): { context: string | null; tech: string[] } {
@@ -779,14 +779,14 @@ function CvText({
   )
 }
 
-/** The technologies printed next to the headline, edited as one comma-separated text (the CV
+/** The skills printed next to the headline, edited as one comma-separated text (the CV
  * puts a dot for each comma). Emptied, the CV prints none; reverted, the LLM's pick. */
 function HeadlineTech({ generated, editing }: { generated: string[]; editing: ReportEditing }) {
   const { state, track } = useSaveState()
   // Reverting starts the editor over, without what it may still hold unsaved.
   const [resets, setResets] = useState(0)
   const mine = editing.pending?.core_technologies ?? null
-  const label = 'Headline technologies'
+  const label = 'Headline skills'
 
   const save = (list: string[] | null) =>
     track(editing.onChange((edits) => ({ ...edits, core_technologies: list })))
@@ -799,7 +799,7 @@ function HeadlineTech({ generated, editing }: { generated: string[]; editing: Re
         revert={{
           edited: mine !== null,
           onRevert: () => void save(null).then(() => setResets((n) => n + 1), editing.onError),
-          label: 'Edited by you. Revert to the technologies the LLM picked',
+          label: 'Edited by you. Revert to the skills the LLM picked',
           disabled: editing.locked,
         }}
       />
@@ -948,7 +948,7 @@ function RoleCard({ r, folds, editing, applied }: { r: RoleReport; folds: Folds 
               e && <ContextDiff entry={e} condensed={r.outcome === 'condensed'} />
             )}
             {editable
-              ? // Any role going in full, also one brought in; a condensed role shows no technologies.
+              ? // Any role going in full, also one brought in; a condensed role shows no skills.
                 where === 'listed' && <TechPicker r={r} editing={editing} />
               : e && r.outcome === 'listed' && <TechDiff entry={e} />}
           </>
@@ -984,7 +984,7 @@ function groupTitle(outcome: Outcome, count: number) {
 /** What the generation of `cv` did (`GET /api/cv/{id}/pipeline`), most useful first: the
  * timeline of what the CV kept, then each role and how its description changed, most
  * relevant first. Condensed and dropped roles, the scoring, the timeline decisions, skill
- * categories and raw data start folded. With `editing`, the headline, its technologies, the
+ * categories and raw data start folded. With `editing`, the headline, its skills, the
  * summary and where each role goes can be changed for the next CV. */
 export function CvPipelineReport({
   cv,
@@ -1191,7 +1191,7 @@ export function CvPipelineReport({
                   </>
                 }
               >
-                <p className="pl-hint">Technologies of the listed roles, grouped for the job by one more LLM call.</p>
+                <p className="pl-hint">Skills of the listed roles, grouped for the job by one more LLM call.</p>
                 <dl className="pl-categories">
                   {pipeline.categories.map(([name, techs]) => (
                     <div key={name}>

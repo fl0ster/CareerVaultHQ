@@ -65,7 +65,7 @@ def _question(key: str) -> dict[str, Any]:
         "type": "noul",
         "instructions": (
             f"Would jobs in {field} be relevant for this candidate? Judge from the kinds of work in the "
-            "candidate's work history and profile: the roles they held, their responsibilities, technologies, "
+            "candidate's work history and profile: the roles they held, their responsibilities, skills, "
             "education and certificates. A field the candidate works in, or one their experience transfers to "
             "directly, is relevant; a field unrelated to everything in their history is not."
         ),

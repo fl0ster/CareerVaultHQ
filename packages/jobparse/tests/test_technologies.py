@@ -19,7 +19,7 @@ def _t(name, evidence):
 
 def test_grounded_technologies_are_kept_and_deduplicated(llm):
     llm.reply = {
-        "technologies": [
+        "skills": [
             _t("Python", "Python 3.11"),
             _t("Django", "Django,"),
             _t("PostgreSQL", "PostgreSQL"),
@@ -39,7 +39,7 @@ def test_grounded_technologies_are_kept_and_deduplicated(llm):
 
 def test_hallucinated_technologies_are_dropped(llm):
     llm.reply = {
-        "technologies": [
+        "skills": [
             _t("JavaScript", "React.js"),  # inferred, not named in evidence
             _t("Redis", "Redis"),  # evidence not in text
             _t("Go", "Google products"),  # not a whole word
@@ -52,8 +52,33 @@ def test_hallucinated_technologies_are_dropped(llm):
     assert extract_technologies(llm, TEXT) == []
 
 
+def test_skills_outside_tech(llm):
+    text = (
+        "Accountant. You know IFRS/GAAP, month-end closing, ISO 9001 and ISO 27001, and "
+        "preparation of consolidated annual financial statements in Excel."
+    )
+    llm.reply = {
+        "skills": [
+            _t("GAAP", "IFRS/GAAP"),
+            _t("month-end closing", "month-end closing"),
+            _t("ISO 9001", "ISO 9001 and ISO 27001"),
+            _t("ISO 27001", "ISO 9001 and ISO 27001"),
+            _t("consolidated annual financial statements in Excel", "consolidated annual financial statements in Excel"),
+            _t("bookkeeping", "Accountant"),  # inferred, not named
+            _t("SAP", "SAP"),  # not in the text
+        ]
+    }
+    assert [t["name"] for t in extract_technologies(llm, text)] == [
+        "GAAP",
+        "month-end closing",
+        "ISO 9001",
+        "ISO 27001",
+        "consolidated annual financial statements in Excel",
+    ]
+
+
 def test_fenced_and_broken_replies(llm):
-    llm.reply = '```json\n{"technologies": [{"name": "AWS", "evidence": "AWS"}]}\n```'
+    llm.reply = '```json\n{"skills": [{"name": "AWS", "evidence": "AWS"}]}\n```'
     assert extract_technologies(llm, TEXT) == [{"name": "AWS", "key": "aws"}]
     llm.reply = "not json"
     assert extract_technologies(llm, TEXT) == []
@@ -83,6 +108,9 @@ def test_empty_text_skips_the_call(llm):
         (".NET", "net"),
         ("Next.js", "next"),
         (" Node JS ", "node"),
+        ("ISO 9001", "iso9001"),
+        ("ISO/IEC 27001", "isoiec27001"),
+        ("Isotope 4", "isotope"),
     ],
 )
 def test_technology_key(spelling, key):

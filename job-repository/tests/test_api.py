@@ -101,8 +101,8 @@ def _openrouter(calls):
             return httpx.Response(200, json={"id": "d", "answers": {name: {"type": "noul", "noul": 0.9}}})
         calls.append("chat")
         prompt = body["messages"][-1]["content"]
-        if "technologies" in prompt:
-            reply = {"technologies": [{"name": "Python", "evidence": "Python"}, {"name": "Django", "evidence": "Django"}]}
+        if "hard skills" in prompt:
+            reply = {"skills": [{"name": "Python", "evidence": "Python"}, {"name": "Django", "evidence": "Django"}]}
         else:
             reply = {"steps": [{"title": "HR call", "duration_minutes": 30}, {"title": "Technical interview"}]}
         return httpx.Response(200, json={"id": "c", "choices": [{"message": {"content": json.dumps(reply)}}]})

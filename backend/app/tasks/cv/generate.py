@@ -405,8 +405,7 @@ def tailor_main_roles(
     def tech_call(entry: dict) -> Callable[[OpenRouterService], str | None]:
         subset = {k: entry.get(k) for k in ("tech", "context")}
         message = (
-            f"JOB DESCRIPTION:\n{job_description}\n\n"
-            f"TECHNOLOGY AND CONTEXT:\n{json.dumps(subset, indent=2, ensure_ascii=False)}"
+            f"JOB DESCRIPTION:\n{job_description}\n\nSKILLS AND CONTEXT:\n{json.dumps(subset, indent=2, ensure_ascii=False)}"
         )
         return lambda service: llm.chat(
             service, prompts.TECH_SYSTEM_PROMPT, message, call=llm_calls.CV_TECH, temperature=0.3
@@ -423,7 +422,7 @@ def tailor_main_roles(
         else:
             new_entry["context"] = _clean_line(context)
         if tech is None:
-            warnings.append(f"technologies of {label} could not be tailored; kept the original")
+            warnings.append(f"skills of {label} could not be tailored; kept the original")
         else:
             new_entry["tech"] = ", ".join(t.strip() for t in _clean_line(tech).split(",") if t.strip()) or entry.get(
                 "tech", ""
@@ -471,7 +470,7 @@ def _parse_categories(reply: str) -> list[tuple[str, list[str]]] | None:
         if not isinstance(item, dict):
             return None
         name = str(item.get("category") or "").strip()
-        techs = [str(t).strip() for t in item.get("technologies") or [] if str(t).strip()]
+        techs = [str(t).strip() for t in item.get("skills") or [] if str(t).strip()]
         if name and techs:
             categories.append((name, techs))
     return categories or None
@@ -486,14 +485,14 @@ def categorize_technologies(
 ) -> list[tuple[str, list[str]]]:
     """Group the technologies into job-relevant categories; one flat category on failure.
     Nothing is dropped or invented: unknown names are ignored, missing ones appended."""
-    fallback = [("Technologies", technologies)]
+    fallback = [("Skills", technologies)]
     if not technologies:
         return []
-    message = f"JOB DESCRIPTION:\n{job_description}\n\nTECHNOLOGIES:\n{json.dumps(technologies, ensure_ascii=False)}"
+    message = f"JOB DESCRIPTION:\n{job_description}\n\nSKILLS:\n{json.dumps(technologies, ensure_ascii=False)}"
     reply = llm.chat(service, prompts.CATEGORIES_SYSTEM_PROMPT, message, call=llm_calls.CV_CATEGORIES, temperature=0.2)
     categories = _parse_categories(reply) if reply else None
     if categories is None:
-        warnings.append("technologies could not be categorised; listed in one category")
+        warnings.append("skills could not be categorised; listed in one category")
         return fallback
 
     return fit_categories(categories, technologies)
@@ -502,7 +501,7 @@ def categorize_technologies(
 def fit_categories(categories: Sequence[tuple[str, Sequence[str]]], technologies: list[str]) -> list[tuple[str, list[str]]]:
     """``categories`` fitted to ``technologies`` (compared case-insensitively): the names and
     order kept, technologies not in the list removed (and categories left empty), the missing
-    ones appended to the last category (one ``Technologies`` category when none is left)."""
+    ones appended to the last category (one ``Skills`` category when none is left)."""
     given = {t.lower(): t for t in technologies}
     used: set[str] = set()
     cleaned: list[tuple[str, list[str]]] = []
@@ -520,7 +519,7 @@ def fit_categories(categories: Sequence[tuple[str, Sequence[str]]], technologies
         if cleaned:
             cleaned[-1] = (cleaned[-1][0], cleaned[-1][1] + missing)
         else:
-            cleaned = [("Technologies", missing)]
+            cleaned = [("Skills", missing)]
     return cleaned
 
 
@@ -575,10 +574,10 @@ def pick_core_technologies(
     fallback = technologies[: prompts.CORE_TECH_MAX]
     if not technologies:
         return []
-    message = f"JOB DESCRIPTION:\n{job_description}\n\nTECHNOLOGIES:\n{json.dumps(technologies, ensure_ascii=False)}"
+    message = f"JOB DESCRIPTION:\n{job_description}\n\nSKILLS:\n{json.dumps(technologies, ensure_ascii=False)}"
     reply = llm.chat(service, prompts.CORE_TECH_SYSTEM_PROMPT, message, call=llm_calls.CV_CORE_TECH, temperature=0.2)
     if not reply:
-        warnings.append("core technologies could not be picked; used the first ones listed")
+        warnings.append("core skills could not be picked; used the first ones listed")
         return fallback
     text = _strip_fences(reply)
     try:
@@ -586,7 +585,7 @@ def pick_core_technologies(
     except ValueError:
         data = [t.strip() for t in text.split(",")]
     if not isinstance(data, list):
-        warnings.append("core technologies reply was not a list; used the first ones listed")
+        warnings.append("core skills reply was not a list; used the first ones listed")
         return fallback
     given = {t.lower(): t for t in technologies}
     chosen: list[str] = []
@@ -597,7 +596,7 @@ def pick_core_technologies(
         if len(chosen) == prompts.CORE_TECH_MAX:
             break
     if not chosen:
-        warnings.append("core technologies reply matched nothing; used the first ones listed")
+        warnings.append("core skills reply matched nothing; used the first ones listed")
         return fallback
     return chosen
 

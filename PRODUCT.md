@@ -11,6 +11,8 @@ The main user is the owner, a developer who runs the job search on their own har
 
 The design should also work for other developers who later self-host the same open-source (AGPL-3.0) app with their own career data. Copy and flows must not assume they belong to one particular person.
 
+Pica should eventually serve people outside tech as well. Copy and LLM prompts must suit any profession: say "skills", not "technologies" or "tech stack", and don't assume a software role.
+
 ## Product Purpose
 Pica is a self-hosted vault for a whole career, plus the job-search pipeline that draws on it. The user keeps a complete, unfiltered record of their work history (positions, achievements, journal entries). When a job search starts, the app scrapes job boards, scores how relevant each listing is, generates a tailored LaTeX CV for each application from the full record, tracks applications through interview stages to offers, and watches Gmail for rejection emails.
 

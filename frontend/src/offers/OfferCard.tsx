@@ -112,7 +112,7 @@ export default function OfferCard({
         {tech && techTotal > 0 && (
           <Fact
             icon={<Layers size={13} aria-hidden="true" />}
-            label="Tech stack"
+            label="Skills"
             lead={leads.has('stack') && 'Best match'}
             wide
           >

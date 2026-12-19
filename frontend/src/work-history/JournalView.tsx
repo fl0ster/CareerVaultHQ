@@ -155,7 +155,7 @@ function Month({
                 ))}
               </ul>
             )}
-            <Pills names={month.tech} label={`Technologies in ${monthTitle(month.month)}`} />
+            <Pills names={month.tech} label={`Skills in ${monthTitle(month.month)}`} />
             {month.stale && !refreshing && <p className="journal-hint muted">Notes changed since this summary.</p>}
             {month.failed && (
               <p className="journal-hint muted">
@@ -254,7 +254,7 @@ export default function JournalView({
     document.getElementById(`journal-note-${focusNoteId}`)?.scrollIntoView({ block: 'center' })
   }, [hasFocusNote, focusNoteId])
 
-  const overrides = [journal?.context_overridden && 'description', journal?.tech_overridden && 'technologies'].filter(
+  const overrides = [journal?.context_overridden && 'description', journal?.tech_overridden && 'skills'].filter(
     Boolean,
   )
   const notesOf = (month: string) => journal?.entries.filter((n) => monthOf(n.logged_on) === month) ?? []
@@ -321,7 +321,7 @@ export default function JournalView({
           <section className="journal-context" aria-labelledby={`journal-context-${roleId}`}>
             <h3 id={`journal-context-${roleId}`}>Role description from your journal</h3>
             {journal.journal_context && <p>{journal.journal_context}</p>}
-            <Pills names={journal.journal_tech} label="Technologies from your journal" />
+            <Pills names={journal.journal_tech} label="Skills from your journal" />
             <MagpieSays compact>
               I built this only from your notes and checked it against them.{' '}
               {overrides.length > 0 ? (

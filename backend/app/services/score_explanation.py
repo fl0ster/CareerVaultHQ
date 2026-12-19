@@ -29,10 +29,10 @@ SYSTEM = (
     "You explain to a job seeker why a job posting was scored as a good or poor match for "
     "them. You get the candidate's profile, the job posting and the verdict. Answer in 2-3 "
     "short sentences (at most 60 words), addressing the candidate as 'you'. Name the concrete "
-    "experience, skills or technologies of the candidate that match the job's requirements, "
+    "experience, skills or tools of the candidate that match the job's requirements, "
     "and the required ones the candidate is missing. Do not count as missing a skill that the "
-    "candidate's roles clearly imply (e.g. REST APIs for a mobile developer) or that an "
-    "equivalent technology they know covers. Base the answer on the verdict: for a "
+    "candidate's roles clearly imply (e.g. REST APIs for a mobile developer, Excel for an accountant) or that an "
+    "equivalent skill or tool they know covers. Base the answer on the verdict: for a "
     "good match lead with what matches, for a poor match lead with what is missing. Ignore "
     "salary and location. Plain text only: no lists, headings or markdown."
 )
@@ -48,7 +48,7 @@ GROWTH_REACH_STANDARDS = {
     0: "The candidate asked for roles matching their current skills exactly: judge strictly "
     "and do not credit skills they would still have to learn.",
     1: "The candidate asked for roles close to their current skills: credit only direct "
-    "equivalents of the technologies they know.",
+    "equivalents of the skills and tools they know.",
     2: "The candidate asked for a balance between their current skills and quick ramp-up.",
     3: "The candidate is open to roles their experience transfers to with a short ramp-up.",
     4: "The candidate is open to reskilling: credit transferable experience and adjacent roles "

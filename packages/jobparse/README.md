@@ -4,8 +4,8 @@ User-independent parsing of job postings, shared by the Pica app (`backend/`) an
 the scraper service. Pure Python with no dependencies: no database, no HTTP client, no settings.
 
 - `pica_jobparse.text`: salary, work mode, company-name normalisation and
-  similarity, technology keys and dedupe.
-- `pica_jobparse.enrich`: LLM extractions (technologies, interview steps). The
+  similarity, skill keys and dedupe.
+- `pica_jobparse.enrich`: LLM extractions (skills, interview steps). The
   caller passes an `LlmClient` (see `enrich/llm.py`), which maps the call names to its own
   models and records the calls. The app's is `app.services.openrouter.OpenRouterLlm`.
 

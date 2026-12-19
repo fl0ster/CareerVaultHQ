@@ -54,7 +54,7 @@ import CareerGrowth from '../offers/CareerGrowth.tsx'
 type Props = {
   application: Application
   statuses: ApplicationStatus[]
-  /** The job's technologies, shown quietly in the left column. */
+  /** The job's skills, shown quietly in the left column. */
   technologies: string[]
   /** The job's parsed description (`undefined` while loading, `null` when there is none). */
   description: string | null | undefined
@@ -895,7 +895,7 @@ const PANES = [
 /** Body of the application view, laid out like an interview round's Prepare view: on the sheet
  * the timeline, how the latest CV was generated or the job description, switched by tabs, with the
  * status beside them; in a narrow column left of it (under it on small screens) the CV, salary,
- * work mode and technologies. */
+ * work mode and skills. */
 export default function ApplicationDetail({
   application,
   statuses,
@@ -1136,7 +1136,7 @@ export default function ApplicationDetail({
         <WorkMode application={application} onChange={onChange} />
         {technologies.length > 0 && (
           <section className="app-section app-tech" aria-labelledby={`app-tech-${application.id}`}>
-            <h3 id={`app-tech-${application.id}`}>Technologies</h3>
+            <h3 id={`app-tech-${application.id}`}>Skills</h3>
             <TechPills technologies={technologies} />
           </section>
         )}

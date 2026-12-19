@@ -421,7 +421,7 @@ Laid out like the interview prep board, mirrored: the facts on the left, the she
 - **Header:** the job, its score and its company. The top right stays empty; the status is not there.
 - **Sheet header:** the tabs Timeline, CV and Job post on the left; on the right the status pill, over the timeline it changes and in view on every tab.
 - **Timeline:** the round count on top, so it never moves as rounds are added: a `surface` pill with feather − and +. Below it the states, joined by a line: rounds, and a state being edited, are `surface` cards with Prepare in their top right; the others are plain lines between them. A planned round's notes save on leaving them, which its name shows with the save slide.
-- **Left:** CV, Salary, Work mode and Technologies, in a column of at most 220px. Work mode is a segmented control of icons only (the ones of the job-matching chip), each mode's name in its tooltip.
+- **Left:** CV, Salary, Work mode and Skills, in a column of at most 220px. Work mode is a segmented control of icons only (the ones of the job-matching chip), each mode's name in its tooltip.
 - **At the offer stage** Pica's recommendation stands above the sheet, as the brief does on the prep board.
 
 ### Interview Prep Board

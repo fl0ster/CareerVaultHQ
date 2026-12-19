@@ -17,7 +17,7 @@ INTERVIEW_STEPS_EXTRACT = "interview_steps_extract"
 INTERVIEW_STEPS_FAITHFUL = "interview_steps_faithful"
 """Decision: are the extracted stages faithful to the text?"""
 PARSE_TECHNOLOGIES = "parse_technologies"
-"""Chat: list the technologies named in a job description, each with a quote."""
+"""Chat: list the hard skills named in a job description, each with a quote."""
 
 CALLS = (INTERVIEW_STEPS_PRESENCE, INTERVIEW_STEPS_EXTRACT, INTERVIEW_STEPS_FAITHFUL, PARSE_TECHNOLOGIES)
 

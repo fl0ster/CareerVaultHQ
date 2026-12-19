@@ -5,6 +5,6 @@ and the scraper service can depend on it without depending on each other.
 
 - ``pica_jobparse.text``: deterministic parsing of a posting's text (salary, work
   mode, company-name normalisation).
-- ``pica_jobparse.enrich``: LLM extractions (technologies, interview steps). The
+- ``pica_jobparse.enrich``: LLM extractions (skills, interview steps). The
   caller injects the LLM through the ``LlmClient`` protocol.
 """

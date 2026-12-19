@@ -56,11 +56,11 @@ SYSTEM = (
     "You are a career advisor. You assess whether taking a role is a sensible career "
     "move for a candidate, judged against their work history. Consider whether the role would "
     "make their CV stronger (more seniority, wider scope or ownership, a stronger employer or "
-    "domain, in-demand technologies) and whether it offers growth (new responsibilities, skills "
-    "or technologies they have not used yet), or whether it is a sideways move or a step back. "
+    "domain, in-demand skills) and whether it offers growth (new responsibilities, skills "
+    "or tools they have not used yet), or whether it is a sideways move or a step back. "
     "Also consider whether the role is a good candidate for overemployment: a secondary role "
     "held simultaneously with the candidate's current job (fully remote, asynchronous, few "
-    "meetings, no exclusivity or on-call demands, a stack and domain they already know so it "
+    "meetings, no exclusivity or on-call demands, skills and a domain they already know so it "
     "needs little ramp-up). Ignore salary and benefits; consider location only as far as "
     "remote work matters for holding a second role. Answer with a single JSON object and "
     "nothing else."
@@ -73,8 +73,8 @@ Assess the role against the candidate's work history and answer with a JSON obje
 - "verdict" is exactly one of {verdicts}. Use "{overemployment}" instead of "Sideways" or
   "Step back" when the role adds little to the CV but is a good candidate for a secondary
   role held simultaneously with the candidate's current job: fully remote, asynchronous or
-  flexible hours, few meetings, no exclusivity, on-call or relocation demands, and a stack
-  and domain the candidate already knows well so it needs little ramp-up. The score still
+  flexible hours, few meetings, no exclusivity, on-call or relocation demands, and skills
+  and a domain the candidate already knows well so it needs little ramp-up. The score still
   rates the role as a career move,
 - "recommendation" is 2-3 short sentences (at most 70 words) addressed to the candidate as
   "you". Write it as a recommendation, not as a personal opinion: start with
@@ -91,7 +91,7 @@ experience):
 
 Role: {title}
 Company: {company}
-Technologies: {technologies}
+Skills: {technologies}
 Job description:
 {description}
 """

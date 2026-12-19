@@ -262,7 +262,7 @@ class JobParseResult(TenantMixin, Base):
     description states none, ``None`` when the extraction did not run or failed. A new
     ``Application`` for the job starts with these as planned rounds."""
     technologies: Mapped[list[dict] | None] = mapped_column(JSON)
-    """Technologies the description names, extracted by
+    """Hard skills the description names (technologies, tools, methods, standards), extracted by
     ``pica_jobparse.enrich.extract_technologies`` and verified against the text:
     ``[{"name": "React", "key": "react"}, ...]``. ``key`` is
     ``pica_jobparse.text.technologies.technology_key(name)``, unique within the list, and is what
@@ -348,7 +348,7 @@ class WorkHistoryEntry(TenantMixin, Base):
     role: Mapped[str] = mapped_column(String(256))
     location: Mapped[str | None] = mapped_column(String(256))
     tech: Mapped[list[str]] = mapped_column(JSON, default=list)
-    """Technologies used in the role, stored as a JSON array of strings."""
+    """Hard skills used in the role (any profession), stored as a JSON array of strings."""
     context: Mapped[str | None] = mapped_column(Text)
     """Free-form, potentially long description of the role."""
     transition: Mapped[str | None] = mapped_column(String(16))
@@ -378,7 +378,7 @@ class WorkHistoryEntry(TenantMixin, Base):
     """Role description built by the LLM from the work journal's monthly summaries (see
     ``app.services.work_journal``); used wherever ``context`` is blank."""
     journal_tech: Mapped[list[str] | None] = mapped_column(JSON)
-    """Technologies named in the work journal's monthly summaries, most frequent first; used
+    """Skills named in the work journal's monthly summaries, most frequent first; used
     wherever ``tech`` is empty."""
     journal_hash: Mapped[str | None] = mapped_column(String(64))
     """Hash of the monthly summaries ``journal_context`` was built from (stale when it differs)."""
@@ -728,7 +728,7 @@ class GeneratedCV(TenantMixin, Base):
     headline_role: Mapped[str | None] = mapped_column(String(256))
     """Job title printed under the candidate's name."""
     core_technologies: Mapped[list[str]] = mapped_column(JSON, default=list)
-    """The one or two technologies printed next to the headline role."""
+    """The one or two skills printed next to the headline role."""
     summary: Mapped[str | None] = mapped_column(Text)
     """Professional summary that opens the CV."""
     tex_path: Mapped[str | None] = mapped_column(String(1024))

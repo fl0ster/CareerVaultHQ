@@ -45,7 +45,7 @@
 # kind: decision | used in: app.tasks.parse.parse (also app.tasks.gmail.interview_steps)
 # interview_steps_faithful = "typesafe/jev-1.14"
 
-# List the technologies named in a job description, each with a quote that is checked against the
+# List the hard skills named in a job description, each with a quote that is checked against the
 # text.
 # kind: chat | used in: app.tasks.parse.parse
 # parse_technologies = "openai/gpt-4o-mini"
@@ -77,13 +77,13 @@
 # kind: chat | used in: app.tasks.interview_prep
 # interview_prep_watch_out = "anthropic/claude-haiku-5.5"
 
-# Prefill a new work history entry (description, technologies) from the accepted job's
+# Prefill a new work history entry (description, skills) from the accepted job's
 # description.
 # kind: chat | used in: app.tasks.work_history.prefill
 # work_history_prefill = "openai/gpt-4o-mini"
 
 # Polish one month of a position's raw work-journal notes into a summary, accomplishments and
-# technologies, using only facts from the notes.
+# skills, using only facts from the notes.
 # kind: chat | used in: app.services.work_journal
 # journal_month_summary = "openai/gpt-4o-mini"
 
@@ -123,7 +123,7 @@
 # kind: chat | used in: app.tasks.cv.generate
 # cv_context = "openai/gpt-4o-mini"
 
-# Select and order a role's technologies for the target job.
+# Select and order a role's skills for the target job.
 # kind: chat | used in: app.tasks.cv.generate
 # cv_tech = "openai/gpt-4o-mini"
 
@@ -131,7 +131,7 @@
 # kind: chat | used in: app.tasks.cv.generate
 # cv_early = "openai/gpt-4o-mini"
 
-# Group the CV's technologies into skill categories.
+# Group the CV's skills into categories.
 # kind: chat | used in: app.tasks.cv.generate
 # cv_categories = "openai/gpt-4o-mini"
 
@@ -143,6 +143,6 @@
 # kind: chat | used in: app.tasks.cv.generate
 # cv_role = "openai/gpt-4o-mini"
 
-# Pick the core technologies highlighted in the CV header.
+# Pick the core skills highlighted in the CV header.
 # kind: chat | used in: app.tasks.cv.generate
 # cv_core_tech = "openai/gpt-4o-mini"
