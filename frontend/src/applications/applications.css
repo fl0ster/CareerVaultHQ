@@ -714,6 +714,11 @@
     --ring-width: 5px;
     --ring-flat: var(--iv-done);
     --panel-fg: var(--on-strong);
+
+    /* White is too faint on the teal and coral: the ink of the check mark. */
+    &:is(.tone-offer, .tone-rejected) {
+      --panel-fg: var(--iv-on-done);
+    }
   }
 }
 

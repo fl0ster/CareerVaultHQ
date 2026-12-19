@@ -359,6 +359,8 @@ function EventRow({
   const isStage = locked || event.status.key === APPLIED_STATUS
   // ACCEPTED / DECLINED can only be removed (undoing the answer).
   const statusLocked = event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
+  // Offer / Rejected / Closed: no edit form either; while current, the panel removes the state.
+  const isOutcome = OUTCOME_STATUSES.includes(event.status.key)
 
   const startEdit = () => {
     setStatus(event.status.key)
@@ -391,8 +393,8 @@ function EventRow({
     if (updated) onChange(updated)
   }
 
-  // The panel's revert (a held round, or Applied as the current state) needs no confirmation;
-  // the Remove button asks first.
+  // The panel's revert (a held round, or Applied or an outcome as the current state) needs no
+  // confirmation; the Remove button asks first.
   const remove = async (ask = true) => {
     const question =
       event.status.key === ACCEPTED_STATUS
@@ -447,6 +449,14 @@ function EventRow({
       {panel && !editing && (
         <RoundPanel
           revertLabel={`Undo ${name}: back to the planned rounds`}
+          onRevert={() => void remove(false)}
+          busy={busy}
+        />
+      )}
+      {current && isOutcome && (
+        <RoundPanel
+          label={name}
+          revertLabel={`Back: remove the "${name}" state`}
           onRevert={() => void remove(false)}
           busy={busy}
         />
@@ -568,14 +578,16 @@ function EventRow({
             {name}
           </span>
           {current && <span className="sr-only">(current state)</span>}
-          <span className="app-step-actions">
-            <IconButton label="Edit" onClick={startEdit} disabled={busy}>
-              <Pencil size={14} aria-hidden="true" />
-            </IconButton>
-            <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
-              <Trash2 size={14} aria-hidden="true" />
-            </IconButton>
-          </span>
+          {!isOutcome && (
+            <span className="app-step-actions">
+              <IconButton label="Edit" onClick={startEdit} disabled={busy}>
+                <Pencil size={14} aria-hidden="true" />
+              </IconButton>
+              <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
+                <Trash2 size={14} aria-hidden="true" />
+              </IconButton>
+            </span>
+          )}
         </div>
         <span className="iv-step-when">{dateLine}</span>
         {error && <p className="error">{error}</p>}
@@ -881,7 +893,7 @@ function OfferBox({
       <DeclineOfferButton application={application} label="Decline offer" onDeclined={onChange} />
       <p className="muted app-offer-hint">
         Accepting moves the position to My Career{startDate ? '' : ' (you will be asked for the start date)'};
-        declining closes the application. Remove the offer state instead to record more steps.
+        declining closes the application. To record more steps instead, go back with the arrow under the offer’s dot.
       </p>
       {(error || acceptError) && <p className="error">{error ?? acceptError}</p>}
     </div>
@@ -1128,7 +1140,7 @@ export default function ApplicationDetail({
                 <strong>Offer declined.</strong> Remove the “Declined” state to reopen the offer.
               </p>
             ) : final ? (
-              <p className="muted app-final-hint">{status?.label} is final — remove that state to record new ones.</p>
+              <p className="muted app-final-hint">{status?.label} is final — go back with the arrow under its dot to record new states.</p>
             ) : null}
           </div>
         </section>
