@@ -604,20 +604,10 @@
   gap: 8px;
 }
 
-/* A question's title slides aside for its save status into room kept free on its right: its lines
- * break (and its ellipsis falls) in the same place with the status and without. */
 .prep-card-title {
-  --aside: 24px;
-  position: relative;
-  padding-right: var(--aside);
+  /* A line of `.prep-q`. */
+  --save-line: calc(15px * 1.35);
 
-  .prep-card-slide {
-    min-width: 0;
-    transition: translate var(--t-med) ease;
-  }
-  &[data-save] .prep-card-slide {
-    translate: var(--aside) 0;
-  }
   .prep-q {
     display: block;
   }
@@ -628,38 +618,6 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
-  }
-}
-
-/* Level with the title's first line. */
-.prep-save {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: calc(15px * 1.35);
-
-  > * {
-    grid-area: 1 / 1;
-    opacity: 0;
-    scale: 0.5;
-    transition:
-      opacity var(--t-med) ease,
-      scale var(--t-med) ease;
-  }
-  .spinner {
-    animation-play-state: paused;
-  }
-  svg {
-    color: var(--success-strong);
-  }
-  [data-save='saving'] > & .spinner,
-  [data-save='saved'] > & svg {
-    opacity: 1;
-    scale: 1;
-    animation-play-state: running;
   }
 }
 

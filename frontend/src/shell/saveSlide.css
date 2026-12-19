@@ -1,0 +1,51 @@
+/* A title slides aside for its save status into room kept free on its right: its lines break in the
+ * same place with the status and without. */
+.save-slide {
+  --aside: 24px;
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding-right: var(--aside);
+}
+
+.save-slide-text {
+  display: block;
+  min-width: 0;
+  transition: translate var(--t-med) ease;
+
+  [data-save] > & {
+    translate: var(--aside) 0;
+  }
+}
+
+/* Level with the title's first line (`--save-line`: its height, where the title sets its own). */
+.save-slide-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: var(--save-line, 1lh);
+
+  > * {
+    grid-area: 1 / 1;
+    opacity: 0;
+    scale: 0.5;
+    transition:
+      opacity var(--t-med) ease,
+      scale var(--t-med) ease;
+  }
+  .spinner {
+    animation-play-state: paused;
+  }
+  svg {
+    color: var(--success-strong);
+  }
+  [data-save='saving'] > & .spinner,
+  [data-save='saved'] > & svg {
+    opacity: 1;
+    scale: 1;
+    animation-play-state: running;
+  }
+}

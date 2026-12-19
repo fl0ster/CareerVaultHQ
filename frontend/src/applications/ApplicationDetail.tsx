@@ -43,6 +43,8 @@ import WorkMode from './WorkMode.tsx'
 import StatusBadge from './StatusBadge.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from './OfferActions.tsx'
 import { pageHref } from '../shell/nav.ts'
+import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
+import { useSaveState } from '../shell/useSaveState.ts'
 import { PREP_NOTES_PLACEHOLDER, ROUND_TYPES } from '../interviews/interviewRounds.ts'
 import PrepareLink from '../interviews/PrepareLink.tsx'
 import '../offers/offers.css'
@@ -527,7 +529,8 @@ type RoundDrag = {
 }
 
 /** A planned interview round: a dashed, numbered dot, edited inline (each field saves when it
- * is left; the parent remounts it when the stored values change). */
+ * is left; the parent remounts it when the stored values but the notes change, whose save the
+ * round's name shows). */
 function PlannedEventRow({
   application,
   event,
@@ -554,18 +557,26 @@ function PlannedEventRow({
   // their own mouse behaviour (selecting text...).
   const [armed, setArmed] = useState(false)
   const [note, setNote] = useState(event.note)
+  const [storedNote, setStoredNote] = useState(event.note)
+  const noteSave = useSaveState()
   const [when, setWhen] = useState(event.occurred_at ? toLocalInput(event.occurred_at) : '')
   const { busy, error, run } = useAction()
   const final = isFinalStatus(application.status)
 
-  const save = async (changes: EventUpdate) => {
-    const updated = await run(() => applicationsApi.updateEvent(application.id, event.id, changes))
+  // The stored notes changed (saved here, or moved along with a reordered round).
+  if (event.note !== storedNote) {
+    setStoredNote(event.note)
+    setNote(event.note)
+  }
+
+  const save = async (changes: EventUpdate, track = <T,>(request: Promise<T>) => request) => {
+    const updated = await run(() => track(applicationsApi.updateEvent(application.id, event.id, changes)))
     if (updated) onChange(updated)
   }
 
   const defaultName = `Round ${index + 1}`
   const saveNote = () => {
-    if (note !== event.note) void save({ note })
+    if (note !== event.note) void save({ note }, noteSave.track)
   }
   const saveWhen = () => {
     const stored = event.occurred_at ? toLocalInput(event.occurred_at) : ''
@@ -657,15 +668,18 @@ function PlannedEventRow({
       </span>
       <div className="app-step-body">
         <div className="app-step-head">
-          <span className="iv-step-name">
-            <RoundName
-              title={event.title}
-              defaultName={defaultName}
-              onSave={(title) => void save({ title })}
-              disabled={busy}
-            />
-            {final && <span className="app-round-label">· not held</span>}
-          </span>
+          <SaveSlide state={noteSave.state}>
+            <span className="iv-step-name">
+              <RoundName
+                title={event.title}
+                defaultName={defaultName}
+                onSave={(title) => void save({ title })}
+                disabled={busy}
+              />
+              {final && <span className="app-round-label">· not held</span>}
+            </span>
+          </SaveSlide>
+          <SaveAnnouncement state={noteSave.state} />
           {(!final || event.prep_sheet?.text) && (
             <PrepareLink
               applicationId={application.id}
@@ -1070,8 +1084,9 @@ export default function ApplicationDetail({
               ))}
               {application.planned_events.map((event, i) => (
                 <PlannedEventRow
-                  // Remounted (fresh field drafts) whenever the stored round changes.
-                  key={`${event.id}:${event.title}:${event.note}:${event.occurred_at}:${event.duration_minutes}`}
+                  // Remounted (fresh field drafts) whenever the stored round changes; not for its
+                  // notes, as that would cut their save animation short.
+                  key={`${event.id}:${event.title}:${event.occurred_at}:${event.duration_minutes}`}
                   application={application}
                   event={event}
                   index={held.length + i}
