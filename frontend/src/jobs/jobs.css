@@ -633,10 +633,12 @@
 /* Job view header: title + key facts on the left, the application pill top right. */
 .job-view-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 
   h2 {
     margin: 0;
@@ -654,8 +656,7 @@
   flex-shrink: 0;
 
   .create-application button {
-    border-radius: 999px;
-    padding-inline: 16px;
+    padding-inline: 18px;
   }
 }
 
