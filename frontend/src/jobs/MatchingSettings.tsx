@@ -12,7 +12,7 @@ import { getCandidateDetails, loadCandidateDetails, setCandidateDetails, useCand
 import { describeError } from '../cv/api.ts'
 import { QUEUE_JOB_FINISHED, queueApi } from '../queue/api.ts'
 import { jobsApi } from './api.ts'
-import { COUNTRIES, findCountry, flagOf } from './countries.ts'
+import { COUNTRIES, findCountry, flagOf } from '../places/countries.ts'
 import { MODE_ICONS } from './workModeIcons.ts'
 import { useLlm } from '../llm/store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'

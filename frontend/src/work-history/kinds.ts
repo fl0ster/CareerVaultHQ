@@ -26,7 +26,7 @@ export type KindInfo = {
   /** Shorter version for the compose window. */
   openEndedShort: string
   showLocation: boolean
-  /** Remote, hybrid or office; its location is then the city. */
+  /** Remote, hybrid or office. */
   showWorkMode: boolean
   showTech: boolean
   contextLabel: string

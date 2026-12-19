@@ -1,0 +1,30 @@
+/* A country and a city over the list of countries, in the panel of picker.css. */
+.place-panel {
+  width: 440px;
+
+  .place-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .picker-search > span {
+    position: absolute;
+    top: 0;
+    left: 11px;
+    line-height: 40px;
+    pointer-events: none;
+  }
+  .place-list {
+    position: relative;
+
+    /* Over the empty list. */
+    > p {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      margin: 0;
+      text-align: center;
+    }
+  }
+}

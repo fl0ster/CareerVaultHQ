@@ -1,5 +1,5 @@
-/** Countries a candidate can live in, for the job-matching location. Stored (and sent to the
- * scoring prompt) by English name; the ISO code only gives the flag. */
+/** Countries a candidate can live in (the job-matching location) or a career entry was in. Stored
+ * (and sent to the scoring prompts) by English name; the ISO code only gives the flag. */
 
 // UN member states plus a few commonly listed territories (HK, TW, PR, XK, ...).
 const CODES = (
@@ -13,8 +13,9 @@ const CODES = (
 ).split(' ')
 
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' })
-// Kosovo has no name in some ICU builds (it returns the code).
-const nameOf = (code: string) => (code === 'XK' ? 'Kosovo' : (regionNames.of(code) ?? code))
+// Browsers name these differently (or not at all); the backend knows them by these names.
+const NAMES: Record<string, string> = { CN: 'China', HK: 'Hong Kong', MO: 'Macao', PS: 'Palestine', XK: 'Kosovo' }
+const nameOf = (code: string) => NAMES[code] ?? regionNames.of(code) ?? code
 
 export type Country = { code: string; name: string }
 
@@ -30,4 +31,22 @@ export const flagOf = (code: string) =>
 export function findCountry(name: string): Country | undefined {
   const key = name.trim().toLowerCase()
   return key ? COUNTRIES.find((c) => c.name.toLowerCase() === key) : undefined
+}
+
+/** Without case and accents, so "turkiye" finds "Türkiye". */
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/’/g, "'")
+    .toLowerCase()
+    .trim()
+
+/** The countries with a word that starts with what is typed, those whose name starts with it first;
+ * all of them with nothing typed. */
+export function findCountries(typed: string): Country[] {
+  const query = fold(typed)
+  if (!query) return COUNTRIES
+  const starts = COUNTRIES.filter((c) => fold(c.name).startsWith(query))
+  return [...starts, ...COUNTRIES.filter((c) => !starts.includes(c) && fold(c.name).includes(` ${query}`))]
 }

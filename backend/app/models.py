@@ -347,7 +347,9 @@ class WorkHistoryEntry(TenantMixin, Base):
     """Employer, institution or issuer; may be blank for education and certificates."""
     role: Mapped[str] = mapped_column(String(256))
     location: Mapped[str | None] = mapped_column(String(256))
-    """City / country; how far a position is remote is its ``work_mode``."""
+    """The city; how far a position is remote is its ``work_mode``."""
+    country: Mapped[str | None] = mapped_column(String(128))
+    """By its English name, as ``CandidateDetails.country``."""
     work_mode: Mapped[str | None] = mapped_column(String(16))
     """For a position only: one of ``pica_jobparse.text.work_mode.WORK_MODES``; ``None``: not set."""
     tech: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -429,8 +431,9 @@ class WorkHistoryEntry(TenantMixin, Base):
 
     @property
     def place(self) -> str | None:
-        """Where the position was held, as CVs print it: "Kraków · Hybrid"."""
-        return " · ".join(filter(None, (self.location, (self.work_mode or "").capitalize()))) or None
+        """Where the position was held, as CVs print it: "Kraków, Poland · Hybrid"."""
+        where = ", ".join(filter(None, (self.location, self.country)))
+        return " · ".join(filter(None, (where, (self.work_mode or "").capitalize()))) or None
 
     @property
     def effective_tech(self) -> list[str]:

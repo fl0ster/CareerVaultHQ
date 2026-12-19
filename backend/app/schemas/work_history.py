@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.services.career import split_location
+from app.services.countries import split_country
 
 EntryKind = Literal["job", "education", "certificate"]
 """Kind of career event; mirrors ``WorkHistoryEntry.KINDS``."""
@@ -62,6 +63,8 @@ class WorkHistoryCreate(BaseModel):
     role: str = Field(min_length=1, max_length=256)
     """Role, degree or certificate name."""
     location: str | None = Field(default=None, max_length=256)
+    """The city."""
+    country: str | None = Field(default=None, max_length=128)
     work_mode: WorkMode | None = None
     """Positions only."""
     tech: list[str] = Field(default_factory=list)
@@ -91,6 +94,7 @@ class WorkHistoryUpdate(BaseModel):
     employer: str | None = Field(default=None, max_length=256)
     role: str | None = Field(default=None, min_length=1, max_length=256)
     location: str | None = Field(default=None, max_length=256)
+    country: str | None = Field(default=None, max_length=128)
     work_mode: WorkMode | None = None
     tech: list[str] | None = None
     context: str | None = None
@@ -141,6 +145,7 @@ class WorkHistoryExport(BaseModel):
     transition: Transition | None
     exclude_from_cv: bool
     work_mode: WorkMode | None
+    country: str | None
 
 
 class WorkHistoryImport(BaseModel):
@@ -149,7 +154,7 @@ class WorkHistoryImport(BaseModel):
         or a list. ``kind`` defaults to ``job`` and ``transition`` to none, so older exports still
         import (and older versions importing a newer export ignore ``transition``); the same goes for
     ``exclude_from_cv``, which defaults to ``False``, and ``work_mode``: without one, a position's is
-    read from its ``location`` ("Hybrid, Warsaw")."""
+    read from its ``location`` ("Hybrid, Warsaw"), as is a missing ``country`` ("Warsaw, Poland")."""
 
     kind: EntryKind = "job"
     date_start: str
@@ -157,6 +162,7 @@ class WorkHistoryImport(BaseModel):
     employer: str = Field(default="", max_length=256)
     role: str = Field(min_length=1, max_length=256)
     location: str | None = Field(default=None, max_length=256)
+    country: str | None = Field(default=None, max_length=128)
     tech: str | list[str] = ""
     context: str | None = None
     transition: Transition | None = None
@@ -177,6 +183,9 @@ class WorkHistoryImport(BaseModel):
         work_mode, location = self.work_mode, self.location
         if work_mode is None and self.kind == "job":
             work_mode, location = split_location(location)
+        country = self.country
+        if country is None:
+            location, country = split_country(location)
         return WorkHistoryCreate(
             kind=self.kind,
             date_start=date_start,
@@ -184,6 +193,7 @@ class WorkHistoryImport(BaseModel):
             employer=self.employer,
             role=self.role,
             location=location,
+            country=country,
             work_mode=work_mode,
             tech=tech,
             context=self.context,

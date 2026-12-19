@@ -1,74 +1,15 @@
-/* A field over the known companies, in the panel of picker.css. The list keeps its height, so that
- * nothing moves while typing. */
+/* A field over the known companies, in the panel of picker.css. */
 .company-panel {
   width: 400px;
 
-  .company-search {
-    position: relative;
-    display: block;
-
-    svg {
-      position: absolute;
-      top: calc(50% - 8px);
-      left: 12px;
-      color: var(--text);
-      pointer-events: none;
-    }
-    input {
-      box-sizing: border-box;
-      width: 100%;
-      height: 40px;
-      padding-left: 36px;
-      font-weight: 600;
-    }
-  }
-}
-
-.company-options {
-  box-sizing: border-box;
-  height: 272px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 38px;
-    box-sizing: border-box;
-    padding: 5px 8px 5px 12px;
-    border-radius: var(--r-sm);
-    cursor: pointer;
-
-    &:hover {
-      background: var(--hover-tint);
-    }
-    &[aria-selected='true'] {
-      background: var(--accent-fill);
-      color: var(--on-accent-fill);
-      font-weight: 650;
-
-      /* The pill's colours are translucent in the dark: not over the blue. */
-      .badge {
-        background: linear-gradient(var(--tag-bg, var(--neutral-bg)) 0 0) var(--surface);
-      }
-    }
-  }
   .badge {
     flex: none;
     margin: 0;
   }
-}
-
-.company-option-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* The pill's colours are translucent in the dark: not over the blue. */
+  [aria-selected='true'] .badge {
+    background: linear-gradient(var(--tag-bg, var(--neutral-bg)) 0 0) var(--surface);
+  }
 }
 
 .company-option-new {

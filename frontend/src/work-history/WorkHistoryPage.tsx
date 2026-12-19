@@ -8,7 +8,7 @@ import { orderForList, tenureOf, tenures, type Tenures } from './tenure.ts'
 import { useScrollPointer } from './useScrollPointer.ts'
 import AddPositionComposer from './AddPositionComposer.tsx'
 import WorkHistoryTimeline from './WorkHistoryTimeline.tsx'
-import EntryDetail, { EntryPeriod, OffCvBadge, Organisation, PrefillStatus, TransitionChip } from './EntryDetail.tsx'
+import EntryDetail, { EntryPeriod, OffCvBadge, Organisation, PendingBadge, PrefillStatus, TransitionChip } from './EntryDetail.tsx'
 import type { Crumb } from '../shell/nav.ts'
 import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
@@ -88,24 +88,16 @@ function EntryCard({
       <div className="wh-main">
         <div className="wh-title">
           <strong className="item-title">{entry.role}</strong>
-          {entry.pending && (
-            <span
-              className="badge wh-pending"
-              title="Not started yet: left out of your CVs and candidate profile until the start date."
-            >
-              Pending
-            </span>
-          )}
           {entry.exclude_from_cv && <OffCvBadge />}
           <span className="wh-meta">
             <EntryPeriod entry={entry} bar={bar} />
             {placeOf(entry) && <span>{placeOf(entry)}</span>}
-            {entry.application_id != null && <span className="wh-origin">From an accepted offer</span>}
           </span>
         </div>
-        {!continuation && (
+        {(!continuation || entry.pending) && (
           <div className="wh-org-line">
-            <Organisation entry={entry} onOpenCompany={onOpenCompany} />
+            {!continuation && <Organisation entry={entry} onOpenCompany={onOpenCompany} />}
+            {entry.pending && <PendingBadge />}
             {place === 'first' && tenure && (
               <span className="wh-tenure-total">
                 {formatDuration(tenure.end - tenure.start)} in {tenure.roles} roles

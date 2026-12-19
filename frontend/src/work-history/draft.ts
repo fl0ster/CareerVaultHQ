@@ -10,7 +10,9 @@ export type Draft = {
   current: boolean
   employer: string
   role: string
+  /** The city. */
   location: string
+  country: string
   work_mode: WorkHistoryEntry['work_mode']
   tech: string
   context: string
@@ -29,6 +31,7 @@ export function toDraft(entry?: WorkHistoryEntry): Draft {
     employer: entry?.employer ?? '',
     role: entry?.role ?? '',
     location: entry?.location ?? '',
+    country: entry?.country ?? '',
     work_mode: entry?.work_mode ?? null,
     tech: entry?.tech.join(', ') ?? '',
     context: entry?.context ?? '',
@@ -44,6 +47,7 @@ export function nextRoleDraft(entry: WorkHistoryEntry): Draft {
     ...toDraft(),
     employer: entry.employer,
     location: entry.location ?? '',
+    country: entry.country ?? '',
     work_mode: entry.work_mode,
     tech: entry.tech.join(', '),
     current: true,
@@ -70,6 +74,7 @@ export function toInput(d: Draft): WorkHistoryInput {
     employer: d.employer.trim(),
     role: d.role.trim(),
     location: info.showLocation ? d.location.trim() || null : null,
+    country: info.showLocation ? d.country || null : null,
     work_mode: info.showWorkMode ? d.work_mode : null,
     tech: info.showTech ? d.tech.split(/[,\n]/).map((t) => t.trim()).filter(Boolean) : [],
     context: d.context.trim() || null,

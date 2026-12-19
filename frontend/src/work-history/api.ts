@@ -26,8 +26,10 @@ export type WorkHistoryEntry = {
   employer: string
   /** Role, degree or certificate name. */
   role: string
-  /** City / country. */
+  /** The city. */
   location: string | null
+  /** By its English name (places/countries.ts). */
+  country: string | null
   /** Positions only; null: not set. */
   work_mode: WorkMode | null
   tech: string[]
@@ -104,6 +106,8 @@ export type WorkHistoryExport = {
   exclude_from_cv?: boolean
   /** Missing in older exports: read from a position's location. */
   work_mode?: WorkMode | null
+  /** Missing in older exports: read from the location. */
+  country?: string | null
 }
 
 async function parse<T>(res: Response): Promise<T> {
@@ -234,9 +238,9 @@ export const journalApi = {
       .then(notifyChanged),
 }
 
-/** Where a position was held, as CVs print it: "Kraków · Hybrid". */
+/** Where a position was held, as CVs print it: "Kraków, Poland · Hybrid". */
 export const placeOf = (e: WorkHistoryEntry) =>
-  [e.location, WORK_MODES.find((m) => m.key === e.work_mode)?.label].filter(Boolean).join(' · ')
+  [[e.location, e.country].filter(Boolean).join(', '), WORK_MODES.find((m) => m.key === e.work_mode)?.label].filter(Boolean).join(' · ')
 
 /** A position held now: started, with no end date (what the Employment tab and the dashboard's work log list). */
 export const isCurrentPosition = (e: WorkHistoryEntry) => e.kind === 'job' && e.date_end === null && !e.pending

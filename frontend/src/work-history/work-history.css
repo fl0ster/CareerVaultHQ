@@ -144,10 +144,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-
-  .wh-pending {
-    margin: 0;
-  }
 }
 
 .wh-org {
@@ -184,6 +180,9 @@
 
 .wh-org-line {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   margin-top: 4px;
   min-width: 0;
 
@@ -349,15 +348,19 @@
   }
 }
 
-/* A position that has not started yet (an accepted offer). */
+/* A position that has not started yet (an accepted offer), as tall as the
+   company's pill beside it: the border takes 1px of its padding. */
 .wh-pending {
-  margin-left: 8px;
-  vertical-align: 1px;
+  padding: 2px 9px;
   background: transparent;
   border: 1px dashed var(--tone-fg, var(--border-strong));
   color: var(--tone-fg, var(--text-h));
-  font-size: 11.5px;
-  padding: 0 8px;
+  font-size: 12px;
+
+  /* In the entry's header, as the type. */
+  .wh-detail-head & {
+    font-size: 13px;
+  }
 }
 
 /* An entry kept out of generated CVs (it still counts toward job scoring): an outlined,
@@ -379,19 +382,6 @@
     gap: 5px;
     padding: 2px 9px 2px 7px;
     font-size: 13px;
-  }
-}
-
-.wh-origin {
-  color: var(--success-fg);
-  font-weight: 600;
-}
-
-a.wh-origin {
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
   }
 }
 
@@ -991,16 +981,16 @@ a.wh-origin {
   }
 }
 
-/* The city, with the work mode beside it on the same line. */
+/* The location, with the work mode beside it on the same line. */
 .add-position-place {
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--border);
 
-  > input {
+  > .picker {
     flex: 1;
-    min-width: 0;
-    border-bottom: 0;
+    padding: 10px 16px;
+    font-size: 14px;
   }
   .app-work-mode {
     align-self: center;
@@ -1162,8 +1152,7 @@ a.wh-origin {
 }
 
 .wh-tenure-total {
-  align-self: center;
-  margin-left: 10px;
+  margin-left: 2px;
   font-size: 12.5px;
   color: var(--text);
 }
@@ -1717,16 +1706,25 @@ p.journal-hint {
   margin: 14px 0 0;
 }
 /* Right in the sheet's header, reaching into its padding to keep it low. */
-.wh-sheet-head .wh-journal-link {
-  display: inline-flex;
-  align-items: center;
+.wh-sheet-links {
+  display: flex;
   gap: 6px;
-  width: auto;
   margin: -6px 0 -6px auto;
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+  }
 
   /* Phones: only as much as fits beside the title. */
   @media (max-width: 600px) {
-    .wh-journal-notes {
+    .button {
+      padding-inline: 10px;
+    }
+    .wh-journal-notes,
+    .button:not(:last-child) > span {
       display: none;
     }
   }

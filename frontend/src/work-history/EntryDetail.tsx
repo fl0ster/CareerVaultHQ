@@ -4,7 +4,6 @@ import '../jobs/jobs.css'
 import '../applications/applications.css'
 import '../cv/cv.css'
 import '../shell/sheet.css'
-import { pageHref } from '../shell/nav.ts'
 import { useSaveState } from '../shell/useSaveState.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { formatDay } from '../applications/api.ts'
@@ -54,6 +53,18 @@ export function Organisation({
       <span className="badge company-tag none wh-org-plain" title="Not among the known companies">
         {entry.employer}
       </span>
+    </span>
+  )
+}
+
+/** Marks an entry that starts in the future. */
+export function PendingBadge() {
+  return (
+    <span
+      className="badge wh-pending"
+      title="Not started yet: left out of your CVs and candidate profile until the start date."
+    >
+      Pending
     </span>
   )
 }
@@ -245,22 +256,10 @@ export default function EntryDetail({
           <div className="wh-meta">
             {entry.exclude_from_cv && <OffCvBadge />}
             <KindPill {...headerField} />
+            {entry.pending && <PendingBadge />}
             <OrganisationField {...headerField} previous={previous} />
             <PeriodField {...headerField} />
             {bar && !entry.pending && !isPoint(entry) && <span>{formatDuration(bar.end - bar.start)}</span>}
-            {entry.application_id != null && (
-              <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
-                From an accepted offer
-              </a>
-            )}
-            {entry.pending && (
-              <span
-                className="badge wh-pending"
-                title="Not started yet: left out of your CVs and candidate profile until the start date."
-              >
-                Pending
-              </span>
-            )}
             {previous && <TransitionChip entry={entry} previous={previous} />}
           </div>
           <SaveError error={headerError} />
@@ -272,7 +271,8 @@ export default function EntryDetail({
             <ContextSheet {...field} />
           </div>
           <aside className="app-side" aria-label="Details">
-            {info.showWorkMode ? <WorkModeField {...field} /> : info.showLocation && <LocationField {...field} />}
+            {info.showLocation && <LocationField {...field} />}
+            {info.showWorkMode && <WorkModeField {...field} />}
             {info.showTech && <TechField {...field} />}
             <OffCvField {...field} />
             {tenure.length > 1 && <Progression roles={tenure} current={entry.id} onOpen={onOpen} />}
