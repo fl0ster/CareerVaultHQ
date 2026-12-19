@@ -10,15 +10,15 @@ beyond that (typos, abbreviations) are different companies.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Protocol
 
 from pica_jobparse.text.company import company_key, normalize_company_name, similarity
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, Row, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.integrations.scraper.models import CompanyRef
-from app.models import Company, WorkHistoryEntry
+from app.models import Application, Company, JobParseResult, WorkHistoryEntry
 
 __all__ = [
     "company_for",
@@ -28,6 +28,7 @@ __all__ = [
     "normalize_company_name",
     "resolve_career_companies",
     "similarity",
+    "suggest_companies",
     "upsert_feed_company",
 ]
 
@@ -93,3 +94,44 @@ def resolve_career_companies(session: Session, entries: Iterable[CareerEntry]) -
     if created:
         session.commit()
     return matched
+
+
+def _dealt_with(session: Session) -> ColumnElement[bool]:
+    """The user tagged the company, has an application to it or worked there."""
+    applied_to = (
+        select(JobParseResult.company_id)
+        .join(Application, Application.job_parse_result_id == JobParseResult.id)
+        .where(JobParseResult.company_id.is_not(None))
+    )
+    # Positions hold the employer's name only, and its key can't be computed in SQL.
+    employers = session.scalars(
+        select(WorkHistoryEntry.employer).where(WorkHistoryEntry.kind == WorkHistoryEntry.KIND_JOB).distinct()
+    )
+    worked_at = {key for employer in employers if (key := company_key(employer)) is not None}
+    return or_(Company.tag.is_not(None), Company.id.in_(applied_to), Company.id.in_(worked_at))
+
+
+def suggest_companies(session: Session, text: str, limit: int) -> Sequence[Row[tuple[str, str, str | None, bool]]]:
+    """``(id, name, tag, exact)`` of up to ``limit`` companies whose name contains ``text`` (any
+    case, accents and punctuation), the closest matches first: the company ``text`` names
+    (``exact``), then names starting with it, then names with a word starting with it. Among
+    equals, and without ``text``, the companies the user dealt with come first, then by name.
+    Read-only."""
+    text = text.strip()
+    key = company_key(text)
+    query = select(Company.id, Company.name, Company.tag, (Company.id == key).label("exact"))
+    order: list[ColumnElement] = []
+    if text:
+        matches = [func.lower(Company.name).contains(text.lower(), autoescape=True)]
+        if key is not None:
+            matches.append(Company.id.contains(key, autoescape=True))
+            closeness = case(
+                (Company.id == key, 0),
+                (Company.id.startswith(key, autoescape=True), 1),
+                (Company.id.contains(f"-{key}", autoescape=True), 2),
+                else_=3,
+            )
+            order.append(closeness)
+        query = query.where(or_(*matches))
+    order += [case((_dealt_with(session), 0), else_=1), func.lower(Company.name), Company.id]
+    return session.execute(query.order_by(*order).limit(limit)).all()

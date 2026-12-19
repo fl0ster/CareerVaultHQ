@@ -143,6 +143,11 @@ def test_suggest_companies_without_text_starts_with_those_dealt_with(client, db_
     company_for(db_session, "Umbrella").tag = "avoid"
     db_session.commit()
     client.post("/api/work-history", json={"employer": "Initech", "role": "Engineer", "date_start": "2020-01-01"})
+    wayne = company_for(db_session, "Wayne")
+    job = models.Job(link="https://example.com/jobs/1", source=ensure_source(db_session))
+    parsed = models.JobParseResult(job=job, title="Dev", company=wayne)
+    db_session.add(models.Application(job_parse_result=parsed))
+    db_session.commit()
 
-    assert suggest(client) == ["Initech", "Umbrella", "Acme", "Globex"]
+    assert suggest(client) == ["Initech", "Umbrella", "Wayne", "Acme", "Globex"]
     assert client.get("/api/companies", params={"limit": 0}).status_code == 422

@@ -12,16 +12,26 @@ from sqlalchemy import delete, func, select, update
 from app import queue as app_queue
 from app.config import Settings, get_settings
 from app.db import session_factory
-from app.models import ApplicationStatus, FeedState, OpenRouterUsage, Tenant, User, WorkHistoryEntry
+from app.models import (
+    Application,
+    ApplicationStatus,
+    FeedState,
+    Job,
+    JobParseResult,
+    OpenRouterUsage,
+    Tenant,
+    User,
+    WorkHistoryEntry,
+)
 from app.queue import TenantJob, TenantQueue, fetch_tenant_job
 from app.scheduler import scheduler
 from app.services.applications import ensure_statuses
-from app.services.companies import company_for
+from app.services.companies import company_for, suggest_companies
 from app.services.cv_settings import get_cv_settings
 from app.services.openrouter import Usage, record_usage
 from app.tasks.cv.generate import Llm
 from app.tenancy import current_tenant, tenant_context
-from tests.conftest import sign_in_as, work_history_entry
+from tests.conftest import ensure_source, sign_in_as, work_history_entry
 
 ENTRY = {"date_start": "2021-03-01", "date_end": None, "employer": "Acme", "role": "Dev", "tech": []}
 
@@ -86,6 +96,21 @@ def test_natural_keys_and_settings_are_per_tenant(engine):
             assert session.scalar(select(FeedState.value)) == name
             assert session.scalar(select(func.count()).select_from(ApplicationStatus)) == len(ApplicationStatus.DEFAULTS)
     assert settings_ids["a"] != settings_ids["b"]
+
+
+def test_company_suggestions_are_per_tenant(engine):
+    for name in ("a", "b"):
+        with tenant_context(name), session_factory(engine)() as session:
+            company_for(session, "Acme")
+            globex = company_for(session, "Globex")
+            if name == "b":  # applied to Globex
+                job = Job(link="https://example.com/1", source=ensure_source(session))
+                parsed = JobParseResult(job=job, title="Dev", company=globex)
+                session.add(Application(job_parse_result=parsed))
+            session.commit()
+    for name, expected in (("a", ["Acme", "Globex"]), ("b", ["Globex", "Acme"])):
+        with tenant_context(name), session_factory(engine)() as session:
+            assert [c.name for c in suggest_companies(session, "", 10)] == expected
 
 
 def test_jobs_run_as_the_tenant_that_enqueued_them():
