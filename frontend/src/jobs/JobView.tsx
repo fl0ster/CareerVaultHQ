@@ -66,6 +66,15 @@ function JobApplicationPill({
   )
 }
 
+/** Whether the posting may go in the frame: its scripts run there, so never a page of this app. */
+function isForeign(link: string): boolean {
+  try {
+    return new URL(link).origin !== window.location.origin
+  } catch {
+    return false
+  }
+}
+
 type Props = {
   jobId: number
   /** The job as shown in the list, for an instant header while the details load. */
@@ -94,6 +103,13 @@ export default function JobView({
   const detail = query.data ?? null
   const error = query.error && describeError(query.error)
   const setDetail = (fresh: EvaluatedJobDetail) => queryClient.setQueryData(qk.jobs.detail(jobId), fresh)
+  // Most sites refuse to be framed and the browser does not report it, so the server checks.
+  const embeddable = useQuery({
+    queryKey: qk.jobs.embeddable(jobId),
+    queryFn: ({ signal }) => jobsApi.embeddable(jobId, signal),
+    staleTime: 60 * 60_000,
+  })
+  const [showOriginal, setShowOriginal] = useState(false)
   const [html, setHtml] = useState<string | null>(null)
   const [htmlError, setHtmlError] = useState<string | null>(null)
   // Created from this view; the list copy catches up through onApplicationCreated.
@@ -144,6 +160,7 @@ export default function JobView({
   const evaluation = detail ? detail.evaluation : (initial?.evaluation ?? null)
   const applicationId = createdId ?? job.application_id
   const technologies = detail?.technologies ?? []
+  const canEmbed = embeddable.data?.embeddable === true && isForeign(job.link)
 
   return (
     <article className="detail-view job-view" aria-labelledby={`job-${job.id}`}>
@@ -208,7 +225,32 @@ export default function JobView({
 
         <ErrorState variant="inline" errors={error && `Could not load job details: ${error}`} onRetry={retry} />
         {!detail && !error && <span className="spinner" aria-hidden="true" />}
-        {detail && (
+        {canEmbed && (
+          <div className="segmented job-posting-view" role="group" aria-label="Show the posting as">
+            {[false, true].map((original) => (
+              <button
+                key={String(original)}
+                type="button"
+                className={showOriginal === original ? 'tab active' : 'tab'}
+                aria-pressed={showOriginal === original}
+                onClick={() => setShowOriginal(original)}
+              >
+                {original ? 'Original page' : 'Text'}
+              </button>
+            ))}
+          </div>
+        )}
+        {canEmbed && showOriginal && (
+          // No top navigation in the sandbox: the site must not replace the app.
+          <iframe
+            className="job-posting-frame"
+            src={job.link}
+            title={`Original posting: ${title}`}
+            referrerPolicy="no-referrer"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+          />
+        )}
+        {detail && !(canEmbed && showOriginal) && (
           <div className="job-desc">
             {detail.description ? (
               <pre className="description">{detail.description}</pre>

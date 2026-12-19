@@ -114,8 +114,11 @@ def test_extract_and_enrich_round_trip():
     def handler(request):
         if request.url.path == "/v1/extract":
             return httpx.Response(200, json={"title": "T", "company": None, "company_raw": "", "description": "D"})
+        if request.url.path == "/v1/embeddable":
+            return httpx.Response(200, json={"embeddable": True})
         return httpx.Response(200, json={"technologies": [], "interview_steps": []})
 
     client = _client(handler)
     assert client.extract("https://x").title == "T"
+    assert client.embeddable("https://x") is True
     assert client.enrich(3).technologies == []

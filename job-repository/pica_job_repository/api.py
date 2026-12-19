@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pica_job_repository import __version__, enrich, extract, ingest, safe_fetch
+from pica_job_repository import __version__, embedding, enrich, extract, ingest, safe_fetch
 from pica_job_repository.companies import company_for
 from pica_job_repository.config import Settings, get_settings
 from pica_job_repository.db import init_db, session_factory
@@ -199,6 +199,15 @@ class PostingIn(BaseModel):
     source: str = Field(min_length=1, max_length=64)
     link: str = Field(min_length=1, max_length=2048)
     html: str = Field(min_length=1, max_length=5_000_000)
+
+
+class EmbeddableIn(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class EmbeddableOut(BaseModel):
+    embeddable: bool
+    """The page's headers let any site show it in an iframe."""
 
 
 class IngestOut(BaseModel):
@@ -405,6 +414,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             role_category_raw=job.role_category_raw or None,
             source=job.source,
         )
+
+    @app.post("/v1/embeddable", response_model=EmbeddableOut, dependencies=[v1])
+    def embeddable_url(body: EmbeddableIn) -> EmbeddableOut:
+        try:
+            url, headers = safe_fetch.fetch_public_headers(body.url)
+        except safe_fetch.UnsafeURLError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001 - a page that cannot be checked is not embedded
+            log.info("Could not check whether %s can be embedded: %s", body.url, exc)
+            return EmbeddableOut(embeddable=False)
+        return EmbeddableOut(embeddable=embedding.allows_embedding(url, headers))
 
     return app
 

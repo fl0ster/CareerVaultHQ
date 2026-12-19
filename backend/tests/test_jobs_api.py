@@ -516,3 +516,28 @@ def test_rescore_recent_lists_the_newest_scored_jobs(client, db_session, fake_qu
     scored = [p.job_id for p in db_session.query(JobParseResult).order_by(JobParseResult.job_id.desc())][1:]
     res = client.post("/api/jobs/rescore-recent")
     assert res.json()["job_ids"] == scored
+
+
+def test_embeddable_asks_the_scraper_about_the_job_link(client, db_session, scraper):
+    seed(db_session, 1)
+    job = db_session.scalars(select(Job)).one()
+    job.link = "https://jobs.example/1"
+    db_session.commit()
+    url = f"/api/jobs/{job.id}/embeddable"
+
+    assert client.get(url).json() == {"embeddable": False}
+    scraper.embeddable_links.add(job.link)
+    assert client.get(url).json() == {"embeddable": True}
+    scraper.down = True
+    assert client.get(url).json() == {"embeddable": False}
+
+
+def test_embeddable_without_a_web_link(client, db_session, scraper):
+    seed(db_session, 1)
+    job = db_session.scalars(select(Job)).one()
+    job.link = "manual:abc"
+    db_session.commit()
+
+    assert client.get(f"/api/jobs/{job.id}/embeddable").json() == {"embeddable": False}
+    assert scraper.calls == []
+    assert client.get("/api/jobs/9999/embeddable").status_code == 404

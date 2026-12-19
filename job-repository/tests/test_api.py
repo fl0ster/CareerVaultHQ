@@ -76,6 +76,22 @@ def test_extract(client, monkeypatch, sources_dir):
     assert client.post("/v1/extract", json={"url": "http://127.0.0.1/"}).status_code == 422
 
 
+def test_embeddable(client, monkeypatch):
+    def answer(result):
+        def fetch(url):
+            if isinstance(result, Exception):
+                raise result
+            return httpx.URL(url), httpx.Headers(result)
+
+        monkeypatch.setattr(safe_fetch, "fetch_public_headers", fetch)
+        return client.post("/v1/embeddable", json={"url": "https://jobs.example.com/x"})
+
+    assert answer({}).json() == {"embeddable": True}
+    assert answer({"x-frame-options": "DENY"}).json() == {"embeddable": False}
+    assert answer(safe_fetch.FetchError("boom")).json() == {"embeddable": False}
+    assert answer(safe_fetch.UnsafeURLError("private address")).status_code == 422
+
+
 def _openrouter(calls):
     def handle(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)

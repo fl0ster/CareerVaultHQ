@@ -59,6 +59,7 @@ Clients (`JOB_REPOSITORY_TOKEN`):
 | `GET /v1/postings/by-category?category=&after=&limit=&source=&include_html=` | The feed of one or more role categories (`category=` repeated). An unknown category answers 422. |
 | `POST /v1/postings/{id}/enrich` | Technologies and interview steps (LLM). Computed once, then served in the feed. Answers 503 with no API key. |
 | `POST /v1/extract {url}` | Parse one job page from a user URL (SSRF-guarded fetch) |
+| `POST /v1/embeddable {url}` | Whether the page's headers allow showing it in an iframe (same guarded fetch); `false` when it cannot be fetched |
 
 The scraper (ingest token):
 
