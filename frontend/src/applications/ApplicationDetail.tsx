@@ -228,12 +228,16 @@ function RoundPanel({
 /** The card of an interview round, held or planned alike, or of another state (Shortlisted /
  * Applied / Offer / Rejected / Closed): its date and notes, and a round's name and duration, are
  * edited in place. Each field saves when it is left, and the name shows the saves of the notes,
- * date and duration. */
+ * date and duration. Without `open` the notes are left out, with a pencil by the date to add them
+ * (`EventRow` leaves out the box then). */
 function StepCard({
   application,
   event,
   index,
   held = false,
+  open = true,
+  writing = false,
+  onWriting,
   action: { busy, error, run },
   onChange,
 }: {
@@ -243,6 +247,12 @@ function StepCard({
   index?: number
   /** A held round, or another recorded state. */
   held?: boolean
+  /** The notes are shown. */
+  open?: boolean
+  /** They were opened with the pencil, so they take the focus. */
+  writing?: boolean
+  /** The pencil was clicked, or the card was left without a note. */
+  onWriting?: (writing: boolean) => void
   /** The row's action, shared with its round panel. */
   action: ReturnType<typeof useAction>
   onChange: (application: Application) => void
@@ -273,11 +283,20 @@ function StepCard({
     if (updated) onChange(updated)
   }
   const saveNote = () => {
-    if (note !== event.note) void save({ note }, cardSave.track)
+    // Blank notes count as none.
+    const next = note.trim() ? note : ''
+    setNote(next)
+    if (next !== event.note) void save({ note: next }, cardSave.track)
   }
 
   return (
-    <div className="app-step-body">
+    <div
+      className="app-step-body"
+      // Not while the focus stays in the card: closing would move the date from under a click on it.
+      onBlur={(e) => {
+        if (!note.trim() && !e.currentTarget.contains(e.relatedTarget)) onWriting?.(false)
+      }}
+    >
       <div className="app-step-head">
         <SaveSlide state={cardSave.state}>
           <span className="iv-step-name">
@@ -325,17 +344,25 @@ function StepCard({
             label={`${defaultName}: duration`}
           />
         )}
+        {!open && (
+          <IconButton label={`${defaultName}: add a note`} onClick={() => onWriting?.(true)} disabled={busy}>
+            <Pencil size={14} aria-hidden="true" />
+          </IconButton>
+        )}
       </div>
       {error && <p className="error">{error}</p>}
       {/* Last: it fills the box down to its bottom edge. */}
-      <textarea
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={saveNote}
-        placeholder={placeholder}
-        aria-label={`${defaultName}: ${held ? 'notes' : 'prep notes'}`}
-        disabled={busy}
-      />
+      {open && (
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={saveNote}
+          placeholder={placeholder}
+          aria-label={`${defaultName}: ${held ? 'notes' : 'prep notes'}`}
+          disabled={busy}
+          autoFocus={writing}
+        />
+      )}
     </div>
   )
 }
@@ -463,8 +490,10 @@ function EventRow({
   }
 
   const isCard = roundIndex !== undefined || isStage || isOutcome
-  // All but Accepted, Declined and custom states are cards; those are only while being edited.
-  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${isCard || editing ? ' boxed' : ''}`
+  // A round always shows its box and notes; the other cards only with a note, or while writing one.
+  const [writing, setWriting] = useState(false)
+  const open = roundIndex !== undefined || !!event.note || writing
+  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${(isCard && open) || editing ? ' boxed' : ''}`
   const dot = (
     <span className="app-step-rail">
       <span className="iv-step-dot" aria-hidden="true">
@@ -507,6 +536,9 @@ function EventRow({
           event={event}
           index={roundIndex}
           held
+          open={open}
+          writing={writing}
+          onWriting={setWriting}
           action={action}
           onChange={onChange}
         />

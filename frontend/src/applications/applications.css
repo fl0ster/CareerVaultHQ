@@ -864,6 +864,11 @@
 /* A step's date (and a round's duration), right under its name. */
 .app-round-fields {
   margin-top: -2px;
+
+  /* The pencil that adds a note: right by the date, and no taller than it. */
+  button.app-icon-btn {
+    margin: -4px 0 -4px -8px;
+  }
 }
 
 /* A step's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
