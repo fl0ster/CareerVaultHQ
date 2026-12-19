@@ -48,7 +48,8 @@
   }
 }
 
-/* Facts: two columns of tiles; wide ones (career growth, stack, note) span both. */
+/* Facts: two columns of tiles; wide ones (stack, note) span both, as does
+   career growth, which has no tile. */
 .offer-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -146,9 +147,12 @@
     gap: 10px;
   }
 
-  /* On the tile's surface-2 the magpie's bubble is plain surface: its hairline is enough. */
-  &.offer-fact .magpie-says {
-    --says-tint: transparent;
+  /* On the offer card: no tile around it, the magpie's bubble is box enough. */
+  &.offer-fact {
+    margin-top: 8px;
+    padding: 0;
+    background: none;
+    border: 0;
   }
 }
 
