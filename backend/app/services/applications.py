@@ -8,6 +8,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models import (
+    HISTORY_DEFAULT_RANK,
     HISTORY_STAGE_RANK,
     Application,
     ApplicationEvent,
@@ -405,10 +406,10 @@ def current_stage_counts(session: Session) -> dict[str, int]:
     """``{status key: applications currently in it}``, counted in SQL.
 
     An application's current state is its latest held (not planned) event, ordered like
-    ``Application.history``: shortlisted, then applied, then the rest by ``occurred_at``
+    ``Application.history``: by stage (``HISTORY_STAGE_RANK``), then by ``occurred_at``
     (undated last), then by id.
     """
-    stage = case(HISTORY_STAGE_RANK, value=ApplicationStatus.key, else_=len(HISTORY_STAGE_RANK))
+    stage = case(HISTORY_STAGE_RANK, value=ApplicationStatus.key, else_=HISTORY_DEFAULT_RANK)
     rank = (
         func.row_number()
         .over(

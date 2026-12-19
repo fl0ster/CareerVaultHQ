@@ -1123,7 +1123,8 @@ def add_event(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Record a state change; it becomes the current state unless ``occurred_at`` puts it
-    before a later one. Reaching ``OFFER`` queues the career-growth assessment."""
+    before a later one (an outcome always comes after the rounds, whatever its date).
+    Reaching ``OFFER`` queues the career-growth assessment."""
     application = _get_or_404(session, application_id)
     try:
         record_event(session, application, payload.status, note=payload.note, occurred_at=payload.occurred_at)
