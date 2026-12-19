@@ -11,6 +11,8 @@
   --canvas: #f1ecf7;
   --surface: #ffffff;
   --surface-2: #f7f4fc;
+  /* The tinted box of a detail page (shell/sheet.css): opaque, as rings on it are cut out in its colour */
+  --sheet: #eee9f3;
   --sidebar: #dfd6ef;
   --border: #ddd5ea;
   --border-strong: #c3b9da;
@@ -136,6 +138,7 @@
     --canvas: #24213f;
     --surface: #2e2a52;
     --surface-2: #37335f;
+    --sheet: #3f3a62;
     --sidebar: #1c1836;
     --border: #423d6c;
     --border-strong: #5a5490;
@@ -198,6 +201,7 @@
   --canvas: #24213f;
   --surface: #2e2a52;
   --surface-2: #37335f;
+  --sheet: #3f3a62;
   --sidebar: #1c1836;
   --border: #423d6c;
   --border-strong: #5a5490;

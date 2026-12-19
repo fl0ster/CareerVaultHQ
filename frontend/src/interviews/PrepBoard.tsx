@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { ChevronDown, Plus } from 'lucide-react'
 import type { OwnQuestion, PrepSheet } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
+import '../shell/sheet.css'
 import CardTitle, { SaveAnnouncement } from './CardTitle.tsx'
 import EditableText from './EditableText.tsx'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
@@ -90,12 +91,12 @@ function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
   }
 
   return (
-    <section className="prep-questions" aria-labelledby="prep-questions">
-      <header className="prep-questions-head">
+    <section className="sheet prep-questions" aria-labelledby="prep-questions">
+      <header className="sheet-head">
         <InterviewerAvatar quiz={quiz} onToggle={toggleQuiz} />
         <h3 id="prep-questions">What they’ll ask you</h3>
         {tabs.length > 1 && (
-          <div className="prep-tabs">
+          <div className="sheet-tabs">
             <div className="segmented" role="group" aria-label="Show questions">
               {tabs.map((t) => (
                 <button

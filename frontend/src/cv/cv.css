@@ -194,7 +194,7 @@
   color: var(--warn-fg);
 }
 
-/* The pipeline report, in the application view's CV Settings tab. Order of reading:
+/* The pipeline report, in the application view's CV tab. Order of reading:
    overview line, timeline, listed roles, then folds for everything less relevant. */
 .pl-report {
   /* Outcome colours (status palette: good / warning / critical). Marks wear them,
@@ -1002,7 +1002,7 @@
   }
 }
 
-/* The CV Settings while a CV is generated: the report stays, dimmed and locked. */
+/* The CV tab while a CV is generated: the report stays, dimmed and locked. */
 .app-cv-report {
   transition: opacity 0.2s ease;
 }
@@ -1032,7 +1032,7 @@
   }
 }
 
-/* The CV's theme in the CV Settings tab, above "Behind the scenes": a preview of its first
+/* The CV's theme on the CV tab, above "Behind the scenes": a preview of its first
  * page beside the picker. */
 .pl-photo {
   margin: 24px 0 0;

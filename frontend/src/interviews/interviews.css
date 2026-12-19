@@ -488,13 +488,10 @@
   }
 }
 
-/* The questions: one tinted box, the interviewer standing in its header and each question a box of
+/* The questions: a sheet (shell/sheet.css), the interviewer standing in its header and each question a box of
  * its own on the tint. */
 .prep-questions {
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--neutral-bg);
 
   .prep-list {
     gap: 10px;
@@ -521,33 +518,6 @@
 
 .prep-board .prep-questions .prep-add {
   margin: 0 12px 12px;
-}
-
-.prep-questions-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
-  padding: 0 14px 0 16px;
-  border-bottom: 1px solid var(--border-strong);
-}
-
-.prep-tabs {
-  margin-left: auto;
-
-  .segmented {
-    margin: 0;
-  }
-
-  /* A strip of their own under the interviewer, who keeps standing on an edge. */
-  @media (max-width: 600px) {
-    flex: 0 0 100%;
-    box-sizing: content-box;
-    margin: 0 -14px 0 -16px;
-    padding: 8px 14px 8px 16px;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-  }
 }
 
 .prep-count {
