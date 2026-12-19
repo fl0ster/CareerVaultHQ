@@ -9,6 +9,7 @@
   finds them.
 * ``GET /api/applications`` lists them newest first (``?status=INTERVIEW`` filters by
   current state, ``?q=acme`` by job title or company name); ``GET``/``PATCH``/``DELETE /api/applications/{id}`` work on one.
+  ``PATCH`` with ``{"bookmarked": true}`` bookmarks it, for the menu.
 * ``POST /api/applications/{id}/events`` records a state change with its own note;
   ``PATCH``/``DELETE /api/applications/{id}/events/{event_id}`` edit or remove one.
   ``SHORTLISTED`` is only recorded at creation: it cannot be added, removed or switched
@@ -418,6 +419,8 @@ class ApplicationOut(BaseModel):
     career_growth: CareerGrowthOut | None = None
     """The career-growth assessment of the offered role, queued automatically when the
     application reaches ``OFFER``; ``None`` when never assessed."""
+    bookmarked: bool = False
+    """The application is bookmarked: the menu links to it (``GET /api/nav/counts``)."""
 
 
 class ApplicationPage(BaseModel):
@@ -448,6 +451,8 @@ class ApplicationUpdate(BaseModel):
     """Only applied when sent; ``null`` clears it."""
     cv_overrides: CvOverrides | None = None
     """Replaces the CV edits when sent; ``null`` (or all fields empty) removes them."""
+    bookmarked: bool | None = None
+    """Bookmarks the application, or removes its bookmark."""
 
 
 class AcceptOffer(BaseModel):
@@ -695,6 +700,7 @@ def _to_out(
         cv_overrides=CvOverrides.model_validate(application.cv_overrides) if application.cv_overrides else None,
         technologies=TechnologyMatchOut(matched=match.matched, missing=match.missing) if match is not None else None,
         career_growth=_career_growth_out(application.career_growth, history.work_history_id),
+        bookmarked=bool(application.bookmarked),
     )
 
 
@@ -855,11 +861,13 @@ def update_application(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ApplicationOut:
-    """Replace the application's notes, its start date, its salary / work mode overrides
-    and/or its number of interview rounds (``422`` when fewer than the rounds already held)."""
+    """Replace the application's notes, its start date, its salary / work mode overrides,
+    its bookmark and/or its number of interview rounds (``422`` when fewer than the rounds already held)."""
     application = _get_or_404(session, application_id)
     if payload.notes is not None:
         application.notes = payload.notes
+    if payload.bookmarked is not None:
+        application.bookmarked = payload.bookmarked
     if "start_date" in payload.model_fields_set:
         application.start_date = payload.start_date
     if "salary_override" in payload.model_fields_set:

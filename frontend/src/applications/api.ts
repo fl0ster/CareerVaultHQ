@@ -141,6 +141,8 @@ export type Application = {
   /** The LLM's assessment of the offered role as a career move, queued automatically when the
    * application reaches OFFER; null when never assessed. */
   career_growth: CareerGrowth | null
+  /** The application is bookmarked: the side menu links to it. */
+  bookmarked: boolean
 }
 
 export type TechnologyMatch = {
@@ -320,6 +322,8 @@ export const applicationsApi = {
   create: (payload: CreateApplication) => fetch(API, json('POST', payload)).then((r) => parse<Application>(r)).then(changed),
   updateNotes: (id: number, notes: string) =>
     fetch(`${API}/${id}`, json('PATCH', { notes })).then((r) => parse<Application>(r)),
+  setBookmarked: (id: number, bookmarked: boolean) =>
+    fetch(`${API}/${id}`, json('PATCH', { bookmarked })).then((r) => parse<Application>(r)),
   /** Sets (or, with `null`, clears) the agreed start date of the offered position. */
   /** Overrides the parsed salary and/or work mode (`null` falls back to the parsed one). */
   setOverrides: (id: number, changes: { salary_override?: Salary | null; work_mode_override?: WorkMode | null }) =>

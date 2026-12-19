@@ -85,10 +85,20 @@
 /* Application view: a header whose top right stays free, then the sheet (shell/sheet.css) with
    the status and the timeline, the CV or the job post, and the job's facts in a narrower column
    left of it. Laid out like an interview round's Prepare view, mirrored. */
+/* Holds the bookmark ribbon in its corner */
+.app-view .detail-card {
+  position: relative;
+}
+
 .app-view-head {
   align-items: center;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
+
+  /* Clear of the bookmark in the corner */
+  .job-main {
+    padding-right: 40px;
+  }
 }
 
 .app-main {

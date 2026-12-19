@@ -250,53 +250,6 @@
   padding-right: 40px;
 }
 
-/* A ribbon hanging from the card's top edge, over its border; the outline has no top line of
-   its own, as the edge is it. */
-.iv-bookmark {
-  position: absolute;
-  top: -1px;
-  right: 18px;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-
-  .error {
-    padding-top: 8px;
-  }
-  button {
-    display: grid;
-    justify-items: center;
-    align-items: start;
-    width: 42px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 0 0 var(--r-sm, 8px) var(--r-sm, 8px);
-    background: none;
-    /* Part of the card's edge until it is used */
-    color: var(--border);
-
-    &:hover {
-      background: none;
-      color: var(--accent);
-    }
-    &[aria-pressed='true'] {
-      color: var(--accent);
-    }
-    &:focus-visible {
-      outline: none;
-      box-shadow: var(--focus-ring);
-    }
-  }
-}
-
-@media (max-width: 600px) {
-  .iv-bookmark {
-    right: 6px;
-  }
-}
-
 /* Right of the round: why its sheet is out of date, and the button to make it again. */
 .iv-prep-refresh {
   display: flex;

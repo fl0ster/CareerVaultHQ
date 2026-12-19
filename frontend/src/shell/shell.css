@@ -388,7 +388,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   display: none;
 }
 
-/* Interviews, with its bookmarked rounds under it */
+/* Applications and Interviews, with their bookmarks under them */
 .nav-expandable {
   position: relative;
 }
