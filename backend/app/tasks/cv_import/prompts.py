@@ -27,8 +27,9 @@ Rules:
   - "employer": the company or client name; "role": the job title.
   - "date_start" / "date_end": "YYYY-MM" when the month is stated, "YYYY" when only the
     year is; "date_end" is "present" for a current position and "" when not stated.
-  - "tech": the technologies, languages, frameworks and tools named for that position,
-    each as a short name (e.g. "Python", "PostgreSQL", "AWS Lambda").
+  - "tech": the hard skills named for that position (technologies, software, tools,
+    equipment, methods, techniques, standards; no soft skills), each as a short name without
+    commas (e.g. "Python", "AWS Lambda", "Excel", "IFRS", "wound care").
   - "context": the position's description and achievements, as in the CV (keep bullet
     points as separate lines starting with "- ").
   - "transition": "promotion" when the CV shows the position as a promotion from the

@@ -25,7 +25,7 @@ function monthly(salary: Salary | null): number | null {
   return amount * PER_MONTH[salary.period ?? 'month']
 }
 
-/** Share of the job's technologies the work history uses; null when none are known. */
+/** Share of the job's skills the work history uses; null when none are known. */
 export function stackRatio(a: Application): number | null {
   const t = a.technologies
   const total = t ? t.matched.length + t.missing.length : 0

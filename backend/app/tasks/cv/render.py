@@ -272,7 +272,7 @@ def render_languages(languages: list[dict]) -> str:
 
 def render_technologies_section(categories: list[tuple[str, list[str]]]) -> str:
     body = render_technologies(categories)
-    return _section_block("Technologies", body) if body else ""
+    return _section_block("Skills", body) if body else ""
 
 
 def render_consent(text: str | None) -> str:

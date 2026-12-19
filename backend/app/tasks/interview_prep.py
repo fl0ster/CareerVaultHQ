@@ -108,11 +108,13 @@ FAMILIES: dict[str, tuple[frozenset[str], str]] = {
     TECHNICAL: (
         frozenset(
             "technical tech coding code design architecture assignment homework task pairing pair algorithm "
-            "algorithms whiteboard engineering devops".split()
+            "algorithms whiteboard engineering devops case practical skills".split()
         ),
-        "This is a technical round: expect depth on the technologies and systems on the CV, design decisions and "
-        "their trade-offs, debugging and incidents, testing and code quality, and how the candidate would approach "
-        "problems from the posting. Expect follow-up 'why' and 'what would you do differently' questions.",
+        "This is a technical round on the professional skills of the role: expect depth on the skills, tools and "
+        "methods on the CV, decisions and their trade-offs, problems and how they were solved, the quality of the "
+        "work, and how the candidate would approach tasks from the posting. For a software role that includes system "
+        "design, debugging and incidents, testing and code quality; ask about code only for such roles. "
+        "Expect follow-up 'why' and 'what would you do differently' questions.",
     ),
     MANAGER: (
         frozenset(
@@ -311,7 +313,7 @@ def prep_changes(
 SYSTEM = (
     "You are an interview coach. You prepare a candidate for one specific interview round using only what their "
     "own records show: the CV they sent, their work history and their journal notes are the only source of truth "
-    "about them. Never invent experience, technologies, numbers, employers or stories that these do not contain, "
+    "about them. Never invent experience, skills, numbers, employers or stories that these do not contain, "
     "even when the job asks for them; where the records have nothing, say so instead of making it up. Answer with "
     "a single JSON object and nothing else."
 )
@@ -359,7 +361,7 @@ Journal notes (the candidate's own notes on what they did, newest first, as "[id
 
 Job: {title}
 Company: {company}
-Technologies: {technologies}
+Skills: {technologies}
 Job description:
 {description}
 """

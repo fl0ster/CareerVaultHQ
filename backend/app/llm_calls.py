@@ -132,7 +132,7 @@ PARSE_TECHNOLOGIES = ChatCall(
     key="parse_technologies",
     source="tasks.parse.technologies",
     model=DEFAULT_CHAT_MODEL,
-    purpose="List the technologies named in a job description, each with a quote that is checked against the text.",
+    purpose="List the hard skills named in a job description, each with a quote that is checked against the text.",
     used_in="app.tasks.parse.parse",
 )
 
@@ -205,7 +205,7 @@ WORK_HISTORY_PREFILL = ChatCall(
     key="work_history_prefill",
     source="tasks.work_history.prefill",
     model=DEFAULT_CHAT_MODEL,
-    purpose="Prefill a new work history entry (description, technologies) from the accepted job's description.",
+    purpose="Prefill a new work history entry (description, skills) from the accepted job's description.",
     used_in="app.tasks.work_history.prefill",
 )
 
@@ -216,7 +216,7 @@ JOURNAL_MONTH_SUMMARY = ChatCall(
     source="services.work_journal.month",
     model=DEFAULT_CHAT_MODEL,
     purpose="Polish one month of a position's raw work-journal notes into a summary, accomplishments and "
-    "technologies, using only facts from the notes.",
+    "skills, using only facts from the notes.",
     used_in="app.services.work_journal",
 )
 
@@ -296,7 +296,7 @@ CV_TECH = ChatCall(
     key="cv_tech",
     source="tasks.cv.tech",
     model=DEFAULT_CHAT_MODEL,
-    purpose="Select and order a role's technologies for the target job.",
+    purpose="Select and order a role's skills for the target job.",
     used_in="app.tasks.cv.generate",
 )
 
@@ -312,7 +312,7 @@ CV_CATEGORIES = ChatCall(
     key="cv_categories",
     source="tasks.cv.categories",
     model=DEFAULT_CHAT_MODEL,
-    purpose="Group the CV's technologies into skill categories.",
+    purpose="Group the CV's skills into categories.",
     used_in="app.tasks.cv.generate",
 )
 
@@ -336,7 +336,7 @@ CV_CORE_TECH = ChatCall(
     key="cv_core_tech",
     source="tasks.cv.core_tech",
     model=DEFAULT_CHAT_MODEL,
-    purpose="Pick the core technologies highlighted in the CV header.",
+    purpose="Pick the core skills highlighted in the CV header.",
     used_in="app.tasks.cv.generate",
 )
 

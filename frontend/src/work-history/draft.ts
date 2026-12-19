@@ -36,7 +36,7 @@ export function toDraft(entry?: WorkHistoryEntry): Draft {
 }
 
 /** A draft of a role change after `entry` at its employer: same employer, location and
- * technologies, current; the title and start date are left to fill in. */
+ * skills, current; the title and start date are left to fill in. */
 export function nextRoleDraft(entry: WorkHistoryEntry): Draft {
   return {
     ...toDraft(),

@@ -101,17 +101,17 @@ _GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
             "Is this job an exact match for the candidate's current skills? The candidate only "
             "wants roles they could do from day one. The role must be the same kind of work, in "
             "the same field and at the seniority the candidate already has, and its core "
-            "technologies and responsibilities must appear in the candidate's experience. Do not "
+            "skills and responsibilities must appear in the candidate's experience. Do not "
             "credit transferable or quickly learnable skills; a core requirement missing from "
             "the profile is a reason to reject the job. Nice-to-have requirements do not count "
             "against the candidate." + _IGNORE
         ),
         "true": (
             "The candidate has already done this kind of role at this seniority, and the core "
-            "technologies and responsibilities of the posting are in the profile."
+            "skills and responsibilities of the posting are in the profile."
         ),
         "false": (
-            "The role differs in kind, field or seniority, or a core technology or responsibility "
+            "The role differs in kind, field or seniority, or a core skill or responsibility "
             "is missing from the profile, even if it could be learned."
         ),
     },
@@ -119,9 +119,9 @@ _GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
         "instructions": (
             "Is this job a close match for the candidate's current skills? The candidate wants "
             "roles very near to what they already do. The role must be in the candidate's field at "
-            "a matching seniority, and most of its core technologies must appear in the profile. "
-            "Give credit only for direct equivalents (e.g. Kotlin and Java, PostgreSQL and MySQL), "
-            "not for skills the candidate would have to learn. Nice-to-have requirements do not "
+            "a matching seniority, and most of its core skills must appear in the profile. "
+            "Give credit only for direct equivalents (e.g. Kotlin and Java, SAP and Oracle for "
+            "accounting), not for skills the candidate would have to learn. Nice-to-have requirements do not "
             "count against the candidate." + _IGNORE
         ),
         "true": (
@@ -139,8 +139,9 @@ _GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
             "recruiter would, not by matching keywords. Look at the kind of work, the field and "
             "the seniority the role needs, and compare them with the candidate's experience as a "
             "whole. Give credit for skills implied by the roles the candidate has held (e.g. years "
-            "of mobile development imply working with REST APIs) and for equivalent technologies "
-            "(e.g. Kotlin and Java, PostgreSQL and MySQL). A missing technology counts against "
+            "of mobile development imply working with REST APIs, years of bookkeeping imply "
+            "Excel) and for equivalent skills and tools (e.g. Kotlin and Java, SAP and Oracle "
+            "for accounting). A missing skill counts against "
             "the candidate only when it is central to the role and nothing in the profile is "
             "close to it. Nice-to-have requirements do not count against the candidate." + _IGNORE
         ),
@@ -150,7 +151,7 @@ _GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
         ),
         "false": (
             "The role is in a different field, needs a different seniority, or centres on "
-            "technologies or responsibilities the candidate has no close experience with."
+            "skills or responsibilities the candidate has no close experience with."
         ),
     },
     3: {
@@ -160,9 +161,10 @@ _GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
             "the kind of work, the field and the seniority the role needs, and compare them "
             "with the candidate's experience as a whole. Give credit for skills that are "
             "implied by the roles the candidate has held (e.g. years of mobile development "
-            "imply working with REST APIs), for equivalent or transferable technologies "
-            "(e.g. Kotlin and Java, PostgreSQL and MySQL, one frontend framework and another) "
-            "and for closely related roles. A technology or tool missing from the profile is "
+            "imply working with REST APIs, years of bookkeeping imply Excel), for equivalent "
+            "or transferable skills and tools (e.g. Kotlin and Java, SAP and Oracle for "
+            "accounting, one frontend framework and another) "
+            "and for closely related roles. A skill or tool missing from the profile is "
             "not a reason to reject the job when the candidate's background implies it or "
             "makes it quick to learn, and nice-to-have requirements do not count against the "
             "candidate." + _IGNORE
@@ -170,7 +172,7 @@ _GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
         "true": (
             "The role is in the candidate's field or a closely related one, at a roughly "
             "matching seniority, and the candidate could do it well with a short ramp-up, "
-            "even if some of the listed technologies are not named in the profile."
+            "even if some of the listed skills are not named in the profile."
         ),
         "false": (
             "A fundamental mismatch: the role is in a different profession or field, needs "
@@ -183,10 +185,10 @@ _GROWTH_REACH_QUESTIONS: dict[int, dict[str, str]] = {
             "Could the candidate grow into this job quickly? The candidate is open to reskilling "
             "and wants roles their experience transfers to, not only roles they already do. Judge "
             "the fit the way a recruiter who argues for the candidate would. Give credit for "
-            "transferable skills and domain knowledge, for equivalent technologies, for adjacent "
+            "transferable skills and domain knowledge, for equivalent skills and tools, for adjacent "
             "roles (e.g. backend to platform engineering, QA automation to development, developer "
-            "to solutions engineer) and for requirements the candidate's background makes quick "
-            "to learn. Missing technologies and nice-to-have requirements do not count against "
+            "to solutions engineer, accountant to financial analyst) and for requirements the "
+            "candidate's background makes quick to learn. Missing skills and nice-to-have requirements do not count against "
             "the candidate." + _IGNORE
         ),
         "true": (

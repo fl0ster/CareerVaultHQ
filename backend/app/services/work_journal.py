@@ -77,11 +77,12 @@ Write my career log for that month as a JSON object
   the month as it would read in a career log,
 - "accomplishments" lists the concrete things delivered, fixed, improved or achieved, one short
   CV-style line each (at most {max_accomplishments}); an empty list when the notes name none,
-- "tech" lists the technologies, languages, frameworks, tools and platforms the notes name,
+- "tech" lists the hard skills the notes name (technologies, software, tools, equipment,
+  methods, techniques, standards), in any profession, as short names without commas,
   spelled exactly as in the notes.
 Rules - truthfulness comes first:
 - Use only facts stated in the notes. Never add numbers, outcomes, impact, scale, people,
-  technologies or responsibilities the notes do not state.
+  skills, tools or responsibilities the notes do not state.
 - You may rephrase and group, but not exaggerate (no "led" when the notes say "helped").
 - Leave out complaints, negative remarks and private matters.
 - When the notes are thin, write less rather than pad.
@@ -97,8 +98,8 @@ CONTEXT_SYSTEM = (
 CONTEXT_PROMPT = """Below is the monthly career log of my position "{role}" at {employer} ({period}).
 Write the description of this position for my CV and work history: 2-4 concise,
 achievement-oriented sentences in implied first person (no "I"), leading with the most
-significant work and results, naturally naming the key technologies.
-Use only facts stated in the log; never add numbers, outcomes, technologies or
+significant work and results, naturally naming the key skills and tools.
+Use only facts stated in the log; never add numbers, outcomes, skills, tools or
 responsibilities it does not state.
 
 Career log:
@@ -112,11 +113,11 @@ FAITHFUL_QUESTIONS: dict[str, dict[str, Any]] = {
         "instructions": "Is every statement in the generated text supported by the source notes?",
         "criteria": {
             "true": (
-                "Each claim (task, result, number, technology, responsibility, scope) is stated in or "
+                "Each claim (task, result, number, skill, tool, responsibility, scope) is stated in or "
                 "directly follows from the source; rephrasing and grouping are fine."
             ),
             "false": (
-                "Something is invented or exaggerated: a result, number, impact, technology or "
+                "Something is invented or exaggerated: a result, number, impact, skill, tool or "
                 "responsibility the source does not state, or a stronger claim than the source makes."
             ),
         },
@@ -435,7 +436,7 @@ Suggest up to {max_suggestions} short entries I am likely to log for today, as a
   (e.g. "Reviewed pull requests", "Continued the payments API migration"),
 - either a continuation of ongoing work or a recurring activity named in the entries.
 Rules:
-- Never introduce projects, technologies, people or results the entries do not name.
+- Never introduce projects, skills, tools, people or results the entries do not name.
 - No near-duplicates; most likely first.
 - Leave out complaints, negative remarks and private matters.
 

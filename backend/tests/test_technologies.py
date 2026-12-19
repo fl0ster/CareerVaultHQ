@@ -21,7 +21,7 @@ TEXT = (
 
 @pytest.fixture
 def chat(db_session):
-    state = {"reply": {"technologies": []}, "calls": 0}
+    state = {"reply": {"skills": []}, "calls": 0}
 
     def handle(request: httpx.Request) -> httpx.Response:
         state["calls"] += 1
@@ -48,7 +48,7 @@ def _t(name, evidence):
 
 def test_grounded_technologies_are_kept_and_deduplicated(chat):
     chat["reply"] = {
-        "technologies": [
+        "skills": [
             _t("Python", "Python 3.11"),
             _t("Django", "Django,"),
             _t("PostgreSQL", "PostgreSQL"),

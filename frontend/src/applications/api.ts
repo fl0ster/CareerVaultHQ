@@ -135,7 +135,7 @@ export type Application = {
   work_mode_override: WorkMode | null
   /** The user's edits to how this application's CV is generated (used by the next one). */
   cv_overrides: CvOverrides | null
-  /** The job's technologies split by whether the work history uses them; null when they were
+  /** The job's skills split by whether the work history uses them; null when they were
    * not extracted (yet). */
   technologies: TechnologyMatch | null
   /** The LLM's assessment of the role as a career move, queued when the application is first

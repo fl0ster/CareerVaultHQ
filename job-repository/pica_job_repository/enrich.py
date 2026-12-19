@@ -1,4 +1,4 @@
-"""LLM enrichment of a posting (technologies, interview steps), computed once on demand
+"""LLM enrichment of a posting (skills, interview steps), computed once on demand
 and stored on the posting, so every feed client gets it afterwards without new calls."""
 
 from __future__ import annotations

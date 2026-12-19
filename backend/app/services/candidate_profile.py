@@ -24,14 +24,14 @@ log = logging.getLogger(__name__)
 
 
 PROFILE_SYSTEM_PROMPT = (
-    "You are an expert technical recruiter. You write candidate profiles based on the "
+    "You are an expert recruiter. You write candidate profiles based on the "
     "provided job history that reflects the strengths, skills and experience of the individual."
 )
 
 PROFILE_PROMPT = """\
 Below is the candidate's full work history as JSON (newest entry first; a null date_end
 means a current position). An entry with a "kind" of "education" or "certificate" is a
-degree, course or certificate, not a position: count its subjects and technologies as
+degree, course or certificate, not a position: count its subjects and skills as
 knowledge the candidate has, not as years of work experience (a certificate with a null
 date_end was obtained on a single date). A position with a "transition" continues the candidate's previous
 position at the same employer: "promotion" for a promotion, "role_change" for another internal
@@ -44,13 +44,13 @@ Cover:
 
 - total years of experience and the overall career trajectory;
 - seniority level and the kinds of roles held;
-- the technology stack, grouped by how deep and how recent the experience is;
-- implied skills: technologies, protocols and practices that anyone holding these roles for
+- the skills and tools (including any technology stack), grouped by how deep and how recent the experience is;
+- implied skills: tools, methods, technologies and practices that anyone holding these roles for
   this long has almost certainly used even though the work history does not list them.
   List them in a separate paragraph, introduced as skills implied by the
-  roles, so they are kept apart from the explicitly listed stack;
-- equivalent and transferable technologies the candidate could pick up quickly given their
-  stack (e.g. another language or framework of the same family);
+  roles, so they are kept apart from the explicitly listed skills;
+- equivalent and transferable skills and tools the candidate could pick up quickly given their
+  experience (e.g. another framework of the same family, another accounting system);
 - domains and industries worked in, and the type of companies (startup, enterprise, ...);
 - locations and any indication of remote or on-site work;
 - notable responsibilities, achievements and areas of strength;
@@ -107,7 +107,7 @@ def _work_history_payload(session: Session) -> list[dict]:
 
 def work_history_payload(entries: list[WorkHistoryEntry]) -> list[dict]:
     """``entries`` (see ``scoring_entries``) in the shape of ``GET /api/work-history/json``.
-    A position's context and technologies are the user's own, or those built from its work
+    A position's context and skills are the user's own, or those built from its work
     journal while the user's are blank (``effective_context`` / ``effective_tech``).
     ``kind`` is included for education and certificates only and ``transition`` only when set,
     so a work history of plain positions keeps the hash it always had. ``exclude_from_cv`` is

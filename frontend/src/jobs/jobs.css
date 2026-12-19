@@ -680,7 +680,7 @@
   }
 }
 
-/* Technologies the description names */
+/* Skills the description names */
 .job-tech {
   display: flex;
   flex-wrap: wrap;
@@ -698,7 +698,7 @@
   border: 1px solid transparent;
 }
 
-/* Part of the user's tech stack (named in at least one work history entry). */
+/* Part of the user's skills (named in at least one work history entry). */
 .job-tech-pill.mine {
   font-weight: 600;
   background: var(--success-bg);

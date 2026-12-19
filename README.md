@@ -75,7 +75,7 @@ the position and works it into that month's summary, ready for the next search.
 - **Gmail, if you want it.** Rejection emails mark the application for you, through a script in your own Google account.
 - **AI costs in plain sight.** Every AI call is logged with what it cost, under a monthly limit you set.
 - **Companies you remember.** Tag companies and keep notes on them, so you never apply blind twice.
-- **Offers side by side.** Pay on one monthly scale, the tech stack, and a 1 to 10 score for each as a career move.
+- **Offers side by side.** Pay on one monthly scale, the skills each asks for, and a 1 to 10 score for each as a career move.
 - **Any job by link.** Paste a listing's link from any site and Pica reads it in.
 - **Only the roles you want.** Pick role categories, each rated by how well it fits your history.
 - **Your own AI models.** Pick the model for each AI task, or use any OpenAI-compatible server, including one on your own machine.

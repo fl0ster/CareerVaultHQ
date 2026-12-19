@@ -1,15 +1,9 @@
-"""Matching a job's technologies against the work history.
+"""Matching a job's skills against the work history.
 
+"Technology" in the code means any hard skill (technologies, tools, methods, standards).
 ``technology_key`` / ``dedupe_technologies`` live in the shared
-``pica_jobparse.text.technologies`` (re-exported here). Technology names: one
-comparison key per technology, without any technology list.
-
-``technology_key`` only applies spelling rules that hold for any technology: case,
-spacing and punctuation are ignored, a trailing version number is dropped and a ``.js`` /
-``JS`` suffix is optional. So "React.js", "ReactJS", "react-js" and "React" share a key,
-as do "Java 17" and "Java", but spellings that are genuinely different words ("Postgres"
-vs "PostgreSQL", "k8s" vs "Kubernetes") stay apart. The extraction prompt asks the model
-for each technology's usual name, which merges most of those on the job side.
+``pica_jobparse.text.technologies`` (re-exported here), which explains the comparison key.
+Names are compared by spelling only: "budgeting" does not match "budget management".
 
 A job's ``JobParseResult.technologies`` (each entry carries its ``key``) is checked
 against ``WorkHistoryEntry.tech`` with plain set operations::

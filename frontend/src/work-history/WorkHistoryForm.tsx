@@ -159,10 +159,10 @@ export default function WorkHistoryForm({ initial, seed, heading, entries, onSub
 
       {info.showTech && (
         <label>
-          Technologies <span className="muted">(comma separated)</span>
+          Skills <span className="muted">(comma separated)</span>
           <input
             value={draft.tech}
-            placeholder={journalTech ? `From your journal: ${journalTech}` : 'Python, FastAPI, PostgreSQL'}
+            placeholder={journalTech ? `From your journal: ${journalTech}` : 'Excel, project planning, Python'}
             onChange={(e) => set('tech', e.target.value)}
           />
         </label>
@@ -192,7 +192,7 @@ export default function WorkHistoryForm({ initial, seed, heading, entries, onSub
         />
         <span>
           Keep out of CV{' '}
-          <span className="muted">— never listed on a generated CV, but still counts toward job scoring and the technology match</span>
+          <span className="muted">— never listed on a generated CV, but still counts toward job scoring and the skills match</span>
         </span>
       </label>
 

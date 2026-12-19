@@ -50,8 +50,9 @@ Write a compelling work experience section for my CV/resume as a JSON object
   unless it is clearly not a title),
 - "location" is where the job is based as stated (city and country, or "Remote" /
   "Hybrid, <city>"), or null when not stated,
-- "tech" lists the technologies, languages, frameworks and tools the role works with, most
-  important first, as short names ("Python", "PostgreSQL", "Kubernetes"),
+- "tech" lists the hard skills the role works with (technologies, software, tools, equipment,
+  methods, techniques, standards; no soft skills), most important first, as short names
+  without commas ("Python", "Kubernetes", or "Excel", "IFRS", or "wound care"),
 - "context" is 2-4 sentences, in an implied first-person perspective. Translate the listed
   responsibilities into concrete accomplishments rather than a passive list of duties. Focus
   on outcomes, efficiency, and value added. Naturally weave in the most important keywords,

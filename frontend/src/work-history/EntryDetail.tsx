@@ -53,7 +53,7 @@ export function OffCvBadge() {
   return (
     <span
       className="badge wh-off-cv"
-      title="Kept out of your CVs: never listed on a generated CV. It still counts toward job scoring and the technology match."
+      title="Kept out of your CVs: never listed on a generated CV. It still counts toward job scoring and the skills match."
     >
       <EyeOff size={12} aria-hidden="true" />
       Not on CV
@@ -200,7 +200,7 @@ export default function EntryDetail({
   const previous = tenure.find((role) => role.id === entry.previous_role_id)
   // A role change is added from the latest role at the employer.
   const canAddNext = entry.kind === 'job' && tenure[tenure.length - 1].id === entry.id
-  // The user's own technologies, else those from the work journal.
+  // The user's own skills, else those from the work journal.
   const tech = entry.tech.length ? entry.tech : entry.journal_tech
 
   // ← / → step to the older / newer entry (not while typing or on the timeline, which steps itself).
@@ -299,7 +299,7 @@ export default function EntryDetail({
                 <EyeOff size={16} aria-hidden="true" />
                 <span>
                   <strong>Kept out of your CV.</strong> This {kindLabel.toLowerCase()} never appears on a generated CV. It
-                  still counts toward job scoring and the technology match.
+                  still counts toward job scoring and the skills match.
                 </span>
               </p>
             )}
@@ -328,7 +328,7 @@ export default function EntryDetail({
             {tech.length > 0 && (
               <ul
                 className="job-tech wh-detail-tech"
-                aria-label={entry.tech.length ? 'Technologies' : 'Technologies from your work journal'}
+                aria-label={entry.tech.length ? 'Skills' : 'Skills from your work journal'}
                 title={entry.tech.length ? undefined : 'From your work journal'}
               >
                 {tech.map((t) => (

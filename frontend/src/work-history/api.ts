@@ -46,7 +46,7 @@ export type WorkHistoryEntry = {
   previous_role_id: number | null
   /** A position's description built from its work journal; used while `context` is blank. */
   journal_context: string | null
-  /** The technologies from its work journal; used while `tech` is empty. */
+  /** The skills from its work journal; used while `tech` is empty. */
   journal_tech: string[]
   /** Notes in the position's work journal. */
   journal_count: number
@@ -58,7 +58,7 @@ export type WorkHistoryEntry = {
   journal_suggestions: string[]
   /** Days of the last week, ending today, with a journal note (ISO dates, oldest first); current positions only. */
   journal_recent_days: string[]
-  /** Kept off generated CVs; still counts toward job scoring and the technology match. */
+  /** Kept off generated CVs; still counts toward job scoring and the skills match. */
   exclude_from_cv: boolean
 }
 
@@ -186,7 +186,7 @@ export type Journal = {
   journal_tech: string[]
   /** The user's own description is used instead of `journal_context`. */
   context_overridden: boolean
-  /** The user's own technologies are used instead of `journal_tech`. */
+  /** The user's own skills are used instead of `journal_tech`. */
   tech_overridden: boolean
   /** The description could not be built truthfully from the current summaries; tried again once the notes change. */
   context_failed: boolean

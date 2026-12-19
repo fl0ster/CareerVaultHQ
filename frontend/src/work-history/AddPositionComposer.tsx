@@ -146,7 +146,7 @@ export default function AddPositionComposer({ onSubmit }: { onSubmit: (input: Wo
           </label>
         </div>
         {info.showTech && (
-          <input placeholder="Technologies, comma separated" value={draft.tech} onChange={set('tech')} />
+          <input placeholder="Skills, comma separated" value={draft.tech} onChange={set('tech')} />
         )}
         <textarea placeholder={info.contextPlaceholder} value={draft.context} onChange={set('context')} />
         {error && <p className="error">{error}</p>}
