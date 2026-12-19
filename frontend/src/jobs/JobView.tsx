@@ -238,12 +238,12 @@ export default function JobView({
         {!detail && !error && <span className="spinner" aria-hidden="true" />}
         {canEmbed ? (
           <div className="dossier">
-            <div className="dossier-tabs" role="group" aria-label="Show the posting as">
+            <div className="segmented dossier-tabs" role="group" aria-label="Show the posting as">
               {[true, false].map((original) => (
                 <button
                   key={String(original)}
                   type="button"
-                  className={showOriginal === original ? 'dossier-tab active' : 'dossier-tab'}
+                  className={showOriginal === original ? 'tab active' : 'tab'}
                   aria-pressed={showOriginal === original}
                   onClick={() => setShowOriginal(original)}
                 >

@@ -780,55 +780,26 @@ button.detail-back {
   max-height: none;
 }
 
-/* The posting as a dossier: folder tabs standing on the sheet they open. Deliberately not the
- * app's pill switch, so the tabs read as part of the sheet. */
+/* The posting in one box: the view tabs in a bar along its top, the page or the text below. */
 .dossier {
-  --dossier-line: var(--border-strong);
   margin-top: 18px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
 }
 
-.dossier-tabs {
+/* The box is the switch's frame, so it has none of its own. */
+.dossier-tabs.segmented {
   display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  padding-left: 12px;
-}
-
-.dossier-tab {
-  position: relative;
-  width: auto;
-  padding: 6px 18px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--dossier-line);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-
-  &:hover:not(:disabled, .active) {
-    color: var(--text-h);
-    background: var(--surface-2);
-    border-color: var(--dossier-line);
-  }
-  &:active:not(:disabled) {
-    transform: none;
-  }
-  /* Taller, and over the sheet's top line, so the two are one piece. */
-  &.active {
-    z-index: 1;
-    margin-bottom: -1px;
-    padding-block: 9px 10px;
-    color: var(--text-h);
-    background: var(--surface-2);
-    cursor: default;
-  }
+  margin: 0;
+  padding: 8px;
+  background: none;
+  border: 0;
+  border-radius: 0;
 }
 
 .dossier-sheet {
-  padding: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--dossier-line);
-  border-radius: var(--r-sm);
-
   iframe {
     display: block;
     width: 100%;
@@ -836,17 +807,16 @@ button.detail-back {
     /* Sites without a background of their own expect the browser's white. */
     background: #fff;
     border: 0;
-    border-radius: calc(var(--r-sm) - 4px);
   }
-  /* The sheet is the box already. */
   .job-desc {
     margin: 0;
-    padding: 8px 10px;
+    padding: 8px 24px 20px;
   }
   .job-desc pre {
     padding: 0;
     background: none;
     border: 0;
+    border-radius: 0;
   }
 }
 
