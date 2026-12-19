@@ -902,10 +902,39 @@
 /* A step's date (and a round's duration), right under its name. */
 .app-round-fields {
   margin-top: -2px;
+}
 
-  /* The pencil that adds a note: right by the date, and no taller than it. */
-  button.app-icon-btn {
-    margin: -4px 0 -4px -8px;
+/* Without a note, the pencil that adds one: right beside the name and date, centred on both (on
+   phones too). As tall as the round count (`.app-stepper`), and in its colours. */
+.app-card-head.no-note {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+
+  > :first-child {
+    display: block;
+    flex: 0 1 auto;
+  }
+  /* The room for the name's save status reaches into the gap, so the pencil stays by the date. */
+  .app-step-head {
+    margin-right: -12px;
+  }
+  > button.app-icon-btn {
+    position: relative;
+    top: 1px;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent);
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: var(--accent-bg);
+      color: var(--accent);
+    }
   }
 }
 

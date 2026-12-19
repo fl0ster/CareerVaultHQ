@@ -228,7 +228,7 @@ function RoundPanel({
 /** The card of an interview round, held or planned alike, or of another state (Shortlisted /
  * Applied / Offer / Rejected / Closed): its date and notes, and a round's name and duration, are
  * edited in place. Each field saves when it is left, and the name shows the saves of the notes,
- * date and duration. Without `open` the notes are left out, with a pencil by the date to add them
+ * date and duration. Without `open` the notes are left out, with a pencil beside the name and date to add them
  * (`EventRow` leaves out the box then). */
 function StepCard({
   application,
@@ -297,7 +297,7 @@ function StepCard({
         if (!note.trim() && !e.currentTarget.contains(e.relatedTarget)) onWriting?.(false)
       }}
     >
-      <div className="app-card-head">
+      <div className={`app-card-head${open ? '' : ' no-note'}`}>
         <div>
           <div className="app-step-head">
             <SaveSlide state={cardSave.state}>
@@ -338,13 +338,13 @@ function StepCard({
                 label={`${defaultName}: duration`}
               />
             )}
-            {!open && (
-              <IconButton label={`${defaultName}: add a note`} onClick={() => onWriting?.(true)} disabled={busy}>
-                <Pencil size={14} aria-hidden="true" />
-              </IconButton>
-            )}
           </div>
         </div>
+        {!open && (
+          <IconButton label={`${defaultName}: add a note`} onClick={() => onWriting?.(true)} disabled={busy}>
+            <Pencil size={16} aria-hidden="true" />
+          </IconButton>
+        )}
         {isRound && (
           <PrepareLink
             applicationId={application.id}
