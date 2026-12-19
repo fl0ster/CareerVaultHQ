@@ -146,7 +146,7 @@ export default function OfferCard({
       {isOffer && (
         <footer className="decision-bar" data-no-open>
           <DeclineOfferButton application={a} onDeclined={onDeclined} />
-          <AcceptOfferButton application={a} onAccepted={onAccepted} onError={onError} />
+          <AcceptOfferButton application={a} onAccepted={onAccepted} />
         </footer>
       )}
     </article>

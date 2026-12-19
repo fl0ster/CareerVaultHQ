@@ -1,16 +1,11 @@
 import { useRef, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
-import { DayPicker } from 'react-day-picker'
-import 'react-day-picker/style.css'
-import { toLocalInput, whenDate } from '../applications/api.ts'
+import { whenDate } from '../applications/api.ts'
 import { formatWhen } from '../interviews/interviewRounds.ts'
+import Calendar from './Calendar.tsx'
 import Picker from './Picker.tsx'
 import TimeClock from './TimeClock.tsx'
 import './dateTimePicker.css'
-
-const names = (options: Intl.DateTimeFormatOptions) => (date: Date) => date.toLocaleDateString(undefined, options)
-const formatMonth = names({ month: 'long', year: 'numeric' })
-const formatWeekday = names({ weekday: 'short' })
 
 type Props = {
   /** Local `YYYY-MM-DDTHH:MM`, `YYYY-MM-DD` for a day without a time, empty while nothing is set. */
@@ -55,12 +50,7 @@ export default function DateTimePicker({
   const panel = useRef<HTMLDivElement>(null)
   const [day, setDay] = useState('')
   const [time, setTime] = useState('')
-  const picked = day ? new Date(`${day}T00:00`) : undefined
   const next = day && time ? `${day}T${time}` : timeOptional || dateOnly ? day : ''
-  const outside = [
-    ...(min ? [{ before: new Date(dateOnly ? `${min}T00:00` : min) }] : []),
-    ...(max ? [{ after: new Date(`${max}T00:00`) }] : []),
-  ]
 
   return (
     <Picker
@@ -90,28 +80,15 @@ export default function DateTimePicker({
       clearLabel={clearLabel}
       onClear={clearable && value ? () => onChange('') : undefined}
     >
-      <DayPicker
-        mode="single"
-        required
-        autoFocus
-        fixedWeeks
-        showOutsideDays
-        navLayout="around"
-        weekStartsOn={1}
-        defaultMonth={picked}
-        selected={picked}
-        disabled={outside}
-        {...(dateOnly && {
-          captionLayout: 'dropdown',
-          reverseYears: true,
-          startMonth: new Date(min ? `${min}T00:00` : '1950-01-01T00:00'),
-          endMonth: max ? new Date(`${max}T00:00`) : new Date(new Date().getFullYear() + 10, 11),
-        })}
-        onSelect={(date) => {
-          setDay(toLocalInput(date).slice(0, 10))
+      <Calendar
+        value={day}
+        min={min?.slice(0, 10)}
+        max={max}
+        menus={dateOnly}
+        onPick={(picked) => {
+          setDay(picked)
           if (dateOnly) panel.current?.hidePopover()
         }}
-        formatters={{ formatCaption: formatMonth, formatWeekdayName: formatWeekday }}
       />
       {!dateOnly && (
         <div className="when-time">

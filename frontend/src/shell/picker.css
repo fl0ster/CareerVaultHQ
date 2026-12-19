@@ -71,6 +71,12 @@
   }
 }
 
+.picker-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 17px;
+}
+
 .picker-hint {
   color: var(--text);
   font-size: 13px;

@@ -45,6 +45,7 @@ import StatusBadge from './StatusBadge.tsx'
 import { AcceptOfferButton, DeclineOfferButton } from './OfferActions.tsx'
 import { pageHref } from '../shell/nav.ts'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
+import '../shell/decision.css'
 import DurationPicker from '../shell/DurationPicker.tsx'
 import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import { useSaveState } from '../shell/useSaveState.ts'
@@ -850,56 +851,6 @@ function InterviewPlan({
   )
 }
 
-/** The offer stage: the agreed start date (saved when changed) and accepting or declining
- * the offer. */
-function OfferBox({
-  application,
-  onChange,
-  onAccepted,
-}: {
-  application: Application
-  onChange: (application: Application) => void
-  onAccepted: (application: Application) => void
-}) {
-  const [startDate, setStartDate] = useState(application.start_date ?? '')
-  const { busy, error, run } = useAction()
-  const [acceptError, setAcceptError] = useState<string | null>(null)
-
-  const saveStartDate = async () => {
-    if (startDate === (application.start_date ?? '')) return
-    const updated = await run(() => applicationsApi.setStartDate(application.id, startDate || null))
-    if (updated) onChange(updated)
-  }
-
-  return (
-    <div className="app-offer-box">
-      <label className="app-offer-start">
-        <span>Start date</span>
-        <input
-          type="date"
-          value={startDate}
-          disabled={busy}
-          onChange={(e) => setStartDate(e.target.value)}
-          onBlur={() => void saveStartDate()}
-        />
-      </label>
-      <AcceptOfferButton
-        // The date on screen, even while it is still being saved.
-        application={{ ...application, start_date: startDate || null }}
-        label="Accept offer"
-        onAccepted={onAccepted}
-        onError={setAcceptError}
-      />
-      <DeclineOfferButton application={application} label="Decline offer" onDeclined={onChange} />
-      <p className="muted app-offer-hint">
-        Accepting moves the position to My Career{startDate ? '' : ' (you will be asked for the start date)'};
-        declining closes the application. To record more steps instead, go back with the arrow under the offer’s dot.
-      </p>
-      {(error || acceptError) && <p className="error">{error ?? acceptError}</p>}
-    </div>
-  )
-}
-
 const PANES = [
   { key: 'timeline', label: 'Timeline' },
   { key: 'cv', label: 'CV' },
@@ -927,6 +878,7 @@ export default function ApplicationDetail({
   const history = historyEvents(application)
   const status = application.status
   const final = isFinalStatus(status)
+  const deciding = pane === 'timeline' && status?.key === OFFER_STATUS
   // As in the interview card: while rounds are planned the next one is the current step (ringed);
   // otherwise the latest recorded state is.
   const upcoming = !final && application.planned_events.length > 0 && status?.key === INTERVIEW_STATUS
@@ -1005,7 +957,7 @@ export default function ApplicationDetail({
   return (
     <div className="app-detail">
       <div className="app-main">
-        <section className="sheet app-sheet" aria-label="Status, CV and job post">
+        <section className={`sheet app-sheet${deciding ? ' decision-card' : ''}`} aria-label="Status, CV and job post">
           <header className="sheet-head">
             <div className="sheet-tabs">
               <div className="segmented" role="tablist" aria-label="Application">
@@ -1119,14 +1071,7 @@ export default function ApplicationDetail({
               {roundsDone && <OutcomeRow application={application} statuses={statuses} onChange={onChange} />}
             </ol>
             {reordering.error && <p className="error">{reordering.error}</p>}
-            {status?.key === OFFER_STATUS ? (
-              <OfferBox
-                key={application.start_date ?? ''}
-                application={application}
-                onChange={onChange}
-                onAccepted={onAccepted}
-              />
-            ) : status?.key === ACCEPTED_STATUS ? (
+            {status?.key === ACCEPTED_STATUS ? (
               <p className="app-accepted">
                 <span>Offer accepted{application.start_date ? `, starting ${formatDay(application.start_date)}` : ''}.</span>
                 {application.work_history_id != null ? (
@@ -1139,10 +1084,17 @@ export default function ApplicationDetail({
               <p className="app-declined">
                 <strong>Offer declined.</strong> Remove the “Declined” state to reopen the offer.
               </p>
-            ) : final ? (
+            ) : final && status?.key !== OFFER_STATUS ? (
               <p className="muted app-final-hint">{status?.label} is final — go back with the arrow under its dot to record new states.</p>
             ) : null}
           </div>
+          {/* The answer to an offer fills the foot of the card, as on the offer cards. */}
+          {deciding && (
+            <footer className="decision-bar">
+              <DeclineOfferButton application={application} onDeclined={onChange} />
+              <AcceptOfferButton application={application} onAccepted={onAccepted} />
+            </footer>
+          )}
         </section>
         {/* Part of the timeline; kept mounted so it asks for a missing assessment only once. */}
         <div hidden={pane !== 'timeline'}>
