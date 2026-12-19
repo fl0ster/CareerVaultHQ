@@ -627,30 +627,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.flow-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  align-self: flex-start;
-  margin: 0 0 -4px -10px;
-  padding: 5px 10px;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 650;
-
-  &:hover {
-    background: var(--accent-bg);
-  }
-  svg {
-    transition: rotate var(--t-fast) ease;
-  }
-  &[aria-expanded='true'] svg {
-    rotate: 180deg;
-  }
-}
-
 /* Work log: a quick daily check-in per current position. Feather marks the week and the picked
  * pills, sun stays on "Log it" alone. */
 .quick-log-list {

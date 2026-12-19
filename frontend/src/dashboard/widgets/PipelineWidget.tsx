@@ -1,8 +1,6 @@
-import { ChevronDown } from 'lucide-react'
 import '../../applications/applications.css'
 import EmptyState from '../../mascot/EmptyState.tsx'
 import { type PageId, pageHref } from '../../shell/nav.ts'
-import { useStoredState } from '../../shell/useStoredState.ts'
 import type { DashboardStats } from '../api.ts'
 import SankeyFlow from './SankeyFlow.tsx'
 
@@ -21,11 +19,9 @@ function stages(s: DashboardStats): Stage[] {
   return other > 0 ? [...all, { label: 'Other', value: other, page: 'applications', tone: 'other' }] : all
 }
 
-/** Where the open applications are right now, stage by stage; how all of them went so far (the
- * flow graph) opens below on demand, and stays the way it was left. */
+/** Where the open applications are right now, stage by stage, over how all of them went so
+ * far (the flow graph). */
 export default function PipelineWidget({ stats }: { stats: DashboardStats }) {
-  const [flow, setFlow] = useStoredState('pica-dashboard-flow', ['closed', 'open'], 'closed')
-  const open = flow === 'open'
   if (stats.active === 0 && stats.applied === 0) {
     return (
       <section className="dash-card" aria-label="Your applications">
@@ -53,23 +49,7 @@ export default function PipelineWidget({ stats }: { stats: DashboardStats }) {
           </li>
         ))}
       </ol>
-      {stats.flow.links.length > 0 && (
-        <>
-          <button
-            type="button"
-            className="flow-toggle"
-            aria-expanded={open}
-            aria-controls="dash-flow"
-            onClick={() => setFlow(open ? 'closed' : 'open')}
-          >
-            {open ? 'Hide full flow' : 'Show full flow'}
-            <ChevronDown size={16} aria-hidden="true" />
-          </button>
-          <div id="dash-flow" hidden={!open}>
-            {open && <SankeyFlow flow={stats.flow} />}
-          </div>
-        </>
-      )}
+      {stats.flow.links.length > 0 && <SankeyFlow flow={stats.flow} />}
     </section>
   )
 }
