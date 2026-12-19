@@ -64,8 +64,7 @@
     fill: var(--accent);
     stroke: var(--accent);
     transform: translateY(-100%);
-    /* Softer than --ease-out, which covers most of this short way at once and reads as a jump */
-    transition: transform var(--t-med) cubic-bezier(0.45, 0.05, 0.2, 1);
+    transition: transform var(--t-med) var(--ease-slide);
   }
 }
 
