@@ -1,27 +1,27 @@
 import type { ReactNode } from 'react'
-import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
+import SaveSlide, { type Revert, SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import type { SaveState } from '../shell/useSaveState.ts'
 
-/** The label above something of the CV that can be edited: it shows its saves, and a dot once it is
- * the user's own. */
+/** The label above something of the CV that can be edited: it shows its saves, and once it is
+ * the user's own a dot, which reverts it. */
 export default function FieldHead({
   label,
   htmlFor,
-  edited,
   state,
+  revert,
   children,
 }: {
   label: string
   /** The field it labels, if that is a form field. */
   htmlFor?: string
-  edited: boolean
   state: SaveState
+  revert: Revert
   /** On the right of the label. */
   children?: ReactNode
 }) {
   return (
     <div className="pl-edit-head">
-      <SaveSlide state={state}>
+      <SaveSlide state={state} revert={revert}>
         {htmlFor ? (
           <label className="pl-field" htmlFor={htmlFor}>
             {label}
@@ -29,7 +29,6 @@ export default function FieldHead({
         ) : (
           <span className="pl-field">{label}</span>
         )}
-        {edited && <span className="pl-edit-dot" title="Edited by you" role="img" aria-label="(edited)" />}
       </SaveSlide>
       <SaveAnnouncement state={state} />
       {children}

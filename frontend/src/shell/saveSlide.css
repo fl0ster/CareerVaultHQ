@@ -40,13 +40,88 @@
     margin: 0;
     animation-play-state: paused;
   }
-  svg {
+  .save-slide-check {
     color: var(--success-strong);
   }
   [data-save='saving'] > & .spinner,
-  [data-save='saved'] > & svg {
+  [data-save='saved'] > & .save-slide-check,
+  [data-save='edited'] > & .save-slide-revert {
     opacity: 1;
     scale: 1;
     animation-play-state: running;
+  }
+}
+
+/* Changed, and can be taken back: a dot, which turns into the revert icon under the pointer. */
+.save-slide-mark > .save-slide-revert {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--t-med) ease,
+    scale var(--t-med) ease,
+    visibility var(--t-med);
+
+  [data-save='edited'] > .save-slide-mark > & {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* The dot. */
+  &::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  /* Easier to hit than it looks. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  &::before,
+  svg {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--t-fast) ease,
+      scale var(--t-fast) ease;
+  }
+  svg {
+    opacity: 0;
+    scale: 0.5;
+  }
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    &::before {
+      opacity: 0;
+      scale: 2;
+    }
+    svg {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}
+
+/* No pointer to hover with: the icon says right away what a tap does. */
+@media (hover: none) {
+  .save-slide-mark > .save-slide-revert:not(:disabled) {
+    &::before {
+      opacity: 0;
+    }
+    svg {
+      opacity: 1;
+      scale: 1;
+    }
   }
 }
