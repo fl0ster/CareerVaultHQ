@@ -48,6 +48,7 @@ function JobApplicationPill({
     )
   }
 
+  const chevron = <ChevronRight className="open-chevron" size={16} aria-hidden="true" />
   return (
     <div className="job-apply-pill">
       <a
@@ -56,13 +57,15 @@ function JobApplicationPill({
         title={error ?? `Open application #${applicationId}`}
       >
         {application ? (
-          <StatusBadge status={application.status} auto={isAutoEvent(currentEvent(application))} />
+          <StatusBadge status={application.status} auto={isAutoEvent(currentEvent(application))} trailing={chevron} />
         ) : error ? (
-          <span className="badge">Application #{applicationId}</span>
+          <span className="badge">
+            Application #{applicationId}
+            {chevron}
+          </span>
         ) : (
           <span className="spinner" aria-hidden="true" />
         )}
-        <ChevronRight className="open-chevron" size={18} aria-hidden="true" />
         <span className="sr-only">Open application #{applicationId}</span>
       </a>
     </div>

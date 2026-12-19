@@ -170,6 +170,8 @@ type Props = {
   roundTitle?: string
   /** A click on the INTERVIEW pill plans the next round (none is planned yet). */
   planRound?: boolean
+  /** Shown after the label of a read-only badge (a link's chevron). */
+  trailing?: ReactNode
 }
 
 function AutoMark() {
@@ -184,7 +186,7 @@ function AutoMark() {
  * Application state pill; known states get a colour, custom ones the neutral badge.
  * With `onSelect` it is a `PickerPill`: click moves to the state's `next_key`, ⋮ picks any state.
  */
-export default function StatusBadge({ status, statuses = [], onSelect, nextRound, auto = false, roundTitle, planRound = false }: Props) {
+export default function StatusBadge({ status, statuses = [], onSelect, nextRound, auto = false, roundTitle, planRound = false, trailing }: Props) {
   const cls = `badge app-status ${status ? status.key.toLowerCase() : 'none'}`
   const label = (
     <>
@@ -200,7 +202,14 @@ export default function StatusBadge({ status, statuses = [], onSelect, nextRound
       )}
     </>
   )
-  if (!onSelect) return <span className={cls}>{label}</span>
+  if (!onSelect) {
+    return (
+      <span className={cls}>
+        {label}
+        {trailing}
+      </span>
+    )
+  }
   const final = isFinalStatus(status)
   // A click on INTERVIEW records the next round; other states whose default successor is
   // themselves are not advanced by a click.
