@@ -10,6 +10,8 @@ import ApplicationStatusControl from '../applications/ApplicationStatusControl.t
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
+import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
+import { useSaveState } from '../shell/useSaveState.ts'
 import InterviewStepper from './InterviewStepper.tsx'
 import PrepareLink from './PrepareLink.tsx'
 import { PREP_NOTES_PLACEHOLDER, type Round, interviewRounds } from './interviewRounds.ts'
@@ -36,10 +38,8 @@ export default function InterviewCard({ application: a, statuses, onOpen, onOpen
     setError(null)
     try {
       onChange(await fn())
-      return true
     } catch (e) {
       setError(describeError(e))
-      return false
     } finally {
       setInFlight((n) => n - 1)
     }
@@ -84,7 +84,9 @@ export default function InterviewCard({ application: a, statuses, onOpen, onOpen
             round={current}
             total={rounds.length}
             busy={busy}
-            onSaveNote={(note) => run(() => applicationsApi.updateEvent(a.id, current.event.id, { note }))}
+            onSaveNote={(note, track) =>
+              void run(() => track(applicationsApi.updateEvent(a.id, current.event.id, { note })))
+            }
           />
         ) : (
           <p className="iv-current muted">No interview round to show.</p>
@@ -107,17 +109,18 @@ function CurrentStep({
   round: Round
   total: number
   busy: boolean
-  onSaveNote: (note: string) => Promise<boolean>
+  /** `track` follows the request, for the round's name to show it. */
+  onSaveNote: (note: string, track: ReturnType<typeof useSaveState>['track']) => void
 }) {
   const { event } = round
   const [note, setNote] = useState(event.note)
-  const [saved, setSaved] = useState(false)
+  const { state, track } = useSaveState()
   const kind = event.title || null
   const sheet = event.prep_sheet
 
   const saveNote = () => {
     if (note === event.note) return
-    void onSaveNote(note).then(setSaved)
+    onSaveNote(note, track)
   }
 
   return (
@@ -127,7 +130,10 @@ function CurrentStep({
           <span className="iv-current-eyebrow">
             {round.held ? 'Last round' : 'Next round'} · {round.index + 1} of {total}
           </span>
-          <span className="iv-current-name">{kind ?? roundLabel(event, round.index)}</span>
+          <SaveSlide state={state} className="iv-current-name">
+            {kind ?? roundLabel(event, round.index)}
+          </SaveSlide>
+          <SaveAnnouncement state={state} />
         </div>
         {(!round.held || sheet?.text) && (
           <PrepareLink
@@ -142,18 +148,12 @@ function CurrentStep({
         <span className="sr-only">Notes for round {round.index + 1} at {application.job.company ?? 'this company'}</span>
         <textarea
           value={note}
-          onChange={(e) => {
-            setNote(e.target.value)
-            setSaved(false)
-          }}
+          onChange={(e) => setNote(e.target.value)}
           onBlur={saveNote}
           placeholder={round.held ? 'How did it go?' : PREP_NOTES_PLACEHOLDER}
           rows={6}
           disabled={busy}
         />
-        <span className="iv-saved muted" aria-live="polite">
-          {busy ? 'Saving…' : saved ? 'Saved' : ''}
-        </span>
       </label>
     </section>
   )

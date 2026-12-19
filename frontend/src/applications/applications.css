@@ -540,6 +540,11 @@
   }
 }
 
+/* Cut off with an ellipsis inside the room its save status leaves. */
+.app-step-head .save-slide .iv-step-name {
+  display: block;
+}
+
 /* Right of the round's name. */
 .app-step-head .iv-prepare {
   margin-left: auto;

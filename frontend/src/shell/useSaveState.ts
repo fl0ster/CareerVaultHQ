@@ -6,7 +6,7 @@ export type SaveState = 'saving' | 'saved' | null
 const MIN_SAVING = 450
 const SAVED_FOR = 1600
 
-/** Follows the saves of one card: `track` runs one, `state` is what its title shows. The last one
+/** Follows the saves of one item: `track` runs one, `state` is what its title shows (`SaveSlide`). The last one
  * started counts; a failed one shows nothing here, as the text says so itself. */
 export function useSaveState() {
   const [state, setState] = useState<SaveState>(null)
@@ -14,7 +14,7 @@ export function useSaveState() {
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const track = (save: Promise<unknown>) => {
+  const track = <T,>(save: Promise<T>): Promise<T> => {
     const run = ++last.current
     const started = Date.now()
     window.clearTimeout(timer.current)
