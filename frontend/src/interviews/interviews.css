@@ -131,10 +131,12 @@
   }
 }
 
+/* The round's name, with its Prepare button on the right. */
 .iv-current-header {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 14px;
   background: var(--interview-bg);
 
@@ -166,15 +168,6 @@
   font-weight: 650;
 }
 
-.iv-current-when {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-}
-
 .iv-current-notes {
   display: block;
   position: relative;
@@ -191,14 +184,6 @@
 
 .iv-saved {
   font-size: 12px;
-}
-
-/* The round's name, with its Prepare button on the right. */
-.iv-current-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 /* Opens the round's Prepare view. */
