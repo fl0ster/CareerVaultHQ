@@ -480,8 +480,10 @@
   background: var(--surface);
   overflow: hidden;
 
+  /* Square below, where the entries slide under it; the shadow keeps them out of the round top corners. */
   &.stuck {
-    border-radius: 0 0 var(--r-md) var(--r-md);
+    border-radius: var(--r-md) var(--r-md) 0 0;
+    box-shadow: 0 calc(-1 * var(--r-md)) 0 var(--canvas);
   }
 }
 
@@ -745,6 +747,8 @@
 
   &.selected {
     box-shadow: 0 0 0 2px var(--accent);
+    /* The fade of an ongoing entry would clip the ring away. */
+    mask-image: none;
     z-index: 3;
   }
 
