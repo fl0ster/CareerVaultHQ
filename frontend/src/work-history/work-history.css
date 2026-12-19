@@ -17,17 +17,19 @@
 .kind-education { --kind-bg: var(--sun-bg); --kind-fg: var(--sun-fg); }
 .kind-certificate { --kind-bg: var(--data-coral-bg); --kind-fg: var(--data-coral-fg); }
 
-/* The type of an entry as a pill; list rows show it for education and certificates only. */
+/* The type of an entry as a pill, sized like the company pill (CompanyTagBadge); list rows show
+   it for education and certificates only. */
 .wh-kind-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 8px;
+  padding: 3px 16px;
   border-radius: 999px;
   background: var(--kind-bg);
   color: var(--kind-fg);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.5;
   vertical-align: 1px;
 }
 
