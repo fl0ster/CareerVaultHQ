@@ -159,6 +159,10 @@
   &:empty {
     display: none;
   }
+  /* As tall as the pill of a known company. */
+  .wh-org-plain {
+    padding-block: 3px;
+  }
 }
 
 /* Details of one entry, under the timeline */
@@ -277,13 +281,35 @@
   }
 }
 
-/* The way out of the entry for good: last in the column, easy to hit and hard to hit by mistake. */
+/* A certificate has no facts: its sheet takes the whole width. */
+.wh-detail .app-detail:has(> .app-side:empty) {
+  grid-template-columns: minmax(0, 1fr);
+
+  .app-main { grid-area: auto; }
+  .app-side { display: none; }
+}
+
+/* The sheet's foot, under a line like its header's: "Hide from CV" left, Delete right. */
+.wh-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px 12px 16px;
+  border-top: 1px solid var(--border-strong);
+
+  .wh-fact {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 .wh-delete {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
   gap: 8px;
-  padding: 11px 22px;
+  margin-left: auto;
 }
 
 .wh-fact-text {
@@ -296,24 +322,86 @@
   font-size: 12.5px;
 }
 
-.wh-fact-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 14px;
-  line-height: 1.4;
+/* "Hide from CV": a switch with an eye on its knob. On, the track fills and the eye closes. */
+.wh-hide-cv {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
   color: var(--text-h);
-  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
 
-  input {
-    flex: none;
-    margin: 2px 0 0;
+  &:hover:not(:disabled) {
+    background: none;
+
+    .wh-hide-cv-track { border-color: var(--accent); }
   }
-  small {
+}
+
+.wh-hide-cv-track {
+  flex: none;
+  box-sizing: border-box;
+  width: 52px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  transition: background-color 0.25s, border-color 0.25s;
+
+  svg {
     display: block;
-    margin-top: 2px;
-    font-size: 12.5px;
-    color: var(--text);
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 50%;
+    background: var(--text);
+    fill: none;
+    stroke: var(--surface);
+    stroke-width: 1.6px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.25s, background-color 0.25s, stroke 0.25s;
+  }
+
+  path,
+  circle {
+    transform-origin: 12px 12px;
+    vector-effect: non-scaling-stroke;
+    transition: transform 0.3s ease-in-out, opacity 0.15s;
+  }
+
+  .lashes { opacity: 0; }
+
+  [aria-checked='true'] > & {
+    border-color: var(--accent-fill);
+    background: var(--accent-fill);
+
+    svg {
+      transform: translateX(22px);
+      background: var(--on-accent-fill);
+      stroke: var(--accent-fill);
+    }
+    /* The upper lid comes down onto the lower one, and the lashes show once it has. */
+    .lid-upper { transform: scaleY(-0.6); }
+    .lid-lower { transform: scaleY(0.6); }
+    circle {
+      transform: scaleY(0);
+      opacity: 0;
+    }
+    .lashes {
+      opacity: 1;
+      transition-delay: 0.2s;
+    }
   }
 }
 
@@ -333,18 +421,17 @@
 }
 
 /* An entry kept out of generated CVs (it still counts toward job scoring): an outlined,
-   crossed-out-eye badge in the muted ink, so it reads as "hidden", not as a state colour. */
+   crossed-out-eye badge in the muted ink, so it reads as "hidden", not as a state colour.
+   Sized like the company pill beside it: the border takes 1px of its padding. */
 .wh-off-cv {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 8px;
-  vertical-align: 1px;
-  padding: 0 8px;
+  padding: 2px 15px;
   background: transparent;
   border: 1px dashed var(--border-strong);
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 12px;
 
   /* In the entry's header, as tall as the type beside it: the border takes 1px of its padding. */
   .wh-detail-head & {

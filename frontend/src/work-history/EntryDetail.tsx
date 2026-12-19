@@ -268,17 +268,18 @@ export default function EntryDetail({
 
         <div className="app-detail">
           <div className="app-main">
-            <ContextSheet {...field} />
+            <ContextSheet {...field}>
+              <OffCvField {...field} />
+              <button type="button" className="secondary danger wh-delete" onClick={onDelete}>
+                <Trash2 size={16} aria-hidden="true" /> Delete {info.noun}
+              </button>
+            </ContextSheet>
           </div>
           <aside className="app-side" aria-label="Details">
             {info.showLocation && <LocationField {...field} />}
             {info.showWorkMode && <WorkModeField {...field} />}
             {info.showTech && <TechField {...field} />}
-            <OffCvField {...field} />
             {tenure.length > 1 && <Progression roles={tenure} current={entry.id} onOpen={onOpen} />}
-            <button type="button" className="secondary danger wh-delete" onClick={onDelete}>
-              <Trash2 size={16} aria-hidden="true" /> Delete {info.noun}
-            </button>
           </aside>
         </div>
       </div>
