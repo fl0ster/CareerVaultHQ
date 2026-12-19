@@ -877,18 +877,30 @@ class Application(TenantMixin, Base):
 
 # Shortlisting and applying always come first, whatever their dates: interview rounds may be
 # dated any time (even before applying), and must not make ``APPLIED`` the current state.
-HISTORY_STAGE_RANK = {"SHORTLISTED": 0, "APPLIED": 1}
+# Likewise an outcome comes after every round, and the answer to an offer after the offer, so
+# changing a date never reopens the application.
+HISTORY_STAGE_RANK = {
+    "SHORTLISTED": 0,
+    "APPLIED": 1,
+    "OFFER": 3,
+    "REJECTED": 3,
+    "CLOSED": 3,
+    "ACCEPTED": 4,
+    "DECLINED": 4,
+}
+HISTORY_DEFAULT_RANK = 2
+"""Of the states not in ``HISTORY_STAGE_RANK``: interview rounds and custom ones."""
 
 
 def _history_key(event: ApplicationEvent) -> tuple:
-    """Shortlisted, then applied, then the rest oldest first, then by id, even for events whose
+    """By stage (``HISTORY_STAGE_RANK``), then oldest first, then by id, even for events whose
     order changed in memory (a held planned round keeps its old position in
     ``Application.events`` until reloaded)."""
     occurred = event.occurred_at
     if occurred is not None and occurred.tzinfo is not None:
         occurred = occurred.replace(tzinfo=None)
     return (
-        HISTORY_STAGE_RANK.get(event.status.key, len(HISTORY_STAGE_RANK)),
+        HISTORY_STAGE_RANK.get(event.status.key, HISTORY_DEFAULT_RANK),
         occurred is None,
         occurred or datetime.min,
         event.id or 0,

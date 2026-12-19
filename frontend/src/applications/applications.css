@@ -522,13 +522,19 @@
   line-height: 1.35;
 }
 
-/* A round, or any state being edited: a card on the tint. The dot moves down to the middle of the
+/* Most steps, and any state being edited: a card on the tint. The dot moves down to the middle of the
    card's first line, and so do the ends of the lines between the dots. */
 .app-timeline .iv-step {
   --dot-drop: 0px;
+  /* To the middle of a box's first line: its border, padding and half the head, less half the dot. */
+  --box-drop: calc(1px + 8px + 13px - var(--iv-dot) / 2);
 
+  /* Without a box the text starts where it does inside one (its border and padding). */
+  .app-step-body {
+    padding-left: 15px;
+  }
   &.boxed {
-    --dot-drop: 15px;
+    --dot-drop: var(--box-drop);
 
     .app-step-rail {
       margin-top: var(--dot-drop);
@@ -539,16 +545,15 @@
       border-radius: var(--r-md);
       background: var(--surface);
     }
-    /* As tall as the Prepare button, with or without one. */
     .app-step-head {
-      min-height: 36px;
+      min-height: 26px;
     }
   }
   &:not(:last-child)::after {
     top: calc(var(--dot-drop) + var(--iv-dot) + 3px);
   }
   &:has(+ .boxed)::after {
-    bottom: -12px;
+    bottom: calc(3px - var(--box-drop));
   }
 }
 
@@ -557,14 +562,47 @@
   display: block;
 }
 
-/* Right of the round's name. */
-.app-step-head .iv-prepare {
-  margin-left: auto;
+/* A card's name above its date, and the Prepare button beside the two, in the middle. */
+.app-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  /* In the middle of the space above the divider, which is a little larger under the date. */
+  .iv-prepare {
+    position: relative;
+    top: 2px;
+  }
 }
-/* Phones: a smaller button, and a long name wraps beside it instead of being cut off. */
+/* Phones: a smaller button beside the name alone, to leave the date its room; a long name wraps
+   instead of being cut off. */
 @media (max-width: 600px) {
-  .app-step-head .iv-prepare {
+  .app-card-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 0;
+
+    > :first-child {
+      display: contents;
+    }
+    .app-step-head {
+      flex: 1;
+      min-width: 0;
+    }
+    .app-round-fields {
+      order: 1;
+      width: 100%;
+    }
+  }
+  .app-card-head .iv-prepare {
+    top: 0;
     height: 32px;
+    /* Level with the name, and clear of the date. */
+    margin: -4px 0 3px;
     gap: 4px;
     padding: 0 8px 0 12px;
     font-size: 13px;
@@ -861,12 +899,17 @@
   }
 }
 
-/* A round's date and duration, right under its name. */
+/* A step's date (and a round's duration), right under its name. */
 .app-round-fields {
   margin-top: -2px;
+
+  /* The pencil that adds a note: right by the date, and no taller than it. */
+  button.app-icon-btn {
+    margin: -4px 0 -4px -8px;
+  }
 }
 
-/* A round's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
+/* A step's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
    the interview card. */
 .app-round textarea {
   display: block;
@@ -967,11 +1010,6 @@
       margin: 0;
     }
   }
-}
-
-.app-final-hint {
-  margin: 12px 0 0;
-  font-size: 13px;
 }
 
 /* Interview progress: one segment per round */

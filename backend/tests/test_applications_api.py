@@ -12,6 +12,7 @@ from app.models import (
     JobParseResult,
     WorkHistoryEntry,
 )
+from app.services.applications import current_stage_counts
 from app.services.candidate_profile import _work_history_payload, work_history_id
 from tests.conftest import ensure_source
 from tests.test_jobs_api import _evaluated_jobs
@@ -137,16 +138,15 @@ def test_events_notes_and_listing(client, db_session):
     assert res.json()["status"]["key"] == "INTERVIEW"
     assert [e["status"]["key"] for e in res.json()["events"]] == ["SHORTLISTED", "INTERVIEW"]
 
-    # A back-dated state does not become the current one.
+    # An outcome is the current state even when back-dated before a round.
     past = (datetime.now(UTC) - timedelta(days=30)).isoformat()
     res = client.post(f"{BASE}/{a_id}/events", json={"status": "OFFER", "occurred_at": past})
-    assert res.json()["status"]["key"] == "INTERVIEW"
-    # Shortlisting stays first, whatever the dates.
-    assert [e["status"]["key"] for e in res.json()["events"]] == ["SHORTLISTED", "OFFER", "INTERVIEW"]
-    offer_id = res.json()["events"][1]["id"]
+    assert res.json()["status"]["key"] == "OFFER"
+    assert [e["status"]["key"] for e in res.json()["events"]] == ["SHORTLISTED", "INTERVIEW", "OFFER"]
+    offer_id = res.json()["events"][2]["id"]
 
     res = client.patch(f"{BASE}/{a_id}/events/{offer_id}", json={"note": "verbal"})
-    assert res.json()["events"][1]["note"] == "verbal"
+    assert res.json()["events"][2]["note"] == "verbal"
     res = client.delete(f"{BASE}/{a_id}/events/{offer_id}")
     assert len(res.json()["events"]) == 2
     assert client.delete(f"{BASE}/{a_id}/events/{offer_id}").status_code == 404
@@ -825,6 +825,37 @@ def test_outcome_after_a_round_dated_ahead_is_the_current_state(client, db_sessi
 
     body = client.post(url, json={"status": "OFFER"}).json()
     assert body["status"]["key"] == "OFFER"
+
+
+@pytest.mark.parametrize("outcome", ["OFFER", "REJECTED", "CLOSED"])
+def test_redating_an_outcome_before_a_round_keeps_it_current(client, db_session, outcome):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    url = f"{BASE}/{app_id}/events"
+    client.post(url, json={"status": "APPLIED"})
+    client.post(url, json={"status": "INTERVIEW"})
+    event_id = client.post(url, json={"status": outcome}).json()["events"][-1]["id"]
+
+    past = (datetime.now(UTC) - timedelta(days=30)).isoformat()
+    body = client.patch(f"{url}/{event_id}", json={"occurred_at": past, "note": "by phone"}).json()
+    assert body["status"]["key"] == outcome
+    assert body["events"][-1]["occurred_at"][:10] == past[:10]
+    assert body["events"][-1]["note"] == "by phone"
+    # The list's filter and the menu's and dashboard's counts (in SQL) agree.
+    assert client.get(BASE, params={"status": outcome}).json()["total"] == 1
+    assert current_stage_counts(db_session) == {outcome: 1}
+
+
+def test_redating_an_accepted_offer_keeps_it_accepted(client, db_session):
+    seed_cv_inputs(client, db_session)
+    app_id = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session).id}).json()["id"]
+    url = f"{BASE}/{app_id}/events"
+    offer_id = client.post(url, json={"status": "OFFER"}).json()["events"][-1]["id"]
+    assert client.post(f"{BASE}/{app_id}/accept", json={"start_date": "2030-01-01"}).status_code < 300
+
+    ahead = (datetime.now(UTC) + timedelta(days=30)).isoformat()
+    body = client.patch(f"{url}/{offer_id}", json={"occurred_at": ahead}).json()
+    assert body["status"]["key"] == "ACCEPTED"
 
 
 def test_interview_rounds_can_be_dated_any_time(client, db_session):

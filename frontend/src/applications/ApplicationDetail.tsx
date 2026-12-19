@@ -225,31 +225,52 @@ function RoundPanel({
   )
 }
 
-/** The card of an interview round, held or planned alike: its name, date, duration and notes are
- * edited in place. Each field saves when it is left, and the round's name shows the saves of the
- * notes, date and duration. */
-function RoundBody({
+/** The card of an interview round, held or planned alike, or of another state (Shortlisted /
+ * Applied / Offer / Rejected / Closed): its date and notes, and a round's name and duration, are
+ * edited in place. Each field saves when it is left, and the name shows the saves of the notes,
+ * date and duration. Without `open` the notes are left out, with a pencil by the date to add them
+ * (`EventRow` leaves out the box then). */
+function StepCard({
   application,
   event,
   index,
   held = false,
+  open = true,
+  writing = false,
+  onWriting,
   action: { busy, error, run },
   onChange,
 }: {
   application: Application
   event: ApplicationEvent | PlannedRound
-  /** Position among all rounds (0-based). */
-  index: number
+  /** A round's position among all rounds (0-based); left out for another state. */
+  index?: number
+  /** A held round, or another recorded state. */
   held?: boolean
+  /** The notes are shown. */
+  open?: boolean
+  /** They were opened with the pencil, so they take the focus. */
+  writing?: boolean
+  /** The pencil was clicked, or the card was left without a note. */
+  onWriting?: (writing: boolean) => void
   /** The row's action, shared with its round panel. */
   action: ReturnType<typeof useAction>
   onChange: (application: Application) => void
 }) {
   const [note, setNote] = useState(event.note)
   const [storedNote, setStoredNote] = useState(event.note)
-  const roundSave = useSaveState()
+  const cardSave = useSaveState()
   const final = isFinalStatus(application.status)
-  const defaultName = `Round ${index + 1}`
+  const isRound = index !== undefined
+  const defaultName = isRound ? `Round ${index + 1}` : event.status.label
+  // Shortlisted / Applied: only the day matters, so no time is shown or asked for.
+  const dayOnly = [INITIAL_ONLY_STATUS, APPLIED_STATUS].includes(event.status.key)
+  const when = toWhen(event.occurred_at)
+  const placeholder = isRound
+    ? held
+      ? 'How did it go?'
+      : PREP_NOTES_PLACEHOLDER
+    : STATE_NOTES_PLACEHOLDERS[event.status.key]
 
   // The stored notes changed (saved here, or moved along with a reordered round).
   if (event.note !== storedNote) {
@@ -262,25 +283,69 @@ function RoundBody({
     if (updated) onChange(updated)
   }
   const saveNote = () => {
-    if (note !== event.note) void save({ note }, roundSave.track)
+    // Blank notes count as none.
+    const next = note.trim() ? note : ''
+    setNote(next)
+    if (next !== event.note) void save({ note: next }, cardSave.track)
   }
 
   return (
-    <div className="app-step-body">
-      <div className="app-step-head">
-        <SaveSlide state={roundSave.state}>
-          <span className="iv-step-name">
-            <RoundName
-              title={event.title}
-              defaultName={defaultName}
-              onSave={(title) => void save({ title })}
-              disabled={busy}
+    <div
+      className="app-step-body"
+      // Not while the focus stays in the card: closing would move the date from under a click on it.
+      onBlur={(e) => {
+        if (!note.trim() && !e.currentTarget.contains(e.relatedTarget)) onWriting?.(false)
+      }}
+    >
+      <div className="app-card-head">
+        <div>
+          <div className="app-step-head">
+            <SaveSlide state={cardSave.state}>
+              <span className="iv-step-name">
+                {isRound ? (
+                  <RoundName
+                    title={event.title}
+                    defaultName={defaultName}
+                    onSave={(title) => void save({ title })}
+                    disabled={busy}
+                  />
+                ) : (
+                  <>
+                    <AutoMark event={event} />
+                    {defaultName}
+                  </>
+                )}
+                {final && !held && <span className="app-round-label">· not held</span>}
+              </span>
+            </SaveSlide>
+            <SaveAnnouncement state={cardSave.state} />
+          </div>
+          <div className="app-form-row app-round-fields">
+            {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
+            <DateTimePicker
+              value={dayOnly ? when.slice(0, 10) : when}
+              onChange={(value) => void save({ occurred_at: fromWhen(value) }, cardSave.track)}
+              label={`${defaultName}: ${!isRound ? 'date' : held ? 'held on' : 'scheduled for'}`}
+              timeOptional
+              dateOnly={dayOnly}
+              // A recorded state always has a date: the API only clears a planned round's.
+              clearable={!held}
             />
-            {final && !held && <span className="app-round-label">· not held</span>}
-          </span>
-        </SaveSlide>
-        <SaveAnnouncement state={roundSave.state} />
-        {((!final && !held) || event.prep_sheet?.text) && (
+            {isRound && (
+              <DurationPicker
+                value={event.duration_minutes}
+                onChange={(minutes) => void save({ duration_minutes: minutes }, cardSave.track)}
+                label={`${defaultName}: duration`}
+              />
+            )}
+            {!open && (
+              <IconButton label={`${defaultName}: add a note`} onClick={() => onWriting?.(true)} disabled={busy}>
+                <Pencil size={14} aria-hidden="true" />
+              </IconButton>
+            )}
+          </div>
+        </div>
+        {isRound && (
           <PrepareLink
             applicationId={application.id}
             eventId={event.id}
@@ -289,39 +354,36 @@ function RoundBody({
           />
         )}
       </div>
-      <div className="app-form-row app-round-fields">
-        {/* Not disabled while busy: leaving the notes saves them, which would swallow the click on them. */}
-        <DateTimePicker
-          value={toWhen(event.occurred_at)}
-          onChange={(when) => void save({ occurred_at: fromWhen(when) }, roundSave.track)}
-          label={`${defaultName}: ${held ? 'held on' : 'scheduled for'}`}
-          timeOptional
-          // A held round always has a date: the API only clears a planned one's.
-          clearable={!held}
-        />
-        <DurationPicker
-          value={event.duration_minutes}
-          onChange={(minutes) => void save({ duration_minutes: minutes }, roundSave.track)}
-          label={`${defaultName}: duration`}
-        />
-      </div>
       {error && <p className="error">{error}</p>}
       {/* Last: it fills the box down to its bottom edge. */}
-      <textarea
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={saveNote}
-        placeholder={held ? 'How did it go?' : PREP_NOTES_PLACEHOLDER}
-        aria-label={`${defaultName}: ${held ? 'notes' : 'prep notes'}`}
-        disabled={busy}
-      />
+      {open && (
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={saveNote}
+          placeholder={placeholder}
+          aria-label={`${defaultName}: ${held ? 'notes' : 'prep notes'}`}
+          disabled={busy}
+          autoFocus={writing}
+        />
+      )}
     </div>
   )
 }
 
+/** Marks a state the Gmail rejection monitor recorded. */
+function AutoMark({ event }: { event: ApplicationEvent | PlannedRound }) {
+  if (!isAutoEvent(event)) return null
+  return (
+    <span className="app-status-auto" title="Recorded automatically from a Gmail rejection mail">
+      ⚡
+    </span>
+  )
+}
+
 /** A recorded state: a filled, checked dot in the state's colour, its name and date beside it
- * and the note under it. Shortlisted and Applied only have their date to change, in place; a held round has its card instead (`RoundBody`). The latest one (the
- * application's current state) is ringed. */
+ * and the note under it. All but Accepted, Declined and custom states have a card instead
+ * (`StepCard`). The latest one (the application's current state) is ringed. */
 function EventRow({
   application,
   event,
@@ -354,13 +416,11 @@ function EventRow({
   const [when, setWhen] = useState(toWhen(event.occurred_at))
   const action = useAction()
   const { busy, error, run } = action
-  const dateSave = useSaveState()
   const locked = event.status.key === INITIAL_ONLY_STATUS
-  // Shortlisted / Applied: no edit form, the date is changed in place.
   const isStage = locked || event.status.key === APPLIED_STATUS
   // ACCEPTED / DECLINED can only be removed (undoing the answer).
   const statusLocked = event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
-  // Offer / Rejected / Closed: no edit form either; while current, the panel removes the state.
+  // Offer / Rejected / Closed: a card like a round's; while current, the panel removes the state.
   const isOutcome = OUTCOME_STATUSES.includes(event.status.key)
 
   const startEdit = () => {
@@ -385,13 +445,6 @@ function EventRow({
       onChange(updated)
       setEditing(false)
     }
-  }
-
-  const saveDate = async (value: string) => {
-    const updated = await run(() =>
-      dateSave.track(applicationsApi.updateEvent(application.id, event.id, { occurred_at: fromWhen(value) })),
-    )
-    if (updated) onChange(updated)
   }
 
   // The panel's revert (a held round, or Applied or an outcome as the current state) needs no
@@ -440,8 +493,11 @@ function EventRow({
     }
   }
 
-  // Rounds, and any state being edited, are cards; the other states plain lines between them.
-  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${roundIndex !== undefined || editing ? ' boxed' : ''}`
+  const isCard = roundIndex !== undefined || isStage || isOutcome
+  // A round always shows its box and notes; the other cards only with a note, or while writing one.
+  const [writing, setWriting] = useState(false)
+  const open = roundIndex !== undefined || !!event.note || writing
+  const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${(isCard && open) || editing ? ' boxed' : ''}`
   const dot = (
     <span className="app-step-rail">
       <span className="iv-step-dot" aria-hidden="true">
@@ -475,15 +531,18 @@ function EventRow({
     </span>
   )
 
-  if (roundIndex !== undefined) {
+  if (isCard) {
     return (
       <li className={`${stepClass} app-round`} aria-current={current ? 'step' : undefined}>
         {dot}
-        <RoundBody
+        <StepCard
           application={application}
           event={event}
           index={roundIndex}
           held
+          open={open}
+          writing={writing}
+          onWriting={setWriting}
           action={action}
           onChange={onChange}
         />
@@ -533,33 +592,6 @@ function EventRow({
     )
   }
 
-  if (isStage) {
-    return (
-      <li className={stepClass}>
-        {dot}
-        <div className="app-step-body">
-          <div className="app-step-head">
-            <SaveSlide state={dateSave.state}>
-              <span className="iv-step-name">{name}</span>
-            </SaveSlide>
-            <SaveAnnouncement state={dateSave.state} />
-            {current && <span className="sr-only">(current state)</span>}
-          </div>
-          <div className="app-form-row app-round-fields">
-            <DateTimePicker
-              value={toWhen(event.occurred_at)}
-              onChange={(value) => void saveDate(value)}
-              label={`${name}: date`}
-              timeOptional
-            />
-          </div>
-          {error && <p className="error">{error}</p>}
-          {event.note && <p className="app-note">{event.note}</p>}
-        </div>
-      </li>
-    )
-  }
-
   const occurredAt = serverDate(event.occurred_at)
   const dateLine = occurredAt.toLocaleString(undefined, {
     dateStyle: 'medium',
@@ -571,24 +603,18 @@ function EventRow({
       <div className="app-step-body">
         <div className="app-step-head">
           <span className="iv-step-name">
-            {isAutoEvent(event) && (
-              <span className="app-status-auto" title="Recorded automatically from a Gmail rejection mail">
-                ⚡
-              </span>
-            )}
+            <AutoMark event={event} />
             {name}
           </span>
           {current && <span className="sr-only">(current state)</span>}
-          {!isOutcome && (
-            <span className="app-step-actions">
-              <IconButton label="Edit" onClick={startEdit} disabled={busy}>
-                <Pencil size={14} aria-hidden="true" />
-              </IconButton>
-              <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
-                <Trash2 size={14} aria-hidden="true" />
-              </IconButton>
-            </span>
-          )}
+          <span className="app-step-actions">
+            <IconButton label="Edit" onClick={startEdit} disabled={busy}>
+              <Pencil size={14} aria-hidden="true" />
+            </IconButton>
+            <IconButton label="Remove" onClick={() => void remove()} disabled={busy} danger>
+              <Trash2 size={14} aria-hidden="true" />
+            </IconButton>
+          </span>
         </div>
         <span className="iv-step-when">{dateLine}</span>
         {error && <p className="error">{error}</p>}
@@ -614,7 +640,7 @@ type RoundDrag = {
   onMove: (delta: -1 | 1) => void
 }
 
-/** A planned interview round: a dashed, numbered dot and the round's card (`RoundBody`). */
+/** A planned interview round: a dashed, numbered dot and the round's card (`StepCard`). */
 function PlannedEventRow({
   application,
   event,
@@ -732,13 +758,22 @@ function PlannedEventRow({
           />
         )}
       </span>
-      <RoundBody application={application} event={event} index={index} action={action} onChange={onChange} />
+      <StepCard application={application} event={event} index={index} action={action} onChange={onChange} />
     </li>
   )
 }
 
 /** The states that can end the interview stage, in the order offered. */
 const OUTCOME_STATUSES = [OFFER_STATUS, REJECTED_STATUS, CLOSED_STATUS]
+
+/** In the empty notes of each state with a card that is not a round. */
+const STATE_NOTES_PLACEHOLDERS: Record<string, string> = {
+  [INITIAL_ONLY_STATUS]: 'Why this job?',
+  [APPLIED_STATUS]: 'How did you apply?',
+  [OFFER_STATUS]: 'What did they offer?',
+  [REJECTED_STATUS]: 'Any feedback?',
+  [CLOSED_STATUS]: 'Why was it closed?',
+}
 
 /** After the last round is held: a closing step with a dashed dot whose buttons record how the
  * interviews ended (Offer / Rejected / Closed). */
@@ -1039,7 +1074,8 @@ export default function ApplicationDetail({
                   // Those edited in place are not remounted for what was saved, as that would cut
                   // the save animation short; a round only for its name, as the planned ones below.
                   key={
-                    held.includes(event) || [INITIAL_ONLY_STATUS, APPLIED_STATUS].includes(event.status.key)
+                    held.includes(event) ||
+                    [INITIAL_ONLY_STATUS, APPLIED_STATUS, ...OUTCOME_STATUSES].includes(event.status.key)
                       ? `${event.id}:${event.title}`
                       : `${event.id}:${event.occurred_at}:${event.note}:${event.status.key}`
                   }
@@ -1084,8 +1120,6 @@ export default function ApplicationDetail({
               <p className="app-declined">
                 <strong>Offer declined.</strong> Remove the “Declined” state to reopen the offer.
               </p>
-            ) : final && status?.key !== OFFER_STATUS ? (
-              <p className="muted app-final-hint">{status?.label} is final — go back with the arrow under its dot to record new states.</p>
             ) : null}
           </div>
           {/* The answer to an offer fills the foot of the card, as on the offer cards. */}

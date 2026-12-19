@@ -143,14 +143,12 @@ function CurrentStep({
           </SaveSlide>
           <SaveAnnouncement state={state} />
         </div>
-        {(!round.held || sheet?.text) && (
-          <PrepareLink
-            applicationId={application.id}
-            eventId={event.id}
-            sheet={sheet}
-            label={`round ${round.index + 1}`}
-          />
-        )}
+        <PrepareLink
+          applicationId={application.id}
+          eventId={event.id}
+          sheet={sheet}
+          label={`round ${round.index + 1}`}
+        />
       </header>
       <label className="iv-current-notes">
         <span className="sr-only">Notes for round {round.index + 1} at {application.job.company ?? 'this company'}</span>

@@ -115,7 +115,7 @@ def test_application_counts_follow_the_current_stage(client, db_session):
 
 
 def test_stage_counts_use_the_latest_held_event(client, db_session):
-    """Planned rounds and back-dated states do not count as the current stage."""
+    """Planned rounds do not count as the current stage; an outcome does, even back-dated."""
     seed_cv_inputs(client, db_session)
     planned = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session, 0).id}).json()["id"]
     client.post(f"{BASE}/{planned}/events", json={"status": "APPLIED"})
@@ -129,10 +129,10 @@ def test_stage_counts_use_the_latest_held_event(client, db_session):
     client.post(f"{BASE}/{backdated}/events", json={"status": "OFFER", "occurred_at": past})
 
     counts = client.get(URL).json()
-    assert (counts["applications"], counts["interviews"], counts["offers"]) == (2, 1, 0)
+    assert (counts["applications"], counts["interviews"], counts["offers"]) == (2, 0, 1)
     # Same answer as the ORM's notion of the current state.
     keys = [client.get(f"{BASE}/{i}").json()["status"]["key"] for i in (planned, backdated)]
-    assert keys == ["REJECTED", "INTERVIEW"]
+    assert keys == ["REJECTED", "OFFER"]
 
 
 def test_work_history_count(client):
