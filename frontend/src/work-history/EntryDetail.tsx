@@ -245,6 +245,7 @@ export default function EntryDetail({
         <header className="wh-detail-head">
           <RoleTitle {...headerField} id={`wh-entry-${entry.id}`} state={state} />
           <div className="wh-meta">
+            {entry.exclude_from_cv && <OffCvBadge />}
             <KindPill {...headerField} />
             <Organisation entry={entry} onOpenCompany={onOpenCompany} />
             <PeriodField {...headerField} duration={bar && !entry.pending && !isPoint(entry) ? formatDuration(bar.end - bar.start) : null} />
@@ -261,7 +262,6 @@ export default function EntryDetail({
                 Pending
               </span>
             )}
-            {entry.exclude_from_cv && <OffCvBadge />}
             {previous && <TransitionChip entry={entry} previous={previous} />}
             {entry.kind === 'job' && (entry.journal_count > 0 || (entry.date_end === null && !entry.pending)) && (
               <a className="wh-journal-link" href={pageHref('employment', entry.id)}>
