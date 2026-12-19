@@ -786,6 +786,10 @@
   .save-slide {
     flex: none;
   }
+  /* Level with the capitals, which stand above the middle of their line. */
+  .save-slide-mark {
+    top: -1px;
+  }
 }
 
 /* How long the text should be, while it is edited. */
