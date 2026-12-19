@@ -396,7 +396,7 @@ In code, this is `shell/DateTimePicker.tsx`, with react-day-picker's calendar an
 A round's duration stands right of its date, as the same kind of text: a 14px clock icon and the duration ("Add duration" while there is none, as it is optional). The panel is the same too, but what is in it must not be taken for the date's: a moment is round and feather, a length is straight and interview yellow.
 - **The ruler** runs to 4 hours, with a tick every 15 minutes and labels on the hours and halves. The interview is a block on it (`interview-bg`, 2px sun outline) as long as it lasts, with a grip on its right edge. A click or a drag sets it, in steps of 15 minutes; so do the arrow keys.
 - **The digits** above it, hours and minutes, can be typed over for any other duration, up to 24 hours. A block longer than the ruler runs off its end.
-- Letting go of the block, **Done** or a click outside applies it. **Cancel** and Escape leave the duration as it was, **Clear** takes it away.
+- Letting go of the block leaves the panel open, to adjust it. **Done**, Enter or a click outside applies it. **Cancel** and Escape leave the duration as it was, **Clear** takes it away.
 
 In code, this is `shell/DurationPicker.tsx`.
 

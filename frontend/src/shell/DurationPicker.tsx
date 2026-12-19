@@ -21,8 +21,8 @@ type Props = {
   label: string
 }
 
-/** A duration as underlined text, which opens a ruler with a block as long as it lasts. Letting go
- * of the block, Done or a click outside applies it; Cancel and Escape don't. */
+/** A duration as underlined text, which opens a ruler with a block as long as it lasts. Done,
+ * Enter or a click outside applies it; Cancel and Escape don't. */
 export default function DurationPicker({ value, onChange, label }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const [minutes, setMinutes] = useState(value)
@@ -52,7 +52,7 @@ function Ruler({
 }: {
   value: number | null
   onChange: (minutes: number | null) => void
-  /** The duration is complete: the block was let go of, or Enter pressed. */
+  /** Enter was pressed. */
   onDone: () => void
 }) {
   const ruler = useRef<HTMLDivElement>(null)
@@ -129,7 +129,6 @@ function Ruler({
           stretch(e)
         }}
         onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && stretch(e)}
-        onPointerUp={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && onDone()}
       >
         <div className="duration-track">
           {value ? (
