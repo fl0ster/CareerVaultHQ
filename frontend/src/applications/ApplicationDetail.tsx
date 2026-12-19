@@ -869,60 +869,6 @@ function OfferBox({
   )
 }
 
-/** Free-text notes about the position: a draft saved with the Save button (or Ctrl/⌘+Enter). */
-function NotesPane({
-  application,
-  onChange,
-}: {
-  application: Application
-  onChange: (application: Application) => void
-}) {
-  const [draft, setDraft] = useState(application.notes)
-  const [saved, setSaved] = useState(false)
-  const { busy, error, run } = useAction()
-  const dirty = draft !== application.notes
-
-  const save = async () => {
-    if (!dirty) return
-    const updated = await run(() => applicationsApi.updateNotes(application.id, draft))
-    if (updated) {
-      onChange(updated)
-      setSaved(true)
-    }
-  }
-
-  return (
-    <div className="app-notes">
-      <textarea
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value)
-          setSaved(false)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save()
-        }}
-        placeholder="Your notes about this position…"
-        aria-label="Notes about this position"
-        rows={6}
-        disabled={busy}
-      />
-      <div className="app-buttons">
-        <button type="button" className="small" onClick={() => void save()} disabled={busy || !dirty}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        {dirty && (
-          <button type="button" className="secondary small" onClick={() => setDraft(application.notes)} disabled={busy}>
-            Discard changes
-          </button>
-        )}
-        {saved && !dirty && <span className="muted">Saved.</span>}
-      </div>
-      {error && <p className="error">{error}</p>}
-    </div>
-  )
-}
-
 const PANES = [
   { key: 'timeline', label: 'Timeline' },
   { key: 'cv', label: 'CV' },
@@ -930,9 +876,9 @@ const PANES = [
 ] as const
 
 /** Body of the application view, laid out like an interview round's Prepare view: on the sheet
- * the status over the timeline, how the latest CV was generated or the job description, switched
- * by tabs; in a narrow column left of it (under it on small screens) the CV, salary, work mode,
- * notes and technologies. */
+ * the timeline, how the latest CV was generated or the job description, switched by tabs, with the
+ * status beside them; in a narrow column left of it (under it on small screens) the CV, salary,
+ * work mode and technologies. */
 export default function ApplicationDetail({
   application,
   statuses,
@@ -1034,17 +980,6 @@ export default function ApplicationDetail({
         )}
         <section className="sheet app-sheet" aria-label="Status, CV and job post">
           <header className="sheet-head">
-            <div className="app-current-status">
-              <ApplicationStatusControl
-                application={application}
-                statuses={statuses}
-                onChange={(updated) => {
-                  setStatusError(null)
-                  onChange(updated)
-                }}
-                onError={setStatusError}
-              />
-            </div>
             <div className="sheet-tabs">
               <div className="segmented" role="tablist" aria-label="Application">
                 {PANES.map((p) => (
@@ -1067,6 +1002,17 @@ export default function ApplicationDetail({
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="app-current-status">
+              <ApplicationStatusControl
+                application={application}
+                statuses={statuses}
+                onChange={(updated) => {
+                  setStatusError(null)
+                  onChange(updated)
+                }}
+                onError={setStatusError}
+              />
             </div>
           </header>
           {statusError && (
@@ -1170,10 +1116,6 @@ export default function ApplicationDetail({
         <ApplicationCv application={application} onChange={onChange} />
         <Salary application={application} onChange={onChange} />
         <WorkMode application={application} onChange={onChange} />
-        <section className="app-section" aria-labelledby={`app-notes-${application.id}`}>
-          <h3 id={`app-notes-${application.id}`}>Notes</h3>
-          <NotesPane application={application} onChange={onChange} />
-        </section>
         {technologies.length > 0 && (
           <section className="app-section app-tech" aria-labelledby={`app-tech-${application.id}`}>
             <h3 id={`app-tech-${application.id}`}>Technologies</h3>

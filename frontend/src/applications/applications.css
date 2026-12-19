@@ -114,17 +114,32 @@
   }
 }
 
-/* The status pill stands on the left of the sheet's header. */
+/* The tabs on the left of the sheet's header, the status pill on the right. */
 .app-sheet .sheet-head {
-  padding-block: 10px;
+  gap: 10px 12px;
+  padding: 10px 14px;
 
-  .app-status-menu {
-    right: auto;
-    left: 0;
+  .sheet-tabs {
+    margin-left: 0;
   }
+  .app-current-status {
+    margin-left: auto;
+  }
+  /* Phones: the pill first, the tabs in their strip under it. */
   @media (max-width: 600px) {
-    row-gap: 10px;
-    padding-bottom: 0;
+    padding: 10px 14px 0 16px;
+
+    .sheet-tabs {
+      order: 1;
+      margin-left: -16px;
+    }
+    .app-current-status {
+      margin-left: 0;
+    }
+    .app-status-menu {
+      right: auto;
+      left: 0;
+    }
   }
 }
 /* A neutral pill (shortlisted, closed, declined) would vanish on the tint. */
@@ -265,7 +280,7 @@
 
 .app-detail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+  grid-template-columns: clamp(180px, 24%, 220px) minmax(0, 1fr);
   align-items: start;
   gap: 28px;
   margin-top: 20px;
@@ -1608,22 +1623,6 @@ button.accept-dialog-submit {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-}
-
-.app-notes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  textarea {
-    width: 100%;
-    margin: 0;
-    resize: vertical;
-  }
-
-  .app-buttons {
-    align-items: center;
-  }
 }
 
 /* Phones: the list row has no room for the round dots; the application view still shows them. */

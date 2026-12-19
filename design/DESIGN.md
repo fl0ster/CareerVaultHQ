@@ -403,14 +403,14 @@ On a sun background, the magpie head means "something is here for you" and appea
 **Pica speaks** (`mascot/MagpieSays.tsx`) is how AI-written advice appears: a still bust of the magpie (head, chest and shoulder) cropped by a borderless 40px `stage` disc, facing right toward a speech bubble (`accent-bg`, `accent-border` hairline, 16px radius, a small tail level with the beak). Everywhere else the bird faces left, so a right-facing bird always means it is talking. It says the offer recommendation, sums up an interview round and its gaps on the prep board, explains a job's score in the ink popup (no bubble of its own there) and adds one-line remarks (`compact`: a 28px disc, 10px radius) under text it wrote from the journal. Inside a `surface-2` or tinted box the bubble is plain `surface`. Only text addressed to the user goes in it, never CV copy or errors.
 
 ### The Sheet
-A detail page works on one tinted box, the sheet (`shell/sheet.css`): the `--sheet` token, a `border` hairline and the 24px radius. Its header, over a `border-strong` hairline, says on the left what the sheet is about and holds a segmented control on the right, which becomes a strip of its own below 600px. What is worked on lies on the tint as `surface` cards; quick facts stay beside the sheet in a narrower column with 17px headings, without boxes. Neutral pills and notes standing right on the tint take the `surface` ground, as their own would vanish. Below 900px the sheet comes first. The interview prep board and the application page use it.
+A detail page works on one tinted box, the sheet (`shell/sheet.css`): the `--sheet` token, a `border` hairline and the 24px radius. Its header, over a `border-strong` hairline, says what the sheet is about and holds a segmented control, which becomes a strip of its own below 600px. What is worked on lies on the tint as `surface` cards; quick facts stay beside the sheet in a narrower column with 17px headings, without boxes. Neutral pills and notes standing right on the tint take the `surface` ground, as their own would vanish. Below 900px the sheet comes first. The interview prep board and the application page use it.
 
 ### Application Page
 Laid out like the interview prep board, mirrored: the facts on the left, the sheet on the right.
 - **Header:** the job, its score and its company. The top right stays empty; the status is not there.
-- **Sheet header:** the status pill, right over the timeline it changes and in view on every tab, and the tabs Timeline, CV and Job post.
+- **Sheet header:** the tabs Timeline, CV and Job post on the left; on the right the status pill, over the timeline it changes and in view on every tab.
 - **Timeline:** the round count on top, so it never moves as rounds are added: a `surface` pill with feather − and +. Below it the states, joined by a line: rounds, and a state being edited, are `surface` cards with Prepare in their top right; the others are plain lines between them.
-- **Left:** CV, Salary, Work mode, Notes and Technologies. The notes are always in view, so they can be written next to the job post.
+- **Left:** CV, Salary, Work mode and Technologies, in a column of at most 220px.
 - **At the offer stage** Pica's recommendation stands above the sheet, as the brief does on the prep board.
 
 ### Interview Prep Board
