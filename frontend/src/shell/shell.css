@@ -425,11 +425,19 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 }
 
-/* Hung from a guide line under the entry's icon */
+/* Hung from a guide line under the entry's icon. A bookmark added slides in from the right edge
+   while the ones below move down to make room; one removed goes back the same way. Transitions,
+   so that a quick change of mind turns around midway. */
 .sidebar-nav .nav-sub {
-  margin: 2px 0 4px 23px;
+  --make-room: var(--t-med) var(--ease-slide);
+  --slide: var(--t-slow) var(--ease-slide);
+  gap: 0;
+  margin: 2px 0 2px 23px;
   padding-left: 8px;
   border-left: 1px solid var(--border-strong);
+  transition:
+    margin var(--make-room),
+    border-color var(--make-room);
 
   .nav-item {
     flex: none;
@@ -438,33 +446,59 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
     line-height: 1.35;
   }
 
-  /* Just bookmarked: slides down from behind the entry above while the ones below make room.
-     Clipped at the top only, as the bookmark tab reaches past the other edges. */
-  .arriving {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    height: 44px;
-    clip-path: inset(0 -20px -20px 0);
-    animation: nav-arrive var(--t-slow) var(--ease-slide);
-  }
-  /* The first one brings the list with it */
-  &:not(:has(> li:not(.arriving))) {
-    animation: nav-sub-arrive var(--t-slow) var(--ease-slide);
-  }
-}
+  /* The entry and the gap under it, so that both open and close together. The clip leaves room
+     for the bookmark tab and the focus ring, and shuts with the row. */
+  > li {
+    height: 46px;
+    clip-path: inset(-20px);
+    transition:
+      height var(--make-room),
+      clip-path var(--make-room),
+      translate var(--slide) 80ms;
 
-@keyframes nav-arrive {
-  from {
+    /* The clip keeps the tab's corner inside its row, so the row goes above its neighbours */
+    &:has(> .bookmark) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  /* The way in, played backwards: out to the right first, then the room closes */
+  > .leaving {
     height: 0;
-    opacity: 0;
+    clip-path: inset(0 -20px);
+    translate: calc(100% + var(--sidebar-pad));
+    transition:
+      height var(--make-room) 260ms,
+      clip-path var(--make-room) 260ms,
+      translate var(--slide);
   }
-}
+  @starting-style {
+    > .arriving {
+      height: 0;
+      clip-path: inset(0 -20px);
+      translate: calc(100% + var(--sidebar-pad));
+    }
+  }
 
-@keyframes nav-sub-arrive {
-  from {
+  /* The first one brings the list with it, the last one takes it away */
+  &:not(:has(> li:not(.leaving))) {
     margin-block: 0;
     border-color: transparent;
+    transition-delay: 260ms;
+  }
+  @starting-style {
+    &:not(:has(> li:not(.arriving))) {
+      margin-block: 0;
+      border-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    > li {
+      transition-delay: 0s !important;
+    }
   }
 }
 
