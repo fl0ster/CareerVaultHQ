@@ -314,36 +314,39 @@ export function TechField({ entry, locked, onSave }: FieldProps) {
   )
 }
 
-/** Whether the entry is kept off generated CVs. */
+/** The switch that keeps the entry off generated CVs. Its eye closes as it turns on. */
 export function OffCvField({ entry, locked, onSave }: FieldProps) {
   const { state, track } = useSaveState()
   const [picked, setPicked] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const hidden = picked ?? entry.exclude_from_cv
 
-  const save = (exclude_from_cv: boolean) => {
-    setPicked(exclude_from_cv)
+  const toggle = () => {
+    // Not disabled while it saves: that would drop the keyboard focus.
+    if (picked !== null) return
+    setPicked(!hidden)
     setError(null)
-    track(onSave({ exclude_from_cv }))
+    track(onSave({ exclude_from_cv: !hidden }))
       .catch((e) => setError(describeError(e)))
       .finally(() => setPicked(null))
   }
 
   return (
-    <Fact title="CV" state={state}>
-      <label className="wh-fact-check">
-        <input
-          type="checkbox"
-          checked={picked ?? entry.exclude_from_cv}
-          disabled={locked || picked !== null}
-          onChange={(e) => save(e.target.checked)}
-        />
-        <span>
-          Keep out of CV
-          <small>Never listed on a generated CV. It still counts toward job scoring and the skills match.</small>
+    <div className="app-section wh-fact">
+      <button type="button" role="switch" aria-checked={hidden} className="wh-hide-cv" disabled={locked} onClick={toggle}>
+        <span className="wh-hide-cv-track" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path className="lid-upper" d="M2 12q10-13 20 0" />
+            <path className="lid-lower" d="M2 12q10 13 20 0" />
+            <circle cx="12" cy="12" r="2.8" />
+            <path className="lashes" d="M12 15.9v3.2M6.5 14.8l-1.7 2.6M17.5 14.8l1.7 2.6" />
+          </svg>
         </span>
-      </label>
+        Hide from CV
+      </button>
+      <SaveAnnouncement state={state} />
       <SaveError error={error} />
-    </Fact>
+    </div>
   )
 }
 
