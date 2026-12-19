@@ -78,7 +78,7 @@ export default function InterviewPrep({ application, error, roundId, application
               <a href={pageHref('interviews', application.id)}>{job.title ?? job.link}</a>
             </div>
           </div>
-          <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} onChange={onChange} />
+          <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} held={round.held} onChange={onChange} />
           <BookmarkRibbon
             key={`bookmark-${event.id}`}
             label="Bookmark this round"

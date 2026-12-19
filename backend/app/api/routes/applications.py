@@ -53,8 +53,9 @@
   or one without a type. The round's ``prep_sheet`` is ``queued``, then ``done``
   with its Markdown ``text`` (or ``failed``, keeping the previous text). ``changed`` lists what
   it was made from that is different now, which is when making it again is worth it.
-  ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions (until the
-  sheet is made again) and ``PUT .../prep-sheet/questions/{id}`` a question they added (kept).
+  ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions,
+  ``PUT .../prep-sheet/questions`` rewords or removes one and ``PUT .../prep-sheet/questions/{id}``
+  stores one they added. Making the sheet again drops all of these.
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
@@ -245,6 +246,13 @@ class PrepAnswerIn(BaseModel):
     """Blank goes back to the sheet's own answer."""
 
 
+class PrepQuestionIn(BaseModel):
+    question: str = Field(min_length=1, max_length=5000)
+    """The question as the sheet's ``text`` has it."""
+    wording: str = Field(max_length=1000)
+    """Blank removes the question."""
+
+
 class PrepSheetOut(BaseModel):
     """The prep sheet of a planned interview round (``app.tasks.interview_prep``)."""
 
@@ -260,8 +268,11 @@ class PrepSheetOut(BaseModel):
     changed: list[Literal["round", "cv", "posting", "history", "journal", "unknown"]] = []
     """What is different since it was made (``interview_prep.prep_changes``)."""
     answers: dict[str, str] = {}
-    """The user's own answers to the questions in ``text``, by question, and their own wording
-    of those to ask, by the original; shown instead of its."""
+    """The user's own answers to the questions in ``text``, by question; shown instead of its. Also
+    their wording of those to ask, when stored by an earlier version."""
+    questions: dict[str, str] = {}
+    """The user's own wording of the questions in ``text``, by the original; blank for one they
+    removed."""
     own_questions: list[OwnQuestionOut] = []
     """Questions the user added, oldest first."""
     error: str | None = None
@@ -550,6 +561,7 @@ def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | No
         sources=sheet.get("sources"),
         changed=changed,
         answers=sheet.get("answers") or {},
+        questions=sheet.get("questions") or {},
         own_questions=sheet.get("own_questions") or [],
         error=sheet.get("error") if sheet["status"] == PREP_FAILED else None,
         generated_at=sheet.get("generated_at"),
@@ -1204,6 +1216,13 @@ def _written_sheet_or_409(event: ApplicationEvent) -> dict:
     return sheet
 
 
+def _sheet_with_question_or_409(event: ApplicationEvent, question: str) -> dict:
+    sheet = _written_sheet_or_409(event)
+    if question not in sheet["text"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet no longer has this question")
+    return sheet
+
+
 @router.put("/{application_id}/events/{event_id}/prep-sheet/answers", response_model=ApplicationOut)
 def set_prep_answer(
     application_id: int,
@@ -1213,17 +1232,34 @@ def set_prep_answer(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ApplicationOut:
-    """Store the user's own answer to a question of the round's prep sheet, or their wording of one
-    to ask the interviewers; a blank one goes back to the sheet's. ``409`` when the sheet does not
-    have the question (it was made again)."""
+    """Store the user's own answer to a question of the round's prep sheet; a blank one goes back to
+    the sheet's. ``409`` when the sheet does not have the question (it was made again)."""
     event = _event_or_404(_get_or_404(session, application_id), event_id)
-    sheet = _written_sheet_or_409(event)
-    if payload.question not in sheet["text"]:
-        raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet no longer has this question")
+    sheet = _sheet_with_question_or_409(event, payload.question)
     answers = {q: a for q, a in (sheet.get("answers") or {}).items() if q != payload.question}
     if payload.answer.strip():
         answers[payload.question] = payload.answer.strip()
     event.prep_sheet = {**sheet, "answers": answers}
+    session.commit()
+    return _reload_out(session, application_id, request, queue)
+
+
+@router.put("/{application_id}/events/{event_id}/prep-sheet/questions", response_model=ApplicationOut)
+def set_prep_question(
+    application_id: int,
+    event_id: int,
+    payload: PrepQuestionIn,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+) -> ApplicationOut:
+    """Store the user's wording of a question of the round's prep sheet (also of one to ask the
+    interviewers); a blank one removes it. ``409`` when the sheet does not have the question (it was
+    made again)."""
+    event = _event_or_404(_get_or_404(session, application_id), event_id)
+    sheet = _sheet_with_question_or_409(event, payload.question)
+    questions = {**(sheet.get("questions") or {}), payload.question: payload.wording.strip()}
+    event.prep_sheet = {**sheet, "questions": questions}
     session.commit()
     return _reload_out(session, application_id, request, queue)
 

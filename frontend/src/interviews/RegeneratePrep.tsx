@@ -6,35 +6,30 @@ import {
   type PlannedRound,
   type PrepSheet,
   applicationsApi,
+  isFinalStatus,
 } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
 import { useLlm } from '../llm/store.ts'
 
-const RECORDS = {
-  cv: 'CV for this role',
-  posting: 'job posting',
-  history: 'career history',
-  journal: 'journal',
-}
+/** The user changed, removed or added something since the sheet was made. */
+const isEdited = (sheet: PrepSheet) =>
+  sheet.edited ||
+  sheet.own_questions.length > 0 ||
+  Object.keys(sheet.answers).length > 0 ||
+  Object.entries(sheet.questions).some(([original, wording]) => wording !== original)
 
-/** Why the sheet is out of date, in a few words. */
-function reason(changed: PrepSheet['changed'], roundType: string): string {
-  if (changed.includes('round')) return `This round is now ${roundType}`
-  const records = changed.flatMap((c) => (c in RECORDS ? [RECORDS[c as keyof typeof RECORDS]] : []))
-  if (records.length === 0) return 'Made by an earlier version'
-  const last = records.pop()
-  return `Changed since: ${records.length ? `${records.join(', ')} and ${last}` : last}`
-}
-
-/** Offers to make a round's prep sheet again, only once something it was made from changed.
- * Stands in the Prepare view's header; shows nothing while the sheet is up to date. */
+/** Makes a round's prep sheet again from scratch. Stands in the Prepare view's header once the user
+ * edited the sheet or something it was made from changed; shows nothing before. */
 export default function RegeneratePrep({
   application,
   event,
+  held,
   onChange,
 }: {
   application: Application
   event: ApplicationEvent | PlannedRound
+  /** The round is held: its sheet is not made again. */
+  held: boolean
   onChange: (updated: Application) => void
 }) {
   const sheet = event.prep_sheet
@@ -49,12 +44,12 @@ export default function RegeneratePrep({
       </div>
     )
   }
-  if (sheet.changed.length === 0) return null
+  const edited = isEdited(sheet)
+  const open = !held && event.title.trim() !== '' && !isFinalStatus(application.status)
+  if (!open || (!edited && sheet.changed.length === 0)) return null
 
   const regenerate = () => {
-    const edited = sheet.edited || Object.keys(sheet.answers).length > 0
-    const kept = sheet.own_questions.length > 0 ? ' The questions you added stay.' : ''
-    if (edited && !window.confirm(`Make a new prep sheet? What you edited will be replaced.${kept}`)) return
+    if (edited && !window.confirm('Regenerate? Your custom edits will be removed.')) return
     setBusy(true)
     setError(null)
     applicationsApi
@@ -66,7 +61,7 @@ export default function RegeneratePrep({
 
   return (
     <div className="iv-prep-refresh">
-      {error ? <span className="error">{error}</span> : <span className="muted">{reason(sheet.changed, event.title.trim())}</span>}
+      {error && <span className="error">{error}</span>}
       <button
         type="button"
         className="secondary small"

@@ -250,7 +250,7 @@
   padding-right: 40px;
 }
 
-/* Right of the round: why its sheet is out of date, and the button to make it again. */
+/* Right of the round: the button to make its sheet again. */
 .iv-prep-refresh {
   display: flex;
   flex-wrap: wrap;

@@ -159,12 +159,17 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
       )}
       {model ? (
         <PrepBoard
+          // A new sheet starts over: none of the edits to the last one are left.
+          key={sheet!.generated_at}
           sheet={sheet!}
           model={model}
           onSaveAnswer={(question, answer) =>
             applicationsApi.savePrepAnswer(application.id, event.id, question, answer).then(onChange)
           }
-          onSaveOwn={(question) => applicationsApi.savePrepQuestion(application.id, event.id, question).then(onChange)}
+          onSaveQuestion={(question, wording) =>
+            applicationsApi.savePrepQuestion(application.id, event.id, question, wording).then(onChange)
+          }
+          onSaveOwn={(question) => applicationsApi.saveOwnQuestion(application.id, event.id, question).then(onChange)}
         />
       ) : (
         <PrepMarkdown text={text} />
