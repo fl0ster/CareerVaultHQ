@@ -163,6 +163,16 @@ export default function JobView({
   const technologies = detail?.technologies ?? []
   const canEmbed = embeddable.data?.embeddable === true && isForeign(job.link)
 
+  const description = detail && (
+    <div className="job-desc">
+      {detail.description ? (
+        <pre className="description">{detail.description}</pre>
+      ) : (
+        <p className="muted">No parsed description.</p>
+      )}
+    </div>
+  )
+
   return (
     <article className="detail-view job-view" aria-labelledby={`job-${job.id}`}>
       {back}
@@ -226,39 +236,37 @@ export default function JobView({
 
         <ErrorState variant="inline" errors={error && `Could not load job details: ${error}`} onRetry={retry} />
         {!detail && !error && <span className="spinner" aria-hidden="true" />}
-        {canEmbed && (
-          <div className="segmented job-posting-view" role="group" aria-label="Show the posting as">
-            {[true, false].map((original) => (
-              <button
-                key={String(original)}
-                type="button"
-                className={showOriginal === original ? 'tab active' : 'tab'}
-                aria-pressed={showOriginal === original}
-                onClick={() => setShowOriginal(original)}
-              >
-                {original ? 'Original page' : 'Text'}
-              </button>
-            ))}
+        {canEmbed ? (
+          <div className="dossier">
+            <div className="dossier-tabs" role="group" aria-label="Show the posting as">
+              {[true, false].map((original) => (
+                <button
+                  key={String(original)}
+                  type="button"
+                  className={showOriginal === original ? 'dossier-tab active' : 'dossier-tab'}
+                  aria-pressed={showOriginal === original}
+                  onClick={() => setShowOriginal(original)}
+                >
+                  {original ? 'Original page' : 'Text'}
+                </button>
+              ))}
+            </div>
+            <div className="dossier-sheet">
+              {showOriginal ? (
+                // No top navigation in the sandbox: the site must not replace the app.
+                <iframe
+                  src={job.link}
+                  title={`Original posting: ${title}`}
+                  referrerPolicy="no-referrer"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+                />
+              ) : (
+                description
+              )}
+            </div>
           </div>
-        )}
-        {canEmbed && showOriginal && (
-          // No top navigation in the sandbox: the site must not replace the app.
-          <iframe
-            className="job-posting-frame"
-            src={job.link}
-            title={`Original posting: ${title}`}
-            referrerPolicy="no-referrer"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-          />
-        )}
-        {detail && !(canEmbed && showOriginal) && (
-          <div className="job-desc">
-            {detail.description ? (
-              <pre className="description">{detail.description}</pre>
-            ) : (
-              <p className="muted">No parsed description.</p>
-            )}
-          </div>
+        ) : (
+          description
         )}
 
         {job.has_html && (

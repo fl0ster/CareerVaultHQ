@@ -780,22 +780,74 @@ button.detail-back {
   max-height: none;
 }
 
-/* A block, so its margins collapse into the neighbours': the same gap above and below. */
-.job-posting-view.segmented {
-  display: flex;
-  width: fit-content;
-  margin: 18px 0;
+/* The posting as a dossier: folder tabs standing on the sheet they open. Deliberately not the
+ * app's pill switch, so the tabs read as part of the sheet. */
+.dossier {
+  --dossier-line: var(--border-strong);
+  margin-top: 18px;
 }
 
-.job-posting-frame {
-  display: block;
-  width: 100%;
-  height: 80vh;
-  margin-top: 10px;
-  /* Sites without a background of their own expect the browser's white. */
-  background: #fff;
-  border: 1px solid var(--border);
+.dossier-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding-left: 12px;
+}
+
+.dossier-tab {
+  position: relative;
+  width: auto;
+  padding: 6px 18px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--dossier-line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+
+  &:hover:not(:disabled, .active) {
+    color: var(--text-h);
+    background: var(--surface-2);
+    border-color: var(--dossier-line);
+  }
+  &:active:not(:disabled) {
+    transform: none;
+  }
+  /* Taller, and over the sheet's top line, so the two are one piece. */
+  &.active {
+    z-index: 1;
+    margin-bottom: -1px;
+    padding-block: 9px 10px;
+    color: var(--text-h);
+    background: var(--surface-2);
+    cursor: default;
+  }
+}
+
+.dossier-sheet {
+  padding: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--dossier-line);
   border-radius: var(--r-sm);
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: 80vh;
+    /* Sites without a background of their own expect the browser's white. */
+    background: #fff;
+    border: 0;
+    border-radius: calc(var(--r-sm) - 4px);
+  }
+  /* The sheet is the box already. */
+  .job-desc {
+    margin: 0;
+    padding: 8px 10px;
+  }
+  .job-desc pre {
+    padding: 0;
+    background: none;
+    border: 0;
+  }
 }
 
 .job-html {
