@@ -225,8 +225,8 @@ function RoundName({
 
 /** The current round's controls: a rounded rectangle running down from under its dot, with
  * "mark as held" (check) and "undo the latest held round" (revert). Only the current step has
- * it, so it is always visible what can be changed and where. A missing handler disables its
- * button. */
+ * it, so it is always visible what can be changed and where. Without
+ * `onHold` there is no check; without `onRevert` its button is disabled. */
 function RoundPanel({
   label = 'Round status',
   holdLabel,
@@ -236,7 +236,7 @@ function RoundPanel({
   busy,
 }: {
   label?: string
-  holdLabel: string
+  holdLabel?: string
   revertLabel: string
   onHold?: () => void
   onRevert?: () => void
@@ -244,16 +244,18 @@ function RoundPanel({
 }) {
   return (
     <span className="app-round-panel" role="group" aria-label={label}>
-      <button
-        type="button"
-        className="app-round-panel-btn hold"
-        onClick={onHold}
-        disabled={busy || !onHold}
-        title={holdLabel}
-        aria-label={holdLabel}
-      >
-        <Check size={14} strokeWidth={3} aria-hidden="true" />
-      </button>
+      {onHold && (
+        <button
+          type="button"
+          className="app-round-panel-btn hold"
+          onClick={onHold}
+          disabled={busy}
+          title={holdLabel}
+          aria-label={holdLabel}
+        >
+          <Check size={14} strokeWidth={3} aria-hidden="true" />
+        </button>
+      )}
       <button
         type="button"
         className="app-round-panel-btn revert"
@@ -399,7 +401,6 @@ function EventRow({
       </span>
       {panel && !editing && (
         <RoundPanel
-          holdLabel="Every round is held: record the outcome below"
           revertLabel={`Undo ${name}: back to the planned rounds`}
           onRevert={() => void remove(false)}
           busy={busy}
@@ -408,7 +409,7 @@ function EventRow({
       {stage && !editing && (
         <RoundPanel
           label="Status steps"
-          holdLabel={nextStatus ? `Move to ${nextStatus.label}` : 'No next status'}
+          holdLabel={nextStatus && `Move to ${nextStatus.label}`}
           revertLabel={locked ? 'Remove from applications' : 'Back to Shortlisted'}
           onHold={nextStatus ? () => void advance() : undefined}
           onRevert={() => void (locked ? unshortlist() : remove(false))}
