@@ -63,7 +63,6 @@ function EntryCard({
   onOpen: () => void
   onOpenCompany: (companyId: string) => void
 }) {
-  const { icon: Icon, label: kindLabel } = KINDS[entry.kind]
   const continuation = place === 'mid' || place === 'last'
   return (
     <li
@@ -80,11 +79,6 @@ function EntryCard({
         onOpen()
       }}
     >
-      {entry.kind !== 'job' && (
-        <span className="wh-kind-strip" title={kindLabel} aria-label={kindLabel}>
-          <Icon size={11} aria-hidden="true" />
-        </span>
-      )}
       <div className="wh-main">
         <div className="wh-title">
           <strong className="item-title">{entry.role}</strong>
@@ -96,6 +90,7 @@ function EntryCard({
         </div>
         {(!continuation || entry.pending) && (
           <div className="wh-org-line">
+            {entry.kind !== 'job' && <span className="wh-kind-badge">{KINDS[entry.kind].label}</span>}
             {!continuation && <Organisation entry={entry} onOpenCompany={onOpenCompany} />}
             {entry.pending && <PendingBadge />}
             {place === 'first' && tenure && (

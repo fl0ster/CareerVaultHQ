@@ -17,25 +17,12 @@
 .kind-education { --kind-bg: var(--sun-bg); --kind-fg: var(--sun-fg); }
 .kind-certificate { --kind-bg: var(--data-coral-bg); --kind-fg: var(--data-coral-fg); }
 
-/* Thin stripe with the kind's icon on education and certificate rows (like applied jobs). */
-.wh-kind-strip {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  color: var(--kind-fg);
-}
-
+/* The type of an entry as a pill; list rows show it for education and certificates only. */
 .wh-kind-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-right: 8px;
-  padding: 1px 8px 1px 6px;
+  padding: 1px 8px;
   border-radius: 999px;
   background: var(--kind-bg);
   color: var(--kind-fg);
@@ -109,27 +96,8 @@
   border-bottom: 1px solid var(--border);
   scroll-margin-top: calc(var(--topbar-h) + var(--wh-head-h, 0px) + var(--wh-tl-h, 0px) + 8px);
 
-  &:has(.wh-kind-strip) {
-    padding-left: 32px;
-  }
-
   &.active {
     background: color-mix(in srgb, var(--tone-fg, var(--accent)) 6%, transparent);
-  }
-
-  /* The position's colour: a leading dot beside the title */
-  &:not(:has(.wh-kind-strip), .tenure-mid, .tenure-last)::before {
-    content: '';
-    position: absolute;
-    top: 22px;
-    left: 10px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--tone-fg, var(--border-strong));
-  }
-  &:not(:has(.wh-kind-strip), .tenure-mid, .tenure-last) {
-    padding-left: 28px;
   }
 
   &:focus-visible {
@@ -138,7 +106,7 @@
   }
 }
 
-/* Kind badge, role and organisation pill on one wrapping line */
+/* Role, badges and dates on one wrapping line */
 .wh-title {
   display: flex;
   flex-wrap: wrap;
@@ -246,7 +214,6 @@
 /* The type beside the company, as tall as its pill; one that can be changed is a menu. */
 .wh-kind-pill {
   gap: 5px;
-  margin: 0;
   padding: 3px 10px 3px 8px;
   font-size: 13px;
 
@@ -1166,9 +1133,9 @@
 
 .wh-item.tenure-mid,
 .wh-item.tenure-last {
-  padding-left: 40px;
+  padding-left: 34px;
 
-  /* The rail down from the role above, and this role's node on it. */
+  /* The rail down from the role above. */
   &::before {
     content: '';
     position: absolute;
@@ -1177,23 +1144,6 @@
     left: 19px;
     border-left: 2px solid color-mix(in srgb, var(--tone-fg) 45%, transparent);
   }
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 19px;
-    left: 14px;
-    width: 8px;
-    height: 8px;
-    border: 2px solid var(--tone-fg);
-    border-radius: 50%;
-    background: var(--surface);
-  }
-}
-
-.wh-item.tenure-last::before {
-  bottom: auto;
-  height: 21px;
 }
 
 /* Detail: every role at the employer, oldest first. */
