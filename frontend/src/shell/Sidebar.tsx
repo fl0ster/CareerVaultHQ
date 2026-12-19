@@ -124,16 +124,38 @@ const roundLink = (b: InterviewBookmark): BookmarkLink => {
   }
 }
 
-/** The links added since the list was first loaded, until `settle` is called: they slide in. */
-function useArrivals(links: BookmarkLink[] | undefined) {
-  const [seen, setSeen] = useState<string[] | null>(null)
-  const [arriving, setArriving] = useState<string[]>([])
-  const hrefs = links?.map((link) => link.href)
-  if (hrefs && hrefs.join() !== seen?.join()) {
-    setSeen(hrefs)
-    if (seen) setArriving(hrefs.filter((href) => !seen.includes(href) || arriving.includes(href)))
+/** A bookmark in the list, while it slides in or out too. */
+type BookmarkRow = { link: BookmarkLink; motion?: 'arriving' | 'leaving' }
+
+/** The rows to show for the links. One added after the first load is `arriving` and a removed one
+ * stays in its place as `leaving`, until `settle` is called for it. */
+function useBookmarkRows(links: BookmarkLink[] | undefined) {
+  const [seen, setSeen] = useState<string | null>(null)
+  const [rows, setRows] = useState<BookmarkRow[]>([])
+  const key = links && JSON.stringify(links)
+  if (links && key !== undefined && key !== seen) {
+    const next = links.map((link): BookmarkRow => {
+      const old = rows.find((row) => row.link.href === link.href)
+      const arriving = old ? old.motion !== undefined : seen !== null
+      return { link, motion: arriving ? 'arriving' : undefined }
+    })
+    rows.forEach((row, i) => {
+      if (links.some((link) => link.href === row.link.href)) return
+      const above = i > 0 ? next.findIndex(({ link }) => link.href === rows[i - 1].link.href) : -1
+      next.splice(above + 1, 0, { link: row.link, motion: 'leaving' })
+    })
+    setSeen(key)
+    setRows(next)
   }
-  return { arriving, settle: () => setArriving([]) }
+
+  /** Ends the motion of one row, or of all. */
+  const settle = (href?: string) =>
+    setRows((current) =>
+      current
+        .filter((row) => row.motion !== 'leaving' || (href !== undefined && row.link.href !== href))
+        .map((row) => (href === undefined || row.link.href === href ? { link: row.link } : row)),
+    )
+  return { rows, settle }
 }
 
 /** A page's entry with its bookmarks under it, which its chevron shows or hides. The open one
@@ -144,7 +166,7 @@ function BookmarksEntry({
   badge,
   name,
   storageKey,
-  links: loadedLinks,
+  links,
   openHref,
   onNavigate,
   onCloseMobile,
@@ -163,14 +185,15 @@ function BookmarksEntry({
   onCloseMobile: () => void
 }) {
   const [state, setState] = useStoredState(storageKey, ['open', 'closed'], 'open')
-  const { arriving, settle } = useArrivals(loadedLinks)
-  const links = loadedLinks ?? []
-  const open = state === 'open' && links.length > 0
-  const linkMarked = open && links.some((link) => link.href === openHref)
+  const { rows, settle } = useBookmarkRows(links)
+  // Nothing moves in a closed list, so nothing there would end a motion
+  if (state === 'closed' && rows.some((row) => row.motion)) settle()
+  const open = state === 'open' && rows.length > 0
+  const linkMarked = open && rows.some((row) => row.link.href === openHref)
   return (
     <li className="nav-expandable">
       <PageLink item={item} active={active} marked={active && !linkMarked} badge={badge} onNavigate={onNavigate} />
-      {links.length > 0 && (
+      {rows.length > 0 && (
         <button
           type="button"
           className="nav-toggle"
@@ -187,13 +210,16 @@ function BookmarksEntry({
       )}
       {open && (
         <ul className="nav-sub" aria-label={name[0].toUpperCase() + name.slice(1)}>
-          {links.map((link) => {
+          {rows.map(({ link, motion }) => {
             const current = link.href === openHref
             return (
               <li
                 key={link.href}
-                className={arriving.includes(link.href) ? 'arriving' : undefined}
-                onAnimationEnd={settle}
+                className={motion}
+                inert={motion === 'leaving'}
+                onTransitionEnd={(e) => {
+                  if (e.target === e.currentTarget && e.propertyName === 'height') settle(link.href)
+                }}
               >
                 <a
                   href={link.href}
