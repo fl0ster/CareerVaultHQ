@@ -128,6 +128,17 @@ def test_a_held_round_is_not_prepared(with_key, db_session, fake_queue):
     assert with_key.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet").status_code == 409
 
 
+def test_the_sheet_of_a_held_round_is_made_again(with_key, db_session, fake_queue, llm):
+    app_id, round_id, url = _made(with_key, db_session, fake_queue, llm)
+    with_key.put(f"{url}/questions", json={"question": ASK[0], "wording": ""})
+    with_key.patch(f"{BASE}/{app_id}/events/{round_id}", json={"planned": False})
+    with_key.post(f"{BASE}/{app_id}/events", json={"status": "OFFER"})
+    assert with_key.post(url).status_code == 202
+    _run(db_session, llm, fake_queue)
+    sheet = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
+    assert (sheet["status"], sheet["questions"]) == ("done", {})
+
+
 def test_no_key_means_no_sheet(client, db_session, fake_queue):
     app_id, round_id, _ = _setup(client, db_session)
     assert client.post(f"{BASE}/{app_id}/events/{round_id}/prep-sheet").status_code == 503
@@ -253,26 +264,64 @@ def test_the_users_own_questions(with_key, db_session, fake_queue, llm):
     ]
     assert [q["id"] for q in put("a", question=" ")] == ["b"]
     assert put("c", question="How do you decide?", section="ask")[-1]["section"] == "ask"
-    # One of the sheet's questions to ask, reworded.
-    body = with_key.put(f"{url}/answers", json={"question": ASK[0], "answer": "Who is on call?"}).json()
-    assert _round(body, round_id)["prep_sheet"]["answers"] == {ASK[0]: "Who is on call?"}
 
 
-def test_a_new_sheet_drops_own_answers_but_keeps_own_questions(with_key, db_session, fake_queue, llm):
+def test_the_sheets_questions_are_reworded_and_removed(with_key, db_session, fake_queue, llm):
+    _, round_id, url = _made(with_key, db_session, fake_queue, llm)
+
+    def put(question, wording):
+        return with_key.put(f"{url}/questions", json={"question": question, "wording": wording})
+
+    assert put("Why Python?", " Why not Go? ").status_code == 200
+    sheet = _round(put(ASK[0], " ").json(), round_id)["prep_sheet"]
+    assert sheet["questions"] == {"Why Python?": "Why not Go?", ASK[0]: ""}
+    assert "Why Python?" in sheet["text"] and ASK[0] in sheet["text"]
+    # The answer is still stored by the sheet's own wording.
+    body = with_key.put(f"{url}/answers", json={"question": "Why Python?", "answer": "Mine"}).json()
+    sheet = _round(body, round_id)["prep_sheet"]
+    assert (sheet["answers"], sheet["questions"]["Why Python?"]) == ({"Why Python?": "Mine"}, "Why not Go?")
+    assert put("Not in the sheet?", "x").status_code == 409
+
+
+def test_a_new_sheet_drops_every_edit(with_key, db_session, fake_queue, llm):
     app_id, round_id, url = _made(with_key, db_session, fake_queue, llm)
     with_key.put(f"{url}/answers", json={"question": "Why Python?", "answer": "Mine"})
+    with_key.put(f"{url}/questions", json={"question": ASK[0], "wording": ""})
     with_key.put(f"{url}/questions/a", json={"section": "likely", "question": "Why us?"})
 
     def after_run():
         with_key.post(url)
         _run(db_session, llm, fake_queue)
         sheet = _round(with_key.get(f"{BASE}/{app_id}").json(), round_id)["prep_sheet"]
-        return sheet["status"], sheet["answers"], [q["id"] for q in sheet["own_questions"]]
+        return sheet["status"], sheet["answers"], sheet["questions"], [q["id"] for q in sheet["own_questions"]]
 
     llm["status"] = 500
-    assert after_run() == ("failed", {"Why Python?": "Mine"}, ["a"])
+    assert after_run() == ("failed", {"Why Python?": "Mine"}, {ASK[0]: ""}, ["a"])
     llm["status"] = 200
-    assert after_run() == ("done", {}, ["a"])
+    assert after_run() == ("done", {}, {}, [])
+
+
+def test_the_sheet_is_read_only_while_a_new_one_is_made(with_key, db_session, fake_queue, llm):
+    _, round_id, url = _made(with_key, db_session, fake_queue, llm)
+
+    def edits() -> set[int]:
+        own = {"section": "likely", "question": "Why us?"}
+        return {
+            with_key.put(f"{url}/answers", json={"question": "Why Python?", "answer": "Mine"}).status_code,
+            with_key.put(f"{url}/questions", json={"question": ASK[0], "wording": "x"}).status_code,
+            with_key.put(f"{url}/questions/a", json=own).status_code,
+        }
+
+    assert _round(with_key.post(url).json(), round_id)["prep_sheet"]["replacing"] is True
+    assert edits() == {409}
+    _run(db_session, llm, fake_queue)
+    assert edits() == {200}
+    # Adding what to watch out for keeps the edits.
+    sheet = _round(with_key.post(f"{url}?if_missing=true").json(), round_id)["prep_sheet"]
+    assert (sheet["status"], sheet["replacing"]) == ("queued", False)
+    assert edits() == {200}
+    event = _run(db_session, llm, fake_queue)
+    assert event.prep_sheet["answers"] == {"Why Python?": "Mine"}
 
 
 def test_the_sheet_says_what_changed_since_it_was_made(with_key, db_session, fake_queue, llm):

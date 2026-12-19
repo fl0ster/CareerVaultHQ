@@ -50,12 +50,14 @@
   itself once its type (``title``) is set (``app.tasks.interview_prep``), and never a second one.
   ``POST /api/applications/{id}/events/{event_id}/prep-sheet`` queues one for any planned round,
   replacing its sheet (``?if_missing=true``: only if it never had one, or just its missing
-  "Watch out for" part): ``409`` for a held round
+  "Watch out for" part): ``409`` for a held round without a sheet
   or one without a type. The round's ``prep_sheet`` is ``queued``, then ``done``
   with its Markdown ``text`` (or ``failed``, keeping the previous text). ``changed`` lists what
   it was made from that is different now, which is when making it again is worth it.
-  ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions (until the
-  sheet is made again) and ``PUT .../prep-sheet/questions/{id}`` a question they added (kept).
+  ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions,
+  ``PUT .../prep-sheet/questions`` rewords or removes one and ``PUT .../prep-sheet/questions/{id}``
+  stores one they added. Making the sheet again drops all of these, and refuses them (``409``)
+  until it is done.
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
@@ -246,6 +248,13 @@ class PrepAnswerIn(BaseModel):
     """Blank goes back to the sheet's own answer."""
 
 
+class PrepQuestionIn(BaseModel):
+    question: str = Field(min_length=1, max_length=5000)
+    """The question as the sheet's ``text`` has it."""
+    wording: str = Field(max_length=1000)
+    """Blank removes the question."""
+
+
 class PrepSheetOut(BaseModel):
     """The prep sheet of a planned interview round (``app.tasks.interview_prep``)."""
 
@@ -256,13 +265,19 @@ class PrepSheetOut(BaseModel):
     """Markdown; kept while a new sheet is queued or after one failed."""
     edited: bool = False
     """The user changed ``text`` since it was made (possible in earlier versions)."""
+    replacing: bool = False
+    """A new sheet is being made, which will drop every edit: until then none is taken. Not while only
+    the "Watch out for" part is being added."""
     sources: PrepSourcesOut | None = None
     """``None`` for a sheet made before they were recorded."""
     changed: list[Literal["round", "cv", "posting", "history", "journal", "unknown"]] = []
     """What is different since it was made (``interview_prep.prep_changes``)."""
     answers: dict[str, str] = {}
-    """The user's own answers to the questions in ``text``, by question, and their own wording
-    of those to ask, by the original; shown instead of its."""
+    """The user's own answers to the questions in ``text``, by question; shown instead of its. Also
+    their wording of those to ask, when stored by an earlier version."""
+    questions: dict[str, str] = {}
+    """The user's own wording of the questions in ``text``, by the original; blank for one they
+    removed."""
     own_questions: list[OwnQuestionOut] = []
     """Questions the user added, oldest first."""
     error: str | None = None
@@ -540,6 +555,10 @@ def _reject_fixed_status(key: str) -> None:
         raise _http_error(exc) from exc
 
 
+def _being_replaced(sheet: dict) -> bool:
+    return sheet.get("status") == PREP_QUEUED and sheet.get("part") != PREP_WATCH_OUT
+
+
 def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | None:
     if not sheet or sheet.get("status") not in (PREP_QUEUED, PREP_DONE, PREP_FAILED):
         return None
@@ -548,9 +567,11 @@ def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | No
         round_type=sheet.get("round_type"),
         text=sheet.get("text"),
         edited=bool(sheet.get("edited")),
+        replacing=_being_replaced(sheet),
         sources=sheet.get("sources"),
         changed=changed,
         answers=sheet.get("answers") or {},
+        questions=sheet.get("questions") or {},
         own_questions=sheet.get("own_questions") or [],
         error=sheet.get("error") if sheet["status"] == PREP_FAILED else None,
         generated_at=sheet.get("generated_at"),
@@ -1177,12 +1198,12 @@ def make_prep_sheet(
     settings: Annotated[Settings, Depends(get_settings)],
     if_missing: bool = False,
 ) -> ApplicationOut:
-    """Queue the prep sheet of a planned interview round (again: it replaces the previous one
-    once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
+    """Queue the prep sheet of a planned interview round, or of a held one that has a sheet (again:
+    it replaces the previous one once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
     queued changes nothing, and neither does ``if_missing`` for a round that has (had) one,
     except that a sheet without its "Watch out for" part gets that, once.
 
-    ``409`` for a held round, a round without a type (``title``) or an empty work history,
+    ``409`` for a held round without a sheet, a round without a type (``title``) or an empty work history,
     ``503`` while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
     event = _event_or_404(application, event_id)
@@ -1191,7 +1212,7 @@ def make_prep_sheet(
             enqueue_prep_sheet(session, queue, application, event, settings, part=PREP_WATCH_OUT)
             return _reload_out(session, application_id, request, queue)
         return _to_out(application, request, session, queue)
-    if not event.planned:
+    if not event.planned and not (event.prep_sheet or {}).get("text"):
         raise HTTPException(status.HTTP_409_CONFLICT, "only an upcoming round can be prepared for")
     if not (event.title or "").strip():
         raise HTTPException(status.HTTP_409_CONFLICT, "set the round type first")
@@ -1203,9 +1224,20 @@ def make_prep_sheet(
 
 
 def _written_sheet_or_409(event: ApplicationEvent) -> dict:
+    """The round's sheet, to be edited: not while a new one is being made, which would drop the edit
+    (its "Watch out for" part is only added to it)."""
     sheet = event.prep_sheet or {}
     if not sheet.get("text"):
         raise HTTPException(status.HTTP_409_CONFLICT, "this round has no prep sheet")
+    if _being_replaced(sheet):
+        raise HTTPException(status.HTTP_409_CONFLICT, "a new prep sheet is being made")
+    return sheet
+
+
+def _sheet_with_question_or_409(event: ApplicationEvent, question: str) -> dict:
+    sheet = _written_sheet_or_409(event)
+    if question not in sheet["text"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet no longer has this question")
     return sheet
 
 
@@ -1218,17 +1250,34 @@ def set_prep_answer(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ApplicationOut:
-    """Store the user's own answer to a question of the round's prep sheet, or their wording of one
-    to ask the interviewers; a blank one goes back to the sheet's. ``409`` when the sheet does not
-    have the question (it was made again)."""
+    """Store the user's own answer to a question of the round's prep sheet; a blank one goes back to
+    the sheet's. ``409`` when the sheet does not have the question (it was made again)."""
     event = _event_or_404(_get_or_404(session, application_id), event_id)
-    sheet = _written_sheet_or_409(event)
-    if payload.question not in sheet["text"]:
-        raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet no longer has this question")
+    sheet = _sheet_with_question_or_409(event, payload.question)
     answers = {q: a for q, a in (sheet.get("answers") or {}).items() if q != payload.question}
     if payload.answer.strip():
         answers[payload.question] = payload.answer.strip()
     event.prep_sheet = {**sheet, "answers": answers}
+    session.commit()
+    return _reload_out(session, application_id, request, queue)
+
+
+@router.put("/{application_id}/events/{event_id}/prep-sheet/questions", response_model=ApplicationOut)
+def set_prep_question(
+    application_id: int,
+    event_id: int,
+    payload: PrepQuestionIn,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+) -> ApplicationOut:
+    """Store the user's wording of a question of the round's prep sheet (also of one to ask the
+    interviewers); a blank one removes it. ``409`` when the sheet does not have the question (it was
+    made again)."""
+    event = _event_or_404(_get_or_404(session, application_id), event_id)
+    sheet = _sheet_with_question_or_409(event, payload.question)
+    questions = {**(sheet.get("questions") or {}), payload.question: payload.wording.strip()}
+    event.prep_sheet = {**sheet, "questions": questions}
     session.commit()
     return _reload_out(session, application_id, request, queue)
 

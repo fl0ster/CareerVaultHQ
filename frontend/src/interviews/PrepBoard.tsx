@@ -1,4 +1,4 @@
-import { type ToggleEvent, useRef, useState } from 'react'
+import { type ReactNode, type ToggleEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronDown, Plus } from 'lucide-react'
 import type { OwnQuestion, PrepSheet } from '../applications/api.ts'
@@ -10,35 +10,39 @@ import { useSaveState } from '../shell/useSaveState.ts'
 import CardTitle from './CardTitle.tsx'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown, { PrepAnswer } from './PrepMarkdown.tsx'
-import type { Evidence, PrepBoardModel, Question } from './prepSheetModel.ts'
+import type { Evidence, PrepBoardModel } from './prepSheetModel.ts'
 import { useOwnQuestions } from './useOwnQuestions.ts'
 
 type Props = {
   sheet: PrepSheet
   model: PrepBoardModel
-  /** Stores the user's own answer to a question of the sheet, or their wording of one to ask; an
-   * empty one goes back to the sheet's. */
+  /** Nothing can be edited. */
+  locked: boolean
+  /** Stores the user's own answer to a question of the sheet; an empty one goes back to the sheet's. */
   onSaveAnswer: (question: string, answer: string) => Promise<unknown>
+  /** Stores the user's wording of a question of the sheet; an empty one removes it. */
+  onSaveQuestion: (question: string, wording: string) => Promise<unknown>
   /** Adds or changes a question of the user's own; one without a question is removed. */
   onSaveOwn: (question: OwnQuestion) => Promise<unknown>
 }
 
 /** A prep sheet as a board to take in at a glance: what the round is about over the
  * questions to expect, and beside them what to watch out for and what to ask. */
-export default function PrepBoard({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
+export default function PrepBoard(props: Props) {
+  const { sheet, model } = props
   return (
     <div className="prep-board">
       <div className="prep-cols">
         <div className="prep-main">
           {model.brief && <MagpieSays>{model.brief}</MagpieSays>}
-          <Questions sheet={sheet} model={model} onSaveAnswer={onSaveAnswer} onSaveOwn={onSaveOwn} />
+          <Questions {...props} />
         </div>
         <div className="prep-side">
           {/* Without a description there was nothing to compare the record with. */}
           {(model.watchOut || model.gaps.length > 0 || (model.noGaps && sheet.sources?.posting !== false)) && (
             <WatchOut model={model} making={sheet.status === 'queued'} />
           )}
-          <AskThem sheet={sheet} model={model} onSaveAnswer={onSaveAnswer} onSaveOwn={onSaveOwn} />
+          <AskThem {...props} />
         </div>
       </div>
 
@@ -52,16 +56,25 @@ export default function PrepBoard({ sheet, model, onSaveAnswer, onSaveOwn }: Pro
   )
 }
 
+/** The questions the sheet came with that the user did not remove, in their wording. */
+function remaining<Q extends { question: string }>(sheet: PrepSheet, questions: Q[], section: OwnQuestion['section']) {
+  return questions
+    .map((q, i) => ({ ...q, id: `${section}-${i}`, wording: sheet.questions[q.question] ?? q.question }))
+    .filter((q) => q.wording)
+}
+
 /** What the interviewers will ask: the round's likely questions, and one per line of the CV, each
  * followed by those the user added. All are open, until the interviewer is pressed: in quiz mode they
  * are closed, and opening one closes the rest. */
-function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
+function Questions({ sheet, model, locked, onSaveAnswer, onSaveQuestion, onSaveOwn }: Props) {
   const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
+  const likely = remaining(sheet, model.likely, 'likely')
+  const probes = remaining(sheet, model.probes, 'probes')
   const tabs = ([
-    { key: 'likely', label: 'Most likely', questions: model.likely, own: own.filter((q) => q.section === 'likely') },
-    { key: 'probes', label: 'About your CV', questions: model.probes, own: own.filter((q) => q.section === 'probes') },
+    { key: 'likely', label: 'Most likely', questions: likely, own: own.filter((q) => q.section === 'likely') },
+    { key: 'probes', label: 'About your CV', questions: probes, own: own.filter((q) => q.section === 'probes') },
   ] as const).filter((t) => t.key === 'likely' || t.questions.length + t.own.length > 0)
-  const [tab, setTab] = useState<OwnQuestion['section']>(model.likely.length > 0 ? 'likely' : 'probes')
+  const [tab, setTab] = useState<OwnQuestion['section']>(likely.length > 0 ? 'likely' : 'probes')
   const shown = tabs.find((t) => t.key === tab) ?? tabs[0]
   const [quiz, setQuiz] = useState(false)
   // The cards the user opened or closed themselves; the others are as the mode has them.
@@ -115,26 +128,38 @@ function Questions({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
         )}
       </header>
       <ul key={shown.key} className="prep-list">
-        {shown.questions.map((q, i) => (
-          <li key={i}>
+        {shown.questions.map((q) => {
+          const suggested = [q.key, q.answer].filter(Boolean).join('\n')
+          return (
+            <li key={q.id}>
+              <QuestionCard
+                {...card(q.id)}
+                question={q.wording}
+                answer={sheet.answers[q.question] ?? suggested}
+                suggested={suggested}
+                locked={locked}
+                onSaveQuestion={(wording) => onSaveQuestion(q.question, wording)}
+                onSaveAnswer={(answer) => onSaveAnswer(q.question, answer === suggested ? '' : answer)}
+              >
+                <Tags evidence={q} checked={sheet.sources != null && !sheet.edited} />
+              </QuestionCard>
+            </li>
+          )
+        })}
+        {shown.own.map((q) => (
+          <li key={q.id}>
             <QuestionCard
-              {...card(`${shown.key}-${i}`)}
-              question={q}
-              answer={sheet.answers[q.question]}
-              checked={sheet.sources != null && !sheet.edited}
-              // About to be replaced by a new one.
-              locked={sheet.status === 'queued'}
-              onSave={(answer) => onSaveAnswer(q.question, answer)}
+              {...card(q.id)}
+              question={q.question}
+              answer={q.answer}
+              locked={locked}
+              onSaveQuestion={(question) => save({ ...q, question })}
+              onSaveAnswer={(answer) => save({ ...q, answer })}
             />
           </li>
         ))}
-        {shown.own.map((q) => (
-          <li key={q.id}>
-            <OwnQuestionCard {...card(q.id)} question={q} onSave={save} />
-          </li>
-        ))}
       </ul>
-      <AddQuestion onAdd={addOwn} />
+      {!locked && <AddQuestion onAdd={addOwn} />}
     </section>
   )
 }
@@ -148,20 +173,20 @@ function AddQuestion({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-/** What to ask the interviewers: the sheet's questions, which can be reworded, then the user's. */
-function AskThem({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
+/** What to ask the interviewers: the sheet's questions, then the user's. */
+function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
   const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
   return (
     <section aria-labelledby="prep-ask-them">
       <h3 id="prep-ask-them">Ask them</h3>
       <ol className="prep-ask-them">
-        {model.askThem.map((question, i) => (
+        {remaining(sheet, model.askThem.map((question) => ({ question })), 'ask').map((q) => (
           <AskItem
-            key={i}
-            value={sheet.answers[question] ?? question}
-            original={question}
-            locked={sheet.status === 'queued'}
-            onSave={(text) => onSaveAnswer(question, text === question ? '' : text)}
+            key={q.id}
+            // Earlier versions stored the user's wording as an answer.
+            value={sheet.questions[q.question] ?? sheet.answers[q.question] ?? q.question}
+            locked={locked}
+            onSave={(wording) => onSaveQuestion(q.question, wording)}
           />
         ))}
         {own
@@ -170,29 +195,27 @@ function AskThem({ sheet, model, onSaveAnswer, onSaveOwn }: Props) {
             <AskItem
               key={q.id}
               value={q.question}
+              locked={locked}
               onSave={(question) => save({ ...q, question })}
-              onEmpty={() => void save({ ...q, question: '' })}
             />
           ))}
       </ol>
-      <AddQuestion onAdd={() => add('ask')} />
+      {!locked && <AddQuestion onAdd={() => add('ask')} />}
     </section>
   )
 }
 
+const REMOVE_HINT = 'Leave it empty to remove the question'
+
 function AskItem({
   value,
-  original,
   locked,
   onSave,
-  onEmpty,
 }: {
   value: string
-  /** The sheet's wording, which an emptied question goes back to; the user's own have none. */
-  original?: string
-  locked?: boolean
+  locked: boolean
+  /** Stores the question; an empty one is removed. */
   onSave: (question: string) => Promise<unknown>
-  onEmpty?: () => void
 }) {
   const [isNew] = useState(!value)
   const { state, track } = useSaveState()
@@ -202,16 +225,13 @@ function AskItem({
         <EditableText
           className="prep-q"
           value={value}
-          fallback={original}
           label="Question to ask them"
-          placeholder={
-            original ? 'Write your own question, or leave it empty to get the suggested one back' : 'What do you want to ask?'
-          }
+          placeholder={isNew ? 'What do you want to ask?' : REMOVE_HINT}
           singleLine
           autoFocus={isNew && !value}
           disabled={locked}
           onSave={(text) => track(onSave(text))}
-          onEmpty={onEmpty}
+          onEmpty={() => void onSave('')}
         >
           {(text) => text}
         </EditableText>
@@ -221,88 +241,55 @@ function AskItem({
   )
 }
 
-type CardProps = {
-  open: boolean
-  onToggle: (e: ToggleEvent<HTMLDetailsElement>) => void
-}
-
-/** Works like a flash card: closed, only the question; open, also the point to land, a sample answer
- * and what they rest on. The point and the sample are one text, which the user can make their own. */
+/** Works like a flash card: closed, only the question; open, also the answer (the point to land, then a
+ * sample) and what it rests on (`children`). Once open, both texts are edited in place. */
 function QuestionCard({
   open,
   onToggle,
-  question: q,
+  question,
   answer,
-  checked,
+  suggested = '',
   locked,
-  onSave,
-}: CardProps & {
-  question: Question
-  /** The user's own answer, if any. */
-  answer: string | undefined
-  checked: boolean
+  onSaveQuestion,
+  onSaveAnswer,
+  children,
+}: {
+  open: boolean
+  onToggle: (e: ToggleEvent<HTMLDetailsElement>) => void
+  question: string
+  answer: string
+  /** The sheet's answer, which an emptied one goes back to; the user's own questions have none. */
+  suggested?: string
   locked: boolean
-  onSave: (answer: string) => Promise<unknown>
+  /** Stores the question; an empty one is removed. */
+  onSaveQuestion: (question: string) => Promise<unknown>
+  onSaveAnswer: (answer: string) => Promise<unknown>
+  children?: ReactNode
 }) {
-  const { state, track } = useSaveState()
-  const original = [q.key, q.answer].filter(Boolean).join('\n')
-  return (
-    <details className="prep-card" open={open} onToggle={onToggle}>
-      <summary>
-        <CardTitle state={state}>
-          <span className="prep-q">{q.question}</span>
-        </CardTitle>
-        <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
-      </summary>
-      <div className="prep-card-body">
-        <SaveAnnouncement state={state} />
-        <EditableText
-          className="prep-answer"
-          value={answer ?? original}
-          fallback={original}
-          label={`Your answer to: ${q.question}`}
-          placeholder={original ? 'Write your own answer, or leave it empty to get the suggested one back' : 'Write your answer'}
-          disabled={locked}
-          onSave={(text) => track(onSave(text === original ? '' : text))}
-        >
-          {(text) => <PrepAnswer text={text} own={text !== original} />}
-        </EditableText>
-        <Tags evidence={q} checked={checked} />
-      </div>
-    </details>
-  )
-}
-
-/** A question the user added. Once open, both its question and its answer are edited in place. */
-function OwnQuestionCard({
-  open,
-  onToggle,
-  question: q,
-  onSave,
-}: CardProps & { question: OwnQuestion; onSave: (q: OwnQuestion) => Promise<unknown> }) {
-  const [isNew] = useState(!q.question)
+  const [isNew] = useState(!question)
   const card = useRef<HTMLDetailsElement>(null)
   const { state, track } = useSaveState()
   return (
     <details ref={card} className="prep-card" open={open} onToggle={onToggle}>
       <summary>
-        <CardTitle state={state} editing={open}>
+        <CardTitle state={state} editing={open && !locked}>
           {open ? (
             <EditableText
               className="prep-q"
-              value={q.question}
-              label="Your question"
-              placeholder="What might they ask?"
+              value={question}
+              label="Question they might ask"
+              placeholder={isNew ? 'What might they ask?' : REMOVE_HINT}
               singleLine
-              autoFocus={isNew && !q.question}
-              onSave={(question) => track(onSave({ ...q, question }))}
-              onEmpty={() => void onSave({ ...q, question: '' })}
+              autoFocus={isNew && !question}
+              disabled={locked}
+              onSave={(text) => track(onSaveQuestion(text))}
+              onEmpty={() => void onSaveQuestion('')}
               onEnter={() => card.current?.querySelector<HTMLElement>('.prep-answer')?.focus()}
             >
               {(text) => text}
             </EditableText>
           ) : (
-            <span className="prep-q">{q.question}</span>
+            <span className="prep-q">{question}</span>
           )}
         </CardTitle>
         <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
@@ -311,13 +298,16 @@ function OwnQuestionCard({
         <SaveAnnouncement state={state} />
         <EditableText
           className="prep-answer"
-          value={q.answer}
-          label={`Your answer to: ${q.question || 'your question'}`}
-          placeholder="Write your answer"
-          onSave={(answer) => track(onSave({ ...q, answer }))}
+          value={answer}
+          fallback={suggested}
+          label={`Your answer to: ${question || 'your question'}`}
+          placeholder={suggested ? 'Write your own answer, or leave it empty to get the suggested one back' : 'Write your answer'}
+          disabled={locked}
+          onSave={(text) => track(onSaveAnswer(text))}
         >
-          {(text) => <PrepAnswer text={text} own />}
+          {(text) => <PrepAnswer text={text} own={!suggested || text !== suggested} />}
         </EditableText>
+        {children}
       </div>
     </details>
   )

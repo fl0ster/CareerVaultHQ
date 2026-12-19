@@ -20,6 +20,10 @@ type Props = {
   event: ApplicationEvent | PlannedRound
   /** The round is held: its sheet (if any) is shown, no new one is made. */
   held: boolean
+  /** A new sheet was just asked for: this one can't be edited any more. */
+  locked: boolean
+  /** Told of every edit being stored. */
+  trackSave: <T>(save: Promise<T>) => Promise<T>
   onChange: (updated: Application) => void
 }
 
@@ -30,7 +34,7 @@ type Props = {
  * notes, and three questions to ask them. Made by the worker once the round's type is set: by
  * itself when the round has none yet, and after that only when the user asks (RegeneratePrep).
  */
-export default function PrepSheet({ application, event, held, onChange }: Props) {
+export default function PrepSheet({ application, event, held, locked, trackSave, onChange }: Props) {
   const sheet = event.prep_sheet
   const roundType = event.title.trim()
   const llm = useLlm()
@@ -80,6 +84,7 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
   }
 
   const queued = sheet?.status === 'queued'
+  const replacing = locked || sheet?.replacing === true
   const failed = sheet?.status === 'failed'
   const text = sheet?.text ?? null
   const listId = `prep-round-types-${event.id}`
@@ -153,18 +158,27 @@ export default function PrepSheet({ application, event, held, onChange }: Props)
   }
 
   return (
-    <div className="prep-sheet">
+    // Dimmed and out of reach while a new one is made: edits would be lost with it.
+    <div className="prep-sheet" inert={replacing} aria-busy={replacing}>
       {failed && (
         <p className="error">Could not make a new prep sheet{sheet?.error ? ` (${sheet.error})` : ''}; this is the last one.</p>
       )}
       {model ? (
         <PrepBoard
+          // A new sheet starts over: none of the edits to the last one are left.
+          key={sheet!.generated_at}
           sheet={sheet!}
           model={model}
+          locked={replacing}
           onSaveAnswer={(question, answer) =>
-            applicationsApi.savePrepAnswer(application.id, event.id, question, answer).then(onChange)
+            trackSave(applicationsApi.savePrepAnswer(application.id, event.id, question, answer).then(onChange))
           }
-          onSaveOwn={(question) => applicationsApi.savePrepQuestion(application.id, event.id, question).then(onChange)}
+          onSaveQuestion={(question, wording) =>
+            trackSave(applicationsApi.savePrepQuestion(application.id, event.id, question, wording).then(onChange))
+          }
+          onSaveOwn={(question) =>
+            trackSave(applicationsApi.saveOwnQuestion(application.id, event.id, question).then(onChange))
+          }
         />
       ) : (
         <PrepMarkdown text={text} />

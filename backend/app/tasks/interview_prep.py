@@ -744,7 +744,10 @@ def prepare(session: Session, service: OpenRouterService, rq_job_id: str) -> App
                     "round_type": round_type,
                     "text": add_watch_out(service, application, round_type, text, points, work_history),
                     "edited": False,
-                    "answers": {},  # they answered the questions of the previous sheet
+                    # The user's edits were to the previous sheet.
+                    "answers": {},
+                    "questions": {},
+                    "own_questions": [],
                     "sources": {"cv_lines": len(points), "posting": bool(posting), "journal_notes": len(notes)},
                     "basis": basis,
                     "generated_at": datetime.now(UTC).isoformat(),

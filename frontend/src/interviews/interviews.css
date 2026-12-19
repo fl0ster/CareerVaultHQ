@@ -250,7 +250,7 @@
   padding-right: 40px;
 }
 
-/* Right of the round: why its sheet is out of date, and the button to make it again. */
+/* Right of the round: the button to make its sheet again. */
 .iv-prep-refresh {
   display: flex;
   flex-wrap: wrap;
@@ -319,7 +319,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: opacity var(--t-med) ease;
 
+  /* A new one is being made, as on the application's CV (.app-cv-report). */
+  &[inert] {
+    opacity: 0.45;
+  }
   .error {
     margin: 0;
   }
