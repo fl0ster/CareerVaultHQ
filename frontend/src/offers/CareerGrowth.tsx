@@ -9,8 +9,8 @@ type Props = {
   application: Application
   /** This offer has the highest current score among the offers. */
   leads?: boolean
-  /** No tile or label, only the magpie and its bubble, which holds the score: for a page about this
-   * one application. Not for a `dl`. */
+  /** No tile or label, only the magpie and its bubble, with the score to their right: for a page about
+   * this one application. Not for a `dl`. */
   plain?: boolean
   onChange: (updated: Application) => void
 }
@@ -75,13 +75,15 @@ export default function CareerGrowth({ application, leads = false, plain = false
   const body = (
     <>
       {hasResult ? (
-        <MagpieSays>
+        <div className="offer-growth-said">
           {plain && score}
-          <p className="offer-growth-text">
-            {call && <strong className="offer-growth-call">{call}</strong>}
-            {recommendation.slice(call.length)}
-          </p>
-        </MagpieSays>
+          <MagpieSays>
+            <p className="offer-growth-text">
+              {call && <strong className="offer-growth-call">{call}</strong>}
+              {recommendation.slice(call.length)}
+            </p>
+          </MagpieSays>
+        </div>
       ) : queued ? (
         <MagpieSays>
           <p className="offer-growth-pending" aria-live="polite">

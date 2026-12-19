@@ -139,10 +139,28 @@
     gap: 10px;
   }
 
-  /* No tile: the score takes the bubble's top right corner and the words wrap around it. */
-  &.plain .offer-growth-score {
-    float: right;
-    margin: 0 0 6px 16px;
+  /* No tile: the score stands at the top right, beside the bubble, or above it on small screens. */
+  &.plain .offer-growth-said {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    gap: 10px 16px;
+
+    .magpie-says {
+      flex: 1;
+    }
+    .offer-growth-score {
+      flex: none;
+      margin-top: 9px;
+    }
+
+    @media (max-width: 600px) {
+      flex-direction: column;
+
+      .offer-growth-score {
+        margin-top: 0;
+      }
+    }
   }
 
   /* On the tile's surface-2 the magpie's bubble is plain surface: its hairline is enough. */
