@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowUpRight, ExternalLink } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { type EvaluatedJob, type EvaluatedJobDetail, jobsApi } from './api.ts'
 import RelevanceMeter from './RelevanceMeter.tsx'
 import '../applications/applications.css'
@@ -10,6 +10,7 @@ import { describeError } from '../cv/api.ts'
 import CreateApplicationButton from './CreateApplicationButton.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { pageHref } from '../shell/nav.ts'
+import JobLink from './JobLink.tsx'
 import TechPills from './TechPills.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
@@ -109,7 +110,7 @@ export default function JobView({
     queryFn: ({ signal }) => jobsApi.embeddable(jobId, signal),
     staleTime: 60 * 60_000,
   })
-  const [showOriginal, setShowOriginal] = useState(false)
+  const [showOriginal, setShowOriginal] = useState(true)
   const [html, setHtml] = useState<string | null>(null)
   const [htmlError, setHtmlError] = useState<string | null>(null)
   // Created from this view; the list copy catches up through onApplicationCreated.
@@ -187,7 +188,10 @@ export default function JobView({
                   }}
                 />
               )}
-              <h2 id={`job-${job.id}`}>{title}</h2>
+              <h2 id={`job-${job.id}`}>
+                {title}
+                <JobLink href={job.link} title={job.title} />
+              </h2>
             </div>
             <div className="job-meta">
               {job.company && (
@@ -206,9 +210,6 @@ export default function JobView({
                 </span>
               )}
               <span>{job.source}</span>
-              <a className="job-posting-link" href={job.link} target="_blank" rel="noreferrer">
-                Job posting <ExternalLink size={12} aria-hidden="true" />
-              </a>
             </div>
           </div>
           <JobApplicationPill
@@ -227,7 +228,7 @@ export default function JobView({
         {!detail && !error && <span className="spinner" aria-hidden="true" />}
         {canEmbed && (
           <div className="segmented job-posting-view" role="group" aria-label="Show the posting as">
-            {[false, true].map((original) => (
+            {[true, false].map((original) => (
               <button
                 key={String(original)}
                 type="button"

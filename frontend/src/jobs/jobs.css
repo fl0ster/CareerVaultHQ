@@ -650,13 +650,6 @@
   }
 }
 
-.job-main a.job-posting-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 500;
-}
-
 .job-apply-pill {
   flex-shrink: 0;
 
