@@ -531,9 +531,6 @@
       display: block;
       margin-top: -4px;
     }
-    .app-note {
-      margin-top: 8px;
-    }
   }
   &:not(:last-child)::after {
     top: calc(var(--dot-drop) + var(--iv-dot) + 3px);
@@ -864,10 +861,35 @@
   }
 }
 
+/* A round's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
+   the interview card. */
+.app-planned textarea,
+.app-timeline .boxed .app-note {
+  width: auto;
+  margin: 12px -12px -12px -14px;
+  padding: 10px 14px 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
 .app-planned textarea {
+  display: block;
+  width: calc(100% + 26px);
+  min-height: 64px;
   resize: none;
   field-sizing: content;
-  min-height: 0;
+
+  /* No edge of their own: the box shows their focus. */
+  &:hover:not(:disabled),
+  &:focus {
+    border-color: var(--border);
+    box-shadow: none;
+  }
+}
+.app-timeline .app-planned.boxed .app-step-body:has(textarea:focus) {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 
 .app-timeline .iv-step.editing .app-form-row + .app-form-row {

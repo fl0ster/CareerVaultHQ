@@ -12,7 +12,7 @@ import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import InterviewStepper from './InterviewStepper.tsx'
 import PrepareLink from './PrepareLink.tsx'
-import { type Round, interviewRounds } from './interviewRounds.ts'
+import { PREP_NOTES_PLACEHOLDER, type Round, interviewRounds } from './interviewRounds.ts'
 
 type Props = {
   application: Application
@@ -147,7 +147,7 @@ function CurrentStep({
             setSaved(false)
           }}
           onBlur={saveNote}
-          placeholder={round.held ? 'How did it go?' : 'Prep notes: who you meet, topics, questions to ask…'}
+          placeholder={round.held ? 'How did it go?' : PREP_NOTES_PLACEHOLDER}
           rows={6}
           disabled={busy}
         />
