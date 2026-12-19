@@ -714,6 +714,11 @@
     --ring-width: 5px;
     --ring-flat: var(--iv-done);
     --panel-fg: var(--on-strong);
+
+    /* White is too faint on the offer's teal: the ink of its check mark. */
+    &.tone-offer {
+      --panel-fg: var(--iv-on-done);
+    }
   }
 }
 
