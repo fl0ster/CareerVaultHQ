@@ -77,6 +77,8 @@
 
   /* Overlays. The world is flat: depth comes from tone steps, never from shadows. */
   --hover-tint: rgba(29, 24, 56, 0.07);
+  /* Every second year on the career timeline: a step away from the canvas, lighter here, darker in Sunset */
+  --year-alt: var(--surface-2);
   --backdrop: rgba(29, 24, 56, 0.38);
   --shadow-sm: none;
   --shadow-md: none;
@@ -188,6 +190,7 @@
     --data-coral-fg: #ffb9a8;
     --data-coral-solid: #f39580;
     --hover-tint: rgba(245, 241, 255, 0.08);
+    --year-alt: var(--sidebar);
     --backdrop: rgba(8, 6, 24, 0.62);
     --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
     --photo-grain: 0.4;
@@ -251,6 +254,7 @@
   --data-coral-fg: #ffb9a8;
   --data-coral-solid: #f39580;
   --hover-tint: rgba(245, 241, 255, 0.08);
+  --year-alt: var(--sidebar);
   --backdrop: rgba(8, 6, 24, 0.62);
   --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
   --photo-grain: 0.4;
