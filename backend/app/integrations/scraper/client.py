@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 from app.config import Settings, get_settings
 from app.integrations.scraper.models import (
     Category,
+    Embeddable,
     Enrichment,
     Extracted,
     FeedSource,
@@ -107,6 +108,10 @@ class ScraperClient:
 
     def extract(self, url: str) -> Extracted:
         return self._parse(Extracted, self._request("POST", "/v1/extract", json={"url": url}))
+
+    def embeddable(self, url: str) -> bool:
+        """Whether the page at ``url`` lets other sites show it in an iframe."""
+        return self._parse(Embeddable, self._request("POST", "/v1/embeddable", json={"url": url})).embeddable
 
     def enrich(self, posting_id: int) -> Enrichment:
         # LLM calls on the scraper side: allow as long as the app's own OpenRouter timeout.

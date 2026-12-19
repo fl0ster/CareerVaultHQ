@@ -36,6 +36,8 @@ export const qk = {
   jobs: {
     all: ['jobs'] as const,
     detail: (id: number) => ['jobs', 'detail', id] as const,
+    /** Outside the `jobs` root: it depends on the posting's site, not on the job. */
+    embeddable: (id: number) => ['job-embeddable', id] as const,
     /** The Jobs page's loaded rows and paging cursors (see JobsPage). */
     session: ['jobs', 'session'] as const,
   },

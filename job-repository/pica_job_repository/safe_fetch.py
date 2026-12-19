@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import httpx
 from pica_jobsources.fetch import FETCH_TIMEOUT, HEADERS
@@ -71,8 +73,9 @@ def _check_url(url: httpx.URL) -> None:
         raise UnsafeURLError("link must be an http(s) URL")
 
 
-def fetch_public_html(url: str, *, transport: httpx.BaseTransport | None = None) -> str:
-    """Text of the page at ``url`` (see the module docstring for the guarantees)."""
+@contextmanager
+def _open_public(url: str, transport: httpx.BaseTransport | None) -> Iterator[tuple[httpx.URL, httpx.Response]]:
+    """The final URL and successful, unread response for ``url``, after redirects."""
     try:
         current = httpx.URL(url)
     except httpx.InvalidURL as exc:
@@ -89,13 +92,26 @@ def fetch_public_html(url: str, *, transport: httpx.BaseTransport | None = None)
                     current = current.join(resp.headers["location"])
                     continue
                 resp.raise_for_status()
-                declared = resp.headers.get("content-length", "")
-                if declared.isdigit() and int(declared) > MAX_BYTES:
-                    raise FetchError("the page is too large to import")
-                body = bytearray()
-                for chunk in resp.iter_bytes():
-                    body += chunk
-                    if len(body) > MAX_BYTES:
-                        raise FetchError("the page is too large to import")
-                return body.decode(resp.encoding or "utf-8", errors="replace")
+                yield current, resp
+                return
     raise FetchError("too many redirects")
+
+
+def fetch_public_html(url: str, *, transport: httpx.BaseTransport | None = None) -> str:
+    """Text of the page at ``url`` (see the module docstring for the guarantees)."""
+    with _open_public(url, transport) as (_, resp):
+        declared = resp.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > MAX_BYTES:
+            raise FetchError("the page is too large to import")
+        body = bytearray()
+        for chunk in resp.iter_bytes():
+            body += chunk
+            if len(body) > MAX_BYTES:
+                raise FetchError("the page is too large to import")
+        return body.decode(resp.encoding or "utf-8", errors="replace")
+
+
+def fetch_public_headers(url: str, *, transport: httpx.BaseTransport | None = None) -> tuple[httpx.URL, httpx.Headers]:
+    """Final URL and response headers of the page at ``url``, without reading its body."""
+    with _open_public(url, transport) as (final, resp):
+        return final, resp.headers

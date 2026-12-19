@@ -85,6 +85,10 @@ class PostingPage(_Model):
     truncated: bool = False
 
 
+class Embeddable(_Model):
+    embeddable: bool
+
+
 class Extracted(_Model):
     title: str
     company: CompanyRef | None = None

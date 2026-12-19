@@ -60,6 +60,34 @@
         "title": "CompanyRef",
         "type": "object"
       },
+      "EmbeddableIn": {
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "EmbeddableIn",
+        "type": "object"
+      },
+      "EmbeddableOut": {
+        "properties": {
+          "embeddable": {
+            "title": "Embeddable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "embeddable"
+        ],
+        "title": "EmbeddableOut",
+        "type": "object"
+      },
       "Enrichment": {
         "properties": {
           "interview_steps": {
@@ -854,6 +882,62 @@
           }
         },
         "summary": "Categories"
+      }
+    },
+    "/v1/embeddable": {
+      "post": {
+        "operationId": "embeddable_url_v1_embeddable_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbeddableIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddableOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Embeddable Url"
       }
     },
     "/v1/extract": {

@@ -32,19 +32,6 @@
 
 .job-desc {
   margin-top: 10px;
-
-  pre {
-    max-height: 400px;
-    overflow: auto;
-    padding: 14px 16px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    color: var(--text-h);
-    font-size: 12px;
-    white-space: pre-wrap;
-    margin: 0;
-  }
 }
 
 /* Controls, rows, score badge and detail dialog */
@@ -633,10 +620,12 @@
 /* Job view header: title + key facts on the left, the application pill top right. */
 .job-view-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 
   h2 {
     margin: 0;
@@ -650,19 +639,11 @@
   }
 }
 
-.job-main a.job-posting-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 500;
-}
-
 .job-apply-pill {
   flex-shrink: 0;
 
   .create-application button {
-    border-radius: 999px;
-    padding-inline: 16px;
+    padding-inline: 18px;
   }
 }
 
@@ -774,16 +755,70 @@ button.detail-back {
   }
 }
 
-.job-desc pre.description {
-  max-height: 50vh;
-  font-family: var(--sans);
+.job-text {
+  max-width: 75ch;
+  color: var(--text-h);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+
+  h3 {
+    margin: 22px 0 6px;
+    font-size: 15px;
+  }
+  p {
+    margin: 0 0 8px;
+  }
+  ul {
+    margin: 0 0 8px;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 4px;
+  }
+  li::marker {
+    color: var(--text);
+  }
+  > :first-child {
+    margin-top: 0;
+  }
+  > :last-child {
+    margin-bottom: 0;
+  }
 }
 
-/* On its own page the description flows with the page instead of scrolling in a box. */
-.job-view .job-desc pre.description {
-  max-height: none;
+/* The posting in one box: the view tabs in a bar along its top, the page or the text below. */
+.dossier {
+  margin-top: 18px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+/* The box is the switch's frame, so it has none of its own. */
+.dossier-tabs.segmented {
+  display: flex;
+  margin: 0;
+  padding: 8px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.dossier-sheet {
+  iframe {
+    display: block;
+    width: 100%;
+    height: 80vh;
+    /* Sites without a background of their own expect the browser's white. */
+    background: #fff;
+    border: 0;
+  }
+  .job-desc {
+    margin: 0;
+    padding: 8px 24px 20px;
+  }
 }
 
 .job-html {

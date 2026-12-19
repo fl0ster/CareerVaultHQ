@@ -36,6 +36,7 @@ class FakeScraper:
     posting_list: list[Posting] = field(default_factory=list)
     enrichments: dict[int, Enrichment] = field(default_factory=dict)
     extracted: Extracted | ScraperError | None = None
+    embeddable_links: set[str] = field(default_factory=set)
     pruned_through: int = 0
     down: bool = False
     """Every call raises ``ScraperError`` (unreachable)."""
@@ -123,6 +124,10 @@ class FakeScraper:
         if self.extracted is None:
             raise ScraperError("scraper answered HTTP 502: could not fetch the page", status_code=502, detail="boom")
         return self.extracted
+
+    def embeddable(self, url: str) -> bool:
+        self._call("embeddable", url)
+        return url in self.embeddable_links
 
     def enrich(self, posting_id: int) -> Enrichment:
         self._call("enrich", posting_id)

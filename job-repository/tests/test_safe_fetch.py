@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from pica_job_repository import safe_fetch
-from pica_job_repository.safe_fetch import FetchError, UnsafeURLError, fetch_public_html
+from pica_job_repository.safe_fetch import FetchError, UnsafeURLError, fetch_public_headers, fetch_public_html
 
 PUBLIC_IP = "93.184.216.34"
 
@@ -132,3 +132,24 @@ def test_caps_the_body_size(dns, monkeypatch):
     declared = transport(lambda r: httpx.Response(200, headers={"content-length": "5000"}, content=b"x"))
     with pytest.raises(FetchError, match="too large"):
         fetch_public_html("https://jobs.example/", transport=declared)
+
+
+def test_headers_come_from_the_final_page(dns):
+    dns["jobs.example"] = [PUBLIC_IP]
+
+    def handler(request):
+        if request.url.path == "/":
+            return httpx.Response(302, headers={"location": "/offer", "x-frame-options": "DENY"})
+        return httpx.Response(200, headers={"x-hop": "final"})
+
+    url, headers = fetch_public_headers("https://jobs.example/", transport=transport(handler))
+    assert str(url) == "https://jobs.example/offer"
+    assert headers["x-hop"] == "final" and "x-frame-options" not in headers
+
+
+def test_headers_are_not_fetched_from_private_addresses(dns):
+    dns["jobs.example"] = [PUBLIC_IP]
+    mock = transport(lambda r: httpx.Response(302, headers={"location": "http://127.0.0.1/"}))
+    with pytest.raises(UnsafeURLError):
+        fetch_public_headers("https://jobs.example/", transport=mock)
+    assert len(mock.requests) == 1
