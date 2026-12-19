@@ -225,9 +225,10 @@ function RoundPanel({
   )
 }
 
-/** The card of an interview round, held or planned alike, or of an outcome (Offer / Rejected /
- * Closed): its date and notes, and a round's name and duration, are edited in place. Each field
- * saves when it is left, and the name shows the saves of the notes, date and duration. */
+/** The card of an interview round, held or planned alike, or of another state (Shortlisted /
+ * Applied / Offer / Rejected / Closed): its date and notes, and a round's name and duration, are
+ * edited in place. Each field saves when it is left, and the name shows the saves of the notes,
+ * date and duration. */
 function StepCard({
   application,
   event,
@@ -238,9 +239,9 @@ function StepCard({
 }: {
   application: Application
   event: ApplicationEvent | PlannedRound
-  /** A round's position among all rounds (0-based); left out for an outcome. */
+  /** A round's position among all rounds (0-based); left out for another state. */
   index?: number
-  /** A held round, or an outcome. */
+  /** A held round, or another recorded state. */
   held?: boolean
   /** The row's action, shared with its round panel. */
   action: ReturnType<typeof useAction>
@@ -256,7 +257,7 @@ function StepCard({
     ? held
       ? 'How did it go?'
       : PREP_NOTES_PLACEHOLDER
-    : OUTCOME_NOTES_PLACEHOLDERS[event.status.key]
+    : STATE_NOTES_PLACEHOLDERS[event.status.key]
 
   // The stored notes changed (saved here, or moved along with a reordered round).
   if (event.note !== storedNote) {
@@ -346,9 +347,8 @@ function AutoMark({ event }: { event: ApplicationEvent | PlannedRound }) {
 }
 
 /** A recorded state: a filled, checked dot in the state's colour, its name and date beside it
- * and the note under it. Shortlisted and Applied only have their date to change, in place; a held
- * round and an outcome have their card instead (`StepCard`). The latest one (the application's
- * current state) is ringed. */
+ * and the note under it. All but Accepted, Declined and custom states have a card instead
+ * (`StepCard`). The latest one (the application's current state) is ringed. */
 function EventRow({
   application,
   event,
@@ -381,9 +381,7 @@ function EventRow({
   const [when, setWhen] = useState(toWhen(event.occurred_at))
   const action = useAction()
   const { busy, error, run } = action
-  const dateSave = useSaveState()
   const locked = event.status.key === INITIAL_ONLY_STATUS
-  // Shortlisted / Applied: no edit form, the date is changed in place.
   const isStage = locked || event.status.key === APPLIED_STATUS
   // ACCEPTED / DECLINED can only be removed (undoing the answer).
   const statusLocked = event.status.key === ACCEPTED_STATUS || event.status.key === DECLINED_STATUS
@@ -412,13 +410,6 @@ function EventRow({
       onChange(updated)
       setEditing(false)
     }
-  }
-
-  const saveDate = async (value: string) => {
-    const updated = await run(() =>
-      dateSave.track(applicationsApi.updateEvent(application.id, event.id, { occurred_at: fromWhen(value) })),
-    )
-    if (updated) onChange(updated)
   }
 
   // The panel's revert (a held round, or Applied or an outcome as the current state) needs no
@@ -467,8 +458,8 @@ function EventRow({
     }
   }
 
-  const isCard = roundIndex !== undefined || isOutcome
-  // Rounds, outcomes and any state being edited are cards; the other states plain lines.
+  const isCard = roundIndex !== undefined || isStage || isOutcome
+  // All but Accepted, Declined and custom states are cards; those are only while being edited.
   const stepClass = `iv-step is-held is-done ${stepTone(event.status.key)}${current ? ' is-current' : ''}${isCard || editing ? ' boxed' : ''}`
   const dot = (
     <span className="app-step-rail">
@@ -556,33 +547,6 @@ function EventRow({
             </button>
           </div>
           {error && <p className="error">{error}</p>}
-        </div>
-      </li>
-    )
-  }
-
-  if (isStage) {
-    return (
-      <li className={stepClass}>
-        {dot}
-        <div className="app-step-body">
-          <div className="app-step-head">
-            <SaveSlide state={dateSave.state}>
-              <span className="iv-step-name">{name}</span>
-            </SaveSlide>
-            <SaveAnnouncement state={dateSave.state} />
-            {current && <span className="sr-only">(current state)</span>}
-          </div>
-          <div className="app-form-row app-round-fields">
-            <DateTimePicker
-              value={toWhen(event.occurred_at)}
-              onChange={(value) => void saveDate(value)}
-              label={`${name}: date`}
-              timeOptional
-            />
-          </div>
-          {error && <p className="error">{error}</p>}
-          {event.note && <p className="app-note">{event.note}</p>}
         </div>
       </li>
     )
@@ -762,8 +726,10 @@ function PlannedEventRow({
 /** The states that can end the interview stage, in the order offered. */
 const OUTCOME_STATUSES = [OFFER_STATUS, REJECTED_STATUS, CLOSED_STATUS]
 
-/** In the empty notes of each outcome. */
-const OUTCOME_NOTES_PLACEHOLDERS: Record<string, string> = {
+/** In the empty notes of each state with a card that is not a round. */
+const STATE_NOTES_PLACEHOLDERS: Record<string, string> = {
+  [INITIAL_ONLY_STATUS]: 'Why this job?',
+  [APPLIED_STATUS]: 'How did you apply?',
   [OFFER_STATUS]: 'What did they offer?',
   [REJECTED_STATUS]: 'Any feedback?',
   [CLOSED_STATUS]: 'Why was it closed?',

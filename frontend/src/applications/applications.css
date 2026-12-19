@@ -522,7 +522,7 @@
   line-height: 1.35;
 }
 
-/* A round, an outcome or any state being edited: a card on the tint. The dot moves down to the middle of the
+/* Most steps, and any state being edited: a card on the tint. The dot moves down to the middle of the
    card's first line, and so do the ends of the lines between the dots. */
 .app-timeline .iv-step {
   --dot-drop: 0px;
@@ -866,7 +866,7 @@
   margin-top: -2px;
 }
 
-/* A round's or an outcome's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
+/* A step's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
    the interview card. */
 .app-round textarea {
   display: block;
