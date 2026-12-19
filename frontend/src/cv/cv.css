@@ -294,15 +294,24 @@
   }
 }
 
-/* The timeline is the centrepiece: a touch more room than the folded charts. */
-.pl-timeline {
-  margin-bottom: 24px;
-  padding: 16px 18px 12px;
-  background: var(--surface);
+/* The report's own chart is a section of the page, not a box: a line above it and one
+ * below ("Behind the scenes" draws its own), spaced like `.pl-more`. */
+.pl-report > .pl-chart {
+  margin: 28px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
 
-  figcaption {
-    font-size: 16px;
+  + :not(.pl-more) {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
   }
+}
+
+.pl-timeline figcaption {
+  font-size: 16px;
 }
 
 .pl-chart-keys {
