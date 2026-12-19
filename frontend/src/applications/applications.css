@@ -474,9 +474,10 @@
   .iv-step.is-upcoming:not(.is-current) .iv-step-dot {
     color: var(--text);
   }
-  /* The line below a step still to come. In dark, --border all but matches the sheet. */
+  /* The line below a step still to come. In dark, --border all but matches the sheet,
+     so it takes the colour of the sheet header's divider. */
   .iv-step:not(.is-done, :last-child)::after {
-    background: light-dark(var(--border), color-mix(in srgb, var(--neutral-fg) 65%, transparent));
+    background: light-dark(var(--border), var(--border-strong));
   }
 }
 
