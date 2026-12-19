@@ -1,7 +1,7 @@
-"""Assessing an offered role as a career move, as a background (RQ) job.
+"""Assessing an application's role as a career move, as a background (RQ) job.
 
-When an application reaches ``OFFER`` (``app.api.routes.applications`` calls
-:func:`enqueue_career_growth` after every change that can make it the current state), its
+When an application is first opened, or reaches ``OFFER`` (``app.api.routes.applications`` calls
+:func:`enqueue_career_growth` for both), its
 ``Application.career_growth`` is marked ``queued`` and :func:`assess_career_growth` is put on
 the queue. The task gives the chat model the work history (the same export the candidate
 profile is built from) and the job posting, and asks whether taking the role is a sensible
@@ -53,7 +53,7 @@ OVEREMPLOYMENT = "Overemployment opportunity"
 VERDICTS = ("Strong step up", "Step up", "Sideways", "Step back", OVEREMPLOYMENT)
 
 SYSTEM = (
-    "You are a career advisor. You assess whether accepting a job offer is a sensible career "
+    "You are a career advisor. You assess whether taking a role is a sensible career "
     "move for a candidate, judged against their work history. Consider whether the role would "
     "make their CV stronger (more seniority, wider scope or ownership, a stronger employer or "
     "domain, in-demand technologies) and whether it offers growth (new responsibilities, skills "
@@ -66,7 +66,7 @@ SYSTEM = (
     "nothing else."
 )
 PROMPT = """\
-Assess the offered role against the candidate's work history and answer with a JSON object
+Assess the role against the candidate's work history and answer with a JSON object
 {{"score": ..., "verdict": ..., "recommendation": ...}} where
 - "score" is an integer from 1 to 10: 1-3 a step back, 4-5 a sideways move, 6-7 a step up,
   8-10 a strong step up for the candidate's career,
@@ -89,7 +89,7 @@ Candidate's work history (newest first; an entry with a "kind" of "education" or
 experience):
 {work_history}
 
-Offered role: {title}
+Role: {title}
 Company: {company}
 Technologies: {technologies}
 Job description:
@@ -215,13 +215,13 @@ def enqueue_career_growth(
     *,
     force: bool = False,
 ) -> bool:
-    """Queue :func:`assess_career_growth` for ``application`` when it is in ``OFFER``, the work
+    """Queue :func:`assess_career_growth` for ``application`` when the work
     history is not empty, the LLM is available (``app.services.llm_access``) and no assessment is queued or already made
     against the current work history (``force`` re-queues a finished one anyway). When the queue
     is unreachable the assessment is marked ``failed`` instead of raising. Commits; returns
     whether a job was queued."""
     settings = settings or get_settings()
-    if not is_offer(application) or not llm_available(session, settings):
+    if not llm_available(session, settings):
         return False
     wh_id = work_history_id(_work_history_payload(session))
     if wh_id is None:
