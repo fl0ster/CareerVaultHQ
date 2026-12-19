@@ -1,31 +1,30 @@
 import { ArrowLeft, BookOpen, EyeOff, Trash2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import '../jobs/jobs.css'
 import '../applications/applications.css'
 import '../cv/cv.css'
 import '../shell/sheet.css'
 import { pageHref } from '../shell/nav.ts'
+import { useSaveState } from '../shell/useSaveState.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { formatDay } from '../applications/api.ts'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
 import AddPositionComposer from './AddPositionComposer.tsx'
 import {
   ContextSheet,
-  DatesField,
-  KindField,
+  KindPill,
   LocationField,
   OffCvField,
   OrganisationField,
+  PeriodField,
   RoleTitle,
+  SaveError,
   TechField,
+  WorkModeField,
 } from './EntryFields.tsx'
 import { isPoint, KINDS } from './kinds.ts'
 import { linkedTransition, TRANSITIONS } from './tenure.ts'
-import { type Bar, formatDuration, monthIndex, todayIndex } from './timeline-model.ts'
-
-function formatMonth(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })
-}
+import { type Bar, formatDuration, formatMonth, monthIndex, todayIndex } from './timeline-model.ts'
 
 /** The organisation of an entry: a position's employer as the company pill (tag picker, stats,
  * and the name opens the company popup); an institution or issuer as text. */
@@ -210,13 +209,21 @@ export default function EntryDetail({
   const previous = tenure.find((role) => role.id === entry.previous_role_id)
   const isLatestRole = entry.kind === 'job' && tenure[tenure.length - 1].id === entry.id
   const field = { entry, locked: filling, onSave: onUpdate }
+  // The role, the type and the dates share the header, so its heading shows the saves of them all.
+  const { state, track } = useSaveState()
+  const [headerError, setHeaderError] = useState<string | null>(null)
+  const headerField = {
+    ...field,
+    onSave: (changes: Partial<WorkHistoryInput>) => track(onUpdate(changes)),
+    onError: setHeaderError,
+  }
 
   // ← / → step to the older / newer entry (not while typing or on the timeline, which steps itself).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || editable(e.target)) return
-      // The company popup, or the form of a role change.
-      if (document.querySelector('dialog[open], .add-job.open')) return
+      // The company popup, the form of a role change, or a calendar.
+      if (document.querySelector('dialog[open], .add-job.open, .when-panel:popover-open')) return
       const to = e.key === 'ArrowLeft' ? older : e.key === 'ArrowRight' ? newer : null
       if (!to) return
       e.preventDefault()
@@ -236,10 +243,11 @@ export default function EntryDetail({
 
       <div className="detail-card wh-detail-card">
         <header className="wh-detail-head">
-          <RoleTitle {...field} id={`wh-entry-${entry.id}`} />
+          <RoleTitle {...headerField} id={`wh-entry-${entry.id}`} state={state} />
           <div className="wh-meta">
             <Organisation entry={entry} onOpenCompany={onOpenCompany} />
-            <EntryPeriod entry={entry} bar={bar} />
+            <KindPill {...headerField} />
+            <PeriodField {...headerField} duration={bar && !entry.pending && !isPoint(entry) ? formatDuration(bar.end - bar.start) : null} />
             {entry.application_id != null && (
               <a className="wh-origin" href={pageHref('applications', entry.application_id)}>
                 From an accepted offer
@@ -264,6 +272,7 @@ export default function EntryDetail({
               </a>
             )}
           </div>
+          <SaveError error={headerError} />
           <PrefillStatus entry={entry} />
         </header>
 
@@ -272,11 +281,8 @@ export default function EntryDetail({
             <ContextSheet {...field} />
           </div>
           <aside className="app-side" aria-label="Details">
-            <KindField {...field} />
             <OrganisationField {...field} previous={previous} />
-            {/* Another kind shows other dates ("Single date"), so it starts over. */}
-            <DatesField key={entry.kind} {...field} />
-            {info.showLocation && <LocationField {...field} />}
+            {info.showWorkMode ? <WorkModeField {...field} /> : info.showLocation && <LocationField {...field} />}
             {info.showTech && <TechField {...field} />}
             <OffCvField {...field} />
             {tenure.length > 1 && <Progression roles={tenure} current={entry.id} onOpen={onOpen} />}

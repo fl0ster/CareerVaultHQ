@@ -66,6 +66,7 @@ from app.models import (
     WorkJournalEntry,
     WorkJournalMonth,
 )
+from app.services.career import split_location
 from app.services.companies import company_for
 from app.services.gmail_monitor import new_secret
 from app.services.llm_access import tokens_used
@@ -737,6 +738,9 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
             values.pop("application_id", None)
             if values.get("prefill_state") == WorkHistoryEntry.PREFILL_QUEUED:
                 values["prefill_state"] = None
+            # Exported before the work mode was a field of its own.
+            if "work_mode" not in row and values.get("kind") == WorkHistoryEntry.KIND_JOB:
+                values["work_mode"], values["location"] = split_location(values.get("location"))
 
         entries = r.insert(WorkHistoryEntry, fix=history)
         roles = r.maps[WorkHistoryEntry.__tablename__]

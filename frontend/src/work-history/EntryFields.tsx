@@ -1,14 +1,18 @@
 import { type ReactNode, useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { formatDay, type WorkMode } from '../applications/api.ts'
+import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
 import { describeError } from '../cv/api.ts'
 import { splitTech } from '../cv/pipeline.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
+import DateTimePicker from '../shell/DateTimePicker.tsx'
 import EditableText from '../shell/EditableText.tsx'
 import SaveSlide, { type Revert, SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import { type SaveState, useSaveState } from '../shell/useSaveState.ts'
 import type { EntryKind, WorkHistoryEntry, WorkHistoryInput } from './api.ts'
-import { draftError, toDraft, toInput, withKind } from './draft.ts'
-import { KIND_ORDER, KINDS } from './kinds.ts'
+import { toDraft, toInput, withKind } from './draft.ts'
+import { isPoint, KIND_ORDER, KINDS } from './kinds.ts'
+import { formatMonth } from './timeline-model.ts'
 
 /*
  * The fields of an open career entry. Each is edited where it stands and saves by itself on
@@ -22,7 +26,7 @@ type FieldProps = {
   onSave: (changes: Partial<WorkHistoryInput>) => Promise<unknown>
 }
 
-function SaveError({ error }: { error: string | null }) {
+export function SaveError({ error }: { error: string | null }) {
   if (!error) return null
   return (
     <p className="error" role="alert">
@@ -56,9 +60,14 @@ function Fact({
   )
 }
 
-/** The role, degree or certificate name: the heading of the page. */
-export function RoleTitle({ entry, locked, onSave, id }: FieldProps & { id: string }) {
-  const { state, track } = useSaveState()
+type HeaderProps = FieldProps & {
+  /** Why a change was not saved; shown under the header. */
+  onError: (error: string | null) => void
+}
+
+/** The role, degree or certificate name: the heading of the page. It shows the saves of all that the
+ * header holds. */
+export function RoleTitle({ entry, locked, onSave, id, state }: FieldProps & { id: string; state: SaveState }) {
   const { title } = KINDS[entry.kind]
   return (
     <div className="wh-role">
@@ -70,7 +79,7 @@ export function RoleTitle({ entry, locked, onSave, id }: FieldProps & { id: stri
             placeholder={title}
             singleLine
             disabled={locked}
-            onSave={(role) => track(onSave({ role }))}
+            onSave={(role) => onSave({ role })}
             // It can't do without one: the name it had comes back.
             onEmpty={() => {}}
           >
@@ -80,6 +89,86 @@ export function RoleTitle({ entry, locked, onSave, id }: FieldProps & { id: stri
       </h2>
       <SaveAnnouncement state={state} />
     </div>
+  )
+}
+
+/** "Mar 2021 – present · 3 yrs 2 mos", "Issued Jun 2020", "Starts 1 Jan 2027": a click on the start or
+ * the end picks another day. The end can be no earlier than the start. */
+export function PeriodField({ entry, locked, onSave, onError, duration }: HeaderProps & { duration: string | null }) {
+  const { date_start: start, date_end: end } = entry
+  const point = isPoint(entry)
+  const save = (changes: Partial<WorkHistoryInput>) => {
+    onError(null)
+    onSave(changes).catch((e) => onError(describeError(e)))
+  }
+  return (
+    <span className="wh-period">
+      {point ? 'Issued ' : entry.pending ? 'Starts ' : ''}
+      <DateTimePicker
+        dateOnly
+        value={start}
+        max={end ?? undefined}
+        text={entry.pending ? formatDay(start) : formatMonth(start)}
+        label={point ? 'Date' : 'Start date'}
+        disabled={locked}
+        onChange={(date_start) => save({ date_start })}
+      />
+      {point || (entry.pending && !end) ? ' · ' : ' – '}
+      <DateTimePicker
+        dateOnly
+        value={end ?? ''}
+        min={start}
+        text={end ? formatMonth(end) : point || entry.pending ? 'add an end date' : 'present'}
+        label="End date"
+        clearable
+        clearLabel={KINDS[entry.kind].openEnded}
+        disabled={locked}
+        onChange={(date) => save({ date_end: date || null })}
+      />
+      {duration && ` · ${duration}`}
+    </span>
+  )
+}
+
+/** Job, education or certificate, as a pill in its colour. A job stays one; the others can be changed. */
+export function KindPill({ entry, locked, onSave, onError }: HeaderProps) {
+  const { icon: Icon, label } = KINDS[entry.kind]
+
+  const save = (kind: EntryKind) => {
+    const lost =
+      kind === 'job'
+        ? 'A job can’t be turned back into education or a certificate.'
+        : entry.location && !KINDS[kind].showLocation
+          ? `A ${KINDS[kind].noun} has no location: “${entry.location}” will be removed.`
+          : null
+    if (lost && !window.confirm(`Change the type to ${KINDS[kind].label}?\n\n${lost}`)) return
+    onError(null)
+    onSave(toInput(withKind(toDraft(entry), kind))).catch((e) => onError(describeError(e)))
+  }
+
+  return (
+    <span className="wh-kind-badge wh-kind-pill" title="Type of entry">
+      <Icon size={13} aria-hidden="true" />
+      {entry.kind === 'job' ? (
+        label
+      ) : (
+        <>
+          <select
+            aria-label="Type of entry"
+            value={entry.kind}
+            disabled={locked}
+            onChange={(e) => save(e.target.value as EntryKind)}
+          >
+            {KIND_ORDER.map((kind) => (
+              <option key={kind} value={kind}>
+                {KINDS[kind].label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={13} aria-hidden="true" />
+        </>
+      )}
+    </span>
   )
 }
 
@@ -111,96 +200,51 @@ export function OrganisationField({ entry, previous, locked, onSave }: FieldProp
   )
 }
 
-export function LocationField({ entry, locked, onSave }: FieldProps) {
+function LocationText({ entry, locked, onSave, label }: FieldProps & { label: string }) {
+  return (
+    <EditableText
+      className="wh-fact-text"
+      value={entry.location ?? ''}
+      label={label}
+      placeholder={`Add a ${label.toLowerCase()}`}
+      singleLine
+      disabled={locked}
+      onSave={(location) => onSave({ location: location || null })}
+    >
+      {(text) => text}
+    </EditableText>
+  )
+}
+
+/** Where a degree was studied for. */
+export function LocationField({ onSave, ...field }: FieldProps) {
   const { state, track } = useSaveState()
   return (
     <Fact title="Location" state={state}>
-      <EditableText
-        className="wh-fact-text"
-        value={entry.location ?? ''}
-        label="Location"
-        placeholder="Add a location"
-        singleLine
-        disabled={locked}
-        onSave={(location) => track(onSave({ location: location || null }))}
-      >
-        {(text) => text}
-      </EditableText>
+      <LocationText {...field} label="Location" onSave={(changes) => track(onSave(changes))} />
     </Fact>
   )
 }
 
-/** Start, end and "Current position", saved together: while the end is before the start nothing
- * is, so that both can be moved one after the other. */
-export function DatesField({ entry, locked, onSave }: FieldProps) {
+/** How far a position is remote, switched as on an application, and its city. The mode it has, picked
+ * again, is unset. */
+export function WorkModeField({ onSave, ...field }: FieldProps) {
+  const { entry, locked } = field
   const { state, track } = useSaveState()
-  const [stored, setStored] = useState({ start: entry.date_start, end: entry.date_end })
-  const [start, setStart] = useState(entry.date_start)
-  const [end, setEnd] = useState(entry.date_end ?? '')
-  const [current, setCurrent] = useState(entry.date_end === null)
   const [error, setError] = useState<string | null>(null)
-  const info = KINDS[entry.kind]
-
-  // Stored dates changed (saved here, or ended by a later role): each shows as it is now.
-  if (entry.date_start !== stored.start || entry.date_end !== stored.end) {
-    setStored({ start: entry.date_start, end: entry.date_end })
-    if (entry.date_start !== stored.start) setStart(entry.date_start)
-    if (entry.date_end !== stored.end && entry.date_end !== null) {
-      setEnd(entry.date_end)
-      setCurrent(false)
-    }
+  const pick = (mode: WorkMode) => {
+    setError(null)
+    track(onSave({ work_mode: mode === entry.work_mode ? null : mode })).catch((e) => setError(describeError(e)))
   }
-
-  const save = (isCurrent: boolean) => {
-    // A cleared date goes back to the stored one: no end date is what the checkbox is for.
-    const date_start = start || entry.date_start
-    const date_end = isCurrent ? null : end || entry.date_end
-    setStart(date_start)
-    if (date_end) setEnd(date_end)
-    const invalid = draftError({ date_start, date_end: date_end ?? '', current: isCurrent })
-    setError(invalid)
-    if (invalid || (date_start === entry.date_start && date_end === entry.date_end)) return
-    track(onSave({ date_start, date_end })).catch((e) => setError(describeError(e)))
-  }
-
   return (
-    <Fact title={entry.kind === 'certificate' && current ? 'Date' : 'Dates'} state={state}>
-      <div className="wh-dates">
-        <label>
-          <span>{entry.kind === 'certificate' && current ? 'Issued' : 'Start'}</span>
-          <input
-            type="date"
-            value={start}
-            disabled={locked}
-            onChange={(e) => setStart(e.target.value)}
-            onBlur={() => save(current)}
-          />
-        </label>
-        {!current && (
-          <label>
-            <span>End</span>
-            <input
-              type="date"
-              value={end}
-              disabled={locked}
-              onChange={(e) => setEnd(e.target.value)}
-              onBlur={() => save(false)}
-            />
-          </label>
-        )}
-        <label className="wh-fact-check">
-          <input
-            type="checkbox"
-            checked={current}
-            disabled={locked}
-            onChange={(e) => {
-              setCurrent(e.target.checked)
-              save(e.target.checked)
-            }}
-          />
-          <span>{info.openEnded}</span>
-        </label>
-      </div>
+    <Fact title="Work mode" state={state}>
+      <WorkModeSwitch
+        value={entry.work_mode}
+        onPick={pick}
+        titleOf={(key, label) => (key === entry.work_mode ? `${label} (click to unset)` : label)}
+        disabled={locked}
+      />
+      <LocationText {...field} label="City" onSave={(changes) => track(onSave(changes))} />
       <SaveError error={error} />
     </Fact>
   )
@@ -287,53 +331,6 @@ export function OffCvField({ entry, locked, onSave }: FieldProps) {
           <small>Never listed on a generated CV. It still counts toward job scoring and the skills match.</small>
         </span>
       </label>
-      <SaveError error={error} />
-    </Fact>
-  )
-}
-
-/** Job, education or certificate, as a pill in its colour. A job stays one; the others can be changed. */
-export function KindField({ entry, locked, onSave }: FieldProps) {
-  const { state, track } = useSaveState()
-  const [error, setError] = useState<string | null>(null)
-  const { icon: Icon, label } = KINDS[entry.kind]
-
-  const save = (kind: EntryKind) => {
-    const lost =
-      kind === 'job'
-        ? 'A job can’t be turned back into education or a certificate.'
-        : entry.location && !KINDS[kind].showLocation
-          ? `A ${KINDS[kind].noun} has no location: “${entry.location}” will be removed.`
-          : null
-    if (lost && !window.confirm(`Change the type to ${KINDS[kind].label}?\n\n${lost}`)) return
-    setError(null)
-    track(onSave(toInput(withKind(toDraft(entry), kind)))).catch((e) => setError(describeError(e)))
-  }
-
-  return (
-    <Fact title="Type" state={state}>
-      <span className="wh-kind-badge wh-kind-fact">
-        <Icon size={14} aria-hidden="true" />
-        {entry.kind === 'job' ? (
-          label
-        ) : (
-          <>
-            <select
-              aria-label="Type of entry"
-              value={entry.kind}
-              disabled={locked}
-              onChange={(e) => save(e.target.value as EntryKind)}
-            >
-              {KIND_ORDER.map((kind) => (
-                <option key={kind} value={kind}>
-                  {KINDS[kind].label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} aria-hidden="true" />
-          </>
-        )}
-      </span>
       <SaveError error={error} />
     </Fact>
   )

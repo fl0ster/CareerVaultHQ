@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ArrowRightLeft, Plus, X } from 'lucide-react'
 import '../jobs/jobs.css'
+import '../applications/applications.css'
 import { formatDay } from '../applications/api.ts'
+import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
 import { type Draft, draftError, draftReady, nextRoleDraft, toDraft, toInput, withKind } from './draft.ts'
 import { KINDS } from './kinds.ts'
@@ -87,9 +89,12 @@ export default function AddPositionComposer({
     }
   }
 
-  const hasDraft = Object.entries(draft).some(
-    ([key, v]) => typeof v === 'string' && key !== 'kind' && v.trim() !== seed[key as keyof Draft],
-  )
+  const hasDraft =
+    draft.work_mode !== seed.work_mode ||
+    Object.entries(draft).some(
+      ([key, v]) =>
+        typeof v === 'string' && key !== 'kind' && key !== 'work_mode' && v.trim() !== seed[key as keyof Draft],
+    )
   const point = draft.kind === 'certificate' && draft.current
 
   const what = roleChange ? 'role change' : info.noun
@@ -161,7 +166,19 @@ export default function AddPositionComposer({
           />
         )}
         {info.showLocation && (
-          <input placeholder="Location (optional)" value={draft.location} onChange={set('location')} />
+          <div className="add-position-place">
+            <input
+              placeholder={info.showWorkMode ? 'City (optional)' : 'Location (optional)'}
+              value={draft.location}
+              onChange={set('location')}
+            />
+            {info.showWorkMode && (
+              <WorkModeSwitch
+                value={draft.work_mode}
+                onPick={(mode) => setDraft((d) => ({ ...d, work_mode: mode === d.work_mode ? null : mode }))}
+              />
+            )}
+          </div>
         )}
         <div className="add-position-dates">
           <label>

@@ -11,6 +11,7 @@ export type Draft = {
   employer: string
   role: string
   location: string
+  work_mode: WorkHistoryEntry['work_mode']
   tech: string
   context: string
   /** A promotion / role change within the employer of the previous position; '' for a new employment. */
@@ -28,6 +29,7 @@ export function toDraft(entry?: WorkHistoryEntry): Draft {
     employer: entry?.employer ?? '',
     role: entry?.role ?? '',
     location: entry?.location ?? '',
+    work_mode: entry?.work_mode ?? null,
     tech: entry?.tech.join(', ') ?? '',
     context: entry?.context ?? '',
     transition: entry?.transition ?? '',
@@ -35,13 +37,14 @@ export function toDraft(entry?: WorkHistoryEntry): Draft {
   }
 }
 
-/** A draft of a role change after `entry` at its employer: same employer, location and
- * skills, current; the title and start date are left to fill in. */
+/** A draft of a role change after `entry` at its employer: same employer, location, work
+ * mode and skills, current; the title and start date are left to fill in. */
 export function nextRoleDraft(entry: WorkHistoryEntry): Draft {
   return {
     ...toDraft(),
     employer: entry.employer,
     location: entry.location ?? '',
+    work_mode: entry.work_mode,
     tech: entry.tech.join(', '),
     current: true,
     transition: 'role_change',
@@ -67,6 +70,7 @@ export function toInput(d: Draft): WorkHistoryInput {
     employer: d.employer.trim(),
     role: d.role.trim(),
     location: info.showLocation ? d.location.trim() || null : null,
+    work_mode: info.showWorkMode ? d.work_mode : null,
     tech: info.showTech ? d.tech.split(/[,\n]/).map((t) => t.trim()).filter(Boolean) : [],
     context: d.context.trim() || null,
     transition: d.kind === 'job' && d.transition ? d.transition : null,

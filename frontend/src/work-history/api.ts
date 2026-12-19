@@ -1,3 +1,5 @@
+import { type WorkMode, WORK_MODES } from '../applications/api.ts'
+
 const API = '/api/work-history'
 
 /** Fired after entries are added, changed or removed here, so the menu's setup progress and the career marks on company pills follow. */
@@ -24,7 +26,10 @@ export type WorkHistoryEntry = {
   employer: string
   /** Role, degree or certificate name. */
   role: string
+  /** City / country. */
   location: string | null
+  /** Positions only; null: not set. */
+  work_mode: WorkMode | null
   tech: string[]
   context: string | null
   /** The application whose accepted offer created the entry. */
@@ -97,6 +102,8 @@ export type WorkHistoryExport = {
   transition?: Transition | null
   /** Missing in older exports: listed on CVs. */
   exclude_from_cv?: boolean
+  /** Missing in older exports: read from a position's location. */
+  work_mode?: WorkMode | null
 }
 
 async function parse<T>(res: Response): Promise<T> {
@@ -226,6 +233,10 @@ export const journalApi = {
       .then((r) => parse<void>(r))
       .then(notifyChanged),
 }
+
+/** Where a position was held, as CVs print it: "Kraków · Hybrid". */
+export const placeOf = (e: WorkHistoryEntry) =>
+  [e.location, WORK_MODES.find((m) => m.key === e.work_mode)?.label].filter(Boolean).join(' · ')
 
 /** A position held now: started, with no end date (what the Employment tab and the dashboard's work log list). */
 export const isCurrentPosition = (e: WorkHistoryEntry) => e.kind === 'job' && e.date_end === null && !e.pending

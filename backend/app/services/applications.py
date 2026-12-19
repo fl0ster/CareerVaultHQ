@@ -239,6 +239,7 @@ def accept_offer(session: Session, application: Application, start_date: date | 
         employer=(parsed.company.name if parsed.company is not None else "") or "Unknown employer",
         role=seeded_role(parsed),
         tech=seeded_tech(parsed),
+        work_mode=application.work_mode_override or parsed.work_mode,
         application=application,
         prefill_state=WorkHistoryEntry.PREFILL_QUEUED,
     )

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import './work-history.css'
-import { type WorkHistoryEntry, type WorkHistoryExport, type WorkHistoryInput, workHistoryApi } from './api.ts'
+import { placeOf, type WorkHistoryEntry, type WorkHistoryExport, type WorkHistoryInput, workHistoryApi } from './api.ts'
 import { setWorkHistory, useWorkHistory } from './queries.ts'
 import { type Bar, formatDuration, layout, type TenureSpan, todayIndex } from './timeline-model.ts'
 import { orderForList, tenureOf, tenures, type Tenures } from './tenure.ts'
@@ -99,7 +99,7 @@ function EntryCard({
           {entry.exclude_from_cv && <OffCvBadge />}
           <span className="wh-meta">
             <EntryPeriod entry={entry} bar={bar} />
-            {entry.location && <span>{entry.location}</span>}
+            {placeOf(entry) && <span>{placeOf(entry)}</span>}
             {entry.application_id != null && <span className="wh-origin">From an accepted offer</span>}
           </span>
         </div>

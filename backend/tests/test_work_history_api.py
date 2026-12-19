@@ -1,3 +1,10 @@
+from datetime import date
+
+import pytest
+
+from app.models import WorkHistoryEntry
+from app.services.candidate_profile import work_history_payload
+from app.services.career import split_location
 from tests.conftest import work_history_entry
 
 BASE = "/api/work-history"
@@ -89,7 +96,7 @@ def test_json_shape(client):
     assert isinstance(items, list) and len(items) == 2
     assert list(items[0].keys()) == [
         "kind", "date_start", "date_end", "employer", "role", "location", "tech", "context", "transition",
-        "exclude_from_cv",
+        "exclude_from_cv", "work_mode",
     ]  # fmt: skip
     assert items[0]["kind"] == "job"
     assert items[0]["date_start"] == "Jan 2024"
@@ -129,14 +136,64 @@ def test_import_json_round_trips_export(client):
 
     exported = client.get(f"{BASE}/json").json()
     # An import without ``kind`` is a job, without ``transition`` a new employment, without
-    # ``exclude_from_cv`` listed on CVs.
-    assert exported == _import_payload(kind="job", transition=None, exclude_from_cv=False)
+    # ``exclude_from_cv`` listed on CVs, and its work mode is read from the location.
+    assert exported == _import_payload(kind="job", transition=None, exclude_from_cv=False, work_mode="remote", location=None)
 
     # Export output can be imported again unchanged; merging skips the entry already there.
     res = client.post(f"{BASE}/json", json=exported)
     assert res.status_code == 201
     assert res.json() == []
     assert len(client.get(BASE).json()) == 1
+
+
+def test_work_mode_is_stored_updated_and_for_positions_only(client):
+    entry = client.post(BASE, json={**ENTRY, "work_mode": "hybrid"}).json()
+    assert (entry["work_mode"], entry["location"]) == ("hybrid", ENTRY["location"])
+    url = f"{BASE}/{entry['id']}"
+    assert client.patch(url, json={"work_mode": "office"}).json()["work_mode"] == "office"
+    assert client.patch(url, json={"role": "X"}).json()["work_mode"] == "office"
+    assert client.patch(url, json={"work_mode": None}).json()["work_mode"] is None
+    assert client.patch(url, json={"work_mode": "moon"}).status_code == 422
+
+    degree = client.post(BASE, json={**ENTRY, "kind": "education", "work_mode": "remote"}).json()
+    assert degree["work_mode"] is None
+    assert client.patch(f"{BASE}/{degree['id']}", json={"work_mode": "remote"}).json()["work_mode"] is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Hybrid, Warsaw", ("hybrid", "Warsaw")),
+        ("Warsaw, Poland (hybrid)", ("hybrid", "Warsaw, Poland")),
+        ("Fully remote", ("remote", None)),
+        ("Kraków - on-site", ("office", "Kraków")),
+        ("Bielsko-Biała", (None, "Bielsko-Biała")),
+        ("Remote / Hybrid, Berlin", (None, "Remote / Hybrid, Berlin")),
+        ("Remote Valley, US", (None, "Remote Valley, US")),
+        ("", (None, None)),
+        (None, (None, None)),
+    ],
+)
+def test_split_location(text, expected):
+    assert split_location(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("work_mode", "location", "place", "scored"),
+    [
+        ("hybrid", "Warsaw", "Warsaw · Hybrid", "Hybrid, Warsaw"),
+        ("remote", None, "Remote", "Remote"),
+        (None, "Warsaw", "Warsaw", "Warsaw"),
+        (None, None, None, None),
+    ],
+)
+def test_place_on_cvs_and_in_the_profile(work_mode, location, place, scored):
+    entry = WorkHistoryEntry(
+        kind="job", employer="A", role="B", date_start=date(2020, 1, 1), work_mode=work_mode, location=location, tech=[]
+    )
+    assert entry.place == place
+    # As the location read before it was split, so the profile's hash stays.
+    assert work_history_payload([entry])[0]["location"] == scored
 
 
 def test_exclude_from_cv_is_stored_updated_and_round_trips(client):

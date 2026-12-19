@@ -247,6 +247,43 @@
   }
 }
 
+/* The type beside the company, as tall as its pill; one that can be changed is a menu. */
+.wh-kind-pill {
+  gap: 5px;
+  margin: 0;
+  padding: 3px 10px 3px 8px;
+  font-size: 13px;
+
+  &:has(select:not(:disabled):hover, select:focus-visible) {
+    box-shadow: 0 0 0 1px currentColor;
+  }
+  select {
+    margin: -3px -28px;
+    padding: 3px 28px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    appearance: none;
+
+    option {
+      color: var(--text-h);
+      background: var(--surface);
+    }
+    + svg {
+      pointer-events: none;
+    }
+  }
+}
+
+.wh-detail-head > .error {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
 /* The sheet with the entry's text: its title names it, the text is a card on the tint. */
 .wh-sheet-head {
   padding-block: 12px;
@@ -275,37 +312,6 @@
   }
 }
 
-/* The type: a pill in its colour; one that can be changed is a menu. */
-.wh-kind-fact {
-  align-self: flex-start;
-  gap: 6px;
-  margin: 0;
-  padding: 4px 12px 4px 10px;
-  font-size: 13px;
-
-  &:has(select:not(:disabled):hover, select:focus-visible) {
-    box-shadow: 0 0 0 1px currentColor;
-  }
-}
-.app-detail .wh-kind-fact select {
-  margin: -4px -30px -4px -30px;
-  padding: 4px 30px;
-  border: 0;
-  border-radius: 999px;
-  box-shadow: none;
-  color: inherit;
-  font-weight: 600;
-  cursor: pointer;
-
-  option {
-    color: var(--text-h);
-    background: var(--surface);
-  }
-  + svg {
-    pointer-events: none;
-  }
-}
-
 /* The way out of the entry for good: last in the column, easy to hit and hard to hit by mistake. */
 .wh-delete {
   display: inline-flex;
@@ -323,26 +329,6 @@
 
 .wh-fact-hint {
   font-size: 12.5px;
-}
-
-.wh-dates {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  label:not(.wh-fact-check) {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    align-items: center;
-    font-size: 13px;
-  }
-  input[type='date'] {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 170px;
-    padding: 5px 8px;
-    font-size: 13px;
-  }
 }
 
 .wh-fact-check {
@@ -998,6 +984,27 @@ a.wh-origin {
 
   strong {
     color: var(--text-h);
+  }
+}
+
+/* The city, with the work mode beside it on the same line. */
+.add-position-place {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+
+  > input {
+    flex: 1;
+    min-width: 0;
+    border-bottom: 0;
+  }
+  .app-work-mode {
+    align-self: center;
+    margin-right: 12px;
+
+    .tab {
+      padding: 5px 11px;
+    }
   }
 }
 
