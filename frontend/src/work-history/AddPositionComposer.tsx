@@ -4,6 +4,7 @@ import '../jobs/jobs.css'
 import '../applications/applications.css'
 import { formatDay } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
+import DateTimePicker from '../shell/DateTimePicker.tsx'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
 import { type Draft, draftError, draftReady, nextRoleDraft, toDraft, toInput, withKind } from './draft.ts'
 import { KINDS } from './kinds.ts'
@@ -12,7 +13,7 @@ import { dayBefore, predecessorCandidate } from './tenure.ts'
 
 const EMPTY: Draft = toDraft()
 
-type TextField = 'role' | 'employer' | 'location' | 'date_start' | 'date_end' | 'tech' | 'context'
+type TextField = 'role' | 'employer' | 'location' | 'tech' | 'context'
 
 /**
  * Floating "add" button in the bottom-right corner that morphs into a Gmail-style compose
@@ -47,7 +48,8 @@ export default function AddPositionComposer({
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      // The first Escape closes an open calendar, not the window under it.
+      if (e.key === 'Escape' && !rootRef.current?.querySelector(':popover-open')) setOpen(false)
     }
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)
@@ -181,21 +183,32 @@ export default function AddPositionComposer({
           </div>
         )}
         <div className="add-position-dates">
-          <label>
+          {/* Not labels: a click in the calendar would press the date it opened from. */}
+          <div className="add-position-date">
             <span>{point ? 'Date' : 'Start'}</span>
-            <input type="date" value={draft.date_start} onChange={set('date_start')} required />
-          </label>
+            <DateTimePicker
+              dateOnly
+              value={draft.date_start}
+              max={(!draft.current && draft.date_end) || undefined}
+              text={draft.date_start ? formatDay(draft.date_start) : 'Pick a date'}
+              label={point ? 'Date' : 'Start date'}
+              onChange={(date_start) => setDraft((d) => ({ ...d, date_start }))}
+            />
+          </div>
           {!point && (
-            <label>
+            <div className="add-position-date">
               <span>End</span>
-              <input
-                type="date"
+              <DateTimePicker
+                dateOnly
                 value={draft.current ? '' : draft.date_end}
                 min={draft.date_start || undefined}
+                text={draft.current ? 'present' : draft.date_end ? formatDay(draft.date_end) : 'Pick a date'}
+                label="End date"
+                clearable
                 disabled={draft.current}
-                onChange={set('date_end')}
+                onChange={(date_end) => setDraft((d) => ({ ...d, date_end }))}
               />
-            </label>
+            </div>
           )}
           <label className="add-position-current">
             <input
