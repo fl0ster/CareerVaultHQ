@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, TrendingUp } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
-import { useLlm } from '../llm/store.ts'
-import { type Application, applicationsApi } from '../applications/api.ts'
+import { useLlm, useLlmStatus } from '../llm/store.ts'
+import { type Application, CLOSED_STATUS, REJECTED_STATUS, applicationsApi } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 
 type Props = {
@@ -10,7 +10,8 @@ type Props = {
   /** This offer has the highest current score among the offers. */
   leads?: boolean
   /** No tile or label, only the magpie and its bubble, with the score above them: for a page about
-   * this one application. Not for a `dl`. */
+   * this one application. Not for a `dl`. Asks for the assessment itself when there is none yet;
+   * a rejected or closed application without one shows nothing. */
   plain?: boolean
   onChange: (updated: Application) => void
 }
@@ -20,8 +21,8 @@ type Props = {
 const CALL = /^(?:not )?recommended\b[^:.]{0,50}:/i
 
 /**
- * The offered role assessed as a career move: a 1-10 score with its direction ("Step up") and a
- * short recommendation, made by the worker when the application reached the offer stage. Said by the
+ * The role assessed as a career move: a 1-10 score with its direction ("Step up") and a short
+ * recommendation, made by the worker when the application is first opened or reaches the offer stage. Said by the
  * magpie, as a recommendation to weigh, not a judgement.
  */
 export default function CareerGrowth({ application, leads = false, plain = false, onChange }: Props) {
@@ -29,6 +30,21 @@ export default function CareerGrowth({ application, leads = false, plain = false
   const llm = useLlm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // The first time the application is opened. A failed assessment is left for the user to try
+  // again: every attempt costs money.
+  const llmStatus = useLlmStatus()
+  const closed = application.status?.key === REJECTED_STATUS || application.status?.key === CLOSED_STATUS
+  const ask = plain && !growth && !closed && llmStatus?.available === true
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!ask || asked.current) return
+    asked.current = true
+    applicationsApi
+      .reassessCareerGrowth(application.id, { ifMissing: true })
+      .then(onChange)
+      .catch((e) => setError(describeError(e)))
+  }, [ask, application.id, onChange])
 
   const reassess = async () => {
     setBusy(true)
@@ -42,7 +58,9 @@ export default function CareerGrowth({ application, leads = false, plain = false
     }
   }
 
-  const queued = growth?.status === 'queued'
+  if (plain && closed && !growth) return null
+
+  const queued = growth?.status === 'queued' || (ask && !error)
   const hasResult = growth?.score != null
   const stale = hasResult && (growth.outdated || queued)
   const recommendation = growth?.recommendation ?? ''
@@ -106,7 +124,7 @@ export default function CareerGrowth({ application, leads = false, plain = false
             <span>Your work history changed since this was made.</span>
             {action('Reassess')}
           </>
-        ) : !growth ? (
+        ) : !growth && !queued ? (
           <>
             <span>{plain ? 'No career growth assessment yet.' : 'No assessment yet.'}</span>
             {action('Assess')}

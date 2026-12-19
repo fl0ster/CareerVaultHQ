@@ -168,8 +168,8 @@ OFFER_CAREER_GROWTH = ChatCall(
     source="tasks.career_growth",
     model=DEFAULT_CHAT_MODEL,
     purpose=(
-        "Score (1-10) and recommend whether an offered role is a sensible career move compared with the work "
-        "history (run in the worker when an application reaches the offer stage)."
+        "Score (1-10) and recommend whether an application's role is a sensible career move compared with the work "
+        "history (run in the worker when an application is first opened or reaches the offer stage)."
     ),
     used_in="app.tasks.career_growth",
 )

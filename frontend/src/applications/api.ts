@@ -138,8 +138,8 @@ export type Application = {
   /** The job's technologies split by whether the work history uses them; null when they were
    * not extracted (yet). */
   technologies: TechnologyMatch | null
-  /** The LLM's assessment of the offered role as a career move, queued automatically when the
-   * application reaches OFFER; null when never assessed. */
+  /** The LLM's assessment of the role as a career move, queued when the application is first
+   * opened or reaches OFFER; null when never assessed. */
   career_growth: CareerGrowth | null
   /** The application is bookmarked: the side menu links to it. */
   bookmarked: boolean
@@ -337,10 +337,10 @@ export const applicationsApi = {
     fetch(`${API}/${id}/cv/tailor`, json('POST', { work_history_id: workHistoryId, placement })).then((r) =>
       parse<Application>(r),
     ),
-  /** Queues the career-growth assessment of an offer again (it is queued automatically when the
-   * application reaches OFFER; this retries a failed or outdated one). */
-  reassessCareerGrowth: (id: number) =>
-    fetch(`${API}/${id}/career-growth`, { method: 'POST' }).then((r) => parse<Application>(r)),
+  /** Queues the career-growth assessment of an application (again: this retries a failed or
+   * outdated one). `ifMissing` does nothing when it has (had) one: for asking without the user. */
+  reassessCareerGrowth: (id: number, { ifMissing = false } = {}) =>
+    fetch(`${API}/${id}/career-growth${ifMissing ? '?if_missing=true' : ''}`, { method: 'POST' }).then((r) => parse<Application>(r)),
   /** Queues the prep sheet of a planned interview round whose type is set; it replaces the
    * round's previous sheet once made. `ifMissing` at most adds its missing "Watch out for" when the round has (had) one:
    * for asking without the user, whose copy of the round may be out of date. */

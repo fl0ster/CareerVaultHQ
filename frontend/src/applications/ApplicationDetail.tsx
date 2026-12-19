@@ -989,9 +989,6 @@ export default function ApplicationDetail({
   return (
     <div className="app-detail">
       <div className="app-main">
-        {status?.key === OFFER_STATUS && (
-          <CareerGrowth application={application} plain onChange={onChange} />
-        )}
         <section className="sheet app-sheet" aria-label="Status, CV and job post">
           <header className="sheet-head">
             <div className="sheet-tabs">
@@ -1125,6 +1122,10 @@ export default function ApplicationDetail({
             ) : null}
           </div>
         </section>
+        {/* Part of the timeline; kept mounted so it asks for a missing assessment only once. */}
+        <div hidden={pane !== 'timeline'}>
+          <CareerGrowth application={application} plain onChange={onChange} />
+        </div>
       </div>
 
       <aside className="app-side" aria-label="Details">

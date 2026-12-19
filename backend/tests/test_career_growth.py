@@ -1,5 +1,5 @@
-"""``app.tasks.career_growth``: the offered role assessed as a career move, queued
-automatically when an application reaches ``OFFER`` and run by the worker."""
+"""``app.tasks.career_growth``: an application's role assessed as a career move, queued when
+the application is first opened or reaches ``OFFER`` and run by the worker."""
 
 import json
 from datetime import date
@@ -127,7 +127,7 @@ def test_the_worker_stores_the_assessment(with_key, db_session, fake_queue, llm)
 
     # The prompt holds the work history and the job.
     prompt = llm["prompts"][0]
-    for text in ('"employer": "Acme"', '"role": "Dev"', "Offered role: Title 0", "Company: Acme 0", "Desc"):
+    for text in ('"employer": "Acme"', '"role": "Dev"', "\nRole: Title 0", "Company: Acme 0", "Desc"):
         assert text in prompt
     # The list carries it as well.
     [item] = with_key.get(BASE, params={"status": "OFFER"}).json()["items"]
@@ -189,9 +189,21 @@ def test_a_changed_work_history_outdates_it_and_it_can_be_reassessed(with_key, d
     assert '"employer": "Beta"' in llm["prompts"][-1]
 
 
-def test_reassessing_needs_an_offer(with_key, db_session):
+def test_opening_any_application_queues_one_assessment(with_key, db_session, fake_queue, llm):
     app_id = _offer(with_key, db_session, states=("APPLIED",))
-    assert with_key.post(f"{BASE}/{app_id}/career-growth").status_code == 409
+    url = f"{BASE}/{app_id}/career-growth"
+    for _ in range(2):
+        res = with_key.post(url, params={"if_missing": True})
+        assert res.status_code == 202 and res.json()["career_growth"]["status"] == "queued"
+    assert len(_jobs(fake_queue)) == 1
+
+    # One already made stays, also when it failed: only the user asks again.
+    llm["status"] = 500
+    _run(db_session, app_id, llm, fake_queue)
+    assert with_key.post(url, params={"if_missing": True}).json()["career_growth"]["status"] == "failed"
+    assert len(_jobs(fake_queue)) == 1
+    assert with_key.post(url).json()["career_growth"]["status"] == "queued"
+    assert len(_jobs(fake_queue)) == 2
 
 
 def test_technologies_are_matched_against_the_work_history(client, db_session):

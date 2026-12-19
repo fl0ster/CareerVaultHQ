@@ -38,9 +38,11 @@
   offer of an application in ``OFFER`` (``409`` otherwise): it records the final state
   ``DECLINED``. Like ``ACCEPTED`` it cannot be added or switched to/from any other way
   (``422``); removing it reopens the offer.
-* Career growth: when an application reaches ``OFFER`` (created in it, or a state added,
-  changed or removed so that it is current) the worker assesses the offered role against the
-  work history (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
+* Career growth: when an application is first opened (the UI asks with ``?if_missing=true``,
+  except for rejected and closed ones) or reaches ``OFFER`` (created in it, or a state added,
+  changed or removed so that it is
+  current) the worker assesses its role against the work history
+  (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
   with a 1-10 score, a verdict and a recommendation (or ``failed``). It is ``outdated`` once
   the work history changes; ``POST /api/applications/{id}/career-growth`` queues it again.
 * Prep sheets: the next planned round of an application in ``INTERVIEW`` gets a prep sheet by
@@ -366,7 +368,7 @@ class TechnologyMatchOut(BaseModel):
 
 
 class CareerGrowthOut(BaseModel):
-    """The LLM's assessment of the offered role as a career move (``app.tasks.career_growth``)."""
+    """The LLM's assessment of the role as a career move (``app.tasks.career_growth``)."""
 
     status: Literal["queued", "done", "failed"]
     score: int | None = None
@@ -417,8 +419,8 @@ class ApplicationOut(BaseModel):
     """The job's technologies split by whether the work history uses them; ``None`` when they
     were not extracted (yet)."""
     career_growth: CareerGrowthOut | None = None
-    """The career-growth assessment of the offered role, queued automatically when the
-    application reaches ``OFFER``; ``None`` when never assessed."""
+    """The career-growth assessment of the role, queued when the application is first
+    opened or reaches ``OFFER``; ``None`` when never assessed."""
     bookmarked: bool = False
     """The application is bookmarked: the menu links to it (``GET /api/nav/counts``)."""
 
@@ -715,7 +717,8 @@ def _queue_automatic_work(session: Session, queue: Queue, settings: Settings, ap
     sheet of its next interview round when that never had one."""
     session.expire_all()
     application = _get_or_404(session, application_id)
-    enqueue_career_growth(session, queue, application, settings)
+    if is_offer(application):
+        enqueue_career_growth(session, queue, application, settings)
     enqueue_upcoming_prep(session, application, settings, queue)
 
 
@@ -1026,16 +1029,17 @@ def reassess_career_growth(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
+    if_missing: bool = False,
 ) -> ApplicationOut:
-    """Queue the career-growth assessment again (it is queued automatically when the
-    application reaches ``OFFER``; this retries a failed or outdated one). ``202`` with
-    ``career_growth`` ``queued``; asking again while one is queued changes nothing.
+    """Queue the career-growth assessment, whatever the application's status (again: this
+    retries a failed or outdated one). ``202`` with ``career_growth`` ``queued``; asking again
+    while one is queued changes nothing, and neither does ``if_missing`` for an application
+    that has (had) one.
 
-    ``409`` when the application is not in ``OFFER`` or the work history is empty, ``503``
-    while the LLM is unavailable (no key, allowance used up)."""
+    ``409`` when the work history is empty, ``503`` while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
-    if not is_offer(application):
-        raise HTTPException(status.HTTP_409_CONFLICT, "only an offer can be assessed")
+    if if_missing and application.career_growth:
+        return _to_out(application, request, session, queue)
     if not started_positions(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
     require_llm(session, settings)

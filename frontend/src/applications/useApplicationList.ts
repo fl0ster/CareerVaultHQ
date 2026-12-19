@@ -108,7 +108,7 @@ export function useApplicationList({ status, detailId, onCrumbsChange }: Applica
     queryFn: ({ signal }) => applicationsApi.list({ limit: PAGE_SIZE, status, q: search || undefined }, signal),
     // A new search term keeps the previous results on screen until its own arrive.
     placeholderData: keepPreviousData,
-    // Keep polling while a CV is being generated or an offer assessed by the worker.
+    // Keep polling while a CV is being generated or a role assessed by the worker.
     refetchInterval: (query) => (query.state.data?.items.some(workPending) ? CV_POLL_MS : false),
   })
   const applications = listQuery.data?.items ?? null
