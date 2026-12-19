@@ -2,10 +2,10 @@ import { type Ref, useLayoutEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import {
   type Application,
-  eventWhen,
   formatDuration,
   isFinalStatus,
   roundLabel,
+  toWhen,
 } from '../applications/api.ts'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
@@ -104,7 +104,7 @@ function Step({
         <SaveAnnouncement state={state} />
         <span className="iv-step-when">
           <DateTimePicker
-            value={eventWhen(event)}
+            value={toWhen(event.occurred_at)}
             onChange={(when) => onSchedule(event.id, when, track)}
             label={`${label}: ${held ? 'held on' : 'scheduled for'}`}
             timeOptional

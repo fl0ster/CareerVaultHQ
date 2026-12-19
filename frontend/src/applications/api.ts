@@ -28,8 +28,6 @@ export type ApplicationEvent = {
   title: string
   duration_minutes: number | null
   occurred_at: string
-  /** Only the day of `occurred_at` is known (see `eventWhen`). */
-  date_only: boolean
   /** `gmail` when the Gmail rejection monitor recorded the state automatically. */
   source: EventSource
   /** The INTERVIEW state that entered the interview stage; not a round. */
@@ -236,8 +234,6 @@ export type EventUpdate = {
   note?: string
   /** `null` clears the schedule of a planned round. */
   occurred_at?: string | null
-  /** Goes with `occurred_at` (see `whenUpdate`). */
-  date_only?: boolean
   title?: string
   duration_minutes?: number | null
   /** `false` marks a planned round as held. */
@@ -262,16 +258,30 @@ export function formatDay(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString()
 }
 
-/** A `DateTimePicker` value for an event: `toLocalInput`, its day alone when only that is known,
- * or empty while it has no date. */
-export function eventWhen(event: { occurred_at: string | null; date_only: boolean }): string {
-  return event.occurred_at ? toLocalInput(event.occurred_at).slice(0, event.date_only ? 10 : undefined) : ''
+/** A day without a time is stored as its last second, which the picker's whole minutes never are:
+ * it sorts after the day's other rounds and is upcoming until the day ends.
+ * shortcut: seen from another time zone it shows with a time, store a flag if that matters. */
+const DAY_ONLY = 'T23:59:59'
+
+/** Only the day of `value` is known. */
+export function isDayOnly(value: Date): boolean {
+  return value.toTimeString().startsWith(DAY_ONLY.slice(1)) && value.getMilliseconds() === 0
 }
 
-/** The change that dates an event at a `DateTimePicker` value; a day alone is stored as its noon. */
-export function whenUpdate(when: string): Pick<EventUpdate, 'occurred_at' | 'date_only'> {
-  const date_only = when.length === 10
-  return { occurred_at: when ? new Date(date_only ? `${when}T12:00` : when).toISOString() : null, date_only }
+/** The moment of a `DateTimePicker` value, `YYYY-MM-DDTHH:MM` or a day alone. */
+export function whenDate(when: string): Date {
+  return new Date(when.length === 10 ? when + DAY_ONLY : when)
+}
+
+/** The `DateTimePicker` value of a server timestamp; empty without one. */
+export function toWhen(occurredAt: string | null): string {
+  if (!occurredAt) return ''
+  return toLocalInput(occurredAt).slice(0, isDayOnly(serverDate(occurredAt)) ? 10 : undefined)
+}
+
+/** The server timestamp of a `DateTimePicker` value; `null` when it is empty. */
+export function fromWhen(when: string): string | null {
+  return when ? whenDate(when).toISOString() : null
 }
 
 async function parse<T>(res: Response): Promise<T> {

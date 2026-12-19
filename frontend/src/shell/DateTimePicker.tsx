@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ToggleEvent, useId, useLayoutEffect, useRef, u
 import { CalendarDays } from 'lucide-react'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/style.css'
-import { toLocalInput } from '../applications/api.ts'
+import { toLocalInput, whenDate } from '../applications/api.ts'
 import { formatWhen } from '../interviews/interviewRounds.ts'
 import TimeClock from './TimeClock.tsx'
 import './dateTimePicker.css'
@@ -10,10 +10,6 @@ import './dateTimePicker.css'
 const names = (options: Intl.DateTimeFormatOptions) => (date: Date) => date.toLocaleDateString(undefined, options)
 const formatMonth = names({ month: 'long', year: 'numeric' })
 const formatWeekday = names({ weekday: 'short' })
-
-/** "Thu, 28 Nov, 14:00", or "Thu, 28 Nov" for a day alone. */
-const format = (value: string) =>
-  value.length > 10 ? formatWhen(new Date(value)) : formatWhen(new Date(`${value}T00:00`), true)
 
 /** Puts the panel under the text, or over it where there is no room, always inside the window.
  * By hand, as Safari 26 stretches a popover placed by CSS anchors to the window's height. */
@@ -95,7 +91,7 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
     }
   }, [open])
 
-  const text = value ? format(value) : 'Not scheduled'
+  const text = value ? formatWhen(whenDate(value)) : 'Not scheduled'
   return (
     <span className="when" onKeyDown={onKeyDown}>
       <button
@@ -156,7 +152,7 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
             </div>
             <div className="when-foot">
               <span role="status">
-                {day ? format(time ? `${day}T${time}` : day) : 'Pick a day'}
+                {day ? formatWhen(whenDate(time ? `${day}T${time}` : day)) : 'Pick a day'}
                 {day && !time && <span className="when-hint">, no time</span>}
               </span>
               {clearable && value && (

@@ -187,7 +187,6 @@ def upcoming_rounds(session: Session, now: datetime, limit: int = UPCOMING_LIMIT
             ApplicationEvent.id,
             ApplicationEvent.title,
             ApplicationEvent.occurred_at,
-            ApplicationEvent.date_only,
             (held_interviews + place_in_plan).label("round"),
             JobParseResult.title,
             Company.name,
@@ -195,14 +194,7 @@ def upcoming_rounds(session: Session, now: datetime, limit: int = UPCOMING_LIMIT
         .join(Application, Application.id == ApplicationEvent.application_id)
         .join(JobParseResult, JobParseResult.id == Application.job_parse_result_id)
         .outerjoin(Company, Company.id == JobParseResult.company_id)
-        .where(
-            ApplicationEvent.planned.is_(True),
-            or_(
-                ApplicationEvent.occurred_at >= now,
-                # Dated at noon, so it is upcoming until its day ends.
-                and_(ApplicationEvent.date_only.is_(True), ApplicationEvent.occurred_at >= now - timedelta(hours=12)),
-            ),
-        )
+        .where(ApplicationEvent.planned.is_(True), ApplicationEvent.occurred_at >= now)
         .order_by(ApplicationEvent.occurred_at, ApplicationEvent.id)
         .limit(limit)
     ).all()
@@ -215,9 +207,8 @@ def upcoming_rounds(session: Session, now: datetime, limit: int = UPCOMING_LIMIT
             title=title or "",
             round=round_number,
             scheduled_at=_as_utc(scheduled_at),
-            date_only=date_only,
         )
-        for app_id, event_id, title, scheduled_at, date_only, round_number, job_title, company in rows
+        for app_id, event_id, title, scheduled_at, round_number, job_title, company in rows
     ]
 
 

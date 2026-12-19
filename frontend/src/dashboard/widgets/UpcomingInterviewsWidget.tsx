@@ -23,7 +23,7 @@ export default function UpcomingInterviewsWidget({ rounds }: { rounds: UpcomingR
       </header>
       <div className={`next-round-main${day === 'today' || day === 'tomorrow' ? ' soon' : ''}`}>
         <p className="next-round-day">{day}</p>
-        <p className="next-round-when">{formatWhen(when, next.date_only)}</p>
+        <p className="next-round-when">{formatWhen(when)}</p>
         <p className="next-round-what">
           <a href={pageHref('interviews', next.application_id)}>{company(next)}</a>
           <span>
@@ -46,7 +46,7 @@ export default function UpcomingInterviewsWidget({ rounds }: { rounds: UpcomingR
             return (
               <li key={r.event_id}>
                 <a className="later-round clickable-row" href={pageHref('interviews', r.application_id)}>
-                  <time dateTime={at.toISOString()} title={formatWhen(at, r.date_only)}>
+                  <time dateTime={at.toISOString()} title={formatWhen(at)}>
                     {formatShortDay(at)}
                   </time>
                   <span className="later-round-what">

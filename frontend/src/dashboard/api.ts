@@ -34,8 +34,6 @@ export type UpcomingRound = {
   /** 1-based round number. */
   round: number
   scheduled_at: string
-  /** Only the day of `scheduled_at` is known. */
-  date_only: boolean
 }
 
 /** See `GET /api/dashboard/stats`. */
