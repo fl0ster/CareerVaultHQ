@@ -10,6 +10,7 @@ import { describeError } from '../cv/api.ts'
 import CreateApplicationButton from './CreateApplicationButton.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { pageHref } from '../shell/nav.ts'
+import JobDescription from './JobDescription.tsx'
 import JobLink from './JobLink.tsx'
 import TechPills from './TechPills.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
@@ -166,7 +167,7 @@ export default function JobView({
   const description = detail && (
     <div className="job-desc">
       {detail.description ? (
-        <pre className="description">{detail.description}</pre>
+        <JobDescription text={detail.description} shown={[job.title, job.company]} />
       ) : (
         <p className="muted">No parsed description.</p>
       )}

@@ -32,19 +32,6 @@
 
 .job-desc {
   margin-top: 10px;
-
-  pre {
-    max-height: 400px;
-    overflow: auto;
-    padding: 14px 16px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    color: var(--text-h);
-    font-size: 12px;
-    white-space: pre-wrap;
-    margin: 0;
-  }
 }
 
 /* Controls, rows, score badge and detail dialog */
@@ -768,16 +755,36 @@ button.detail-back {
   }
 }
 
-.job-desc pre.description {
-  max-height: 50vh;
-  font-family: var(--sans);
+.job-text {
+  max-width: 75ch;
+  color: var(--text-h);
   font-size: 14px;
-  line-height: 1.5;
-}
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 
-/* On its own page the description flows with the page instead of scrolling in a box. */
-.job-view .job-desc pre.description {
-  max-height: none;
+  h3 {
+    margin: 22px 0 6px;
+    font-size: 15px;
+  }
+  p {
+    margin: 0 0 8px;
+  }
+  ul {
+    margin: 0 0 8px;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 4px;
+  }
+  li::marker {
+    color: var(--text);
+  }
+  > :first-child {
+    margin-top: 0;
+  }
+  > :last-child {
+    margin-bottom: 0;
+  }
 }
 
 /* The posting in one box: the view tabs in a bar along its top, the page or the text below. */
@@ -811,12 +818,6 @@ button.detail-back {
   .job-desc {
     margin: 0;
     padding: 8px 24px 20px;
-  }
-  .job-desc pre {
-    padding: 0;
-    background: none;
-    border: 0;
-    border-radius: 0;
   }
 }
 

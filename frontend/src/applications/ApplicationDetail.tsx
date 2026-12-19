@@ -4,6 +4,7 @@ import { describeError, overrideCount } from '../cv/api.ts'
 import '../cv/cv.css'
 import '../interviews/interviews.css'
 import '../shell/sheet.css'
+import JobDescription from '../jobs/JobDescription.tsx'
 import TechPills from '../jobs/TechPills.tsx'
 import { jobsApi, notifyJobsChanged } from '../jobs/api.ts'
 import {
@@ -1033,7 +1034,7 @@ export default function ApplicationDetail({
               {description === undefined ? (
                 <span className="spinner" aria-hidden="true" />
               ) : description ? (
-                <pre className="description">{description}</pre>
+                <JobDescription text={description} shown={[application.job.title, application.job.company]} />
               ) : (
                 <p className="muted">No parsed description.</p>
               )}

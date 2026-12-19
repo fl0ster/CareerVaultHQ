@@ -178,14 +178,6 @@
   background: var(--surface);
 }
 
-.app-description pre.description {
-  max-height: none;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
 /* The CV: one button (download / generating / generate), the info button opens its breakdown. */
 .app-cv {
   display: flex;
