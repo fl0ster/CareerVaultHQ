@@ -1116,8 +1116,6 @@ export default function ApplicationDetail({
               <p className="app-declined">
                 <strong>Offer declined.</strong> Remove the “Declined” state to reopen the offer.
               </p>
-            ) : final && status?.key !== OFFER_STATUS ? (
-              <p className="muted app-final-hint">{status?.label} is final — go back with the arrow under its dot to record new states.</p>
             ) : null}
           </div>
           {/* The answer to an offer fills the foot of the card, as on the offer cards. */}
