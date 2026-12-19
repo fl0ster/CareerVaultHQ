@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { type EvaluatedJob, type EvaluatedJobDetail, jobsApi } from './api.ts'
 import RelevanceMeter from './RelevanceMeter.tsx'
 import '../applications/applications.css'
@@ -10,6 +10,7 @@ import { describeError } from '../cv/api.ts'
 import CreateApplicationButton from './CreateApplicationButton.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { pageHref } from '../shell/nav.ts'
+import '../shell/clickable.css'
 import JobDescription from './JobDescription.tsx'
 import JobLink from './JobLink.tsx'
 import TechPills from './TechPills.tsx'
@@ -47,6 +48,7 @@ function JobApplicationPill({
     )
   }
 
+  const chevron = <ChevronRight className="open-chevron" size={16} aria-hidden="true" />
   return (
     <div className="job-apply-pill">
       <a
@@ -55,13 +57,15 @@ function JobApplicationPill({
         title={error ?? `Open application #${applicationId}`}
       >
         {application ? (
-          <StatusBadge status={application.status} auto={isAutoEvent(currentEvent(application))} />
+          <StatusBadge status={application.status} auto={isAutoEvent(currentEvent(application))} trailing={chevron} />
         ) : error ? (
-          <span className="badge">Application #{applicationId}</span>
+          <span className="badge">
+            Application #{applicationId}
+            {chevron}
+          </span>
         ) : (
           <span className="spinner" aria-hidden="true" />
         )}
-        <ArrowUpRight size={14} aria-hidden="true" />
         <span className="sr-only">Open application #{applicationId}</span>
       </a>
     </div>
