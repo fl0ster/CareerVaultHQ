@@ -124,9 +124,18 @@
   }
   /* Phones: the clock under the calendar. */
   @media (max-width: 600px) {
+    /* The foot stays at the bottom: what is scrolled to stops above it. */
+    scroll-padding-bottom: 110px;
+
     &:popover-open {
       grid-template-columns: auto;
       justify-items: center;
+      row-gap: 8px;
+    }
+    .rdp-root {
+      --rdp-day-height: 32px;
+      --rdp-day_button-width: 32px;
+      --rdp-day_button-height: 32px;
     }
   }
 }
@@ -177,8 +186,26 @@
   > [role='status'] {
     margin-right: auto;
   }
-  button.small {
+  button.when-action {
     width: auto;
-    padding: 4px 11px;
+    min-height: 40px;
+    padding: 8px 20px;
+  }
+
+  /* Phones: the buttons on a line of their own, in view however short the screen is. */
+  @media (max-width: 600px) {
+    position: sticky;
+    bottom: -14px;
+    justify-content: flex-end;
+    margin-bottom: -14px;
+    padding-bottom: 14px;
+    background: var(--surface);
+
+    > [role='status'] {
+      flex-basis: 100%;
+    }
+    .when-quiet {
+      margin-right: auto;
+    }
   }
 }

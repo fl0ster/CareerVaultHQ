@@ -167,10 +167,10 @@ export default function DateTimePicker({ value, onChange, label, min, timeOption
                   Clear date
                 </button>
               )}
-              <button type="button" className="secondary small" onClick={cancel}>
+              <button type="button" className="when-action secondary" onClick={cancel}>
                 Cancel
               </button>
-              <button type="button" className="small" onClick={close} disabled={!next}>
+              <button type="button" className="when-action" onClick={close} disabled={!next}>
                 Done
               </button>
             </div>
