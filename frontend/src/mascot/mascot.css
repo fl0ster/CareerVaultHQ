@@ -15,21 +15,23 @@
 
 /* ---------------- Worker status in the top bar ---------------- */
 
+/* Not positioned: the ticker's lane and the panel are laid out against the top bar. */
 .worker {
-  position: relative;
+  --pill-w: 190px;
   display: flex;
+  flex: none;
   align-items: center;
-  min-width: 0;
 }
 
 .worker-toggle {
   position: relative;
-  z-index: 1;
+  z-index: 2; /* over the ticker's cards and the breadcrumb's backing */
   flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: auto;
+  width: var(--pill-w);
+  box-sizing: border-box;
   padding: 4px 6px 4px 14px;
   border-radius: 999px;
   background: var(--surface);
@@ -51,7 +53,7 @@
 /* One line at a fixed, compact width: the pill keeps its size whatever the text, longer text is cut. */
 .worker-bubble {
   display: grid;
-  width: 116px;
+  flex: 1;
   min-width: 0;
   line-height: 1.25;
   /* A new job slides in from the left, the way the ticker brought it. */
@@ -164,27 +166,23 @@
 /*
  * Incoming jobs (JobTicker): faded, borderless cards (not buttons) as tall as the pill,
  * gliding slowly in from the left and easing out under the pill, at full size, as the worker
- * takes them. Slot 0 sits next to the pill; a new card starts beyond the far end, which the
- * mask fades out.
+ * takes them. The lane runs from the pill to the bar's left edge, under the breadcrumb, whose
+ * backing dims the cards. Nothing clips it: the pill hides a taken card whole, and .main cuts
+ * the far end. Slot 0 sits next to the pill; a new card starts beyond the far end.
  */
 .worker-ticker {
-  --chip-w: 156px;
   --chip-h: 52px; /* the pill's height: 42px avatar, 4px padding each side, 1px borders */
   --chip-gap: 8px;
-  --chip-pitch: calc(var(--chip-w) + var(--chip-gap));
-  --tuck: 48px; /* how far the lane runs under the pill, for the cards to slip beneath it */
+  --chip-w: calc(var(--chip-pitch) - var(--chip-gap)); /* the pitch is set by JobTicker */
   --glide: 1800ms cubic-bezier(0.45, 0, 0.25, 1);
   /* Into the pill: sets off gently, gathers speed as it slips out of sight. */
   --handoff: 2200ms cubic-bezier(0.32, 0, 0.67, 0);
   --chip-opacity: 0.5;
-  position: relative;
-  flex: 0 1 auto;
-  width: calc(var(--slots) * var(--chip-pitch) + 40px + var(--tuck));
-  min-width: 0;
+  position: absolute;
+  top: calc(50% - var(--chip-h) / 2);
+  left: 0;
+  right: calc(var(--topbar-pad) + var(--pill-w));
   height: var(--chip-h);
-  margin-right: calc(-1 * var(--tuck));
-  overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, #000 72px);
   pointer-events: none;
   user-select: none;
 }
@@ -192,7 +190,7 @@
 .ticker-chip {
   position: absolute;
   top: 0;
-  right: calc(var(--tuck) + var(--chip-gap));
+  right: var(--chip-gap);
   box-sizing: border-box;
   display: grid;
   align-content: center;
@@ -223,7 +221,7 @@
 
   /* Taken by the worker: slips under the pill on the handoff curve, keeping its size. */
   &.leaving-pill {
-    translate: calc(var(--tuck) + var(--chip-gap) + var(--chip-w)) 0;
+    translate: var(--chip-pitch) 0;
     transition: translate var(--handoff);
   }
   /* Pushed out of the lane: fades where it is. */
@@ -265,10 +263,9 @@
 /* Dropdown panel */
 .worker-panel {
   position: absolute;
-  /* The pill sits centred in the top bar, so one bar height below its top leaves the same gap
-   * under the divider as between the pill and the divider. */
-  top: var(--topbar-h);
-  right: 0;
+  /* The same gap under the bar's divider as between the pill and the divider. */
+  top: calc(100% + 8px);
+  right: var(--topbar-pad);
   z-index: 60;
   width: 380px;
   max-width: calc(100vw - 24px);
@@ -426,6 +423,7 @@
     display: none;
   }
   .worker-toggle {
+    width: auto;
     padding: 3px;
   }
 }

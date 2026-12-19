@@ -595,6 +595,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 }
 
 .topbar {
+  --topbar-pad: 32px;
   position: sticky;
   top: 0;
   z-index: 50;
@@ -602,7 +603,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   align-items: center;
   gap: 12px;
   height: var(--topbar-h);
-  padding: 0 32px;
+  padding: 0 var(--topbar-pad);
   box-sizing: border-box;
   background: var(--canvas);
   border-bottom: 1px solid var(--border);
@@ -612,26 +613,58 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 
   .worker {
     margin-left: auto;
-    /* The incoming-jobs ticker gives way to the breadcrumb first. */
-    flex-shrink: 1000;
   }
 }
 
 .menu-button {
   display: none;
+  flex: none;
 }
 
+/* Over the incoming-jobs ticker, which runs the whole width of the bar. */
 .breadcrumb {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  /* A long title leaves the other half of the bar to the ticker. */
+  max-width: max(50%, 360px);
   font-size: 14px;
   white-space: nowrap;
+
+  /* Dims the cards passing under the trail, then lets them out gradually. */
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 -64px 0 calc(-1 * var(--topbar-pad));
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--canvas) 92%, transparent) calc(100% - 64px),
+      transparent
+    );
+    pointer-events: none;
+  }
 }
 
-.crumb-group {
+/* Entries keep their full width, except the one that gives way (TopBar picks it). */
+.crumb {
+  flex: none;
   color: var(--text);
+
+  &.gives-way {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &[aria-current] {
+    color: var(--text-h);
+    font-weight: 650;
+  }
 }
 
 .crumb-sep {
@@ -640,18 +673,8 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   opacity: 0.6;
 }
 
-.crumb-page {
-  min-width: 0;
-  color: var(--text-h);
-  font-weight: 650;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* Links back up the trail while a detail view is open. */
-.crumb-link {
-  flex: none;
-  color: var(--text);
+a.crumb {
   font-weight: 500;
   text-decoration: none;
   border-radius: 6px;
@@ -665,19 +688,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   &:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
-  }
-}
-
-/* A trail entry after the page name; only the last one (the open item's title) shrinks. */
-.crumb-step {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-
-  &:last-child {
-    flex: 0 1 auto;
-    min-width: 0;
   }
 }
 
@@ -914,7 +924,13 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 
   .topbar {
-    padding: 0 12px 0 8px;
+    --topbar-pad: 12px;
+    padding-left: 8px;
+  }
+
+  /* No ticker here, so the trail has the bar to itself. */
+  .breadcrumb {
+    max-width: none;
   }
 
   .content {
