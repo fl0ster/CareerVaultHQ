@@ -272,7 +272,8 @@ export default function EntryDetail({
             <ContextSheet {...field} />
           </div>
           <aside className="app-side" aria-label="Details">
-            {info.showWorkMode ? <WorkModeField {...field} /> : info.showLocation && <LocationField {...field} />}
+            {info.showLocation && <LocationField {...field} />}
+            {info.showWorkMode && <WorkModeField {...field} />}
             {info.showTech && <TechField {...field} />}
             <OffCvField {...field} />
             {tenure.length > 1 && <Progression roles={tenure} current={entry.id} onOpen={onOpen} />}

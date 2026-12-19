@@ -6,6 +6,7 @@ import CompanyPicker from '../companies/CompanyPicker.tsx'
 import { describeError } from '../cv/api.ts'
 import { splitTech } from '../cv/pipeline.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
+import PlacePicker from '../places/PlacePicker.tsx'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import EditableText from '../shell/EditableText.tsx'
 import { pageHref } from '../shell/nav.ts'
@@ -136,11 +137,12 @@ export function KindPill({ entry, locked, onSave, onError }: HeaderProps) {
   const { icon: Icon, label } = KINDS[entry.kind]
 
   const save = (kind: EntryKind) => {
+    const place = [entry.location, entry.country].filter(Boolean).join(', ')
     const lost =
       kind === 'job'
         ? 'A job can’t be turned back into education or a certificate.'
-        : entry.location && !KINDS[kind].showLocation
-          ? `A ${KINDS[kind].noun} has no location: “${entry.location}” will be removed.`
+        : place && !KINDS[kind].showLocation
+          ? `A ${KINDS[kind].noun} has no location: “${place}” will be removed.`
           : null
     if (lost && !window.confirm(`Change the type to ${KINDS[kind].label}?\n\n${lost}`)) return
     onError(null)
@@ -214,36 +216,32 @@ export function OrganisationField({ entry, previous, locked, onSave, onError }: 
   )
 }
 
-function LocationText({ entry, locked, onSave, label }: FieldProps & { label: string }) {
-  return (
-    <EditableText
-      className="wh-fact-text"
-      value={entry.location ?? ''}
-      label={label}
-      placeholder={`Add a ${label.toLowerCase()}`}
-      singleLine
-      disabled={locked}
-      onSave={(location) => onSave({ location: location || null })}
-    >
-      {(text) => text}
-    </EditableText>
-  )
-}
-
-/** Where a degree was studied for. */
-export function LocationField({ onSave, ...field }: FieldProps) {
+/** The city and country a position was held or a degree was studied for in. */
+export function LocationField({ entry, locked, onSave }: FieldProps) {
   const { state, track } = useSaveState()
+  const [error, setError] = useState<string | null>(null)
   return (
     <Fact title="Location" state={state}>
-      <LocationText {...field} label="Location" onSave={(changes) => track(onSave(changes))} />
+      <div className="wh-fact-text">
+        <PlacePicker
+          city={entry.location ?? ''}
+          country={entry.country ?? ''}
+          label="Location"
+          disabled={locked}
+          onChange={({ city, country }) => {
+            setError(null)
+            track(onSave({ location: city || null, country: country || null })).catch((e) => setError(describeError(e)))
+          }}
+        />
+      </div>
+      <SaveError error={error} />
     </Fact>
   )
 }
 
-/** How far a position is remote, switched as on an application, and its city. The mode it has, picked
- * again, is unset. */
-export function WorkModeField({ onSave, ...field }: FieldProps) {
-  const { entry, locked } = field
+/** How far a position is remote, switched as on an application. The mode it has, picked again, is
+ * unset. */
+export function WorkModeField({ entry, locked, onSave }: FieldProps) {
   const { state, track } = useSaveState()
   const [error, setError] = useState<string | null>(null)
   const pick = (mode: WorkMode) => {
@@ -258,7 +256,6 @@ export function WorkModeField({ onSave, ...field }: FieldProps) {
         titleOf={(key, label) => (key === entry.work_mode ? `${label} (click to unset)` : label)}
         disabled={locked}
       />
-      <LocationText {...field} label="City" onSave={(changes) => track(onSave(changes))} />
       <SaveError error={error} />
     </Fact>
   )

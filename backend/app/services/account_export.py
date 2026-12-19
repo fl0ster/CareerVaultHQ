@@ -68,6 +68,7 @@ from app.models import (
 )
 from app.services.career import split_location
 from app.services.companies import company_for
+from app.services.countries import split_country
 from app.services.gmail_monitor import new_secret
 from app.services.llm_access import tokens_used
 from app.services.sources import manual_source
@@ -741,6 +742,9 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
             # Exported before the work mode was a field of its own.
             if "work_mode" not in row and values.get("kind") == WorkHistoryEntry.KIND_JOB:
                 values["work_mode"], values["location"] = split_location(values.get("location"))
+            # And before the country was.
+            if "country" not in row:
+                values["location"], values["country"] = split_country(values.get("location"))
 
         entries = r.insert(WorkHistoryEntry, fix=history)
         roles = r.maps[WorkHistoryEntry.__tablename__]

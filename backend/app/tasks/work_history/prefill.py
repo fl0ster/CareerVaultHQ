@@ -29,6 +29,7 @@ from app.db import session_factory
 from app.models import Application, WorkHistoryEntry
 from app.services.applications import seeded_role, seeded_tech
 from app.services.career import split_location
+from app.services.countries import split_country
 from app.services.openrouter import OpenRouterError, OpenRouterService
 
 log = logging.getLogger(__name__)
@@ -124,8 +125,9 @@ def apply_prefill(entry: WorkHistoryEntry, data: dict[str, Any]) -> None:
         return
     if data.get("role") and entry.role == seeded_role(parsed):
         entry.role = data["role"]
-    if data.get("location") and not (entry.location or "").strip():
-        work_mode, entry.location = split_location(data["location"])
+    if data.get("location") and not (entry.location or "").strip() and not entry.country:
+        work_mode, location = split_location(data["location"])
+        entry.location, entry.country = split_country(location)
         entry.work_mode = entry.work_mode or work_mode
     if data.get("tech") and list(entry.tech or []) == seeded_tech(parsed):
         entry.tech = data["tech"]

@@ -105,7 +105,7 @@ function Companies({
 
   return (
     <>
-      <label className="company-search">
+      <label className="picker-search">
         <Search size={16} aria-hidden="true" />
         <input
           type="text"
@@ -126,7 +126,7 @@ function Companies({
           onKeyDown={onKeyDown}
         />
       </label>
-      <ul ref={list} id={id} className="company-options" role="listbox" aria-label="Known companies">
+      <ul ref={list} id={id} className="picker-options" role="listbox" aria-label="Known companies">
         {options.map((option, i) => (
           <li
             key={option?.id ?? ''}
@@ -137,7 +137,7 @@ function Companies({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pick(option)}
           >
-            <span className="company-option-name">{option?.name ?? typed}</span>
+            <span className="picker-option-name">{option?.name ?? typed}</span>
             {option ? (
               <CompanyPill companyId={option.id} tag={option.tag} />
             ) : (

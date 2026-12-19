@@ -4,6 +4,7 @@ import '../jobs/jobs.css'
 import '../applications/applications.css'
 import { formatDay } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
+import PlacePicker from '../places/PlacePicker.tsx'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
 import { type Draft, draftError, draftReady, nextRoleDraft, toDraft, toInput, withKind } from './draft.ts'
@@ -13,7 +14,7 @@ import { dayBefore, predecessorCandidate } from './tenure.ts'
 
 const EMPTY: Draft = toDraft()
 
-type TextField = 'role' | 'employer' | 'location' | 'tech' | 'context'
+type TextField = 'role' | 'employer' | 'tech' | 'context'
 
 /**
  * Floating "add" button in the bottom-right corner that morphs into a Gmail-style compose
@@ -169,10 +170,11 @@ export default function AddPositionComposer({
         )}
         {info.showLocation && (
           <div className="add-position-place">
-            <input
-              placeholder={info.showWorkMode ? 'City (optional)' : 'Location (optional)'}
-              value={draft.location}
-              onChange={set('location')}
+            <PlacePicker
+              city={draft.location}
+              country={draft.country}
+              label="Location"
+              onChange={({ city, country }) => setDraft((d) => ({ ...d, location: city, country }))}
             />
             {info.showWorkMode && (
               <WorkModeSwitch

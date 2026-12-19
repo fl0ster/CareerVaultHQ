@@ -58,6 +58,8 @@ class WorkHistoryOut(BaseModel):
     employer: str
     role: str
     location: str | None
+    """The city."""
+    country: str | None = None
     work_mode: WorkMode | None = None
     """Positions only."""
     tech: list[str]
@@ -152,7 +154,7 @@ def list_entries(session: Annotated[Session, Depends(get_session)]) -> list[Work
 def export_entries(session: Annotated[Session, Depends(get_session)]) -> list[WorkHistoryExport]:
     """Work history as a bare JSON array with exactly the keys
     ``kind, date_start, date_end, employer, role, location, tech, context, transition,
-    exclude_from_cv, work_mode``."""
+    exclude_from_cv, work_mode, country``."""
     return [
         WorkHistoryExport(
             kind=e.kind,
@@ -166,6 +168,7 @@ def export_entries(session: Annotated[Session, Depends(get_session)]) -> list[Wo
             transition=e.transition,
             exclude_from_cv=e.exclude_from_cv,
             work_mode=e.work_mode,
+            country=e.country,
         )
         for e in _all_entries(session)
     ]

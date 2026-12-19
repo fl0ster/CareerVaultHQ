@@ -86,7 +86,7 @@ def test_prefill_fills_the_entry_from_the_application(db_session, llm):
     entry = prefill(db_session, entry, llm["service"])
     assert entry.prefill_state == "done"
     assert entry.role == "Senior Backend Engineer"
-    assert entry.location == "Warsaw, Poland"
+    assert (entry.location, entry.country) == ("Warsaw", "Poland")
     assert entry.tech == ["Python", "FastAPI", "PostgreSQL"]
     assert entry.context == REPLY["context"]
     assert (entry.employer, entry.date_start) == ("Acme", date(2027, 1, 4))

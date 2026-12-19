@@ -991,16 +991,16 @@ a.wh-origin {
   }
 }
 
-/* The city, with the work mode beside it on the same line. */
+/* The location, with the work mode beside it on the same line. */
 .add-position-place {
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--border);
 
-  > input {
+  > .picker {
     flex: 1;
-    min-width: 0;
-    border-bottom: 0;
+    padding: 10px 16px;
+    font-size: 14px;
   }
   .app-work-mode {
     align-self: center;

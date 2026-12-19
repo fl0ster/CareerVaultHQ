@@ -46,6 +46,8 @@ export const qk = {
   journal: (roleId: number) => ['journal', roleId] as const,
   dashboard: ['dashboard'] as const,
   navCounts: ['nav-counts'] as const,
+  /** The bundled list behind the location picker. */
+  cities: ['cities'] as const,
   candidateDetails: ['candidate-details'] as const,
   cvSettings: ['cv-settings'] as const,
   gmail: {

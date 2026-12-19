@@ -119,9 +119,9 @@ def work_history_payload(entries: list[WorkHistoryEntry]) -> list[dict]:
             "date_end": _month(e.date_end),
             "employer": e.employer,
             "role": e.role,
-            # In the form a location had before the work mode was a field of its own ("Hybrid,
-            # Warsaw"), so most histories keep their hash and no job is scored anew for it.
-            "location": ", ".join(filter(None, ((e.work_mode or "").capitalize(), e.location))) or None,
+            # In the form a location had before the work mode and the country were fields of their
+            # own ("Hybrid, Warsaw, Poland"), so most histories keep their hash and no job is scored anew for it.
+            "location": ", ".join(filter(None, ((e.work_mode or "").capitalize(), e.location, e.country))) or None,
             "tech": ", ".join(e.effective_tech),
             "context": e.effective_context,
         }

@@ -1,5 +1,5 @@
-/** Countries a candidate can live in, for the job-matching location. Stored (and sent to the
- * scoring prompt) by English name; the ISO code only gives the flag. */
+/** Countries a candidate can live in (the job-matching location) or a career entry was in. Stored
+ * (and sent to the scoring prompts) by English name; the ISO code only gives the flag. */
 
 // UN member states plus a few commonly listed territories (HK, TW, PR, XK, ...).
 const CODES = (
