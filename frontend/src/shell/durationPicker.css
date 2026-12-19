@@ -1,5 +1,4 @@
-/* A length, not a moment: a straight ruler in the interview's yellow, where the date has a round,
-   blue clock. */
+/* A length, not a moment: a straight ruler, where the date has a round clock. */
 .duration-digits {
   display: flex;
   align-items: baseline;
@@ -58,31 +57,24 @@
 /* The interview, as long as it lasts, with a grip on the edge that moves. */
 .duration-block {
   position: relative;
-  box-sizing: border-box;
   height: 100%;
-  border: 2px solid var(--sun);
   border-radius: inherit;
-  background: var(--interview-bg);
+  background: var(--accent-fill);
   transition: width var(--t-fast) ease;
 
   &::after {
     content: '';
     position: absolute;
     top: calc(50% - 9px);
-    right: 4px;
+    right: 6px;
     width: 4px;
     height: 18px;
     border-radius: 2px;
-    background: var(--sun-fg);
+    background: var(--on-accent-fill);
   }
-  /* Longer than the ruler: it runs off its end. */
-  &.beyond {
-    border-right: 0;
-    border-radius: var(--r-sm) 0 0 var(--r-sm);
-
-    &::after {
-      content: none;
-    }
+  /* Longer than the ruler: its edge is past the end. */
+  &.beyond::after {
+    content: none;
   }
 }
 

@@ -393,9 +393,9 @@ A round's date is text among text, not a field: a 14px calendar icon and the dat
 In code, this is `shell/DateTimePicker.tsx`, with react-day-picker's calendar and `shell/TimeClock.tsx`. The text, the panel and its foot are `shell/Picker.tsx`, shared with the duration.
 
 ### Duration
-A round's duration stands right of its date, as the same kind of text: a 14px clock icon and the duration ("Add duration" while there is none, as it is optional). The panel is the same too, but what is in it must not be taken for the date's: a moment is round and feather, a length is straight and interview yellow.
-- **The ruler** runs to 4 hours, with a tick every 15 minutes and labels on the hours and halves. The interview is a block on it (`interview-bg`, 2px sun outline) as long as it lasts, with a grip on its right edge. A click or a drag sets it, in steps of 15 minutes; so do the arrow keys.
-- **The digits** above it, hours and minutes, can be typed over for any other duration, up to 24 hours. A block longer than the ruler runs off its end.
+A round's duration stands right of its date, as the same kind of text: a 14px clock icon and the duration ("Add duration" while there is none, as it is optional). The panel is the same too, but what is in it must not be taken for the date's: a moment is round, a length is straight. What is set is solid feather in both.
+- **The ruler** runs to 4 hours, with a tick every 15 minutes and labels on the hours and halves. The interview is a block on it (`accent-fill`) as long as it lasts, with an `on-accent-fill` grip on its right edge. A click or a drag sets it, in steps of 15 minutes; so do the arrow keys.
+- **The digits** above it, hours and minutes, can be typed over for any other duration, up to 24 hours. A block longer than the ruler fills it and has no grip.
 - Letting go of the block leaves the panel open, to adjust it. **Done**, Enter or a click outside applies it. **Cancel** and Escape leave the duration as it was, **Clear** takes it away.
 
 In code, this is `shell/DurationPicker.tsx`.
