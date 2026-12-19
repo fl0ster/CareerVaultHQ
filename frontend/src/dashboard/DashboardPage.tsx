@@ -10,8 +10,9 @@ import UpcomingInterviewsWidget from './widgets/UpcomingInterviewsWidget.tsx'
 import WorkJournalWidget from './widgets/WorkJournalWidget.tsx'
 
 /**
- * The home page, split like the side menu: Work Nest (the journal, only while a position is
- * held), then Job Search. New finds lead it; the next interviews stand beside them only while
+ * The home page, in two parts like the side menu: Work Nest (the journal, only while a position
+ * is held), then Job Search. Tone tells them apart (dashboard.css); their names are for screen
+ * readers. New finds lead it; the next interviews stand beside them only while
  * something is scheduled; where the applications are now closes it. (A new account is set up in
  * the onboarding wizard before it ever gets here.)
  */
@@ -30,15 +31,14 @@ export default function DashboardPage() {
     <div className="dashboard">
       {positions.length > 0 && (
         <section className="dash-section" aria-labelledby="dash-work">
-          <h2 id="dash-work" className="dash-label">
+          <h2 id="dash-work" className="sr-only">
             Work Nest
           </h2>
           <WorkJournalWidget positions={positions} />
         </section>
       )}
       <section className="dash-section" aria-labelledby="dash-search">
-        {/* With nothing to set it apart from, the label is for screen readers only. */}
-        <h2 id="dash-search" className={positions.length > 0 ? 'dash-label' : 'sr-only'}>
+        <h2 id="dash-search" className="sr-only">
           Job Search
         </h2>
         <div className={`dash-cols${stats.upcoming.length > 0 ? ' with-side' : ''}`}>
