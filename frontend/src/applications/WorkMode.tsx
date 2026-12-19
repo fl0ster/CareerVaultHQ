@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Undo2 } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
+import { MODE_ICONS } from '../jobs/workModeIcons.ts'
 import { type Application, type WorkMode as WorkModeKey, applicationsApi, WORK_MODES } from './api.ts'
 
 type Props = {
@@ -52,22 +53,25 @@ export default function WorkMode({ application, onChange }: Props) {
             </button>
         )}
       </h3>
-      <div className="app-work-mode-row">
-        <div className="app-work-mode" role="radiogroup" aria-label="Work mode">
-          {WORK_MODES.map((m) => (
+      <div className="segmented app-work-mode" role="radiogroup" aria-labelledby={`app-mode-${application.id}`}>
+        {WORK_MODES.map((m) => {
+          const Icon = MODE_ICONS[m.key]
+          return (
             <button
               key={m.key}
               type="button"
               role="radio"
+              className={mode === m.key ? 'tab active' : 'tab'}
               aria-checked={mode === m.key}
               onClick={() => pickMode(m.key)}
               disabled={busy}
               title={m.key === parsedMode ? `${m.label} (parsed from the job)` : m.label}
             >
+              <Icon size={18} aria-hidden="true" />
               {m.label}
             </button>
-          ))}
-        </div>
+          )
+        })}
       </div>
       {error && <p className="error">{error}</p>}
     </section>
