@@ -5,7 +5,6 @@ import {
   cvApi,
   describeError,
   type GeneratedCv,
-  NO_OVERRIDES,
   type PipelineEntry,
   type RolePlacement,
   type TailoredPlacement,
@@ -28,6 +27,9 @@ import {
   wordCount,
 } from './pipeline.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import EditableText from '../shell/EditableText.tsx'
+import { useSaveState } from '../shell/useSaveState.ts'
+import FieldHead from './FieldHead.tsx'
 
 const OUTCOMES: Outcome[] = ['listed', 'condensed', 'dropped']
 
@@ -407,8 +409,7 @@ function TechDiff({ entry }: { entry: PipelineEntry }) {
  * what the CV already shows is no edit at all. */
 function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
   const id = String(r.role.id)
-  const all = editing.pending?.techs ?? {}
-  const mine = all[id] ?? null
+  const mine = editing.pending?.techs?.[id] ?? null
   const original = workHistoryOf(r, editing.pending).tech
   // The tailoring step's pick: this CV's, or the one made when the role was moved here (the
   // work history's whole list until then).
@@ -420,25 +421,39 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
   const suggested = new Set([...generated, ...original].map(key))
   // One fixed order whatever is picked, so pills never move: the LLM's pick, then the rest
   // of the work history's, then the user's own additions.
-  const shown = [...new Map([...generated, ...original, ...current].map((t) => [key(t), t])).values()]
+  const ordered = (list: string[]) => [
+    ...new Map([...generated, ...original, ...list].map((t) => [key(t), t])).values(),
+  ]
+  const shown = ordered(current)
   /** The text of a technology being added (`null`: not adding). */
   const [adding, setAdding] = useState<string | null>(null)
+  const { state, track } = useSaveState()
 
-  const save = (list: string[]) => {
-    const next = { ...all }
-    if (list.length === generated.length && list.every((t, i) => t === generated[i])) delete next[id]
-    else next[id] = list
-    editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), techs: next })
-  }
+  /** `change` gets the technologies as they are once the edits before are saved. */
+  const save = (change: (list: string[]) => string[]) =>
+    void track(
+      editing.onChange((edits) => {
+        const techs = { ...edits.techs }
+        const list = change(techs[id] ?? generated)
+        if (list.length === generated.length && list.every((t, i) => t === generated[i])) delete techs[id]
+        else techs[id] = list
+        return { ...edits, techs }
+      }),
+    ).catch(editing.onError)
   // The CV lists them in the order shown.
-  const toggle = (name: string, inCv: boolean) =>
-    save(shown.filter((t) => (key(t) === key(name) ? !inCv : on.has(key(t)))))
+  const put = (name: string, inCv: boolean) =>
+    save((list) => {
+      const kept = list.filter((t) => key(t) !== key(name))
+      const next = inCv ? [...kept, name] : kept
+      const picked = new Set(next.map(key))
+      return ordered(next).filter((t) => picked.has(key(t)))
+    })
   const add = () => {
     const name = adding?.trim()
     setAdding(null)
     if (!name || on.has(key(name))) return
-    // One already offered is just switched on; a new one goes last.
-    save(suggested.has(key(name)) ? shown.filter((t) => on.has(key(t)) || key(t) === key(name)) : [...current, name])
+    // One already offered is just switched on, as it is spelled there.
+    put(shown.find((t) => key(t) === key(name)) ?? name, true)
   }
 
   const chip = (name: string, inCv: boolean) => {
@@ -450,8 +465,8 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
           className={inCv ? (fromHistory.has(key(name)) ? 'chip-kept' : 'chip-added') : 'chip-removed'}
           aria-pressed={inCv}
           title={custom ? 'Added by you: click to remove it' : inCv ? 'In the CV: click to drop it' : 'Not in the CV: click to add it'}
-          disabled={editing.busy}
-          onClick={() => toggle(name, inCv)}
+          disabled={editing.locked}
+          onClick={() => put(name, !inCv)}
         >
           {name}
         </button>
@@ -460,11 +475,20 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
   }
 
   return (
-    <div className="pl-tech">
-      <div className="pl-edit-head">
-        <span className="pl-field">Technologies</span>
-        {mine && <span className="pl-edit-dot" title="Edited by you" aria-label="(edited)" />}
-      </div>
+    <div className="pl-tech pl-edit">
+      <FieldHead label="Technologies" edited={mine !== null} state={state}>
+        {mine && (
+          <button
+            type="button"
+            className="pl-text-button"
+            onClick={() => save(() => generated)}
+            disabled={editing.locked}
+            title="Back to the technologies the LLM picked (your additions are removed)"
+          >
+            Revert
+          </button>
+        )}
+      </FieldHead>
       <ul className="pl-chips pl-chips-edit">
         {shown.map((t) => chip(t, on.has(key(t))))}
         <li>
@@ -473,11 +497,10 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
               type="button"
               className="chip-plus"
               onClick={() => setAdding('')}
-              disabled={editing.busy}
-              title="Add a technology"
+              disabled={editing.locked}
               aria-label="Add a technology"
             >
-              +
+              + Add
             </button>
           ) : (
             <input
@@ -501,19 +524,6 @@ function TechPicker({ r, editing }: { r: RoleReport; editing: ReportEditing }) {
           )}
         </li>
       </ul>
-      {mine && (
-        <div className="pl-tech-foot">
-          <button
-            type="button"
-            className="secondary small"
-            onClick={() => save(generated)}
-            disabled={editing.busy}
-            title="Back to the technologies the LLM picked (your additions are removed)"
-          >
-            Revert
-          </button>
-        </div>
-      )}
     </div>
   )
 }
@@ -559,8 +569,12 @@ function ContextDiff({ entry, condensed }: { entry: PipelineEntry; condensed: bo
 export type ReportEditing = {
   /** The edits saved for the next CV (`null`: none). */
   pending: CvOverrides | null
-  busy: boolean
-  onChange: (next: CvOverrides) => void
+  /** A CV is being generated: nothing can be changed. */
+  locked: boolean
+  /** Stores what `change` makes of the edits, in turn after the changes before it. */
+  onChange: (change: (edits: CvOverrides) => CvOverrides) => Promise<unknown>
+  /** Shows why a change was not saved, where the changed field does not. */
+  onError: (error: unknown) => void
   /** Queues the CV's tailoring step for a role moved to `placement` (its result arrives in
    * `pending.tailored`). */
   tailor: (roleId: number, placement: TailoredPlacement) => void
@@ -605,19 +619,21 @@ const PLACEMENTS: { value: RolePlacement; label: string; hint: string }[] = [
 function Placement({ r, editing, applied }: { r: RoleReport; editing: ReportEditing; applied: CvOverrides | null }) {
   if (r.role.id == null) return null
   const id = String(r.role.id)
-  const pendingRoles = editing.pending?.roles ?? {}
-  const mine = pendingRoles[id]
+  const mine = editing.pending?.roles?.[id]
   const wasMine = applied?.roles?.[id]
   const inCv = PLACEMENT_OF[r.outcome]
   const value = mine ?? inCv
 
-  /** The pending placements with this role's set to `v` (`null`: left to the pipeline). */
-  const save = (v: RolePlacement | null) => {
-    const roles = { ...pendingRoles }
-    if (v) roles[id] = v
-    else delete roles[id]
-    editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), roles })
-  }
+  /** Stores this role's placement (`null`: left to the pipeline). */
+  const save = (v: RolePlacement | null) =>
+    void editing
+      .onChange((edits) => {
+        const roles = { ...edits.roles }
+        if (v) roles[id] = v
+        else delete roles[id]
+        return { ...edits, roles }
+      })
+      .catch(editing.onError)
   const pick = (v: RolePlacement) => {
     if (v === value) return
     // Picking what the pipeline chose by itself is no edit at all.
@@ -649,7 +665,7 @@ function Placement({ r, editing, applied }: { r: RoleReport; editing: ReportEdit
             aria-checked={value === p.value}
             className={`place-${p.value}`}
             title={auto === p.value ? `${p.hint} (chosen automatically)` : p.hint}
-            disabled={editing.busy}
+            disabled={editing.locked}
             onClick={() => pick(p.value)}
           >
             {p.label}
@@ -670,123 +686,95 @@ function Placement({ r, editing, applied }: { r: RoleReport; editing: ReportEdit
   )
 }
 
-/** A text of the CV (headline, summary, a role's description), clicked to edit it in place.
- * Saving replaces what the LLM wrote in the next CV (a dot by the label marks it edited);
- * Revert lets the LLM write it again. */
-function EditableText({
+/** A text of the CV (headline, summary, a role's description), edited where it stands. The
+ * user's own replaces what the LLM wrote in the next CV (a dot by the label marks it); emptied
+ * or reverted, it is the LLM's again. */
+function CvText({
   label,
   mine,
   generated,
-  seed,
-  busy,
+  original,
+  locked,
   onSave,
-  multiline,
+  singleLine = false,
+  maxLength,
   hint,
-  children,
 }: {
-  label: ReactNode
+  label: string
   /** The user's text (`null`: none). */
   mine: string | null
   /** The text in this CV. */
   generated: string | null
-  /** What editing starts from when the CV has no text (a left-out role's own description). */
-  seed?: string | null
-  busy: boolean
-  onSave: (text: string | null) => void
-  multiline?: boolean
+  /** The work history's text it was made from, shown below for reference. */
+  original?: string | null
+  locked: boolean
+  onSave: (text: string | null) => Promise<unknown>
+  singleLine?: boolean
+  maxLength: number
   hint: string
-  /** Shown after the text (the core technologies beside the headline). */
-  children?: ReactNode
 }) {
+  const { state, track } = useSaveState()
+  // Text set by a button starts the editor over, without what it may still hold unsaved.
+  const [resets, setResets] = useState(0)
+  const [error, setError] = useState<string | null>(null)
   const shown = mine ?? generated ?? ''
-  const [draft, setDraft] = useState<string | null>(null)
-  const start = () => setDraft(shown || seed || '')
 
-  const save = (text: string | null) => {
-    setDraft(null)
-    const value = text?.trim() || null
-    if (value !== mine) onSave(value)
+  const save = (text: string) => {
+    setError(null)
+    if (text.length > maxLength)
+      return Promise.reject(new Error(`it has ${text.length} characters, and ${maxLength} is the most it can have.`))
+    return track(onSave(text && text !== generated ? text : null))
   }
+  const set = (text: string) =>
+    save(text).then(
+      () => setResets((n) => n + 1),
+      (e) => setError(describeError(e)),
+    )
 
   return (
     <div className="pl-edit">
-      <div className="pl-edit-head">
-        <span className="pl-field">{label}</span>
-        {mine !== null && <span className="pl-edit-dot" title="Edited by you" aria-label="(edited)" />}
-      </div>
-      {draft === null ? (
-        <button
-          type="button"
-          className={`pl-edit-text${multiline ? ' cv-summary pl-summary' : ' pl-headline'}`}
-          onClick={start}
-          disabled={busy}
-          title="Click to edit"
-        >
-          {multiline ? (
-            shown || <span className="muted">(not in this CV — click to write one)</span>
-          ) : (
-            <strong>{shown || '—'}</strong>
-          )}
-          {children}
-        </button>
-      ) : (
-        <form
-          className="pl-edit-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            save(draft)
-          }}
-        >
-          {multiline ? (
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                // Not while another edit is saving: this one is built on the edits before it.
-                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                  if (!busy) save(draft)
-                }
-                else if (e.key === 'Escape') setDraft(null)
-              }}
-              rows={4}
-              maxLength={2000}
-              aria-label={typeof label === 'string' ? label : 'Text'}
-              autoFocus
-            />
-          ) : (
-            <input
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && setDraft(null)}
-              maxLength={256}
-              aria-label={typeof label === 'string' ? label : 'Text'}
-              autoFocus
-            />
-          )}
-          <div className="pl-edit-buttons">
-            <button type="submit" className="small" disabled={busy}>
-              Save
+      <FieldHead label={label} edited={mine !== null} state={state}>
+        <span className="muted pl-edit-hint">{hint}</span>
+        {mine !== null && (
+          <button
+            type="button"
+            className="pl-text-button"
+            onClick={() => void set('')}
+            disabled={locked}
+            title="Drop your text: the next CV gets a generated one"
+          >
+            Revert
+          </button>
+        )}
+      </FieldHead>
+      <EditableText
+        key={resets}
+        className={`pl-edit-text ${singleLine ? 'pl-headline' : 'pl-summary'}`}
+        value={shown}
+        fallback={generated ?? ''}
+        label={label}
+        placeholder="Not in this CV. Click to write one"
+        singleLine={singleLine}
+        disabled={locked}
+        onSave={save}
+      >
+        {(text) => text}
+      </EditableText>
+      {error && (
+        <p className="error" role="alert">
+          Not saved: {error}
+        </p>
+      )}
+      {original && original !== shown && (
+        <div className="pl-own">
+          <span className="pl-field">From your work history</span>
+          <p>{original}</p>
+          {!shown && (
+            <button type="button" className="pl-text-button" onClick={() => void set(original)} disabled={locked}>
+              Use this text
             </button>
-            <button type="button" className="secondary small" onClick={() => setDraft(null)}>
-              Cancel
-            </button>
-            <span className="muted">
-              {plural(wordCount(draft), 'word')} · {hint}
-            </span>
-            {mine !== null && (
-              <button
-                type="button"
-                className="secondary small pl-revert"
-                onClick={() => save(null)}
-                disabled={busy}
-                title="Drop your text: the next CV gets a generated one"
-              >
-                Revert
-              </button>
-            )}
-          </div>
-        </form>
+          )}
+        </div>
       )}
     </div>
   )
@@ -827,40 +815,29 @@ function DescriptionEditor({
   where: Exclude<Outcome, 'dropped'>
 }) {
   const id = String(r.role.id)
-  const contexts = editing.pending?.contexts ?? {}
-  const mine = contexts[id] ?? null
+  const mine = editing.pending?.contexts?.[id] ?? null
   // Rewritten for where the role goes now (the CV's text, or the one made on moving it).
   const generated = tailoredFor(r, where, editing.pending)?.context ?? null
-  const own = workHistoryOf(r, editing.pending).context
 
-  const save = (text: string | null) => {
-    const next = { ...contexts }
-    if (text) next[id] = text
-    else delete next[id]
-    editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), contexts: next })
-  }
+  const save = (text: string | null) =>
+    editing.onChange((edits) => {
+      const contexts = { ...edits.contexts }
+      if (text) contexts[id] = text
+      else delete contexts[id]
+      return { ...edits, contexts }
+    })
 
   return (
-    <>
-      <EditableText
-        label={'Description'}
-        mine={mine}
-        generated={generated}
-        seed={own}
-        busy={editing.busy}
-        onSave={save}
-        hint={DESCRIPTION_HINT[where]}
-        multiline
-      />
-      {own && own !== (mine ?? generated) && (
-        <div className="pl-own">
-          <span className="pl-field">
-            From your work history
-          </span>
-          <p>{own}</p>
-        </div>
-      )}
-    </>
+    <CvText
+      label="Description"
+      mine={mine}
+      generated={generated}
+      original={workHistoryOf(r, editing.pending).context}
+      locked={editing.locked}
+      onSave={save}
+      maxLength={2000}
+      hint={DESCRIPTION_HINT[where]}
+    />
   )
 }
 
@@ -1044,24 +1021,27 @@ export function CvPipelineReport({
     <div className="pl-report">
       {editing ? (
         <div className="pl-texts">
-          <EditableText
-            label="Headline"
-            mine={editing.pending?.headline_role ?? null}
-            generated={(cv.base ?? cv).headline_role}
-            busy={editing.busy}
-            onSave={(text) => editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), headline_role: text })}
-            hint="a job title, up to 6 words"
-          >
-            {coreTech}
-          </EditableText>
-          <EditableText
+          <div>
+            <CvText
+              label="Headline"
+              mine={editing.pending?.headline_role ?? null}
+              generated={(cv.base ?? cv).headline_role}
+              locked={editing.locked}
+              onSave={(text) => editing.onChange((edits) => ({ ...edits, headline_role: text }))}
+              maxLength={256}
+              hint="a job title, up to 6 words"
+              singleLine
+            />
+            {core.length > 0 && <p className="muted pl-core">{core.join(' · ')}</p>}
+          </div>
+          <CvText
             label="Summary"
             mine={editing.pending?.summary ?? null}
             generated={(cv.base ?? cv).summary}
-            busy={editing.busy}
-            onSave={(text) => editing.onChange({ ...(editing.pending ?? NO_OVERRIDES), summary: text })}
+            locked={editing.locked}
+            onSave={(text) => editing.onChange((edits) => ({ ...edits, summary: text }))}
+            maxLength={2000}
             hint="about 50 words"
-            multiline
           />
         </div>
       ) : (

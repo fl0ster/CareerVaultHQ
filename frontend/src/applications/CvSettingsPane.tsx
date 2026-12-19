@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   type CvOverrides,
@@ -6,28 +6,29 @@ import {
   cvTheme,
   describeError,
   isInProgress,
-  NO_OVERRIDES,
   type TailoredPlacement,
 } from '../cv/api.ts'
-import { CvPipelineReport } from '../cv/CvPipelineDialog.tsx'
+import { CvPipelineReport, type ReportEditing } from '../cv/CvPipelineDialog.tsx'
+import FieldHead from '../cv/FieldHead.tsx'
 import { cvSettingsApi } from '../cv-settings/api.ts'
 import { themePreview } from '../cv-settings/themes.ts'
 import { useLlm } from '../llm/store.ts'
 import { qk } from '../shell/queryClient.ts'
-import { type Application, applicationsApi } from './api.ts'
+import { useSaveState } from '../shell/useSaveState.ts'
+import type { Application } from './api.ts'
+import type { CvEdits } from './useCvEdits.ts'
 
 /** The "CV" tab: how the CV was generated, with every choice (picture, theme, headline,
  * summary, where each role goes) editable for this application only. Each edit is saved at
  * once; the CV section of the side column regenerates the CV with them (or removes them all). */
 export default function CvSettingsPane({
   application,
-  onChange,
+  edits,
 }: {
   application: Application
-  onChange: (application: Application) => void
+  edits: CvEdits
 }) {
   const llm = useLlm()
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const cv = application.cv
   const generating = cv != null && isInProgress(cv)
@@ -39,34 +40,17 @@ export default function CvSettingsPane({
   if (showable && last !== cv) setLast(cv)
   const shown = showable ? cv : last
 
-  // Both requests rewrite the whole `cv_overrides` on the server, so they run one after the
-  // other: sent together (moving a role saves its placement and asks for its tailoring), the
-  // later one would write back the overrides from before the other and undo it.
-  const queue = useRef<Promise<unknown>>(Promise.resolve())
-  const inOrder = (request: () => Promise<Application>) => {
-    const run = queue.current.then(async () => {
-      setError(null)
-      try {
-        onChange(await request())
-      } catch (e) {
-        setError(describeError(e))
-      }
-    })
-    queue.current = run
-    return run
+  const save: ReportEditing['onChange'] = (change) => {
+    setError(null)
+    return edits.save(change)
   }
-
-  const save = async (next: CvOverrides) => {
-    setBusy(true)
-    await inOrder(() => applicationsApi.setCvOverrides(application.id, next))
-    setBusy(false)
-  }
+  const onError = (e: unknown) => setError(describeError(e))
 
   // Queues it on the worker: the role shows `queued` at once, and the page polls the
   // application until its text is there. Without the LLM the move is kept but not tailored:
   // the next CV (once AI features are back) tailors it.
-  const tailor = async (roleId: number, placement: TailoredPlacement) => {
-    if (llm.available) await inOrder(() => applicationsApi.tailorCvRole(application.id, roleId, placement))
+  const tailor = (roleId: number, placement: TailoredPlacement) => {
+    if (llm.available) edits.tailor(roleId, placement).catch(onError)
   }
 
   // The look of the CV, at the end of the tab: the picture, then the theme.
@@ -74,13 +58,15 @@ export default function CvSettingsPane({
     <>
       <PhotoField
         pending={application.cv_overrides}
-        busy={busy || generating}
-        onChange={(photo) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), photo })}
+        locked={generating}
+        onChange={(photo) => save((current) => ({ ...current, photo }))}
+        onError={onError}
       />
       <ThemeField
         pending={application.cv_overrides}
-        busy={busy || generating}
-        onChange={(theme) => void save({ ...(application.cv_overrides ?? NO_OVERRIDES), theme })}
+        locked={generating}
+        onChange={(theme) => save((current) => ({ ...current, theme }))}
+        onError={onError}
       />
     </>
   )
@@ -100,9 +86,10 @@ export default function CvSettingsPane({
           cv={shown}
           editing={{
             pending: application.cv_overrides,
-            busy: busy || generating,
-            onChange: (next) => void save(next),
-            tailor: (roleId, placement) => void tailor(roleId, placement),
+            locked: generating,
+            onChange: save,
+            onError,
+            tailor,
           }}
           beforeMore={themeField}
         />
@@ -115,14 +102,17 @@ export default function CvSettingsPane({
  * this CV alone. */
 function PhotoField({
   pending,
-  busy,
+  locked,
   onChange,
+  onError,
 }: {
   pending: CvOverrides | null
-  busy: boolean
-  onChange: (photo: boolean | null) => void
+  locked: boolean
+  onChange: (photo: boolean | null) => Promise<unknown>
+  onError: (error: unknown) => void
 }) {
   const id = useId()
+  const { state, track } = useSaveState()
   const settings = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) }).data
   if (!settings) return null
   const mine = pending?.photo ?? null
@@ -130,18 +120,15 @@ function PhotoField({
 
   return (
     <div className="pl-edit pl-photo">
-      <div className="pl-edit-head">
-        <label className="pl-field" htmlFor={id}>
-          Profile picture
-        </label>
-        {mine !== null && <span className="pl-edit-dot" title="Edited by you" aria-label="(edited)" />}
-      </div>
+      <FieldHead label="Profile picture" htmlFor={id} edited={mine !== null} state={state} />
       <div className="pl-theme-pick">
         <select
           id={id}
           value={value}
-          disabled={busy}
-          onChange={(e) => onChange(e.target.value === '' ? null : e.target.value === 'on')}
+          disabled={locked}
+          onChange={(e) =>
+            void track(onChange(e.target.value === '' ? null : e.target.value === 'on')).catch(onError)
+          }
         >
           <option value="">As in CV settings ({settings.photo ? 'shown' : 'not shown'})</option>
           <option value="on">Shown in the header</option>
@@ -161,14 +148,17 @@ function PhotoField({
  * this CV alone. */
 function ThemeField({
   pending,
-  busy,
+  locked,
   onChange,
+  onError,
 }: {
   pending: CvOverrides | null
-  busy: boolean
-  onChange: (theme: string | null) => void
+  locked: boolean
+  onChange: (theme: string | null) => Promise<unknown>
+  onError: (error: unknown) => void
 }) {
   const id = useId()
+  const { state, track } = useSaveState()
   // The themes and the default theme come with the CV settings (shared, cached).
   const settings = useQuery({ queryKey: qk.cvSettings, queryFn: ({ signal }) => cvSettingsApi.get(signal) }).data
   if (!settings) return null
@@ -179,16 +169,16 @@ function ThemeField({
 
   return (
     <div className="pl-edit pl-theme">
-      <div className="pl-edit-head">
-        <label className="pl-field" htmlFor={id}>
-          Theme
-        </label>
-        {mine !== null && <span className="pl-edit-dot" title="Edited by you" aria-label="(edited)" />}
-      </div>
+      <FieldHead label="Theme" htmlFor={id} edited={mine !== null} state={state} />
       <div className="pl-theme-row">
         {preview && <img className="pl-theme-preview" src={preview} alt="" loading="lazy" decoding="async" />}
         <div className="pl-theme-pick">
-          <select id={id} value={mine ?? ''} disabled={busy} onChange={(e) => onChange(e.target.value || null)}>
+          <select
+            id={id}
+            value={mine ?? ''}
+            disabled={locked}
+            onChange={(e) => void track(onChange(e.target.value || null)).catch(onError)}
+          >
             <option value="">As in CV settings ({label(settings.theme)})</option>
             {settings.themes.map((t) => (
               <option key={t.key} value={t.key}>

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { describeError } from '../cv/api.ts'
+import './editableText.css'
 
 type Props = {
   value: string

@@ -771,10 +771,11 @@
 
 .pl-edit-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
-  margin-bottom: 4px;
+  gap: 4px 10px;
+  /* Room for the buttons, which come and go. */
+  min-height: 22px;
+  margin-bottom: 2px;
   font-size: 12px;
 
   .pl-field {
@@ -783,69 +784,74 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
+  .save-slide {
+    flex: none;
+  }
+  .pl-text-button {
+    flex: none;
+    margin-left: auto;
+  }
 }
 
 /* Edited by you: the same dot as on the tab. */
 .pl-edit-dot {
+  display: inline-block;
   width: 6px;
   height: 6px;
+  margin-left: 6px;
   border-radius: 50%;
   background: var(--accent);
+  vertical-align: middle;
 }
 
-/* The text as it is in the CV, clicked to edit it. */
+/* How long the text should be, while it is edited. */
+.pl-edit-hint {
+  visibility: hidden;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  .pl-edit:has(.editable-text:focus) & {
+    visibility: visible;
+  }
+}
+
+/* The text as it is in the CV, edited where it stands: here the underline always shows. */
 .pl-edit-text {
-  display: block;
-  width: 100%;
+  max-width: 75ch;
   margin: 0;
-  padding: 8px 12px;
-  text-align: left;
-  font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--text-h);
-  background: var(--surface-2);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-sm);
-  white-space: pre-wrap;
 
   &.pl-headline {
-    font-size: 15px;
+    font-weight: 650;
   }
-  &:hover:not(:disabled) {
-    border-color: var(--accent-border);
-    background: var(--surface);
+  &:read-write {
+    text-decoration-color: var(--text);
   }
-  &:active:not(:disabled) {
-    transform: none;
-  }
-}
-
-.pl-edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  input,
-  textarea {
-    width: 100%;
-    padding: 8px 12px;
-    box-sizing: border-box;
-  }
-  textarea {
-    resize: vertical;
-    line-height: 1.5;
+  &:read-write:hover:not(:focus) {
+    text-decoration-color: var(--accent);
   }
 }
 
-.pl-edit-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.pl-core {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+/* A quiet action on a text: no box of its own. */
+.pl-text-button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
   font-size: 12px;
+  font-weight: 600;
 
-  .pl-revert {
-    margin-left: auto;
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 
@@ -896,7 +902,7 @@
 
 /* Under a description being edited: the work-history text it started from. */
 .pl-own {
-  margin-top: 10px;
+  margin-top: 12px;
   padding-left: 12px;
   border-left: 2px solid var(--border);
 
@@ -950,7 +956,6 @@
     &.chip-removed {
       color: var(--text);
       text-decoration: line-through;
-      border-style: dashed;
       background: transparent;
       opacity: 0.8;
 
@@ -964,25 +969,32 @@
 .pl-tech .pl-edit-head {
   margin-bottom: 6px;
 }
-/* "+": add a technology of your own, typed into the pill itself. */
+/* "+ Add": a technology of your own, typed where the button stands. */
+.pl-chips-edit .chip-plus,
+.pl-chips-edit .pl-chip-input {
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: 12px;
+  text-decoration: underline dotted var(--text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
 .pl-chips-edit .chip-plus {
-  padding: 1px 9px;
-  border-style: dashed;
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+    text-decoration-color: currentColor;
+  }
 }
 .pl-chips-edit .pl-chip-input {
-  padding: 1px 9px;
-  border-radius: 999px;
-  font-size: 12px;
   min-width: 0;
-}
-
-/* Revert sits under the pills, on the right. */
-.pl-tech-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
+  width: auto;
+  box-shadow: none;
+  outline: none;
 }
 
 /* A moved role while the CV's tailoring step runs for it. */

@@ -1,0 +1,25 @@
+/* Edited where it stands (EditableText): a dotted underline on hover says so, the caret does the
+ * rest. No field, border or fill: the card is boxed enough. */
+.editable-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: underline dotted transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:read-write {
+    cursor: text;
+  }
+  &:read-write:hover:not(:focus) {
+    text-decoration-color: var(--text);
+  }
+  &:focus {
+    outline: none;
+  }
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text);
+    font-weight: 400;
+  }
+}
