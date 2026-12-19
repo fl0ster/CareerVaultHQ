@@ -332,7 +332,7 @@ export function OffCvField({ entry, locked, onSave }: FieldProps) {
   }
 
   return (
-    <div className="app-section wh-fact">
+    <div className="wh-fact">
       <button type="button" role="switch" aria-checked={hidden} className="wh-hide-cv" disabled={locked} onClick={toggle}>
         <span className="wh-hide-cv-track" aria-hidden="true">
           <svg viewBox="0 0 24 24">
@@ -378,8 +378,8 @@ function OfferLink({ entry }: { entry: WorkHistoryEntry }) {
 }
 
 /** The entry's text, on a sheet of its own: the user's, else the one built from the work journal,
- * which a dot by the title brings back. */
-export function ContextSheet({ entry, locked, onSave }: FieldProps) {
+ * which a dot by the title brings back. Its foot has what concerns the entry as a whole (`children`). */
+export function ContextSheet({ entry, locked, onSave, children }: FieldProps & { children: ReactNode }) {
   const id = useId()
   const { state, track } = useSaveState()
   // Reverting starts the editor over, without what it may still hold unsaved.
@@ -447,6 +447,7 @@ export function ContextSheet({ entry, locked, onSave }: FieldProps) {
           </MagpieSays>
         )}
       </div>
+      <footer className="wh-sheet-foot">{children}</footer>
     </section>
   )
 }
