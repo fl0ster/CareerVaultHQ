@@ -405,13 +405,56 @@
 }
 
 /* ------------------------------------------------ folds */
+/* Every fold has its title on the left and a chevron at the far right, as on the interview
+   prep cards: down when closed, up when open. */
 .pl-fold > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  list-style: none;
   cursor: pointer;
   border-radius: var(--r-sm);
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+  /* As on clickable cards and rows (shell/clickable.css): the chevron gets a circle, the
+     title turns accent. */
+  &:is(:hover, :focus-visible) > .pl-chevron {
+    color: var(--accent);
+    background: var(--accent-bg);
+  }
+  &:hover > .pl-fold-title,
+  &:hover > .pl-fold-title :is(h3, strong) {
+    color: var(--accent);
+  }
 
   &:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
+  }
+}
+
+.pl-fold-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.pl-chevron {
+  flex: none;
+  /* The hover circle reaches out of the icon's place without moving anything. */
+  box-sizing: content-box;
+  padding: 6px;
+  margin: -5px -6px -6px;
+  border-radius: 50%;
+  color: var(--text);
+  transition:
+    transform var(--t-fast) ease,
+    background var(--t-fast),
+    color var(--t-fast);
+
+  .pl-fold[open] > summary > & {
+    transform: rotate(180deg);
   }
 }
 
@@ -421,20 +464,21 @@
   margin: 0 0 16px;
 
   > summary {
-    display: list-item;
-    color: var(--text);
-
-    h3 {
-      display: inline-flex;
-    }
+    align-items: center;
+    /* In line with the chevrons of the cards below (their padding and border). */
+    padding-right: 15px;
   }
   > .pl-fold-body {
-    padding: 0;
+    padding: 10px 0 0;
   }
 }
 
 .pl-section {
   margin: 0 0 16px;
+
+  > h3 {
+    margin: 0 0 10px;
+  }
 }
 
 /* Secondary material: quiet rows, closed by default. */
@@ -455,10 +499,6 @@
   .pl-fold > summary {
     padding: 6px 4px;
     color: var(--text-h);
-
-    &:hover {
-      background: var(--hover-tint);
-    }
   }
   .pl-fold-body {
     padding: 4px 4px 12px 18px;
@@ -533,7 +573,6 @@
 
   > .pl-fold > summary,
   > .pl-card-static {
-    display: block;
     padding: 10px 14px 10px 14px;
     border-radius: var(--card-r) var(--card-r) 0 0;
     background: color-mix(in srgb, var(--outcome) 5%, transparent);
@@ -542,35 +581,6 @@
   > .pl-fold:last-child:not([open]) > summary,
   > .pl-card-static:last-child {
     border-radius: var(--card-r);
-  }
-  > .pl-fold > summary {
-    list-style: none;
-    position: relative;
-    padding-right: 34px;
-    transition: background var(--t-fast);
-
-    &::-webkit-details-marker {
-      display: none;
-    }
-    /* Chevron: points right when closed, down when open. */
-    &::after {
-      content: '';
-      position: absolute;
-      right: 14px;
-      top: 16px;
-      width: 7px;
-      height: 7px;
-      border-right: 1.5px solid var(--text);
-      border-bottom: 1.5px solid var(--text);
-      transform: rotate(-45deg);
-      transition: transform var(--t-fast) var(--ease-out);
-    }
-    &:hover {
-      background: color-mix(in srgb, var(--outcome) 10%, transparent);
-    }
-  }
-  > .pl-fold[open] > summary::after {
-    transform: rotate(45deg);
   }
   /* Under an open card's text, not its head: a plain divider. */
   > .pl-fold[open] + .pl-place {
@@ -740,8 +750,7 @@
   .pl-card.pl-flash {
     animation: none;
   }
-  .pl-card > .pl-fold > summary,
-  .pl-card > .pl-fold > summary::after,
+  .pl-chevron,
   .pl-row-bg,
   .pl-bar {
     transition: none;

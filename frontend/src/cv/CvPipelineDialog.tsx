@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import {
   type CvOverrides,
   type CvPipeline,
@@ -86,7 +87,10 @@ function Fold({
         if (e.currentTarget.open !== open) folds.set(id, e.currentTarget.open)
       }}
     >
-      <summary>{title}</summary>
+      <summary>
+        <div className="pl-fold-title">{title}</div>
+        <ChevronDown size={18} className="pl-chevron" aria-hidden="true" />
+      </summary>
       {open && <div className="pl-fold-body">{children}</div>}
     </details>
   )
