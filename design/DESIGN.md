@@ -401,12 +401,12 @@ A round's duration stands right of its date, as the same kind of text: a 14px cl
 In code, this is `shell/DurationPicker.tsx`.
 
 ### Location
-A career entry's city and country are one text ("Kraków, Poland", after the country's flag; "Add a location" after a pin while there is none), which opens the same kind of panel: a field for each side by side, over one list for the field in use.
-- **A city brings its country along.** Cities in the country already set come first. One that is not on the list is kept as typed, offered as the first row. Picking another country empties the city.
-- The best match is selected while typing (`accent-fill`), so **Done** or Enter applies it; the arrow keys and a click pick another. Picking leaves the panel open. **Cancel** and Escape leave the location as it was, **Clear** takes it away.
+A career entry's city and country are one text ("Kraków, Poland", after the country's flag; "Add a location" after a pin while there is none), which opens the same kind of panel: the country on the left, over the list of countries, and the city on the right, typed freely.
+- The best match is selected while typing a country (`accent-fill`); the arrow keys and a click pick another. Enter goes on to the city. Picking another country empties the city.
+- Picking leaves the panel open. **Done**, Enter in the city or a click outside applies it. **Cancel** and Escape leave the location as it was, **Clear** takes it away.
 - The list keeps its height, so nothing moves while typing.
 
-In code, this is `places/PlacePicker.tsx`. Its cities are GeoNames' (`scripts/update-cities.py`), loaded when the panel first opens. The field and the list are styled in `shell/picker.css`, shared with the company picker.
+In code, this is `places/PlacePicker.tsx`. The field and the list are styled in `shell/picker.css`, shared with the company picker.
 
 ### Saving Without a Button
 Where a change saves by itself (on leaving a field), the **save slide** is the preferred way to say so: the title of what was edited slides 24px aside for the feather spinner, then a green check for a moment, and slides back. The room it slides into is always kept free, so nothing wraps anew or moves around it. The spinner shows for at least 450ms, the check for 1.6s. A failed save shows no check; the error stands by the field and the text stays. Don't add "Saving…" or "Saved" texts or toasts for it. Where there is an explicit save button, the button says it instead. The prep board's questions, a round's notes, date and duration, on the interview cards and the application page, and every field of a career entry use it. Where there is a generated version to go back to (the LLM's text in the CV tab, a career entry's description and skills from the work journal), a feather dot stands in that room for as long as the user's own is used: pressing it reverts. A field with nothing generated behind it gets no dot. In code, this is `shell/SaveSlide.tsx` with `shell/useSaveState.ts`, and its `SaveAnnouncement` for screen readers.

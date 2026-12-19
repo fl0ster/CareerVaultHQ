@@ -226,6 +226,3 @@ If you host a modified version for other people, you must offer them its source.
 The Pica name, the magpie and the brand art are not under the AGPL: they are © Filip Loster,
 all rights reserved. You may run Pica and self-host a modified copy for yourself with the brand in
 place. A fork you publish or host for others needs its own name and art. See [`BRAND.md`](BRAND.md).
-
-The location picker's cities are from [GeoNames](https://www.geonames.org), licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
