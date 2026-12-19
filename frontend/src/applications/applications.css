@@ -1512,8 +1512,8 @@
   }
 }
 
-/* Answering an offer: the start date when accepting, a reason when declining. */
-.accept-dialog {
+/* Declining an offer: asks for a reason. */
+.decline-dialog {
   box-sizing: border-box;
   width: min(470px, calc(100vw - 32px));
   padding: 20px 24px;
@@ -1523,25 +1523,15 @@
     margin: 0;
     font-size: 20px;
   }
-  .accept-dialog-job {
+  .decline-dialog-job {
     margin: 4px 0 16px;
   }
-  .accept-dialog-hint {
+  .decline-dialog-hint {
     margin: 12px 0 0;
     font-size: 13px;
   }
 }
-.accept-dialog.start-date-dialog {
-  width: fit-content;
-
-  h2 {
-    margin-bottom: 12px;
-  }
-  .error {
-    max-width: 252px;
-  }
-}
-.accept-dialog-field {
+.decline-dialog-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1559,7 +1549,7 @@
     resize: vertical;
   }
 }
-.accept-dialog-buttons {
+.decline-dialog-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1573,16 +1563,6 @@ button.decline-dialog-submit {
   &:hover:not(:disabled) {
     background: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
     border-color: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
-  }
-}
-button.accept-dialog-submit {
-  color: var(--on-data-solid);
-  background: var(--data-teal-solid);
-  border-color: var(--data-teal-solid);
-
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
-    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
   }
 }
 

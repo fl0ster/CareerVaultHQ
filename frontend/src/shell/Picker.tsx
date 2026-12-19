@@ -2,7 +2,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
-  type ToggleEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -24,25 +23,26 @@ function place(panel: HTMLElement, text: HTMLElement) {
   panel.style.top = `${Math.max(edge, Math.min(top, clientHeight - offsetHeight - edge))}px`
 }
 
-type Props = {
-  /** The panel, for its content to close it once something is picked. */
+type PanelProps = {
+  /** The panel, to open it, and for its content to close it once something is picked. */
   panel: RefObject<HTMLDivElement | null>
-  icon: ReactNode
-  /** What is set, as the text at rest. */
-  text: string
+  /** What it opens from, and is placed by. */
+  anchor: RefObject<HTMLElement | null>
+  id?: string
   label: string
-  panelClass: string
-  /** The panel opens: start from what is set. */
-  onOpen: () => void
-  /** The panel closed, other than by Cancel, Escape or clearing. */
-  onApply: () => void
+  /** Shown on top of the panel. */
+  title?: string
+  panelClass?: string
+  onToggle: (open: boolean) => void
+  onCancel: () => void
+  onDone: () => void
+  doneLabel?: string
   /** What is picked, left in the foot. */
   status?: ReactNode
   /** Something is picked that Done can apply. */
   ready?: boolean
   /** Picking something closes the panel, so there is no Done. */
   pickCloses?: boolean
-  disabled?: boolean
   clearLabel?: string
   /** Offers to clear what is set. */
   onClear?: () => void
@@ -50,54 +50,31 @@ type Props = {
   children: ReactNode
 }
 
-/** Underlined text which opens a floating panel to change it, with Cancel and Done. Cancel and
- * Escape leave it as it was. */
-export default function Picker({
+/** The floating panel of a picker, with Cancel and Done in its foot. */
+export function PickerPanel({
   panel,
-  icon,
-  text,
+  anchor,
+  id,
   label,
-  panelClass,
-  onOpen,
-  onApply,
+  title,
+  panelClass = '',
+  onToggle,
+  onCancel,
+  onDone,
+  doneLabel = 'Done',
   status,
   ready = true,
   pickCloses = false,
-  disabled = false,
   clearLabel,
   onClear,
   children,
-}: Props) {
-  const id = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const cancelled = useRef(false)
+}: PanelProps) {
   const [open, setOpen] = useState(false)
-
-  const close = () => panel.current?.hidePopover()
-  const cancel = () => {
-    cancelled.current = true
-    close()
-  }
-
-  const onToggle = (e: ToggleEvent<HTMLDivElement>) => {
-    const opened = e.newState === 'open'
-    setOpen(opened)
-    if (opened) {
-      cancelled.current = false
-      onOpen()
-    } else if (!cancelled.current) {
-      onApply()
-    }
-  }
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') cancelled.current = true
-  }
 
   useLayoutEffect(() => {
     if (!open || !panel.current) return
     const follow = () => {
-      if (panel.current && trigger.current) place(panel.current, trigger.current)
+      if (panel.current && anchor.current) place(panel.current, anchor.current)
     }
     // At once, and as what is picked changes its size.
     const observer = new ResizeObserver(follow)
@@ -109,7 +86,101 @@ export default function Picker({
       window.removeEventListener('scroll', follow, true)
       window.removeEventListener('resize', follow)
     }
-  }, [open, panel])
+  }, [open, panel, anchor])
+
+  // Focusable, so that a click between its controls leaves Escape working.
+  return (
+    <div
+      ref={panel}
+      id={id}
+      popover="auto"
+      className={`picker-panel ${panelClass}`}
+      role="dialog"
+      aria-label={label}
+      tabIndex={-1}
+      onToggle={(e) => {
+        const opened = e.newState === 'open'
+        setOpen(opened)
+        onToggle(opened)
+      }}
+      data-no-open
+    >
+      {open && (
+        <>
+          {title && <h2 className="picker-title">{title}</h2>}
+          {children}
+          <div className="picker-foot">
+            {status && <span role="status">{status}</span>}
+            {onClear && (
+              <button type="button" className="picker-quiet" onClick={onClear}>
+                {clearLabel}
+              </button>
+            )}
+            <button type="button" className="picker-action secondary" onClick={onCancel}>
+              Cancel
+            </button>
+            {!pickCloses && (
+              <button type="button" className="picker-action" onClick={onDone} disabled={!ready}>
+                {doneLabel}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+type Props = Pick<
+  PanelProps,
+  'panel' | 'label' | 'status' | 'ready' | 'pickCloses' | 'clearLabel' | 'onClear' | 'children'
+> & {
+  icon: ReactNode
+  /** What is set, as the text at rest. */
+  text: string
+  panelClass: string
+  /** The panel opens: start from what is set. */
+  onOpen: () => void
+  /** The panel closed, other than by Cancel, Escape or clearing. */
+  onApply: () => void
+  disabled?: boolean
+}
+
+/** Underlined text which opens a floating panel to change it, with Cancel and Done. Cancel and
+ * Escape leave it as it was. */
+export default function Picker({
+  panel,
+  icon,
+  text,
+  label,
+  onOpen,
+  onApply,
+  disabled = false,
+  onClear,
+  ...rest
+}: Props) {
+  const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const cancelled = useRef(false)
+
+  const close = () => panel.current?.hidePopover()
+  const cancel = () => {
+    cancelled.current = true
+    close()
+  }
+
+  const onToggle = (opened: boolean) => {
+    if (opened) {
+      cancelled.current = false
+      onOpen()
+    } else if (!cancelled.current) {
+      onApply()
+    }
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') cancelled.current = true
+  }
 
   return (
     <span className="picker" onKeyDown={onKeyDown}>
@@ -125,47 +196,23 @@ export default function Picker({
         {icon}
         <span>{text}</span>
       </button>
-      {/* Focusable, so that a click between its controls leaves Escape working. */}
-      <div
-        ref={panel}
+      <PickerPanel
+        {...rest}
+        panel={panel}
+        anchor={trigger}
         id={id}
-        popover="auto"
-        className={`picker-panel ${panelClass}`}
-        role="dialog"
-        aria-label={label}
-        tabIndex={-1}
+        label={label}
         onToggle={onToggle}
-        data-no-open
-      >
-        {open && (
-          <>
-            {children}
-            <div className="picker-foot">
-              {status && <span role="status">{status}</span>}
-              {onClear && (
-                <button
-                  type="button"
-                  className="picker-quiet"
-                  onClick={() => {
-                    cancel()
-                    onClear()
-                  }}
-                >
-                  {clearLabel}
-                </button>
-              )}
-              <button type="button" className="picker-action secondary" onClick={cancel}>
-                Cancel
-              </button>
-              {!pickCloses && (
-                <button type="button" className="picker-action" onClick={close} disabled={!ready}>
-                  Done
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
+        onCancel={cancel}
+        onDone={close}
+        onClear={
+          onClear &&
+          (() => {
+            cancel()
+            onClear()
+          })
+        }
+      />
     </span>
   )
 }

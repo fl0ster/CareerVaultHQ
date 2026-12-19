@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { describeError } from '../cv/api.ts'
 import Calendar from '../shell/Calendar.tsx'
+import { PickerPanel } from '../shell/Picker.tsx'
 import { noteOfferAccepted } from '../support/store.ts'
 import { type Application, applicationsApi } from './api.ts'
 
@@ -16,20 +17,17 @@ async function acceptOffer(application: Application, startDate: string): Promise
   return accepted
 }
 
-/** A modal form answering an offer. Rendered in `document.body`, so it can be opened from
+/** A modal form about an offer. Rendered in `document.body`, so it can be opened from
  * inside a list row's button. */
 function OfferDialog({
   title,
   application,
-  className,
   onSubmit,
   onClose,
   children,
 }: {
   title: string
-  /** Names its job under the title. */
-  application?: Application
-  className?: string
+  application: Application
   onSubmit: (event: React.FormEvent) => void
   onClose: () => void
   children: ReactNode
@@ -41,13 +39,13 @@ function OfferDialog({
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
-  const job = application && jobLine(application)
+  const job = jobLine(application)
 
   // React events bubble through the portal to the opener; keep them from reaching a row.
   return createPortal(
     <dialog
       ref={ref}
-      className={`accept-dialog${className ? ` ${className}` : ''}`}
+      className="decline-dialog"
       onClose={onClose}
       onClick={(e) => {
         e.stopPropagation()
@@ -57,7 +55,7 @@ function OfferDialog({
     >
       <form onSubmit={onSubmit}>
         <h2>{title}</h2>
-        {job && <p className="muted accept-dialog-job">{job}</p>}
+        {job && <p className="muted decline-dialog-job">{job}</p>}
         {children}
       </form>
     </dialog>,
@@ -82,39 +80,6 @@ function useSubmit() {
   return { busy, error, run }
 }
 
-type DialogProps = {
-  application: Application
-  onAccepted: (application: Application) => void
-  onClose: () => void
-}
-
-/** Asks for the start date of the offered position, then accepts the offer. */
-export function AcceptOfferDialog({ application, onAccepted, onClose }: DialogProps) {
-  const [startDate, setStartDate] = useState(application.start_date ?? '')
-  const { busy, error, run } = useSubmit()
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!startDate) return
-    void run(async () => onAccepted(await acceptOffer(application, startDate)))
-  }
-
-  return (
-    <OfferDialog title="Select start date" className="start-date-dialog" onSubmit={submit} onClose={onClose}>
-      <Calendar menus value={startDate} onPick={setStartDate} />
-      {error && <p className="error">{error}</p>}
-      <div className="accept-dialog-buttons">
-        <button type="button" className="secondary small" onClick={onClose} disabled={busy}>
-          Cancel
-        </button>
-        <button type="submit" className="small accept-dialog-submit" disabled={busy || !startDate}>
-          {busy ? 'Accepting…' : 'Confirm'}
-        </button>
-      </div>
-    </OfferDialog>
-  )
-}
-
 /** Confirms declining the offer, with an optional reason (the note of the `DECLINED` state). */
 export function DeclineOfferDialog({
   application,
@@ -135,7 +100,7 @@ export function DeclineOfferDialog({
 
   return (
     <OfferDialog title="Decline the offer" application={application} onSubmit={submit} onClose={onClose}>
-      <label className="accept-dialog-field">
+      <label className="decline-dialog-field">
         <span>Reason (optional)</span>
         <textarea
           autoFocus
@@ -145,11 +110,11 @@ export function DeclineOfferDialog({
           placeholder="e.g. salary, location, a better offer elsewhere"
         />
       </label>
-      <p className="muted accept-dialog-hint">
+      <p className="muted decline-dialog-hint">
         The application is closed as declined. Remove the “Declined” state later to reopen the offer.
       </p>
       {error && <p className="error">{error}</p>}
-      <div className="accept-dialog-buttons">
+      <div className="decline-dialog-buttons">
         <button type="button" className="secondary small" onClick={onClose} disabled={busy}>
           Cancel
         </button>
@@ -164,11 +129,13 @@ export function DeclineOfferDialog({
 /** A `role="button"` span (not a `<button>`) so it can sit inside a list row's button, like
  * the status pills. */
 function PillButton({
+  ref,
   className,
   title,
   onActivate,
   children,
 }: {
+  ref?: RefObject<HTMLSpanElement | null>
   className: string
   title: string
   onActivate: () => void
@@ -181,6 +148,7 @@ function PillButton({
   }
   return (
     <span
+      ref={ref}
       role="button"
       tabIndex={0}
       className={className}
@@ -195,7 +163,8 @@ function PillButton({
   )
 }
 
-/** Accepts the application's offer after asking for its start date (the known one is filled in). */
+/** Asks for the start date in a date picker's panel (the known one is picked already); Confirm
+ * accepts the offer. Closing the panel any other way leaves the offer as it is. */
 export function AcceptOfferButton({
   application,
   onAccepted,
@@ -203,26 +172,48 @@ export function AcceptOfferButton({
   application: Application
   onAccepted: (application: Application) => void
 }) {
-  const [asking, setAsking] = useState(false)
+  const button = useRef<HTMLSpanElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [day, setDay] = useState('')
+  const { busy, error, run } = useSubmit()
+
+  const close = () => panel.current?.hidePopover()
+  const accept = () =>
+    void run(async () => {
+      const accepted = await acceptOffer(application, day)
+      close()
+      onAccepted(accepted)
+    })
 
   return (
     <>
       <PillButton
+        ref={button}
         className="accept-offer"
-        onActivate={() => setAsking(true)}
+        onActivate={() => panel.current?.togglePopover()}
         title="Accept the offer and add the position to My Career"
       >
         <span aria-hidden="true">✓</span> Accept
       </PillButton>
-      {asking && (
-        <AcceptOfferDialog
-          application={application}
-          onAccepted={(updated) => {
-            setAsking(false)
-            onAccepted(updated)
+      {/* Outside the decision bar, which lays out and colours its children. */}
+      {createPortal(
+        <PickerPanel
+          panel={panel}
+          anchor={button}
+          label="Select start date"
+          title="Select start date"
+          onToggle={(open) => {
+            if (open) setDay(application.start_date ?? '')
           }}
-          onClose={() => setAsking(false)}
-        />
+          onCancel={close}
+          onDone={accept}
+          doneLabel={busy ? 'Accepting…' : 'Confirm'}
+          ready={!!day && !busy}
+        >
+          <Calendar menus value={day} onPick={setDay} />
+          {error && <p className="error">{error}</p>}
+        </PickerPanel>,
+        document.body,
       )}
     </>
   )
