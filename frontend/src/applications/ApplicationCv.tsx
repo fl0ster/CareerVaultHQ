@@ -13,12 +13,13 @@ import {
 } from '../cv/api.ts'
 import { cvSettingsApi } from '../cv-settings/api.ts'
 import { useLlm } from '../llm/store.ts'
-import { type Application, applicationsApi } from './api.ts'
+import type { Application } from './api.ts'
+import type { CvEdits } from './useCvEdits.ts'
 import { qk } from '../shell/queryClient.ts'
 
 type Props = {
   application: Application
-  onChange: (application: Application) => void
+  edits: CvEdits
 }
 
 const formatCreated = (cv: GeneratedCv) =>
@@ -28,7 +29,7 @@ const formatCreated = (cv: GeneratedCv) =>
  * one when there is none or the last attempt failed, spinning meanwhile), generates a new one
  * (in sun yellow while edits from the CV tab, or another look, wait for it), removes those
  * edits, and lists the earlier finished CVs of the job for download. */
-export default function ApplicationCv({ application, onChange }: Props) {
+export default function ApplicationCv({ application, edits: cvEdits }: Props) {
   const llm = useLlm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -59,18 +60,18 @@ export default function ApplicationCv({ application, onChange }: Props) {
   const stale = textStale || themeStale || photoStale
   const edits = overrideCount(application.cv_overrides)
 
-  const run = async (fn: () => Promise<Application>) => {
+  const run = async (fn: () => Promise<void>) => {
     setBusy(true)
     setError(null)
     try {
-      onChange(await fn())
+      await fn()
     } catch (e) {
       setError(describeError(e))
     } finally {
       setBusy(false)
     }
   }
-  const generate = () => void run(() => applicationsApi.regenerateCv(application.id))
+  const generate = () => void run(cvEdits.generate)
   const removeEdits = () => {
     if (
       !window.confirm(
@@ -78,7 +79,7 @@ export default function ApplicationCv({ application, onChange }: Props) {
       )
     )
       return
-    void run(() => applicationsApi.setCvOverrides(application.id, null))
+    void run(cvEdits.clear)
   }
 
   let main

@@ -37,6 +37,7 @@
       scale var(--t-med) ease;
   }
   .spinner {
+    margin: 0;
     animation-play-state: paused;
   }
   svg {

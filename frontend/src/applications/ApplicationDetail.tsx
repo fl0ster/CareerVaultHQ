@@ -38,6 +38,7 @@ import {
 import ApplicationCv from './ApplicationCv.tsx'
 import ApplicationStatusControl from './ApplicationStatusControl.tsx'
 import CvSettingsPane from './CvSettingsPane.tsx'
+import { useCvEdits } from './useCvEdits.ts'
 import Salary from './Salary.tsx'
 import WorkMode from './WorkMode.tsx'
 import StatusBadge from './StatusBadge.tsx'
@@ -907,6 +908,7 @@ export default function ApplicationDetail({
   const [pane, setPane] = useState<(typeof PANES)[number]['key']>('timeline')
   const [statusError, setStatusError] = useState<string | null>(null)
   const [cvSeen, setCvSeen] = useState(false)
+  const cvEdits = useCvEdits(application, onChange)
   const held = heldRounds(application)
   const history = historyEvents(application)
   const status = application.status
@@ -1036,7 +1038,7 @@ export default function ApplicationDetail({
               writing the summary), so a text being edited survives. */}
           {cvSeen && (
             <div hidden={pane !== 'cv'} className="app-sheet-card">
-              <CvSettingsPane application={application} onChange={onChange} />
+              <CvSettingsPane application={application} edits={cvEdits} />
             </div>
           )}
           {pane === 'post' && (
@@ -1129,7 +1131,7 @@ export default function ApplicationDetail({
       </div>
 
       <aside className="app-side" aria-label="Details">
-        <ApplicationCv application={application} onChange={onChange} />
+        <ApplicationCv application={application} edits={cvEdits} />
         <Salary application={application} onChange={onChange} />
         <WorkMode application={application} onChange={onChange} />
         {technologies.length > 0 && (
